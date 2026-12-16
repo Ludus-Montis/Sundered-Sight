@@ -49,8 +49,10 @@ jobs:
       - run: cargo fmt --all --check
       - name: Hook and CI script tests
         run: |
+          pip install --quiet "git-cliff==2.14.2"
           python3 -m unittest discover -s .claude/hooks -p 'test_*.py'
           python3 -m unittest discover -s ci -p 'test_*.py'
+          python3 -m unittest discover -s ci/release -p 'test_*.py'
       - name: Workflow lint
         run: pip install --quiet "actionlint-py==1.7.12.25" && actionlint
 
