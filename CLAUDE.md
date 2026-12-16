@@ -61,9 +61,9 @@ Automated, so nobody runs them by hand to stay honest:
   changed crates before an agent stops.
 - **Cloud sessions compile only `game-sim`** (`guard_session_builds.py` blocks the rest).
   Bevy, Fyrox and whole-workspace builds belong to CI and the owner's machine.
-- **Hook changes apply from the next session.** A session that edits
-  `.claude/settings.json` isn't guarded by its own new hooks: run them by hand before
-  pushing.
+- **New hooks may not apply at once.** A session that edits `.claude/settings.json` can
+  pick its new hooks up later rather than straight away: run a new hook by hand until
+  you've seen it fire.
 
 By hand when you want them:
 ```sh
@@ -92,5 +92,11 @@ Conventions adapted from Abhelm's AI dev kit; machines check them, so nobody has
   and stops; it never merges or enables auto-merge.
 - **Stacked PRs** are brought up to date by merging the base in, never by rebase or
   force-push. The owner merges a stack bottom-up, each into `main`.
+- **Merging releases** (Decision 0004, `.github/workflows/release.yml`). A `feat`, `fix`,
+  `perf` or breaking merge to `main` becomes a semantic version: a tag and a GitHub
+  Release with its own notes, the full changelog, and playable Windows and Linux zips.
+  Other types release nothing. A PR touching the game builds the same zips as workflow
+  artifacts, to play before merging. Never tag or edit a changelog by hand; 1.0.0 is the
+  owner's call.
 - **Checked by:** `committed` (pre-commit and `pr-lint.yml`, every commit), `ci/pr_lint.py`
   (title and branch), `guard_git_branch.py` (agent commits and pushes).
