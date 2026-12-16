@@ -1,5 +1,21 @@
 # Enforce Conventional Commit messages.
 style = "conventional"
+# The single list of commit types; ci/commit_rules.py reads it for PR titles and the agent
+# push guard. Listed explicitly: committed's default omits build, ci and revert, which
+# cliff.toml handles (ci/test_commit_rules.py checks they stay in step).
+allowed_types = [
+  "feat",
+  "fix",
+  "docs",
+  "style",
+  "refactor",
+  "perf",
+  "test",
+  "build",
+  "ci",
+  "chore",
+  "revert",
+]
 subject_capitalized = false
 merge_commit = false
 # Squash titles carry a " (#N)" suffix; 72 leaves room.
