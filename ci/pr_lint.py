@@ -3,7 +3,8 @@
 
 Usage: pr_lint.py <event.json>  (in CI, $GITHUB_EVENT_PATH of a pull_request event)
 
-The title becomes the squash commit and the changelog line (cliff.toml), so it must parse.
+The title becomes the squash commit and the changelog line (cliff.toml), so it follows the
+same rules as a commit subject (ci/commit_rules.py, from committed.toml).
 Commits on the branch are checked separately by `committed` (committed.toml). Adapted from
 Abhelm's `xtask pr-lint`. Exit 1 with one line per problem; exit 0 when clean.
 """
@@ -13,21 +14,17 @@ import re
 import sys
 from pathlib import Path
 
-COMMIT_TYPES = (
-    "feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert",
-)
-TITLE = re.compile(
-    r"^(?P<type>[a-z]+)(\((?P<scope>[^()\s]+)\))?!?: (?P<summary>.*\S.*)$"
-)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import commit_rules  # noqa: E402  (beside this file; CI runs it as a script)
+
+ROOT = Path(__file__).resolve().parent.parent
 BRANCH = re.compile(r"^(feature|fix|bugfix|hotfix|release|chore)/[a-z0-9]+(-[a-z0-9]+)*$")
 DEPENDABOT = re.compile(r"^dependabot/.+$")
 
 
 def title_problem(title):
-    match = TITLE.match(title)
-    if match and match["type"] in COMMIT_TYPES:
-        return None
-    return f"title `{title}` is not a Conventional Commit (`type(scope): summary`)"
+    found = commit_rules.subject_problems(title, commit_rules.load(ROOT))
+    return f"title: {'; '.join(found)}" if found else None
 
 
 def branch_problem(branch):
