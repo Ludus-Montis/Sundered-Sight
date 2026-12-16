@@ -1,6 +1,8 @@
 """Tests for guard_commit_messages.py, with git and committed stubbed."""
 
 import importlib.util
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -56,6 +58,34 @@ class WithCommitted(unittest.TestCase):
 
         self.assertEqual(len(found), 1)
         self.assertIn("imperative", found[0])
+
+
+class UnpushedCommitsInARealRepository(unittest.TestCase):
+    """CI checks commits with --no-merges, and stacked branches are updated by merging the
+    base in, so a merge commit is not checked before a push either."""
+
+    def git(self, repo, *args):
+        subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+    def test_merge_commits_are_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            remote, repo = Path(tmp) / "remote.git", Path(tmp) / "repo"
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
+            subprocess.run(["git", "clone", "-q", str(remote), str(repo)], check=True,
+                           capture_output=True)
+            for key, value in [("user.name", "Test"), ("user.email", "test@example.invalid")]:
+                self.git(repo, "config", key, value)
+            self.git(repo, "commit", "-q", "--allow-empty", "-m", "chore: start")
+            self.git(repo, "push", "-q", "origin", "HEAD:main")
+            self.git(repo, "checkout", "-q", "-b", "chore/base")
+            self.git(repo, "commit", "-q", "--allow-empty", "-m", "chore: base work")
+            self.git(repo, "checkout", "-q", "-b", "feature/top", "main")
+            self.git(repo, "commit", "-q", "--allow-empty", "-m", "feat: top work")
+            self.git(repo, "merge", "-q", "--no-ff", "--no-edit", "chore/base")
+
+            subjects = [m.splitlines()[0] for _, m in guard.unpushed_commits(repo)]
+
+            self.assertEqual(sorted(subjects), ["chore: base work", "feat: top work"])
 
 
 if __name__ == "__main__":
