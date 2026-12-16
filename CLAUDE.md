@@ -35,7 +35,8 @@ code. Each step, the owner says who writes the tests and who writes the implemen
   unit in the name.
 - **Ask before deciding design.** Where the plan says a choice needs discussion (e.g. f64
   vs fixed point), lay out the options and a recommendation, and let the owner choose. A
-  choice they make goes in `docs/decisions/`.
+  choice they make goes in `docs/decisions/`. Decisions are append-only: a change is a new
+  Decision that supersedes the old, which gets only a `> Superseded by …` line.
 - **No speculative features.** Planes, manifestation, fluids, collapse and so on wait until
   a slice needs them.
 
@@ -45,6 +46,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 | `crates/game-sim` | Headless simulation: world truth and rules |
 | `engines/bevy-spike` | Bevy presentation spike (root workspace member) |
 | `engines/fyrox-spike` | Fyrox spike: its **own** workspace, use `--manifest-path` |
+| `specs/` | One per slice or feature: requirements, acceptance criteria, open questions |
 | `docs/decisions/` | One file per settled choice, `NNNN-slug.md`, numbered in order |
 | `docs/handover-2026-12.md` | The plan carried over from the previous agent |
 
