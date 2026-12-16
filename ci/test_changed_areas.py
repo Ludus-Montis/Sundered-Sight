@@ -1,0 +1,79 @@
+"""Tests for changed_areas.py: which CI areas a set of changed paths needs.
+
+Run: python3 -m unittest discover -s ci
+"""
+
+import importlib.util
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("changed_areas", Path(__file__).with_name("changed_areas.py"))
+changed_areas = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(changed_areas)
+
+
+def areas(*paths, root=ROOT):
+    return changed_areas.areas_for(list(paths), root)
+
+
+class OwnFiles(unittest.TestCase):
+    def test_a_sim_change_needs_only_the_sim(self):
+        self.assertEqual(areas("crates/game-sim/src/lib.rs"), {"sim"})
+
+    def test_a_bevy_change_needs_only_bevy(self):
+        self.assertEqual(areas("engines/bevy-spike/src/main.rs"), {"bevy"})
+
+    def test_both_changed_needs_both(self):
+        self.assertEqual(
+            areas("crates/game-sim/tests/spatial.rs", "engines/bevy-spike/Cargo.toml"),
+            {"sim", "bevy"},
+        )
+
+    def test_a_similar_prefix_is_not_the_area(self):
+        self.assertEqual(areas("crates/game-sim-extra/src/lib.rs"), set())
+
+
+class SharedInputs(unittest.TestCase):
+    def test_shared_build_inputs_need_every_area(self):
+        for path in ["Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml",
+                     ".cargo/config.toml", ".github/workflows/ci.yml"]:
+            with self.subTest(path=path):
+                self.assertEqual(areas(path), {"sim", "bevy"})
+
+
+class NoRustBuild(unittest.TestCase):
+    def test_docs_tooling_and_the_fyrox_workspace_need_no_area(self):
+        for path in ["specs/0001-spatial-primitives.md", "CLAUDE.md", "ci/pr_lint.py",
+                     ".claude/hooks/stop_lint.py", "engines/fyrox-spike/game/src/lib.rs",
+                     ".github/workflows/pr-lint.yml"]:
+            with self.subTest(path=path):
+                self.assertEqual(areas(path), set())
+
+
+class PathDependencies(unittest.TestCase):
+    def test_an_area_is_rebuilt_when_a_crate_it_depends_on_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "crates/game-sim").mkdir(parents=True)
+            (root / "crates/game-sim/Cargo.toml").write_text('[package]\nname = "game-sim"\n')
+            (root / "engines/bevy-spike").mkdir(parents=True)
+            (root / "engines/bevy-spike/Cargo.toml").write_text(
+                '[package]\nname = "bevy-spike"\n\n'
+                '[dependencies]\ngame-sim = { path = "../../crates/game-sim" }\n'
+            )
+
+            self.assertEqual(areas("crates/game-sim/src/lib.rs", root=root), {"sim", "bevy"})
+
+
+class EveryMemberHasAnArea(unittest.TestCase):
+    def test_each_root_workspace_member_is_an_area(self):
+        members = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["members"]
+
+        self.assertEqual(sorted(members), sorted(changed_areas.AREAS.values()))
+
+
+if __name__ == "__main__":
+    unittest.main()

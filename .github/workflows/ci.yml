@@ -1,0 +1,107 @@
+# The validation pipeline, on every push and PR. Rust jobs run only for the areas a PR
+# changes (ci/changed_areas.py): a sim-only PR never builds Bevy. Pushes to main run every
+# area, which keeps the caches warm: a PR can restore caches saved on main.
+# The Fyrox spike is its own workspace and is not built here.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      sim: ${{ steps.areas.outputs.sim }}
+      bevy: ${{ steps.areas.outputs.bevy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: areas
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            python3 ci/changed_areas.py "$BASE_SHA" "$HEAD_SHA"
+          else
+            python3 ci/changed_areas.py --all
+          fi
+
+  # Cheap and always run: formatting, workflow lint and the Python tooling's own tests.
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - run: cargo fmt --all --check
+      - name: Hook and CI script tests
+        run: |
+          python3 -m unittest discover -s .claude/hooks -p 'test_*.py'
+          python3 -m unittest discover -s ci -p 'test_*.py'
+      - name: Workflow lint
+        run: pip install --quiet "actionlint-py==1.7.12.25" && actionlint
+
+  sim:
+    needs: changes
+    if: needs.changes.outputs.sim == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      # Restore and save are split so a failing run still saves what it compiled.
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &cargo-cache |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target/ci
+          key: sim-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: sim-${{ hashFiles('rust-toolchain.toml') }}-
+      - run: cargo clippy -p game-sim --all-targets --profile ci --locked -- -D warnings
+      - run: cargo test -p game-sim --profile ci --locked
+      - if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  bevy:
+    needs: changes
+    if: needs.changes.outputs.bevy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Bevy's Linux backends link against these.
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+      - run: rustup toolchain install
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: bevy-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: bevy-${{ hashFiles('rust-toolchain.toml') }}-
+      - run: cargo clippy -p bevy-spike --all-targets --profile ci --locked -- -D warnings
+      - run: cargo test -p bevy-spike --profile ci --locked
+      - if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}

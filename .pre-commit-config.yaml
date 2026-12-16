@@ -12,11 +12,11 @@ repos:
         files: ^engines/fyrox-spike/
         types_or: [rust, toml]
         pass_filenames: false
-      - id: rustfmt-bevy
-        name: rustfmt (Bevy)
-        entry: cargo fmt --manifest-path engines/bevy-spike/Cargo.toml --all -- --check
+      - id: rustfmt-workspace
+        name: rustfmt (workspace)
+        entry: cargo fmt --all -- --check
         language: system
-        files: ^engines/bevy-spike/
+        files: ^(crates/|engines/bevy-spike/|Cargo\.toml$)
         types_or: [rust, toml]
         pass_filenames: false
       - id: clippy-fyrox
@@ -26,11 +26,18 @@ repos:
         files: ^engines/fyrox-spike/
         types_or: [rust, toml]
         pass_filenames: false
-      - id: clippy-bevy
-        name: Clippy (Bevy)
-        entry: cargo clippy --manifest-path engines/bevy-spike/Cargo.toml --all-targets --locked -- -D warnings
+      - id: clippy-workspace
+        name: Clippy (workspace)
+        entry: cargo clippy --workspace --all-targets --locked -- -D warnings
         language: system
-        files: ^engines/bevy-spike/
+        files: ^(crates/|engines/bevy-spike/|Cargo\.(toml|lock)$|clippy\.toml$)
+        types_or: [rust, toml]
+        pass_filenames: false
+      - id: test-sim
+        name: Tests (game-sim)
+        entry: cargo test -p game-sim --locked
+        language: system
+        files: ^crates/game-sim/
         types_or: [rust, toml]
         pass_filenames: false
 

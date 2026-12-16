@@ -1,0 +1,52 @@
+# PR lint: the title is a Conventional Commit and the head branch a Conventional Branch
+# (ci/pr_lint.py), and every commit passes `committed` (committed.toml). Adapted from Abhelm.
+# The title and branch are read from the event file, never interpolated into a shell.
+name: pr-lint
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-lint-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # As in .pre-commit-config.yaml.
+  COMMITTED_VERSION: 1.1.12
+
+jobs:
+  pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 ci/pr_lint.py "$GITHUB_EVENT_PATH"
+
+  commits:
+    runs-on: ubuntu-latest
+    steps:
+      # The PR's own commits, not the merge commit GitHub makes for the run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/committed
+          key: committed-${{ env.COMMITTED_VERSION }}
+      - run: command -v committed || cargo install --locked committed --version "$COMMITTED_VERSION"
+      # Each non-merge commit: merging the base in is how a branch is brought up to date,
+      # and the squash merge drops those merge commits.
+      - name: committed
+        run: |
+          status=0
+          for sha in $(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA"); do
+            git log -1 --format=%B "$sha" | committed --commit-file - || { echo "in $sha"; status=1; }
+          done
+          exit "$status"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}

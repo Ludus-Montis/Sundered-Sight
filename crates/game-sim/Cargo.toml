@@ -1,0 +1,30 @@
+[package]
+name = "game-sim"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "Engine-independent, headless simulation: world truth and its rules."
+publish = false
+
+[dependencies]
+
+# The simulation must not panic (a panic loses a run) and must be deterministic.
+# Tests are exempt from the panic lints through clippy.toml.
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+must_use_candidate = "allow"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+float_cmp = "deny"
+disallowed_types = "deny"

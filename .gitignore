@@ -11,3 +11,5 @@ target/
 # Ignore Fyrox Android export intermediates
 /engines/fyrox-spike/executor-android/assets/
 /engines/fyrox-spike/executor-android/strip/
+# Python bytecode from hook and CI script tests
+__pycache__/
