@@ -5,7 +5,9 @@ Adapted from Abhelm.
 
 When the agent is about to stop, find the crates with changed `.rs` files (uncommitted,
 untracked, or committed on this branch since it left origin/main), then run
-`cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` on those crates.
+`cargo fmt --check` and `cargo clippy --lib --bins -- -D warnings` on those crates.
+Test targets are left out: in a TDD red phase they deliberately don't compile yet.
+pre-commit and CI lint them.
 If either fails, exit 2 with the failing lines, which sends the agent back to fix them.
 
 It blocks at most once in a row: when the stop was already continued by a stop hook
@@ -109,7 +111,7 @@ def main() -> int:
     failures = []
     for cmd in (
         ["cargo", "fmt", "--check", *packages],
-        ["cargo", "clippy", *locked, *packages, "--all-targets", "--", "-D", "warnings"],
+        ["cargo", "clippy", *locked, *packages, "--lib", "--bins", "--", "-D", "warnings"],
     ):
         ok, output = run(cmd, root)
         if not ok:
