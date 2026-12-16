@@ -1,0 +1,52 @@
+# Install once: pre-commit install --hook-type pre-commit --hook-type commit-msg
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
+repos:
+  - repo: local
+    hooks:
+      - id: rustfmt-fyrox
+        name: rustfmt (Fyrox)
+        entry: cargo fmt --manifest-path engines/fyrox-spike/Cargo.toml --all -- --check
+        language: system
+        files: ^engines/fyrox-spike/
+        types_or: [rust, toml]
+        pass_filenames: false
+      - id: rustfmt-bevy
+        name: rustfmt (Bevy)
+        entry: cargo fmt --manifest-path engines/bevy-spike/Cargo.toml --all -- --check
+        language: system
+        files: ^engines/bevy-spike/
+        types_or: [rust, toml]
+        pass_filenames: false
+      - id: clippy-fyrox
+        name: Clippy (Fyrox)
+        entry: cargo clippy --manifest-path engines/fyrox-spike/Cargo.toml --workspace --all-targets --locked -- -D warnings
+        language: system
+        files: ^engines/fyrox-spike/
+        types_or: [rust, toml]
+        pass_filenames: false
+      - id: clippy-bevy
+        name: Clippy (Bevy)
+        entry: cargo clippy --manifest-path engines/bevy-spike/Cargo.toml --all-targets --locked -- -D warnings
+        language: system
+        files: ^engines/bevy-spike/
+        types_or: [rust, toml]
+        pass_filenames: false
+
+  - repo: https://github.com/crate-ci/typos
+    rev: v1.53.0
+    hooks:
+      - id: typos
+        args: [--force-exclude]
+        exclude: ^engines/fyrox-spike/executor-(android|wasm)/README\.md$
+
+  - repo: https://github.com/ComPWA/taplo-pre-commit
+    rev: v0.9.3
+    hooks:
+      - id: taplo-format
+
+  - repo: https://github.com/crate-ci/committed
+    rev: v1.1.12
+    hooks:
+      - id: committed

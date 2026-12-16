@@ -1,0 +1,13 @@
+# Ignore Visual Studio Code settings and workspace files
+.vscode/
+
+# Ignore target build directories
+target/
+
+# Ignore Android signing keys
+*.keystore
+*.jks
+
+# Ignore Fyrox Android export intermediates
+/engines/fyrox-spike/executor-android/assets/
+/engines/fyrox-spike/executor-android/strip/
