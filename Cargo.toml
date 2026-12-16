@@ -24,3 +24,14 @@ overflow-checks = true
 # Bevy is slow unoptimised; optimise dependencies but keep our own code debuggable.
 [profile.dev.package."*"]
 opt-level = 3
+
+# CI builds from cold and only runs tests and lints: optimising Bevy's dependency tree, debug
+# info and incremental state would cost minutes and cache space for nothing.
+# Used as `--profile ci` in .github/workflows/ci.yml.
+[profile.ci]
+inherits = "dev"
+debug = false
+incremental = false
+
+[profile.ci.package."*"]
+opt-level = 0

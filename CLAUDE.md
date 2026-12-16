@@ -52,7 +52,11 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 
 ## Checks
 Automated, so nobody runs them by hand to stay honest:
-- **CI** (`.github/workflows/ci.yml`): fmt, clippy `-D warnings`, tests, on every push/PR.
+- **CI** (`.github/workflows/ci.yml`): fmt, workflow lint and tooling tests always; clippy
+  `-D warnings` and tests per area, only for areas a PR touches (`ci/changed_areas.py`:
+  a sim-only PR never builds Bevy). Rust jobs use the lean `ci` profile and save their
+  cache even when they fail. A new workspace member needs an entry in `AREAS`; a test
+  fails until it has one.
 - **pre-commit** (`pre-commit install`): fmt, clippy, game-sim tests, typos, taplo,
   conventional commit messages.
 - **Claude hooks** (`.claude/settings.json`): rustfmt after each edit; fmt + clippy on
