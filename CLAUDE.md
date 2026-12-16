@@ -14,6 +14,11 @@ code. Each step, the owner says who writes the tests and who writes the implemen
   code, then refactor. In the red phase, never sneak in production code. Tests check
   observable behaviour and domain rules, not internals. Pure Rust tests; no engine needed
   to test a simulation rule.
+- **Two places for tests.** A spec's acceptance tests go in `<crate>/tests/<area>.rs`,
+  written up front against the public API only, so they don't presume a module layout.
+  Unit tests written while implementing (private helpers, internal edge cases) sit beside
+  their file as `x.tests.rs`, included from `x.rs` with
+  `#[cfg(test)] #[path = "x.tests.rs"] mod tests;`.
 - **Playable slices over infrastructure.** Every few steps should end in something the
   owner can run and see. Don't build what the next slice doesn't need.
 - **The simulation is engine-independent.** `crates/game-sim` never depends on Bevy, Fyrox
