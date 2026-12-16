@@ -16,4 +16,5 @@
      "N/A (docs or process only)" when there is no behaviour. -->
 
 ## Play
-<!-- What can be run or seen now (e.g. `cargo run -p bevy-spike`), or "nothing new yet". -->
+<!-- What can be run or seen now, or "nothing new yet". A PR touching the game builds
+     playable zips: see the release workflow run's artifacts. -->
