@@ -48,15 +48,16 @@ def is_push(segment):
     return bool(args) and args[0] == "push"
 
 
-def git(*args):
-    out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=False)
+def git(*args, repo=ROOT):
+    out = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=False)
     return out.stdout if out.returncode == 0 else ""
 
 
-def unpushed_commits():
-    """(sha, message) for each commit on HEAD that no remote has, oldest first."""
-    shas = git("rev-list", "--reverse", "HEAD", "--not", "--remotes").split()
-    return [(sha, git("log", "-1", "--format=%B", sha)) for sha in shas]
+def unpushed_commits(repo=ROOT):
+    """(sha, message) for each non-merge commit on HEAD that no remote has, oldest first.
+    Merges are skipped as in pr-lint.yml: stacked branches are updated by merging."""
+    shas = git("rev-list", "--reverse", "--no-merges", "HEAD", "--not", "--remotes", repo=repo).split()
+    return [(sha, git("log", "-1", "--format=%B", sha, repo=repo)) for sha in shas]
 
 
 def installed_committed():

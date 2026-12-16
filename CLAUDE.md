@@ -57,6 +57,9 @@ Automated, so nobody runs them by hand to stay honest:
   changed crates before an agent stops.
 - **Cloud sessions compile only `game-sim`** (`guard_session_builds.py` blocks the rest).
   Bevy, Fyrox and whole-workspace builds belong to CI and the owner's machine.
+- **Hook changes apply from the next session.** A session that edits
+  `.claude/settings.json` isn't guarded by its own new hooks: run them by hand before
+  pushing.
 
 By hand when you want them:
 ```sh
