@@ -27,8 +27,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install
       - run: cargo fmt --all --check
-      - name: Claude hook tests
-        run: python3 -m unittest discover -s .claude/hooks -p 'test_*.py'
+      - name: Hook and CI script tests
+        run: |
+          python3 -m unittest discover -s .claude/hooks -p 'test_*.py'
+          python3 -m unittest discover -s ci -p 'test_*.py'
 
   workspace:
     runs-on: ubuntu-latest

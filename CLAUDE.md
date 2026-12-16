@@ -67,7 +67,23 @@ cargo check --manifest-path engines/fyrox-spike/Cargo.toml --workspace
 ```
 On Linux, Bevy needs `libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev`.
 
-## Commits
-Conventional Commits (`feat:`, `fix:`, `test:`, `refactor:`, `chore:`, `docs:`); the
-changelog is generated from them by git-cliff, never edited by hand. Commit at each green
-milestone. A red-phase commit is fine as `test: …` when the owner wants the red recorded.
+## Branches, commits, PRs
+Conventions adapted from Abhelm's AI dev kit; machines check them, so nobody has to.
+- **Nothing lands on `main` directly.** Work goes on a
+  [Conventional Branch](https://conventionalbranch.org/) from `main`: `feature/`, `fix/`,
+  `chore/` (also `bugfix/`, `hotfix/`, `release/`) plus kebab-case. The prefix follows the
+  diff: new capability is `feature/`, broken behaviour `fix/`, tooling/process/docs
+  `chore/`. A cloud session's assigned `claude/…` branch is not one: branch from `main` and
+  push that (`guard_git_branch.py` blocks the rest).
+- **One step per PR**, reviewable in one sitting. A spec's red tests and the code that
+  turns them green share a `feature/` branch; its PR stays a draft until green.
+- **Commits and PR titles are [Conventional Commits](https://www.conventionalcommits.org/)**
+  and the type matches the diff (no `fix:` that adds an API). PRs are squash-merged, so the
+  title becomes the commit and the changelog line (git-cliff; never edit the changelog by
+  hand). A red-phase commit is `test: …`.
+- **The owner merges.** An agent opens the PR (using `.github/pull_request_template.md`)
+  and stops; it never merges or enables auto-merge.
+- **Stacked PRs** are brought up to date by merging the base in, never by rebase or
+  force-push. The owner merges a stack bottom-up, each into `main`.
+- **Checked by:** `committed` (pre-commit and `pr-lint.yml`, every commit), `ci/pr_lint.py`
+  (title and branch), `guard_git_branch.py` (agent commits and pushes).
