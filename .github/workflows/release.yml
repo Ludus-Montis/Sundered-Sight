@@ -3,8 +3,12 @@
 # version's notes, the full CHANGELOG.md, and playable zips for Windows and Linux.
 # docs, chore, ci, test, style, refactor, build and revert merges release nothing.
 #
-# A PR that touches the game or this tooling builds the same zips as workflow artifacts,
-# so it can be downloaded and played before merging; it never tags or publishes.
+# A PR that changes the game's build inputs or this tooling builds the same zips as
+# workflow artifacts, so it can be downloaded and played before merging; it never tags or
+# publishes.
+#
+# Each binary is cached under the key of its build inputs (ci/release/build_key.py): when
+# a binary for that key exists it is re-packaged, not rebuilt.
 #
 # GitHub-owned actions only, pinned to full commit SHAs; git-cliff from PyPI, pinned.
 name: release
@@ -12,14 +16,8 @@ name: release
 on:
   push:
     branches: [main]
+  # Every PR: the plan job, not a paths filter, decides whether the game's inputs changed.
   pull_request:
-    paths:
-      - "engines/bevy-spike/**"
-      - "ci/release/**"
-      - ".github/workflows/release.yml"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
 
 permissions:
   contents: read
@@ -48,11 +46,20 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            # A preview build named after the PR, never published.
+            # A preview named after the PR, never published: only when the game's build
+            # inputs or the release tooling differ from the base.
+            build=false
+            if [ "$(python3 ci/release/build_key.py any "$BASE_SHA")" != \
+                 "$(python3 ci/release/build_key.py any HEAD)" ]; then
+              build=true
+            elif ! git diff --quiet "$BASE_SHA" HEAD -- ci/release .github/workflows/release.yml; then
+              build=true
+            fi
             {
-              echo "build=true"
+              echo "build=$build"
               echo "publish=false"
               echo "version=pr${PR_NUMBER}-${HEAD_SHA::7}"
             } >> "$GITHUB_OUTPUT"
@@ -91,8 +98,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
-      - run: rustup toolchain install
+      - id: key
+        run: |
+          python=$(command -v python3 || command -v python)
+          "$python" ci/release/build_key.py "${{ matrix.platform }}"
+      # The finished binary for these exact build inputs, if any run has built it.
+      - id: binary
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: binary
+          key: ${{ steps.key.outputs.key }}
+      - if: steps.binary.outputs.cache-hit != 'true'
+        run: rustup toolchain install
       - id: cache
+        if: steps.binary.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: &release-cache |
@@ -102,8 +121,18 @@ jobs:
             target/release
           key: release-${{ matrix.platform }}-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: release-${{ matrix.platform }}-${{ hashFiles('rust-toolchain.toml') }}-
-      - run: cargo build -p bevy-spike --release --locked
-      - if: always() && steps.cache.outputs.cache-hit != 'true'
+      # Must match build_key.BUILD_COMMAND (a test checks), or a binary built with other
+      # flags could be reused.
+      - if: steps.binary.outputs.cache-hit != 'true'
+        run: cargo build -p bevy-spike --release --locked
+      - if: steps.binary.outputs.cache-hit != 'true'
+        run: mkdir -p binary && cp "target/release/${{ matrix.binary }}" binary/
+      - if: steps.binary.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: binary
+          key: ${{ steps.key.outputs.key }}
+      - if: always() && steps.binary.outputs.cache-hit != 'true' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: *release-cache
@@ -115,7 +144,7 @@ jobs:
           BINARY: ${{ matrix.binary }}
         run: |
           python=$(command -v python3 || command -v python)
-          "$python" ci/release/package.py "target/release/$BINARY" "$VERSION" "$PLATFORM" \
+          "$python" ci/release/package.py "binary/$BINARY" "$VERSION" "$PLATFORM" \
             "${GITHUB_SHA::7}" dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -17,9 +17,15 @@
    full `CHANGELOG.md`. Both come from `cliff.toml`. Nothing is committed back to `main`.
 4. **Playable builds.** Each release attaches a zip for Windows (built natively on
    `windows-latest` with MSVC, the owner's toolchain) and Linux (`ubuntu-latest`): the
-   game and a README naming the version, commit and how to play. A PR touching the game
-   or the release tooling builds the same zips as 14-day workflow artifacts, for playing
-   before merging; it never tags or publishes.
+   game and a README naming the version, commit and how to play. A PR that changes the
+   game's build inputs or the release tooling builds the same zips as 14-day workflow
+   artifacts, for playing before merging; it never tags or publishes.
+5. **Binaries are reused by build inputs.** Each binary is cached under a key hashed
+   from everything that can change it: the game's folder, the crates it reaches by `path`
+   dependencies, the workspace manifest, lockfile and toolchain, the build command and the
+   platform (`ci/release/build_key.py`). A run whose key is already cached re-packages
+   that binary instead of compiling. Docs, tooling, or a crate the game doesn't use never
+   trigger a rebuild.
 
 ## Rationale
 The owner wants every change versioned, with its own notes, and something to download and
@@ -36,7 +42,8 @@ release; the Release page already shows each version's notes.
 | Breaking bumps MAJOR from 0.x | Versions climb fast while prototyping; 0.x is the usual unstable range |
 | Committed `CHANGELOG.md` updated by a bot PR | One extra PR per release, and PRs opened by the workflow token start no CI |
 | Cross-compile Windows on Linux (Abhelm's choice) | A different toolchain from the owner's; minutes are free on a public repository |
-| A binary store keyed by build inputs (Abhelm's) | Release assets already keep each version's builds; revisit if CI needs to reuse binaries |
+| Building on every PR that touches a build file | Most such changes (lint config, tooling, game-sim alone) leave the binary identical |
+| A paths filter to decide PR previews | It can't tell a `Cargo.toml` change the game ignores from one it doesn't |
 
 ## Consequences
 - Merging the PR that adds this cuts `v0.1.0`: the first commit (`feat: bevy render of

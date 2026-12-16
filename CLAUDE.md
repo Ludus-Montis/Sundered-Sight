@@ -95,8 +95,9 @@ Conventions adapted from Abhelm's AI dev kit; machines check them, so nobody has
 - **Merging releases** (Decision 0004, `.github/workflows/release.yml`). A `feat`, `fix`,
   `perf` or breaking merge to `main` becomes a semantic version: a tag and a GitHub
   Release with its own notes, the full changelog, and playable Windows and Linux zips.
-  Other types release nothing. A PR touching the game builds the same zips as workflow
-  artifacts, to play before merging. Never tag or edit a changelog by hand; 1.0.0 is the
+  Other types release nothing. A PR that changes the game's build inputs builds the same
+  zips as workflow artifacts, to play before merging; a binary whose inputs haven't
+  changed is re-packaged, never rebuilt (`ci/release/build_key.py`). Never tag or edit a changelog by hand; 1.0.0 is the
   owner's call.
 - **Checked by:** `committed` (pre-commit and `pr-lint.yml`, every commit), `ci/pr_lint.py`
   (title and branch), `guard_git_branch.py` (agent commits and pushes).
