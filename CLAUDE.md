@@ -1,0 +1,68 @@
+# Sundered-Sight
+
+A single-player, simulation-driven RPG in Rust: **the player sees the world as their
+character understands it, never as it is.** The vision, pillars and current plan are in
+`docs/handover-2026-12.md` (sections 1–11); settled choices are in `docs/decisions/`.
+
+This is a hands-on project: the owner writes code here to keep their skills sharp and to
+enjoy it. The agent pairs, reviews and automates bookkeeping; it doesn't take over the
+code. Each step, the owner says who writes the tests and who writes the implementation.
+
+## Non-negotiables
+- **Test-driven, red → green → refactor.** Agree the behaviour and acceptance criteria,
+  write the tests, run them and see them fail *for the expected reason*, then the minimum
+  code, then refactor. In the red phase, never sneak in production code. Tests check
+  observable behaviour and domain rules, not internals. Pure Rust tests; no engine needed
+  to test a simulation rule.
+- **Playable slices over infrastructure.** Every few steps should end in something the
+  owner can run and see. Don't build what the next slice doesn't need.
+- **The simulation is engine-independent.** `crates/game-sim` never depends on Bevy, Fyrox
+  or any frontend. Frontends will get observations through an API layer, never truth.
+- **Space:** entities have continuous X/Y/Z positions; terrain is discretised and
+  volumetric behind a simulation-owned `Terrain` interface (private storage, no voxel
+  indices leak). Grid cells are not entity positions. Physical elevation is not a
+  conceptual plane.
+- **Simulation code doesn't panic and stays deterministic.** `game-sim` denies
+  `unwrap`/`expect`/`panic`/indexing/`HashMap`/`float_cmp` outside tests (its
+  `Cargo.toml`, `clippy.toml`). Return a `Result` or make bad states unrepresentable; a
+  justified exception uses `#[expect(lint, reason = "…")]`.
+- **Units are types.** Distances, durations and so on are newtypes, not bare floats with a
+  unit in the name.
+- **Ask before deciding design.** Where the plan says a choice needs discussion (e.g. f64
+  vs fixed point), lay out the options and a recommendation, and let the owner choose. A
+  choice they make goes in `docs/decisions/`.
+- **No speculative features.** Planes, manifestation, fluids, collapse and so on wait until
+  a slice needs them.
+
+## Layout
+| Path | What |
+|---|---|
+| `crates/game-sim` | Headless simulation: world truth and rules |
+| `engines/bevy-spike` | Bevy presentation spike (root workspace member) |
+| `engines/fyrox-spike` | Fyrox spike: its **own** workspace, use `--manifest-path` |
+| `docs/decisions/` | One file per settled choice, `NNNN-slug.md`, numbered in order |
+| `docs/handover-2026-12.md` | The plan carried over from the previous agent |
+
+## Checks
+Automated, so nobody runs them by hand to stay honest:
+- **CI** (`.github/workflows/ci.yml`): fmt, clippy `-D warnings`, tests, on every push/PR.
+- **pre-commit** (`pre-commit install`): fmt, clippy, game-sim tests, typos, taplo,
+  conventional commit messages.
+- **Claude hooks** (`.claude/settings.json`): rustfmt after each edit; fmt + clippy on
+  changed crates before an agent stops.
+- **Cloud sessions compile only `game-sim`** (`guard_session_builds.py` blocks the rest).
+  Bevy, Fyrox and whole-workspace builds belong to CI and the owner's machine.
+
+By hand when you want them:
+```sh
+cargo test -p game-sim                 # fast: the simulation only
+cargo clippy --workspace --all-targets -- -D warnings
+cargo run -p bevy-spike                # the playable spike
+cargo check --manifest-path engines/fyrox-spike/Cargo.toml --workspace
+```
+On Linux, Bevy needs `libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev`.
+
+## Commits
+Conventional Commits (`feat:`, `fix:`, `test:`, `refactor:`, `chore:`, `docs:`); the
+changelog is generated from them by git-cliff, never edited by hand. Commit at each green
+milestone. A red-phase commit is fine as `test: …` when the owner wants the red recorded.

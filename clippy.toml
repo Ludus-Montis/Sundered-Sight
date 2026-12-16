@@ -1,0 +1,12 @@
+# Tests may panic: a failed test is the point.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+# Unordered collections iterate in a different order from run to run. Denied in game-sim
+# (its Cargo.toml) because simulation outcomes must be deterministic.
+disallowed-types = [
+  { path = "std::collections::HashMap", reason = "unordered: use BTreeMap or an indexed Vec" },
+  { path = "std::collections::HashSet", reason = "unordered: use BTreeSet or an indexed Vec" },
+]

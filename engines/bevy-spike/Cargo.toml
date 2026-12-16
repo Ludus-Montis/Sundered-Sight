@@ -1,7 +1,8 @@
 [package]
 name = "bevy-spike"
 version = "0.1.0"
-edition = "2024"
+edition.workspace = true
+publish = false
 
 [dependencies]
 bevy = "=0.20.1"

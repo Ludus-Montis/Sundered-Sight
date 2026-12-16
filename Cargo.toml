@@ -1,0 +1,26 @@
+[workspace]
+members = ["crates/game-sim", "engines/bevy-spike"]
+# The Fyrox spike is its own workspace (engines/fyrox-spike/Cargo.toml); build it with
+# --manifest-path. Keeping it out stops root commands from building the Fyrox stack.
+exclude = ["engines/fyrox-spike"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.97"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# Flags most functions that return a value, burying the warnings that matter.
+must_use_candidate = "allow"
+
+[profile.release]
+# Integer overflow is a bug in the simulation, never a silent wrap.
+overflow-checks = true
+
+# Bevy is slow unoptimised; optimise dependencies but keep our own code debuggable.
+[profile.dev.package."*"]
+opt-level = 3
