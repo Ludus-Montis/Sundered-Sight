@@ -1,6 +1,4 @@
-use super::WorldCoordinate;
-
-use super::{bounds_error::BoundsError, world_position::WorldPosition};
+use super::{BoundsError, WorldCoordinate, WorldPosition};
 
 /// Axis-aligned bounds defined by minimum and maximum world positions.
 #[derive(Debug, Clone, Copy, PartialEq)]

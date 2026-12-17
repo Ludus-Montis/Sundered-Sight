@@ -24,7 +24,7 @@ impl WorldDistance {
             return Err(DistanceError::Negative);
         }
 
-        // Each distance must be non-negative, taking the absolute value ensures that.
+        // Negatives are rejected above, so abs() only turns -0.0 into 0.0.
         Ok(Self {
             metres: metres.abs(),
         })
