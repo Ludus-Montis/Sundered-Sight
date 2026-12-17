@@ -43,3 +43,7 @@ impl WorldCoordinate {
         self.metres
     }
 }
+
+#[cfg(test)]
+#[path = "world_coordinate.tests.rs"]
+mod tests;

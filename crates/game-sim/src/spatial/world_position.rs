@@ -22,3 +22,7 @@ impl WorldPosition {
         WorldDistance::between(self, other)
     }
 }
+
+#[cfg(test)]
+#[path = "world_position.tests.rs"]
+mod tests;

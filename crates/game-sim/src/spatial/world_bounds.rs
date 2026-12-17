@@ -21,6 +21,18 @@ impl WorldBounds {
         }
     }
 
+    /// The corner with the lowest coordinate on every axis. Each axis includes its minimum,
+    /// so this corner is inside unless the bounds have zero thickness.
+    pub fn min(self) -> WorldPosition {
+        self.min
+    }
+
+    /// The corner with the highest coordinate on every axis. Each axis excludes its
+    /// maximum, so this corner is never inside.
+    pub fn max(self) -> WorldPosition {
+        self.max
+    }
+
     /// Whether the position is inside: each axis includes its minimum and excludes its
     /// maximum, so adjacent bounds share no point and leave no gap.
     pub fn contains(self, position: WorldPosition) -> bool {
@@ -37,3 +49,7 @@ impl WorldBounds {
         (min..max).contains(&position)
     }
 }
+
+#[cfg(test)]
+#[path = "world_bounds.tests.rs"]
+mod tests;
