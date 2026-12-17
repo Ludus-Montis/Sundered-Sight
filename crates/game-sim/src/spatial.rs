@@ -1,0 +1,16 @@
+//! Continuous world space: coordinates, distances, positions and bounds.
+mod bounds_error;
+mod coordinate_error;
+mod distance_error;
+mod world_bounds;
+mod world_coordinate;
+mod world_distance;
+mod world_position;
+
+pub use bounds_error::BoundsError;
+pub use coordinate_error::CoordinateError;
+pub use distance_error::DistanceError;
+pub use world_bounds::WorldBounds;
+pub use world_coordinate::WorldCoordinate;
+pub use world_distance::WorldDistance;
+pub use world_position::WorldPosition;
