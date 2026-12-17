@@ -1,4 +1,4 @@
-use super::{distance_error::DistanceError, world_position::WorldPosition};
+use super::{DistanceError, WorldPosition};
 
 /// A distance in the world, measured in metres.
 ///
@@ -25,6 +25,7 @@ impl WorldDistance {
             return Err(DistanceError::Negative);
         }
 
+        // Each distance must be non-negative, taking the absolute value ensures that.
         Ok(Self {
             metres: metres.abs(),
         })
