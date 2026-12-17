@@ -1,6 +1,6 @@
 use super::{WorldCoordinate, WorldDistance};
 
-/// A place in continuous 3D world space.
+/// A position in 3D world space.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WorldPosition {
     /// Horizontal, along the world's X axis.

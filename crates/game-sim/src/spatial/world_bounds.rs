@@ -1,4 +1,4 @@
-use crate::spatial::WorldCoordinate;
+use super::WorldCoordinate;
 
 use super::{bounds_error::BoundsError, world_position::WorldPosition};
 
@@ -13,8 +13,8 @@ impl WorldBounds {
     /// Creates a new world bounds from its minimum and maximum positions.
     ///
     /// # Errors
-    /// - [`BoundsError::Inverted`] if `min` is greater than `max` on any axis. Equal is
-    ///   allowed: a box of zero thickness is valid, and contains nothing.
+    /// - [`BoundsError::Inverted`] if the minimum is greater than the maximum on any axis.
+    ///   Equal is allowed: a box of zero thickness is valid, and contains nothing.
     pub fn new(min: WorldPosition, max: WorldPosition) -> Result<Self, BoundsError> {
         if min.x > max.x || min.y > max.y || min.z > max.z {
             Err(BoundsError::Inverted)
@@ -37,15 +37,5 @@ impl WorldBounds {
         position: WorldCoordinate,
     ) -> bool {
         (min..max).contains(&position)
-    }
-
-    /// Returns the minimum position of the bounds.
-    pub fn min(self) -> WorldPosition {
-        self.min
-    }
-
-    /// Returns the maximum position of the bounds.
-    pub fn max(self) -> WorldPosition {
-        self.max
     }
 }

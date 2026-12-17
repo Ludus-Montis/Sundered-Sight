@@ -29,14 +29,15 @@ impl WorldDistance {
         })
     }
 
-    /// The straight-line distance between two positions, through all three axes.
+    /// Create a new world distance between two world positions.
     pub(super) fn between(a: WorldPosition, b: WorldPosition) -> Self {
         let dx = a.x.metres() - b.x.metres();
         let dy = a.y.metres() - b.y.metres();
         let dz = a.z.metres() - b.z.metres();
         let distance = (dx * dx + dy * dy + dz * dz).sqrt();
-        // Valid without checking: each difference is at most 2 × the coordinate limit, so
-        // the sum of squares is finite, and its square root is finite and non-negative.
+
+        // Each difference is at most 2 × limit, so the sum of squares is finite;
+        // the square root of a finite, non-negative value is finite and non-negative.
         Self { metres: distance }
     }
 

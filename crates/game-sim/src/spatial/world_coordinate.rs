@@ -21,11 +21,11 @@ impl WorldCoordinate {
     /// - [`CoordinateError::NotFinite`] if the coordinate is not finite (NaN or infinity).
     /// - [`CoordinateError::OutOfRange`] if the coordinate is outside the world limits.
     pub fn from_metres(metres: f64) -> Result<Self, CoordinateError> {
-        if metres.is_nan() || !metres.is_finite() {
+        if !metres.is_finite() {
             return Err(CoordinateError::NotFinite);
         }
 
-        // The limit itself is inside the world: only values beyond it are rejected.
+        // World coordinates are limited to an inclusive range.
         if metres.abs() > Self::LIMIT_METRES {
             return Err(CoordinateError::OutOfRange);
         }
