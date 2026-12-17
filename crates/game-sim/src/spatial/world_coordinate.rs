@@ -1,13 +1,18 @@
 use super::CoordinateError;
 
-/// A position on a world-coordinate axis, stored in metres.
+/// A place on one world axis, in metres.
+///
+/// Signed and finite, within ±[`Self::LIMIT_METRES`]. `-0.0` is stored as `0.0`.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
 pub struct WorldCoordinate {
     metres: f64,
 }
 
 impl WorldCoordinate {
-    /// The maximum absolute distance, in metres, allowed for a world coordinate.
+    /// The largest magnitude a coordinate may have, in metres (inclusive).
+    ///
+    /// A precision choice: at 1e9 m, f64 values are still about 0.12 µm apart, and the
+    /// distance between any two in-limit positions stays finite.
     pub const LIMIT_METRES: f64 = 1e9;
 
     /// Create a new world coordinate from metres.
@@ -20,7 +25,7 @@ impl WorldCoordinate {
             return Err(CoordinateError::NotFinite);
         }
 
-        // World coordinates are limited to a certain range.
+        // The limit itself is inside the world: only values beyond it are rejected.
         if metres.abs() > Self::LIMIT_METRES {
             return Err(CoordinateError::OutOfRange);
         }

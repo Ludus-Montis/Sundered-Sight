@@ -1,4 +1,4 @@
-/// Valid errors that can occur when creating a `WorldDistance`.
+/// Why a [`WorldDistance`](super::WorldDistance) could not be created.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DistanceError {
     /// The distance is negative.

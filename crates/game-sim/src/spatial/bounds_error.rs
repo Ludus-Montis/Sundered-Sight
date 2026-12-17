@@ -1,6 +1,6 @@
-/// An error indicating that spatial bounds are invalid.
+/// Why [`WorldBounds`](super::WorldBounds) could not be created.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum BoundsError {
-    /// The bounds' minimum coordinate is greater than its maximum coordinate.
+    /// `min` is greater than `max` on at least one axis.
     Inverted,
 }
