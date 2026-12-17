@@ -1,0 +1,243 @@
+//! Spec 0002: the terrain interface (`specs/0002-terrain-interface.md`).
+//!
+//! Written before the implementation. Sections follow the spec's requirements (R1–R5).
+//! Fills span x and y from -5 m to 5 m and the checks stay near x = y = 0, so none falls
+//! within a grid spacing of a fill's sides, where corners round off. Expected elevations
+//! are exactly representable, and flat faces interpolate exactly, so `Surface` values are
+//! compared exactly.
+#![expect(
+    clippy::expect_used,
+    reason = "test helpers fail the test on invalid fixtures"
+)]
+
+use game_sim::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
+use game_sim::terrain::{Material, Surface, Terrain, TerrainError};
+
+fn metres(value: f64) -> WorldCoordinate {
+    WorldCoordinate::from_metres(value).expect("test value is a valid coordinate")
+}
+
+fn at(x: f64, y: f64, z: f64) -> WorldPosition {
+    WorldPosition::new(metres(x), metres(y), metres(z))
+}
+
+fn region(min: (f64, f64, f64), max: (f64, f64, f64)) -> WorldBounds {
+    WorldBounds::new(at(min.0, min.1, min.2), at(max.0, max.1, max.2))
+        .expect("test bounds are ordered")
+}
+
+/// A layer 10 m by 10 m around the origin, from `bottom` up to `top`.
+fn slab(bottom: f64, top: f64) -> WorldBounds {
+    region((-5.0, -5.0, bottom), (5.0, 5.0, top))
+}
+
+fn terrain(spacing: f64) -> Terrain {
+    let spacing = WorldDistance::from_metres(spacing).expect("test spacing is a distance");
+    Terrain::new(spacing).expect("test spacing is above zero")
+}
+
+fn surface(elevation: f64, material: Material) -> Surface {
+    Surface {
+        elevation: metres(elevation),
+        material,
+    }
+}
+
+fn surfaces(terrain: &Terrain, x: f64, y: f64) -> Vec<Surface> {
+    terrain.surfaces_at(metres(x), metres(y))
+}
+
+// R1: Terrain has a grid spacing above zero, and starts empty.
+
+#[test]
+fn terrain_rejects_zero_spacing() {
+    let zero = WorldDistance::from_metres(0.0).expect("zero is a distance");
+
+    assert_eq!(Terrain::new(zero).err(), Some(TerrainError::ZeroSpacing));
+}
+
+#[test]
+fn new_terrain_is_empty() {
+    let terrain = terrain(1.0);
+
+    assert_eq!(terrain.sample(at(0.0, 0.0, 0.0)), None);
+    assert_eq!(terrain.sample(at(-3.5, 12.25, -40.0)), None);
+    assert!(surfaces(&terrain, 0.0, 0.0).is_empty());
+}
+
+// R2: Filling a region makes it solid; everywhere else stays empty.
+
+#[test]
+fn filled_space_is_solid() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(slab(0.0, 2.0), Material::Rock);
+
+    assert_eq!(terrain.sample(at(0.0, 0.0, 1.0)), Some(Material::Rock));
+    assert_eq!(terrain.sample(at(1.5, -2.5, 0.5)), Some(Material::Rock));
+}
+
+#[test]
+fn space_outside_a_fill_is_empty() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(slab(0.0, 2.0), Material::Rock);
+
+    assert_eq!(terrain.sample(at(0.0, 0.0, 3.5)), None, "above");
+    assert_eq!(terrain.sample(at(0.0, 0.0, -1.5)), None, "below");
+    assert_eq!(terrain.sample(at(7.0, 0.0, 1.0)), None, "beside");
+}
+
+#[test]
+fn sampling_works_in_negative_space() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(
+        region((-20.0, -20.0, -12.0), (-10.0, -10.0, -8.0)),
+        Material::Soil,
+    );
+
+    assert_eq!(
+        terrain.sample(at(-15.0, -15.0, -10.0)),
+        Some(Material::Soil)
+    );
+    assert_eq!(terrain.sample(at(-15.0, -15.0, -6.5)), None, "above");
+    assert_eq!(terrain.sample(at(-7.5, -15.0, -10.0)), None, "beside");
+}
+
+#[test]
+fn a_fill_of_zero_thickness_changes_nothing() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(slab(3.0, 3.0), Material::Rock);
+
+    assert_eq!(terrain.sample(at(0.0, 0.0, 3.0)), None);
+    assert!(surfaces(&terrain, 0.0, 0.0).is_empty());
+}
+
+// R3: Terrain is smooth: faces between grid points stay where they were placed.
+
+#[test]
+fn a_top_between_grid_points_is_not_snapped_to_the_grid() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(slab(0.0, 2.25), Material::Rock);
+
+    assert_eq!(terrain.sample(at(0.0, 0.0, 2.2)), Some(Material::Rock));
+    assert_eq!(terrain.sample(at(0.0, 0.0, 2.3)), None);
+}
+
+#[test]
+fn a_side_between_grid_points_is_not_snapped_to_the_grid() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(region((-5.0, -5.0, 0.0), (4.25, 5.0, 4.0)), Material::Rock);
+
+    assert_eq!(terrain.sample(at(4.2, 0.0, 2.0)), Some(Material::Rock));
+    assert_eq!(terrain.sample(at(4.3, 0.0, 2.0)), None);
+}
+
+// R4: Materials stack vertically; a later fill replaces the material it covers.
+
+#[test]
+fn materials_stack_vertically() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(slab(0.0, 4.0), Material::Rock);
+    terrain.fill(slab(4.0, 6.0), Material::Soil);
+
+    assert_eq!(terrain.sample(at(0.0, 0.0, 1.0)), Some(Material::Rock));
+    assert_eq!(terrain.sample(at(0.0, 0.0, 5.0)), Some(Material::Soil));
+}
+
+#[test]
+fn a_later_fill_replaces_the_material_it_covers() {
+    let mut terrain = terrain(0.5);
+    terrain.fill(slab(0.0, 6.0), Material::Rock);
+    terrain.fill(slab(1.0, 3.0), Material::Soil);
+
+    assert_eq!(terrain.sample(at(0.0, 0.0, 0.25)), Some(Material::Rock));
+    assert_eq!(terrain.sample(at(0.0, 0.0, 2.0)), Some(Material::Soil));
+    assert_eq!(terrain.sample(at(0.0, 0.0, 4.5)), Some(Material::Rock));
+}
+
+// R5: The surfaces at an X/Y are every upward-facing top there, highest first.
+
+#[test]
+fn flat_ground_has_one_surface_at_its_top() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(slab(0.0, 2.0), Material::Rock);
+
+    assert_eq!(surfaces(&terrain, 0.0, 0.0), [surface(2.0, Material::Rock)]);
+}
+
+#[test]
+fn a_top_between_grid_points_is_reported_exactly() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(slab(0.0, 2.25), Material::Rock);
+
+    let expected = [surface(2.25, Material::Rock)];
+    assert_eq!(surfaces(&terrain, 0.0, 0.0), expected, "on a grid column");
+    assert_eq!(
+        surfaces(&terrain, 0.25, -0.75),
+        expected,
+        "between grid columns"
+    );
+}
+
+#[test]
+fn finer_spacing_places_tops_as_exactly() {
+    let mut terrain = terrain(0.25);
+    terrain.fill(slab(0.0, 1.125), Material::Soil);
+
+    assert_eq!(
+        surfaces(&terrain, 0.0, 0.0),
+        [surface(1.125, Material::Soil)]
+    );
+}
+
+#[test]
+fn the_top_material_names_the_surface() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(slab(0.0, 3.5), Material::Rock);
+    terrain.fill(slab(3.5, 5.0), Material::Soil);
+
+    assert_eq!(surfaces(&terrain, 0.0, 0.0), [surface(5.0, Material::Soil)]);
+}
+
+#[test]
+fn a_seam_between_fills_is_not_a_surface() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(slab(0.0, 2.0), Material::Rock);
+    terrain.fill(slab(2.0, 3.0), Material::Soil);
+
+    assert_eq!(terrain.sample(at(0.0, 0.0, 2.5)), Some(Material::Soil));
+    assert_eq!(surfaces(&terrain, 0.0, 0.0), [surface(3.0, Material::Soil)]);
+}
+
+#[test]
+fn stacked_surfaces_are_listed_highest_first() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(slab(0.0, 2.0), Material::Rock);
+    terrain.fill(slab(5.0, 6.5), Material::Soil);
+
+    assert_eq!(
+        surfaces(&terrain, 0.0, 0.0),
+        [surface(6.5, Material::Soil), surface(2.0, Material::Rock)]
+    );
+}
+
+#[test]
+fn columns_beside_a_fill_have_no_surfaces() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(slab(0.0, 2.0), Material::Rock);
+
+    assert!(surfaces(&terrain, 8.0, 0.0).is_empty());
+}
+
+#[test]
+fn surfaces_work_in_negative_space() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(
+        region((-20.0, -20.0, -12.0), (-10.0, -10.0, -7.5)),
+        Material::Rock,
+    );
+
+    assert_eq!(
+        surfaces(&terrain, -15.0, -15.0),
+        [surface(-7.5, Material::Rock)]
+    );
+}
