@@ -31,14 +31,14 @@ impl WorldDistance {
     }
 
     /// Create a new world distance between two world positions.
-    ///
-    /// each difference is at most 2 × limit, so the sum of squares is finite;
-    /// the square root of a finite, non-negative value is finite and non-negative
     pub(super) fn between(a: WorldPosition, b: WorldPosition) -> Self {
         let dx = a.x.metres() - b.x.metres();
         let dy = a.y.metres() - b.y.metres();
         let dz = a.z.metres() - b.z.metres();
         let distance = (dx * dx + dy * dy + dz * dz).sqrt();
+
+        // Each difference is at most 2 × limit, so the sum of squares is finite;
+        // the square root of a finite, non-negative value is finite and non-negative
         Self { metres: distance }
     }
 

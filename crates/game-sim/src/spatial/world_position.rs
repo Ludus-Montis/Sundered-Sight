@@ -1,7 +1,7 @@
 use super::{WorldCoordinate, WorldDistance};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
 /// A position in 3D world space.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WorldPosition {
     /// x coordinate in world space.
     pub x: WorldCoordinate,
