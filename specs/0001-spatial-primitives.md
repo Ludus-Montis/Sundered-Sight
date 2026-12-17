@@ -93,6 +93,15 @@ Each line is one test in `spatial.rs` (test names in brackets).
 4. **`-0.0` is normalised to `0.0`** in both constructors, so adding `Eq`/`Ord`/`Hash`
    later (through `f64::total_cmp` and `to_bits`) stays consistent with `==`.
 5. **`PartialEq`/`PartialOrd` only** for now.
+6. **`distance_to` is infallible without `expect` or a public escape hatch**
+   (2026-12-17). The calculation lives with the invariant it relies on:
+   `WorldDistance::between(a, b)` is `pub(super)` in `world_distance.rs` and builds the
+   value directly, since the square root of a finite sum of squares of in-limit
+   differences is finite and non-negative. `WorldPosition::distance_to` calls it. No
+   constructor that skips validation is visible outside that file. Rejected: a
+   `pub(crate)` or `pub(super)` unchecked constructor (lets any caller build an invalid
+   value), mapping an impossible `Err` to a default (hides a broken invariant), and
+   `expect` (panics).
 
 ## Open questions (not tested yet)
 - **`Eq`/`Ord`** for coordinates and distances: sound now that values are finite and
