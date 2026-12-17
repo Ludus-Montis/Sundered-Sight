@@ -3,11 +3,11 @@ use super::{WorldCoordinate, WorldDistance};
 /// A position in 3D world space.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WorldPosition {
-    /// x coordinate in world space.
+    /// Horizontal, along the world's X axis.
     pub x: WorldCoordinate,
-    /// y coordinate in world space.
+    /// Horizontal, along the world's Y axis, at right angles to X.
     pub y: WorldCoordinate,
-    /// z coordinate in world space.
+    /// Physical elevation: up and down, along the world's Z axis.
     pub z: WorldCoordinate,
 }
 
@@ -17,7 +17,7 @@ impl WorldPosition {
         Self { x, y, z }
     }
 
-    /// Calculates the distance to another world position.
+    /// The straight-line distance to `other`, through all three axes. Never fails.
     pub fn distance_to(self, other: Self) -> WorldDistance {
         WorldDistance::between(self, other)
     }

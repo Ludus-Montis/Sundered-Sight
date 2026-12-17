@@ -1,4 +1,4 @@
-/// Why a `WorldDistance` could not be created
+/// Why a `WorldDistance` could not be created.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DistanceError {
     /// The distance is negative.

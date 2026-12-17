@@ -14,6 +14,7 @@ impl WorldBounds {
     ///
     /// # Errors
     /// - [`BoundsError::Inverted`] if the minimum is greater than the maximum on any axis.
+    ///   Equal is allowed: a box of zero thickness is valid, and contains nothing.
     pub fn new(min: WorldPosition, max: WorldPosition) -> Result<Self, BoundsError> {
         if min.x > max.x || min.y > max.y || min.z > max.z {
             Err(BoundsError::Inverted)
@@ -22,7 +23,8 @@ impl WorldBounds {
         }
     }
 
-    /// Returns whether the position is within the bounds, with minimum inclusive and maximum exclusive.
+    /// Whether the position is inside: each axis includes its minimum and excludes its
+    /// maximum, so adjacent bounds share no point and leave no gap.
     pub fn contains(self, position: WorldPosition) -> bool {
         Self::axis_contains(self.min.x, self.max.x, position.x)
             && Self::axis_contains(self.min.y, self.max.y, position.y)

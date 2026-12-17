@@ -1,5 +1,5 @@
 ---
-status: red (tests written, awaiting implementation)
+status: green
 ---
 
 # Spec 0001: Continuous spatial primitives
@@ -34,7 +34,7 @@ Everything under `game_sim::spatial`:
 | `WorldPosition::distance_to(self, other) -> WorldDistance` | Straight-line 3D distance; **infallible** |
 | `WorldBounds::new(min, max) -> Result<WorldBounds, BoundsError>` | Validating constructor |
 | `BoundsError` | `Debug`, `PartialEq`; variant `Inverted` |
-| `WorldBounds::contains(&self, WorldPosition) -> bool` | Containment query |
+| `WorldBounds::contains(self, WorldPosition) -> bool` | Containment query (`Copy`, taken by value) |
 
 ## Requirements and acceptance criteria
 Each line is one test in `spatial.rs` (test names in brackets).
@@ -104,6 +104,8 @@ Each line is one test in `spatial.rs` (test names in brackets).
    `expect` (panics).
 
 ## Open questions (not tested yet)
+- **`Display` and `std::error::Error`** for the three error enums: add when something
+  shows an error to a person or propagates it with `?` across error types.
 - **`Eq`/`Ord`** for coordinates and distances: sound now that values are finite and
   normalised. Add when something sorts by distance (likely perception, nearest first).
 - **Property tests** (`proptest` dev-dependency): symmetry, non-negativity and the
