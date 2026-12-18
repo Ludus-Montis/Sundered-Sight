@@ -15,9 +15,8 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
 | 5 | **Then choose** | — | Combat, locks and objects, blocked views with out-of-date memory, or excavation and deposition (Step E) |
 
 ## Open, to settle in each slice's spec
-- **Slice 2:** how long a clock tick is; the displacement type (Decision 0003 expects one);
-  how entities are stored inside the simulation; whether movement follows surfaces or uses
-  physics.
+- **Slice 2:** settled in spec 0004, with Decisions 0009 (simulation time) and 0010
+  (entities and movement that follows the ground).
 - **Slice 3:** what touching teaches: a belief about one place, or a distinction that
   changes how every similar patch is seen. Which material plays the soft "stone".
 - **Slice 4:** the perception model from silhouette to detail follows the owner's Abhelm
@@ -28,3 +27,24 @@ Still deferred, as before: surface normals, surface cover, a limit on `fill` siz
 `Display`/`Error` for errors, `Eq`/`Ord` for spatial values, property tests, fixed point,
 trimming Bevy's features, a Fyrox CI job, a local hook rejecting merge commits. Physics
 (§7), NPC lives, planes and manifestation (§8) wait until a slice needs them.
+
+## Captured for later
+Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a Decision then.
+- **Turn mode** sits on top of real time with pause: the caller steps until the player must
+  decide. The whole world waits; no entity pauses on its own (Decision 0009).
+- **Falling, jumping and momentum** extend movement that follows the ground with a second
+  state, in the air, with a vertical speed and gravity. Landing is checked along each
+  tick's whole path. Only the "drops are refused" rule changes (Decision 0010). Sliding
+  along walls and collisions between entities come with them or before.
+- **A physics engine (Rapier)** works behind the simulation's own motion types, inside one
+  adapter, in a local frame around the active area. It needs collision shapes extracted
+  from the density terrain. Its character controller could replace the inside of
+  movement while the acceptance tests stay.
+- **Procedural animation is presentation.** Feet placed on slopes, leaning into turns, a
+  limp: the frontend animates from perceived motion the API gives it (direction, speed,
+  ground contact and slope, states such as "limping"), in its own maths types.
+- **Animation that changes outcomes belongs in the simulation.** Where a body's pose
+  decides what happens, such as an active ragdoll whose limb positions decide where a
+  hit lands, that pose is simulation truth, not animation. It needs its own Decision on
+  how bodies are modelled, likely when combat arrives, and the frontend then shows the
+  perceived pose.
