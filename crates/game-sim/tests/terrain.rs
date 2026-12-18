@@ -140,6 +140,15 @@ fn a_side_between_grid_points_is_not_snapped_to_the_grid() {
     assert_eq!(terrain.sample(at(4.3, 0.0, 2.0)), None);
 }
 
+#[test]
+fn a_side_facing_along_y_is_not_snapped_to_the_grid() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(region((-5.0, -5.0, 0.0), (5.0, 4.25, 4.0)), Material::Rock);
+
+    assert_eq!(terrain.sample(at(0.0, 4.2, 2.0)), Some(Material::Rock));
+    assert_eq!(terrain.sample(at(0.0, 4.3, 2.0)), None);
+}
+
 // R4: Materials stack vertically; a later fill replaces the material it covers.
 
 #[test]
@@ -235,6 +244,24 @@ fn columns_beside_a_fill_have_no_surfaces() {
     terrain.fill(slab(0.0, 2.0), Material::Rock);
 
     assert!(surfaces(&terrain, 8.0, 0.0).is_empty());
+}
+
+#[test]
+fn a_column_just_past_a_side_has_no_surfaces() {
+    let mut terrain = terrain(1.0);
+    terrain.fill(region((-5.0, -5.0, 0.0), (4.25, 4.25, 4.0)), Material::Rock);
+
+    // Just inside, the top is there, lowered where the edge rounds off.
+    let materials = |x, y| -> Vec<Material> {
+        surfaces(&terrain, x, y)
+            .iter()
+            .map(|s| s.material)
+            .collect()
+    };
+    assert_eq!(materials(4.2, 0.0), [Material::Rock], "inside, along x");
+    assert_eq!(materials(0.0, 4.2), [Material::Rock], "inside, along y");
+    assert_eq!(surfaces(&terrain, 4.3, 0.0), [], "outside, along x");
+    assert_eq!(surfaces(&terrain, 0.0, 4.3), [], "outside, along y");
 }
 
 #[test]
