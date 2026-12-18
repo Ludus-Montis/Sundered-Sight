@@ -40,19 +40,23 @@ jobs:
             python3 ci/changed_areas.py --all
           fi
 
-  # Cheap and always run: formatting, workflow lint and the Python tooling's own tests.
+  # Cheap and always run: formatting, file sizes, workflow lint and the Python tooling's
+  # own tests.
   fmt:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install
       - run: cargo fmt --all --check
+      - name: File size (Decision 0006)
+        run: python3 ci/size_check.py
       - name: Hook and CI script tests
         run: |
           pip install --quiet "git-cliff==2.14.2"
           python3 -m unittest discover -s .claude/hooks -p 'test_*.py'
           python3 -m unittest discover -s ci -p 'test_*.py'
           python3 -m unittest discover -s ci/release -p 'test_*.py'
+          python3 -m unittest discover -s ci/review -p 'test_*.py'
       - name: Workflow lint
         run: pip install --quiet "actionlint-py==1.7.12.25" && actionlint
 

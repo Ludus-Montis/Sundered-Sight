@@ -10,3 +10,7 @@ disallowed-types = [
   { path = "std::collections::HashMap", reason = "unordered: use BTreeMap or an indexed Vec" },
   { path = "std::collections::HashSet", reason = "unordered: use BTreeSet or an indexed Vec" },
 ]
+
+# Functions hold one job each (Decision 0006). too_many_lines is pedantic, so this only
+# bites where pedantic is on; game-sim denies it.
+too-many-lines-threshold = 40
