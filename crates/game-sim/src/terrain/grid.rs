@@ -1,3 +1,8 @@
+#![cfg_attr(
+    not(test),
+    expect(dead_code, reason = "fill and sample use these in step 3")
+)]
+
 mod grid_spacing;
 pub use grid_spacing::GridSpacing;
 
@@ -25,10 +30,6 @@ pub(super) struct Point {
 /// The index of the grid sample at or below `coordinate` along one axis, for samples
 /// `spacing` apart starting from 0: `floor(coordinate / spacing)`. A coordinate exactly on
 /// a sample gives that sample's index; negative coordinates give negative indices.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "fill and sample use it in step 3")
-)]
 #[expect(
     clippy::cast_possible_truncation,
     reason = "`as` saturates; in-limit coordinates at any sensible spacing fit in i64"
