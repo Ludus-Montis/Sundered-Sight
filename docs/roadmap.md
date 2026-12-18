@@ -17,8 +17,9 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
 ## Open, to settle in each slice's spec
 - **Slice 2:** settled in spec 0004, with Decisions 0009 (simulation time) and 0010
   (entities and movement that follows the ground).
-- **Slice 3:** what touching teaches: a belief about one place, or a distinction that
-  changes how every similar patch is seen. Which material plays the soft "stone".
+- **Slice 3:** what touching teaches and how abilities shape it are settled (Decisions
+  0018-1 and 0018-2). Still open: which material plays the soft "stone" ("chalk" is a
+  placeholder), and the shape of the `api`/`play`/`perception` split.
 - **Slice 4:** the perception model from silhouette to detail follows the owner's Abhelm
   design, which isn't in this repository yet.
 
@@ -48,3 +49,12 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
   hit lands, that pose is simulation truth, not animation. It needs its own Decision on
   how bodies are modelled, likely when combat arrives, and the frontend then shows the
   perceived pose.
+- **Learning names.** Touch can't name the soft stuff; study, teaching or written records
+  can attach a name ("chalk") to the unnamed concept slice 3 creates (Decision 0018-1).
+- **Learning to see the difference.** With practice, a character notices a visual cue
+  (chalk is paler) and tells the two apart by sight: knowledge gating what sight reports,
+  built on the ability model (Decisions 0018-1, 0018-2).
+- **Abilities that change.** Modifiers (gloves, numbness, injury) and growth through
+  practice slot in behind the one "effective ability" function (Decision 0018-2).
+- **Feeling the ground underfoot.** Walking over soft ground could reveal it without a
+  deliberate touch; left out of slice 3 so that touch stays a choice.
