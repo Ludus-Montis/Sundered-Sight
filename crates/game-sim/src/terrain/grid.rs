@@ -4,10 +4,10 @@ mod grid_spacing;
 pub(super) use grid_index::GridIndex;
 pub use grid_spacing::GridSpacing;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Material, Point, Sample, TerrainError, WorldBounds, WorldCoordinate, WorldDistance,
+    Material, Point, Sample, Surface, TerrainError, WorldBounds, WorldCoordinate, WorldDistance,
     WorldPosition,
 };
 
@@ -22,6 +22,9 @@ const CORNERS: [(i32, i32, i32); 8] = [
     (0, 1, 1),
     (1, 1, 1),
 ];
+
+/// The four vertical edges of a grid cube, as steps from its lowest corner.
+const COLUMNS: [(i32, i32, i32); 4] = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)];
 
 /// The terrain's storage: density samples at every grid point near something solid.
 /// Points with no sample are open air, one spacing from anything solid.
@@ -106,7 +109,75 @@ impl Grid {
             return None;
         }
 
-        CORNERS
+        self.nearest_solid(base, &CORNERS, (tx, ty, tz))
+    }
+
+    /// Every upward-facing surface in the vertical column through `x`, `y`, highest first.
+    /// Interpolates the four grid columns around `x`, `y`; a surface is wherever the
+    /// density rises from solid (zero or below) at one grid height to open air at the next.
+    /// The elevation is where the density crosses zero between them, and the material is
+    /// that of the nearest solid grid point at the lower height.
+    pub(super) fn surfaces_at(&self, x: WorldCoordinate, y: WorldCoordinate) -> Vec<Surface> {
+        let spacing = self.spacing;
+        let (bx, by) = (Self::index_below(x, spacing), Self::index_below(y, spacing));
+        let corner = GridIndex::new(bx, by, 0).point(spacing);
+        let tx = (x.metres() - corner.x) / spacing.metres();
+        let ty = (y.metres() - corner.y) / spacing.metres();
+
+        // Only heights with something stored in one of the four columns can be solid:
+        // anywhere else, all four read as open air.
+        let heights: BTreeSet<i64> = COLUMNS
+            .iter()
+            .flat_map(|&(dx, dy, _)| {
+                let (i, j) = (bx + i64::from(dx), by + i64::from(dy));
+                self.samples
+                    .range(GridIndex::new(i, j, i64::MIN)..=GridIndex::new(i, j, i64::MAX))
+                    .map(|(index, _)| index.z())
+            })
+            .collect();
+
+        let density = |z: i64| {
+            let at = |dx, dy| self.density_at(GridIndex::new(bx + dx, by + dy, z));
+            Self::lerp(
+                Self::lerp(at(0, 0), at(1, 0), tx),
+                Self::lerp(at(0, 1), at(1, 1), tx),
+                ty,
+            )
+        };
+
+        heights
+            .iter()
+            .rev()
+            .filter_map(|&z| {
+                let (below, above) = (density(z), density(z + 1));
+                if below > 0.0 || above <= 0.0 {
+                    return None;
+                }
+                let base = GridIndex::new(bx, by, z);
+                // Positive: `above` is open air and `below` is not.
+                let rise = -below / (above - below);
+                let metres = base.point(spacing).z + rise * spacing.metres();
+                // Always in range for terrain inside the world: even a top on the limit
+                // interpolates to the limit, never past it.
+                let elevation = WorldCoordinate::from_metres(metres).ok()?;
+                let material = self.nearest_solid(base, &COLUMNS, (tx, ty, 0.0))?;
+                Some(Surface {
+                    elevation,
+                    material,
+                })
+            })
+            .collect()
+    }
+
+    /// The material of the solid grid point nearest `fraction` (how far across the cube
+    /// from `base`, 0 to 1 per axis) among `offsets` from `base`, or `None` if none is solid.
+    fn nearest_solid(
+        &self,
+        base: GridIndex,
+        offsets: &[(i32, i32, i32)],
+        (tx, ty, tz): (f64, f64, f64),
+    ) -> Option<Material> {
+        offsets
             .iter()
             .filter_map(|&(dx, dy, dz)| {
                 let sample = self

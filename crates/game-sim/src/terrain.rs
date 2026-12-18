@@ -58,7 +58,7 @@ impl Terrain {
     ///
     /// Empty if the column holds no solid terrain. A column can hold more than one
     /// surface, such as a floor under an overhang.
-    pub fn surfaces_at(&self, _x: WorldCoordinate, _y: WorldCoordinate) -> Vec<Surface> {
-        Vec::new()
+    pub fn surfaces_at(&self, x: WorldCoordinate, y: WorldCoordinate) -> Vec<Surface> {
+        self.grid.surfaces_at(x, y)
     }
 }

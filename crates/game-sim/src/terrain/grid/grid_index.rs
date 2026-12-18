@@ -14,6 +14,11 @@ impl GridIndex {
         Self { x, y, z }
     }
 
+    /// How many spacings up from the origin this grid point is.
+    pub(super) const fn z(self) -> i64 {
+        self.z
+    }
+
     /// The grid point `dx`, `dy`, `dz` steps away from this one.
     pub(super) fn offset(self, dx: i64, dy: i64, dz: i64) -> Self {
         Self::new(self.x + dx, self.y + dy, self.z + dz)

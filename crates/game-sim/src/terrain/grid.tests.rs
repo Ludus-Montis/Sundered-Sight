@@ -1,5 +1,5 @@
 use super::{
-    Grid, GridIndex, GridSpacing, Material, Point, Sample, WorldBounds, WorldCoordinate,
+    Grid, GridIndex, GridSpacing, Material, Point, Sample, Surface, WorldBounds, WorldCoordinate,
     WorldDistance,
 };
 use crate::spatial::WorldPosition;
@@ -268,4 +268,28 @@ fn a_seam_between_fills_samples_as_solid() {
     grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 3.0)), Material::Soil);
 
     assert_eq!(sample(&grid, 1.0, 1.0, 2.5), Some(Material::Soil));
+}
+
+// surfaces_at: interpolate the four columns around x, y; a surface is each step up from
+// solid to open air, highest first.
+
+#[test]
+fn a_top_at_the_edge_of_the_world_is_reported_there() {
+    // The band one spacing above this fill lies beyond the world limit.
+    let limit = WorldCoordinate::LIMIT_METRES;
+    let mut grid = one_metre_grid();
+    grid.fill(
+        region((-2.0, -2.0, limit - 2.0), (2.0, 2.0, limit)),
+        Material::Rock,
+    );
+
+    let surfaces = grid.surfaces_at(coordinate(0.0), coordinate(0.0));
+
+    assert_eq!(
+        surfaces,
+        [Surface {
+            elevation: coordinate(limit),
+            material: Material::Rock,
+        }]
+    );
 }
