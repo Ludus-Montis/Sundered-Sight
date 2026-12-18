@@ -29,7 +29,9 @@ impl Grid {
     /// `region` take `material`. A region of zero thickness changes nothing.
     pub(super) fn fill(&mut self, region: WorldBounds, material: Material) {
         let (min, max) = (region.min(), region.max());
-        if min.x == max.x || min.y == max.y || min.z == max.z {
+        // `WorldBounds` already rules out min > max, but `>=` keeps fill safe if that
+        // guarantee ever loosens: an empty or inverted region changes nothing.
+        if min.x >= max.x || min.y >= max.y || min.z >= max.z {
             return;
         }
 
