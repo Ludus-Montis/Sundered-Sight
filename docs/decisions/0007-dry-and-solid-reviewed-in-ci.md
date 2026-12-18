@@ -21,8 +21,8 @@ Code in `game-sim` follows these principles:
 A Claude review in CI judges them when a PR is ready for review (opened ready, or a draft
 marked ready). It reviews against `.github/claude-review-prompt.md` read from the base
 commit, and leaves one sticky comment with a verdict label, `ai-review:approve` or
-`ai-review:changes`. The review is advisory;
-the owner decides whether to merge. Other code (spikes, tooling) gets warnings only.
+`ai-review:changes`. The review is advisory; the owner decides whether to merge. Other
+code (spikes, tooling) gets warnings only.
 
 ## Rationale
 Size limits (Decision 0006) can't tell whether a piece does one thing under a clear name;
