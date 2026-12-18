@@ -6,8 +6,10 @@
 ## Decision
 A new Decision file is named `NNNN-slug.md`, where `NNNN` is the number of the PR that
 adds it, zero-padded to four digits. Open the PR as a draft first to learn the number.
-Decisions 0001–0008 keep their numbers. The route Decision, merged as a second 0006, is
-renumbered 0009: issue #9 holds that number, so no PR can take it. `ci/decision_numbers.py`
+Decisions 0001–0008 keep their numbers, except the duplicate route Decision, merged as a
+second 0006, which becomes 0009: issue #9 holds that number, so no PR can take it.
+Append-only covers what a Decision says; correcting its file number to resolve a clash
+isn't a change to it. `ci/decision_numbers.py`
 checks every PR: a Decision it adds carries its number, and no two Decisions share one.
 
 ## Rationale

@@ -50,7 +50,8 @@ def git_lines(root, *args):
     return [line for line in output.splitlines() if line]
 
 
-def main(argv, root=Path.cwd()):
+def main(argv, root=None):
+    root = Path.cwd() if root is None else root
     event = json.loads(Path(argv[0]).read_text())
     base = event["pull_request"]["base"]["sha"]
     head = event["pull_request"]["head"]["sha"]
