@@ -6,6 +6,7 @@ Run: python3 -m unittest discover -s ci/review
 """
 
 import io
+import json
 import re
 import sys
 import tempfile
@@ -92,6 +93,57 @@ class ReadyPrTest(unittest.TestCase):
         self.assertIn(f'startswith("{claude_review.MARKER}")', text)
         self.assertRegex(text, r"issues/\$PR/labels/\$OTHER_LABEL")
         self.assertRegex(text, r"issues/\$PR/labels\b.*-f \"labels\[\]=\$LABEL\"")
+
+
+class SaveTest(unittest.TestCase):
+    """Given Claude's structured output, then review.md holds its review and nothing else
+    chose the path."""
+
+    def run_save(self, structured):
+        with tempfile.TemporaryDirectory() as tmp:
+            review_file = Path(tmp) / "review.md"
+            env = {} if structured is None else {"STRUCTURED_OUTPUT": structured}
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                code = claude_review.main(["save", str(review_file)], env)
+            text = review_file.read_text() if review_file.exists() else None
+            return code, stdout.getvalue(), text
+
+    def test_the_review_field_is_saved(self):
+        code, _, text = self.run_save(json.dumps({"review": APPROVE_REVIEW}))
+        self.assertEqual((code, text), (0, APPROVE_REVIEW))
+
+    def test_missing_or_malformed_output_fails_the_step(self):
+        for structured in (None, "", "not json", json.dumps({"other": 1}), json.dumps({"review": 3})):
+            code, printed, text = self.run_save(structured)
+            self.assertEqual((code, text), (1, None), structured)
+            self.assertIn("::error", printed)
+
+
+class LockedDownTest(unittest.TestCase):
+    """Given the workflow, then Claude can't write files or reach the token."""
+
+    def test_claude_gets_no_file_writing_tool(self):
+        allowed = re.search(r'--allowedTools "([^"]*)"', WORKFLOW.read_text()).group(1)
+        self.assertFalse({"Write", "Edit", "MultiEdit", "NotebookEdit"} & {t.split("(")[0] for t in allowed.split(",")})
+
+    def test_the_review_comes_back_as_structured_output(self):
+        text = WORKFLOW.read_text()
+        self.assertIn("--json-schema", text)
+        self.assertIn("steps.claude.outputs.structured_output", text)
+        self.assertIn("claude_review.py save review.md", text)
+
+    def test_the_guard_hook_vets_every_file_and_command_tool(self):
+        text = WORKFLOW.read_text()
+        self.assertIn('"PreToolUse"', text)
+        self.assertIn("review_guard.py", text)
+        self.assertRegex(text, r'"matcher": "Read\|Grep\|Glob\|Write\|Edit\|MultiEdit\|NotebookEdit\|Bash"')
+
+    def test_the_guard_comes_from_the_base_commit_like_the_prompt(self):
+        self.assertIn('git show "$BASE_SHA:$GUARD"', WORKFLOW.read_text())
+
+    def test_checkout_leaves_no_token_in_git_config(self):
+        self.assertIn("persist-credentials: false", WORKFLOW.read_text())
 
 
 class TriggerTest(unittest.TestCase):

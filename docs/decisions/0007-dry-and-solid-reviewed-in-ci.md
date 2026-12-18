@@ -41,6 +41,9 @@ gives a view independent of the session that wrote the code. Adapted from Abhelm
 ## Consequences
 - `.github/workflows/claude-review.yml`, `.github/claude-review-prompt.md` and
   `ci/review/` (with tests).
+- The reviewer is read-only by construction: it returns its review as structured output
+  with no file-writing tool, and a PreToolUse hook (`ci/review/review_guard.py`) keeps it
+  to the checkout and to plain `git diff`/`log`/`show` and `gh pr view`.
 - It authenticates with a `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` repository
   secret; without one, the job passes with a notice.
 - `CLAUDE.md` Non-negotiables carry a DRY and SOLID line.

@@ -5,11 +5,15 @@ makes, so the record is always one sticky comment and exactly one verdict label:
 
 - `gate`: whether a Claude secret is set. Without one, a notice and `enabled=false`: the
   job passes and the review is skipped.
+- `save <review file>`: writes the `review` field of Claude's structured output
+  ($STRUCTURED_OUTPUT) to the file. Claude has no file-writing tool, so the workflow, not
+  Claude, chooses the path. Output without a text `review` fails the step.
 - `comment <review file>`: prints the sticky comment body (MARKER first) and writes the
   verdict label and the label to remove to $GITHUB_OUTPUT. The review's last
   `Verdict: approve|changes` line decides; a review without one fails the step.
 """
 
+import json
 import os
 import re
 import sys
@@ -62,6 +66,19 @@ def gate(env):
     return 0
 
 
+def save(review_file, env):
+    try:
+        review = json.loads(env.get("STRUCTURED_OUTPUT") or "null")
+        review = review.get("review") if isinstance(review, dict) else None
+        if not isinstance(review, str):
+            raise ValueError("Claude's structured output has no text `review` field")
+        Path(review_file).write_text(review)
+    except (OSError, ValueError) as error:
+        print(f"::error title=Claude review::{error}")
+        return 1
+    return 0
+
+
 def comment(review_file, env):
     try:
         review = Path(review_file).read_text()
@@ -78,9 +95,11 @@ def main(argv, env=None):
     env = os.environ if env is None else env
     if argv[:1] == ["gate"]:
         return gate(env)
+    if argv[:1] == ["save"] and len(argv) == 2:
+        return save(argv[1], env)
     if argv[:1] == ["comment"] and len(argv) == 2:
         return comment(argv[1], env)
-    print("usage: claude_review.py gate | comment <review file>", file=sys.stderr)
+    print("usage: claude_review.py gate | save <review file> | comment <review file>", file=sys.stderr)
     return 2
 
 
