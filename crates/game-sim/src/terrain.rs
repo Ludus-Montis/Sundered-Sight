@@ -6,17 +6,19 @@
 
 mod grid;
 mod material;
+mod sample;
 mod surface;
 mod terrain_error;
 
-use grid::{GridIndex, GridSpacing, Sample};
+use grid::{GridIndex, GridSpacing};
+use sample::Sample;
 use std::collections::BTreeMap;
 
 pub use material::Material;
 pub use surface::Surface;
 pub use terrain_error::TerrainError;
 
-use super::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
+use super::spatial::{Point, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 
 /// The world's terrain, sampled at a regular spacing.
 pub struct Terrain {
