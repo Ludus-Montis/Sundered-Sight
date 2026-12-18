@@ -13,3 +13,6 @@ target/
 /engines/fyrox-spike/executor-android/strip/
 # Python bytecode from hook and CI script tests
 __pycache__/
+# cargo-mutants output (Decision 0008)
+mutants.out/
+mutants.out.old/
