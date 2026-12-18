@@ -6,3 +6,7 @@
 mod colour;
 mod room;
 mod tiles;
+
+pub use colour::{Rgb, Shading, tile_colour};
+pub use room::{Room, dungeon_room};
+pub use tiles::{ColumnGrid, Tile, top_tiles};
