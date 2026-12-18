@@ -1,3 +1,4 @@
+mod terrain_view;
 mod world;
 
 use bevy::prelude::*;

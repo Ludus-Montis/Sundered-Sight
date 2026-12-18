@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 bevy = "=0.20.1"
+game-sim = { path = "../../crates/game-sim" }
 
 [lints.rust]
 unsafe_code = "forbid"
