@@ -20,8 +20,8 @@ def areas(*paths, root=ROOT):
 
 
 class OwnFiles(unittest.TestCase):
-    def test_a_sim_change_needs_only_the_sim(self):
-        self.assertEqual(areas("crates/game-sim/src/lib.rs"), {"sim"})
+    def test_a_sim_change_also_needs_the_bevy_spike_that_uses_it(self):
+        self.assertEqual(areas("crates/game-sim/src/lib.rs"), {"sim", "bevy"})
 
     def test_a_bevy_change_needs_only_bevy(self):
         self.assertEqual(areas("engines/bevy-spike/src/main.rs"), {"bevy"})
