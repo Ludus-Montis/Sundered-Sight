@@ -39,6 +39,8 @@ impl Terrain {
 
     /// Makes all terrain inside `region` solid `material`, replacing whatever was there.
     ///
+    /// Filling only adds: nothing removes terrain yet.
+    ///
     /// Faces land where `region` puts them, between grid points or on them; edges and corners
     /// round off within one grid spacing. Adjacent fills join into one solid, with no gap.
     pub fn fill(&mut self, region: WorldBounds, material: Material) {
