@@ -38,6 +38,9 @@ pub(super) fn index_below(coordinate: WorldCoordinate, spacing: GridSpacing) -> 
     (coordinate.metres() / spacing.metres()).floor() as i64
 }
 
+/// How far `point` is from the surface of `region`: negative inside (the distance to
+/// the nearest face), zero on a face, positive outside (the distance to the nearest
+/// face, edge or corner).
 pub(super) fn box_signed_distance(point: Point, region: WorldBounds) -> f64 {
     let qx = axis_distance(point.x, region.min().x, region.max().x);
     let qy = axis_distance(point.y, region.min().y, region.max().y);

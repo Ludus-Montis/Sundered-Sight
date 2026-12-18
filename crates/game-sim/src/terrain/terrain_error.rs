@@ -3,6 +3,6 @@
 pub enum TerrainError {
     /// The spacing between terrain samples is zero.
     ZeroSpacing,
-    /// The requested terrain resolution is too fine.
+    /// The spacing is so fine that grid indices at the edge of the world would overflow.
     TooFine,
 }

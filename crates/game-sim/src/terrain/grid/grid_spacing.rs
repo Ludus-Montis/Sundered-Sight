@@ -18,7 +18,9 @@ impl GridSpacing {
     ///
     /// # Errors
     /// - [`TerrainError::ZeroSpacing`] if `distance` is zero.
-    /// - [`TerrainError::TooFine`] too fine for grid indices to reach `LIMIT_METRES` without overflowing i64.
+    /// - [`TerrainError::TooFine`] if `distance` is too fine for grid indices to reach
+    ///   [`WorldCoordinate::LIMIT_METRES`](crate::spatial::WorldCoordinate::LIMIT_METRES)
+    ///   without overflowing `i64`.
     pub fn new(distance: WorldDistance) -> Result<Self, TerrainError> {
         if distance == WorldDistance::ZERO {
             Err(TerrainError::ZeroSpacing)

@@ -29,6 +29,8 @@ impl Terrain {
     ///
     /// # Errors
     /// - [`TerrainError::ZeroSpacing`] if `spacing` is zero.
+    /// - [`TerrainError::TooFine`] if `spacing` is too fine for grid indices to reach the
+    ///   edge of the world without overflowing.
     pub fn new(spacing: WorldDistance) -> Result<Self, TerrainError> {
         let spacing = GridSpacing::new(spacing)?;
 
