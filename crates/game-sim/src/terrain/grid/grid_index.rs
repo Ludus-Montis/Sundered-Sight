@@ -25,16 +25,20 @@ impl GridIndex {
     }
 
     /// Where this grid point is, in metres.
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "indices within the world limit are far below 2^53, so they convert exactly"
-    )]
     pub(super) fn point(self, spacing: GridSpacing) -> Point {
-        let metres = spacing.metres();
         Point {
-            x: self.x as f64 * metres,
-            y: self.y as f64 * metres,
-            z: self.z as f64 * metres,
+            x: axis_metres(self.x, spacing),
+            y: axis_metres(self.y, spacing),
+            z: axis_metres(self.z, spacing),
         }
     }
+}
+
+/// Where grid index `index` is along one axis, in metres.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "indices within the world limit are far below 2^53, so they convert exactly"
+)]
+pub(super) fn axis_metres(index: i64, spacing: GridSpacing) -> f64 {
+    index as f64 * spacing.metres()
 }

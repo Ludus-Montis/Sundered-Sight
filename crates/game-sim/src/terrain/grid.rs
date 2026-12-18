@@ -2,6 +2,7 @@ mod grid_index;
 mod grid_spacing;
 
 pub(super) use grid_index::GridIndex;
+use grid_index::axis_metres;
 pub use grid_spacing::GridSpacing;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -90,26 +91,18 @@ impl Grid {
     /// points around `position`; it is solid where the result is zero or below, and takes
     /// the material of the nearest of those points that is solid. Materials never blend.
     pub(super) fn sample(&self, position: WorldPosition) -> Option<Material> {
-        let spacing = self.spacing;
-        let base = GridIndex::new(
-            Self::index_below(position.x, spacing),
-            Self::index_below(position.y, spacing),
-            Self::index_below(position.z, spacing),
+        let (bx, tx) = self.locate(position.x);
+        let (by, ty) = self.locate(position.y);
+        let (bz, tz) = self.locate(position.z);
+        let density = Self::lerp(
+            self.column_density(bx, by, (tx, ty), bz),
+            self.column_density(bx, by, (tx, ty), bz + 1),
+            tz,
         );
-        // How far `position` is across its grid cube along each axis, from 0 to 1.
-        let corner = base.point(spacing);
-        let tx = (position.x.metres() - corner.x) / spacing.metres();
-        let ty = (position.y.metres() - corner.y) / spacing.metres();
-        let tz = (position.z.metres() - corner.z) / spacing.metres();
-
-        let density = |dx, dy, dz| self.density_at(base.offset(dx, dy, dz));
-        let along_x = |dy, dz| Self::lerp(density(0, dy, dz), density(1, dy, dz), tx);
-        let along_y = |dz| Self::lerp(along_x(0, dz), along_x(1, dz), ty);
-        if Self::lerp(along_y(0), along_y(1), tz) > 0.0 {
+        if density > 0.0 {
             return None;
         }
-
-        self.nearest_solid(base, &CORNERS, (tx, ty, tz))
+        self.nearest_solid(GridIndex::new(bx, by, bz), &CORNERS, (tx, ty, tz))
     }
 
     /// Every upward-facing surface in the vertical column through `x`, `y`, highest first.
@@ -118,48 +111,21 @@ impl Grid {
     /// The elevation is where the density crosses zero between them, and the material is
     /// that of the nearest solid grid point at the lower height.
     pub(super) fn surfaces_at(&self, x: WorldCoordinate, y: WorldCoordinate) -> Vec<Surface> {
-        let spacing = self.spacing;
-        let (bx, by) = (Self::index_below(x, spacing), Self::index_below(y, spacing));
-        let corner = GridIndex::new(bx, by, 0).point(spacing);
-        let tx = (x.metres() - corner.x) / spacing.metres();
-        let ty = (y.metres() - corner.y) / spacing.metres();
-
-        // Only heights with something stored in one of the four columns can be solid:
-        // anywhere else, all four read as open air.
-        let heights: BTreeSet<i64> = COLUMNS
-            .iter()
-            .flat_map(|&(dx, dy, _)| {
-                let (i, j) = (bx + i64::from(dx), by + i64::from(dy));
-                self.samples
-                    .range(GridIndex::new(i, j, i64::MIN)..=GridIndex::new(i, j, i64::MAX))
-                    .map(|(index, _)| index.z())
-            })
-            .collect();
-
-        let density = |z: i64| {
-            let at = |dx, dy| self.density_at(GridIndex::new(bx + dx, by + dy, z));
-            Self::lerp(
-                Self::lerp(at(0, 0), at(1, 0), tx),
-                Self::lerp(at(0, 1), at(1, 1), tx),
-                ty,
-            )
-        };
-
-        heights
+        let (bx, tx) = self.locate(x);
+        let (by, ty) = self.locate(y);
+        self.stored_heights(bx, by)
             .iter()
             .rev()
             .filter_map(|&z| {
-                let (below, above) = (density(z), density(z + 1));
-                if below > 0.0 || above <= 0.0 {
-                    return None;
-                }
-                let base = GridIndex::new(bx, by, z);
-                // Positive: `above` is open air and `below` is not.
-                let rise = -below / (above - below);
-                let metres = base.point(spacing).z + rise * spacing.metres();
+                let rise = Self::crossing(
+                    self.column_density(bx, by, (tx, ty), z),
+                    self.column_density(bx, by, (tx, ty), z + 1),
+                )?;
+                let metres = axis_metres(z, self.spacing) + rise * self.spacing.metres();
                 // Always in range for terrain inside the world: even a top on the limit
                 // interpolates to the limit, never past it.
                 let elevation = WorldCoordinate::from_metres(metres).ok()?;
+                let base = GridIndex::new(bx, by, z);
                 let material = self.nearest_solid(base, &COLUMNS, (tx, ty, 0.0))?;
                 Some(Surface {
                     elevation,
@@ -169,7 +135,48 @@ impl Grid {
             .collect()
     }
 
-    /// The material of the solid grid point nearest `fraction` (how far across the cube
+    /// The grid index at or below `coordinate`, and how far `coordinate` is across the
+    /// cell above it, from 0 to 1.
+    fn locate(&self, coordinate: WorldCoordinate) -> (i64, f64) {
+        let index = Self::index_below(coordinate, self.spacing);
+        let across =
+            (coordinate.metres() - axis_metres(index, self.spacing)) / self.spacing.metres();
+        (index, across)
+    }
+
+    /// The density at grid height `z`, interpolated between the four grid columns from
+    /// `bx`, `by` to `bx + 1`, `by + 1`, `tx` and `ty` of the way across.
+    fn column_density(&self, bx: i64, by: i64, (tx, ty): (f64, f64), z: i64) -> f64 {
+        let at = |dx, dy| self.density_at(GridIndex::new(bx + dx, by + dy, z));
+        Self::lerp(
+            Self::lerp(at(0, 0), at(1, 0), tx),
+            Self::lerp(at(0, 1), at(1, 1), tx),
+            ty,
+        )
+    }
+
+    /// Every grid height with a stored sample in one of the four columns from `bx`, `by`
+    /// to `bx + 1`, `by + 1`. Only these can be solid: elsewhere all four read as open air.
+    fn stored_heights(&self, bx: i64, by: i64) -> BTreeSet<i64> {
+        COLUMNS
+            .iter()
+            .flat_map(|&(dx, dy, _)| {
+                let (i, j) = (bx + i64::from(dx), by + i64::from(dy));
+                self.samples
+                    .range(GridIndex::new(i, j, i64::MIN)..=GridIndex::new(i, j, i64::MAX))
+                    .map(|(index, _)| index.z())
+            })
+            .collect()
+    }
+
+    /// How far up a grid cell the density crosses from solid to open air, from 0 to 1, or
+    /// `None` unless `below` is solid (zero or below) and `above` is open air.
+    fn crossing(below: f64, above: f64) -> Option<f64> {
+        // `above - below` is positive here, so the division is safe.
+        (below <= 0.0 && above > 0.0).then(|| -below / (above - below))
+    }
+
+    /// The material of the solid grid point nearest `tx`, `ty`, `tz` (how far across the cube
     /// from `base`, 0 to 1 per axis) among `offsets` from `base`, or `None` if none is solid.
     fn nearest_solid(
         &self,
