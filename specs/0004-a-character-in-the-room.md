@@ -183,6 +183,23 @@ In `world.rs`.
    step height are refused; no falling, jumping, momentum or sliding yet (Decision 0010).
 6. **Intents last until replaced.** Click-to-move or turn-based actions would sit on top
    and produce intents.
+7. **The forest clearing goes.** Once the room has a character, the clearing and its grid
+   player only show the old movement model, and two scenes confuse a run of the spike.
+   The Bevy wiring removes them (`src/world/` and its tests).
+
+## In the spike (no tests)
+The spike spawns a character on the room's floor and draws it as a marker over spec
+0003's tiles at its continuous X/Y. WASD or the arrow keys set its intent (two keys
+together walk diagonally; none is `Stand`), and the spike calls `World::step` 30 times a
+second from Bevy's fixed timestep. It reads positions through spec 0003's throwaway
+adapter, which is still not the observation API.
+
+## Showcase moments
+What a capture of this slice should show, once the showcase exists (agreed 2026-12-18,
+to come as its own step):
+- **Still:** the character standing on the room's floor.
+- **Clip:** it walks east across the floor, climbs the lower and upper steps, then walks
+  north into the wall and stops there.
 
 ## Implementation notes (not requirements)
 How the tests are met is the owner's choice. A route that fits:
