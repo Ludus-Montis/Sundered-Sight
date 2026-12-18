@@ -1,0 +1,379 @@
+//! Spec 0004 R1 and R5–R8: a character in the room (`specs/0004-a-character-in-the-room.md`).
+//!
+//! Written before the implementation. Every terrain here has a soil floor with its top at
+//! 0 m, spanning x and y from -10 m to 10 m, with a grid spacing of 0.5 m. The character
+//! starts at the origin and walks along +x, where each test puts its feature from x = 2 m.
+//! The character is 1.8 m tall, steps up to 0.5 m, and walks at 1.5 m/s: 0.05 m a tick.
+//! Positions are compared within `TOLERANCE`, except in the determinism test.
+#![expect(
+    clippy::expect_used,
+    reason = "test helpers fail the test on invalid fixtures"
+)]
+
+use game_sim::motion::Speed;
+use game_sim::spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
+use game_sim::terrain::{Material, Terrain};
+use game_sim::time::{SimDuration, SimTime};
+use game_sim::world::{EntityId, Intent, Physique, SpawnError, World, WorldError};
+
+const TOLERANCE: f64 = 1e-9;
+const SPACING: f64 = 0.5;
+/// How far the character walks in one tick: 1.5 m/s for 1/30 s.
+const TICK_TRAVEL: f64 = 0.05;
+/// Where each test's feature (step, wall, ledge, ceiling) begins.
+const FEATURE_X: f64 = 2.0;
+
+fn coordinate(metres: f64) -> WorldCoordinate {
+    WorldCoordinate::from_metres(metres).expect("test value is a coordinate")
+}
+
+fn at(x: f64, y: f64, z: f64) -> WorldPosition {
+    WorldPosition::new(coordinate(x), coordinate(y), coordinate(z))
+}
+
+fn distance(metres: f64) -> WorldDistance {
+    WorldDistance::from_metres(metres).expect("test value is a distance")
+}
+
+fn direction(x: f64, y: f64, z: f64) -> Direction {
+    Direction::from_components(x, y, z).expect("test value is a direction")
+}
+
+fn physique() -> Physique {
+    Physique {
+        height: distance(1.8),
+        step_height: distance(0.5),
+        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+    }
+}
+
+/// Fills the box from `min` to `max` with `material`.
+fn fill(terrain: &mut Terrain, min: (f64, f64, f64), max: (f64, f64, f64), material: Material) {
+    let region = WorldBounds::new(at(min.0, min.1, min.2), at(max.0, max.1, max.2))
+        .expect("test bounds are ordered");
+    terrain.fill(region, material);
+}
+
+fn empty_terrain() -> Terrain {
+    Terrain::new(distance(SPACING)).expect("test spacing is valid")
+}
+
+/// The soil floor every test stands on, with its top at 0 m.
+fn floor() -> Terrain {
+    let mut terrain = empty_terrain();
+    fill(
+        &mut terrain,
+        (-10.0, -10.0, -1.0),
+        (10.0, 10.0, 0.0),
+        Material::Soil,
+    );
+    terrain
+}
+
+/// The floor with a rock block across the path, from x = 2 m to `end_x`, between `bottom`
+/// and `top`. A low step reaches down into the floor: a block thinner than the grid spacing
+/// loses its shape (Decision 0005).
+fn floor_with_block(end_x: f64, bottom: f64, top: f64) -> Terrain {
+    let mut terrain = floor();
+    fill(
+        &mut terrain,
+        (FEATURE_X, -3.0, bottom),
+        (end_x, 3.0, top),
+        Material::Rock,
+    );
+    terrain
+}
+
+/// A world on `terrain`, with one character spawned at the origin.
+fn world_with_character(terrain: Terrain) -> (World, EntityId) {
+    let mut world = World::new(terrain);
+    let character = world
+        .spawn_character(at(0.0, 0.0, 0.0), physique())
+        .expect("the origin has ground");
+    (world, character)
+}
+
+fn walk(world: &mut World, character: EntityId, towards: Direction, steps: u32) {
+    world
+        .set_intent(character, Intent::Walk(towards))
+        .expect("the character exists");
+    run(world, steps);
+}
+
+fn run(world: &mut World, steps: u32) {
+    for _ in 0..steps {
+        world.step();
+    }
+}
+
+fn position(world: &World, character: EntityId) -> (f64, f64, f64) {
+    let feet = world.position_of(character).expect("the character exists");
+    (feet.x.metres(), feet.y.metres(), feet.z.metres())
+}
+
+fn assert_near(actual: (f64, f64, f64), expected: (f64, f64, f64)) {
+    let close = (actual.0 - expected.0).abs() <= TOLERANCE
+        && (actual.1 - expected.1).abs() <= TOLERANCE
+        && (actual.2 - expected.2).abs() <= TOLERANCE;
+    assert!(close, "expected about {expected:?}, got {actual:?}");
+}
+
+/// Asserts the character stopped on the floor just short of `FEATURE_X`: no further back
+/// than one tick's travel plus one grid spacing, where the feature's edge rounds off.
+fn assert_stopped_at_the_feature(world: &World, character: EntityId) {
+    let (x, y, z) = position(world, character);
+    let nearest = FEATURE_X - TICK_TRAVEL - SPACING;
+
+    assert!(
+        (nearest..=FEATURE_X + TOLERANCE).contains(&x),
+        "expected to stop between {nearest} and {FEATURE_X} m, stopped at {x} m"
+    );
+    assert_near((0.0, y, z), (0.0, 0.0, 0.0));
+}
+
+fn east() -> Direction {
+    direction(1.0, 0.0, 0.0)
+}
+
+// R1 (the world's clock): time advances in whole ticks, one per step.
+
+#[test]
+fn a_new_world_starts_at_the_start_of_time() {
+    assert_eq!(World::new(floor()).now(), SimTime::START);
+}
+
+#[test]
+fn each_step_advances_the_world_by_one_tick() {
+    let mut world = World::new(floor());
+
+    run(&mut world, 3);
+
+    assert_eq!(world.now(), SimTime::START + SimDuration::from_ticks(3));
+}
+
+// R5: A character spawns standing on the ground.
+
+#[test]
+fn a_character_spawned_just_above_the_floor_stands_on_it() {
+    let mut world = World::new(floor());
+
+    let character = world
+        .spawn_character(at(1.0, -2.0, 0.3), physique())
+        .expect("the floor is within reach");
+
+    assert_near(position(&world, character), (1.0, -2.0, 0.0));
+}
+
+#[test]
+fn a_character_cannot_spawn_without_ground_within_reach() {
+    let mut world = World::new(floor());
+
+    let too_high = world.spawn_character(at(0.0, 0.0, 2.0), physique());
+    let over_nothing = world.spawn_character(at(50.0, 50.0, 0.0), physique());
+
+    assert_eq!(too_high, Err(SpawnError::NoGround));
+    assert_eq!(over_nothing, Err(SpawnError::NoGround));
+}
+
+#[test]
+fn each_character_gets_its_own_id() {
+    let mut world = World::new(floor());
+
+    let first = world.spawn_character(at(0.0, 0.0, 0.0), physique());
+    let second = world.spawn_character(at(1.0, 0.0, 0.0), physique());
+
+    assert_ne!(first, second);
+}
+
+/// An id from a world with two characters is unknown to a world built the same way with
+/// one: ids are deterministic, so the one world's only id is the other's first.
+fn unknown_id_and_world() -> (EntityId, World) {
+    let (mut other, _) = world_with_character(floor());
+    let unknown = other
+        .spawn_character(at(1.0, 0.0, 0.0), physique())
+        .expect("the floor is within reach");
+    let (world, _) = world_with_character(floor());
+    (unknown, world)
+}
+
+#[test]
+fn an_unknown_id_has_no_position() {
+    let (unknown, world) = unknown_id_and_world();
+
+    assert_eq!(world.position_of(unknown), None);
+}
+
+#[test]
+fn an_unknown_id_cannot_be_given_an_intent() {
+    let (unknown, mut world) = unknown_id_and_world();
+
+    let result = world.set_intent(unknown, Intent::Walk(east()));
+
+    assert_eq!(result, Err(WorldError::UnknownEntity));
+}
+
+// R6: A walking character moves at its speed, and keeps walking until told otherwise.
+
+#[test]
+fn a_walking_character_moves_at_its_walking_speed() {
+    let (mut world, character) = world_with_character(floor());
+
+    walk(&mut world, character, east(), 30);
+
+    assert_near(position(&world, character), (1.5, 0.0, 0.0));
+}
+
+#[test]
+fn a_character_stands_still_until_told_to_walk() {
+    let (mut world, character) = world_with_character(floor());
+
+    run(&mut world, 30);
+
+    assert_near(position(&world, character), (0.0, 0.0, 0.0));
+}
+
+#[test]
+fn an_intent_lasts_until_it_is_replaced() {
+    let (mut world, character) = world_with_character(floor());
+
+    walk(&mut world, character, east(), 10);
+    world
+        .set_intent(character, Intent::Stand)
+        .expect("the character exists");
+    run(&mut world, 10);
+
+    assert_near(position(&world, character), (0.5, 0.0, 0.0));
+}
+
+#[test]
+fn only_the_horizontal_part_of_a_direction_moves_a_character() {
+    let (mut world, character) = world_with_character(floor());
+
+    walk(&mut world, character, direction(0.6, 0.0, 0.8), 30);
+
+    assert_near(position(&world, character), (1.5, 0.0, 0.0));
+}
+
+#[test]
+fn walking_straight_up_goes_nowhere() {
+    let (mut world, character) = world_with_character(floor());
+
+    walk(&mut world, character, direction(0.0, 0.0, 1.0), 30);
+
+    assert_near(position(&world, character), (0.0, 0.0, 0.0));
+}
+
+// R7: The character follows the ground, within its step height and headroom.
+
+#[test]
+fn a_character_walks_up_a_low_step_and_stands_on_it() {
+    let (mut world, character) = world_with_character(floor_with_block(6.0, -1.0, 0.25));
+
+    walk(&mut world, character, east(), 80);
+
+    assert_near(position(&world, character), (4.0, 0.0, 0.25));
+}
+
+#[test]
+fn a_character_walks_back_down_a_low_step() {
+    let (mut world, character) = world_with_character(floor_with_block(6.0, -1.0, 0.25));
+
+    walk(&mut world, character, east(), 80);
+    walk(&mut world, character, direction(-1.0, 0.0, 0.0), 80);
+
+    assert_near(position(&world, character), (0.0, 0.0, 0.0));
+}
+
+#[test]
+fn a_wall_higher_than_a_step_stops_a_character() {
+    let (mut world, character) = world_with_character(floor_with_block(3.0, 0.0, 1.0));
+
+    walk(&mut world, character, east(), 100);
+
+    assert_stopped_at_the_feature(&world, character);
+}
+
+#[test]
+fn a_character_never_walks_off_a_drop_deeper_than_a_step() {
+    let mut terrain = empty_terrain();
+    fill(
+        &mut terrain,
+        (-10.0, -10.0, -1.0),
+        (FEATURE_X, 10.0, 0.0),
+        Material::Soil,
+    );
+    fill(
+        &mut terrain,
+        (FEATURE_X, -10.0, -2.0),
+        (10.0, 10.0, -1.0),
+        Material::Soil,
+    );
+    let (mut world, character) = world_with_character(terrain);
+
+    walk(&mut world, character, east(), 100);
+
+    assert_stopped_at_the_feature(&world, character);
+}
+
+#[test]
+fn a_ceiling_lower_than_a_character_stops_it() {
+    let (mut world, character) = world_with_character(floor_with_block(6.0, 1.5, 2.5));
+
+    walk(&mut world, character, east(), 100);
+
+    assert_stopped_at_the_feature(&world, character);
+}
+
+#[test]
+fn a_character_walks_under_a_ceiling_higher_than_itself() {
+    let (mut world, character) = world_with_character(floor_with_block(6.0, 2.5, 3.5));
+
+    walk(&mut world, character, east(), 80);
+
+    assert_near(position(&world, character), (4.0, 0.0, 0.0));
+}
+
+#[test]
+fn under_an_overhang_out_of_reach_a_character_stays_on_the_floor() {
+    // The overhang's top, at 2.25 m, is a surface in the same column as the floor.
+    let (mut world, character) = world_with_character(floor_with_block(6.0, 2.0, 2.25));
+
+    walk(&mut world, character, east(), 80);
+
+    let (_, _, z) = position(&world, character);
+    assert!(
+        z.abs() <= TOLERANCE,
+        "expected to stay on the floor, at {z} m"
+    );
+}
+
+// R8: The simulation is deterministic.
+
+/// The floor with a low step and a wall, and one character walking a fixed route of
+/// three legs over 300 steps.
+fn walk_the_route() -> (World, EntityId) {
+    let mut terrain = floor_with_block(6.0, -1.0, 0.25);
+    fill(
+        &mut terrain,
+        (-4.0, 4.0, 0.0),
+        (4.0, 5.0, 2.0),
+        Material::Rock,
+    );
+    let (mut world, character) = world_with_character(terrain);
+    walk(&mut world, character, direction(1.0, 1.0, 0.0), 100);
+    walk(&mut world, character, direction(-1.0, 0.5, 0.0), 100);
+    walk(&mut world, character, direction(0.3, -1.0, 0.0), 100);
+    (world, character)
+}
+
+#[test]
+fn the_same_intents_give_the_same_positions() {
+    let (first, first_character) = walk_the_route();
+    let (second, second_character) = walk_the_route();
+
+    assert_eq!(first.now(), second.now());
+    assert_eq!(
+        first.position_of(first_character),
+        second.position_of(second_character)
+    );
+}

@@ -1,5 +1,5 @@
 ---
-status: draft (behaviour agreed; tests not written yet)
+status: red (tests written, awaiting implementation)
 ---
 
 # Spec 0004: A character in the room
@@ -13,9 +13,9 @@ entities and its first movement rule. Built on specs 0001 and 0002, and Decision
 touch it.
 
 ## Who writes what
-To confirm with the owner. By default, as in spec 0002: the agent drafts this spec and the
-acceptance tests (`crates/game-sim/tests/time.rs`, `motion.rs`, `world.rs`, and additions
-to `spatial.rs`); the owner writes the production code. The Bevy wiring that makes it
+As in spec 0002, confirmed by the owner: the agent drafts this spec and the acceptance
+tests (`crates/game-sim/tests/time.rs`, `motion.rs` and `world.rs`); the owner writes the
+production code. The Bevy wiring that makes it
 playable is throwaway, like spec 0003's adapter; who writes it is also the owner's call.
 
 ## Public API the tests assume
@@ -59,7 +59,7 @@ playable is throwaway, like spec 0003's adapter; who writes it is also the owner
 | `World::now(&self) -> SimTime` | The current tick |
 | `World::step(&mut self)` | Advances exactly one tick, applying every entity's intent |
 | `Physique` | `Copy`, `Debug`; `pub height`, `pub step_height: WorldDistance`, `pub walking_speed: Speed` |
-| `World::spawn_character(&mut self, WorldPosition, Physique) -> Result<EntityId, SpawnError>` | `SpawnError::NoGround` |
+| `World::spawn_character(&mut self, WorldPosition, Physique) -> Result<EntityId, SpawnError>` | `SpawnError` and `WorldError` are `Debug`, `PartialEq`; `SpawnError::NoGround` |
 | `World::position_of(&self, EntityId) -> Option<WorldPosition>` | Its feet; `None` for an unknown id |
 | `Intent` | `Copy`, `Debug`, `PartialEq`; `Stand`, `Walk(Direction)` |
 | `World::set_intent(&mut self, EntityId, Intent) -> Result<(), WorldError>` | `WorldError::UnknownEntity` |
@@ -69,57 +69,103 @@ playable is throwaway, like spec 0003's adapter; who writes it is also the owner
 reads positions through it until the API split in slice 3.
 
 ## Requirements and acceptance criteria
-Positions are compared within 1e-9 m; elevations of flat faces exactly (spec 0002 places
-them exactly). Checks stay at least one grid spacing from a fill's edges, where corners
-round off (Decision 0005). Test names are listed when the tests are written.
+Positions are compared within 1e-9 m, except in the determinism test. Checks stay at least
+one grid spacing from a fill's edges, where corners round off (Decision 0005), and every
+block is at least a grid spacing thick: a thinner one loses its shape, so a low step
+reaches down into the floor. In `world.rs` the grid spacing is 0.5 m and the character is
+1.8 m tall, steps up to 0.5 m, and walks at 1.5 m/s (0.05 m a tick). Test names in brackets.
 
 ### R1: Time advances in whole ticks, one per step
-- A new world is at `SimTime::START`; after `n` steps it is at `START + n` ticks.
-- There are 30 ticks a second: 1500 ms is 45 ticks.
-- A duration in milliseconds becomes the nearest whole tick: 50 ms (1.5 ticks) is 2;
-  10 ms (0.3 ticks) is 0.
+In `time.rs`, except the first two lines, which are in `world.rs`.
+- A new world is at `SimTime::START`. [`a_new_world_starts_at_the_start_of_time`]
+- After `n` steps it is at `START + n` ticks. [`each_step_advances_the_world_by_one_tick`]
+- There are 30 ticks a second: 1500 ms is 45 ticks. [`there_are_thirty_ticks_a_second`]
+- A duration reads back its ticks. [`a_duration_reads_back_its_ticks`]
+- A duration in milliseconds becomes the nearest whole tick: 10 ms (0.3 ticks) is 0,
+  20 ms is 1. [`milliseconds_become_the_nearest_whole_tick`]
+- Half a tick rounds up: 50 ms (1.5 ticks) is 2. [`half_a_tick_rounds_up`]
+- Adding durations moves time on by their ticks, and later is greater.
+  [`adding_a_duration_moves_time_on_by_its_ticks`, `later_times_are_greater`]
+- Time stops at its end rather than overflowing.
+  [`time_stops_at_its_end_rather_than_overflowing`]
 
 ### R2: A displacement moves a position, and stays within the world
-- A non-finite part is rejected.
-- A position displaced by (1.5, -2, 0.25) m lands there, including from negative space.
+In `motion.rs`.
+- It reads back its parts; a non-finite part is rejected.
+  [`a_displacement_reads_back_its_parts`, `a_displacement_rejects_parts_that_are_not_finite`]
+- A position displaced by (1.5, -2, 0.25) m moves by each part, including in negative
+  space. [`displacing_a_position_moves_it_by_each_part`, `displacing_works_in_negative_space`]
 - A displacement that would pass the world limit fails with `OutOfRange`.
-- `a.displaced_by(a.displacement_to(b))` is `b`.
-- `along(direction, distance)` has that length and points that way.
+  [`displacing_past_the_world_limit_fails`]
+- The displacement to a position is the offset to it, and following it arrives there.
+  [`the_displacement_to_a_position_is_the_offset_to_it`,
+  `following_the_displacement_to_a_position_arrives_there`]
+- The displacement across the whole world is representable.
+  [`the_displacement_across_the_whole_world_is_representable`]
+- `along(direction, distance)` goes that far that way.
+  [`a_displacement_along_a_direction_goes_that_far_that_way`]
 
 ### R3: A direction is a unit vector
+In `motion.rs`.
 - (0, 2, 0) becomes (0, 1, 0); (3, 4, 0) becomes (0.6, 0.8, 0).
+  [`a_direction_is_scaled_to_length_one`]
+- Very large parts, whose squares would overflow, still give a unit vector.
+  [`a_direction_from_very_large_parts_is_still_a_unit_vector`]
 - A zero vector is rejected with `Zero`; a non-finite part with `NotFinite`.
+  [`a_zero_vector_has_no_direction`, `a_direction_rejects_parts_that_are_not_finite`]
 
 ### R4: A speed covers a distance over time
+In `motion.rs`.
 - A negative or non-finite speed is rejected.
-- 3 m/s for 30 ticks covers 3 m; for 0 ticks, nothing.
+  [`a_speed_rejects_negative_and_non_finite_values`]
+- 3 m/s for 30 ticks covers 3 m; 1.5 m/s for 45 ticks covers 2.25 m.
+  [`a_speed_covers_its_distance_over_time`]
+- No time, or no speed, covers no distance. [`no_time_or_no_speed_covers_no_distance`]
 
 ### R5: A character spawns standing on the ground
-- Spawned above a floor (within its step height), it stands on the floor's top.
-- Spawned in a column with no ground within reach, spawning fails with `NoGround`.
-- Two characters get different ids; an unknown id has no position.
-- Setting an intent for an unknown id fails with `UnknownEntity`.
+In `world.rs`.
+- Spawned 0.3 m above a floor (within its step height), it stands on the floor's top.
+  [`a_character_spawned_just_above_the_floor_stands_on_it`]
+- Spawned 2 m above the floor, or over no ground at all, spawning fails with `NoGround`.
+  [`a_character_cannot_spawn_without_ground_within_reach`]
+- Two characters get different ids. [`each_character_gets_its_own_id`]
+- An unknown id has no position, and setting its intent fails with `UnknownEntity`. The
+  tests get one from a second world, relying on ids being deterministic.
+  [`an_unknown_id_has_no_position`, `an_unknown_id_cannot_be_given_an_intent`]
 
 ### R6: A walking character moves at its speed, and keeps walking until told otherwise
-- On flat ground, walking +x at 1.5 m/s for 30 steps moves it 1.5 m along x, with y and
-  elevation unchanged.
-- A standing character doesn't move.
+In `world.rs`.
+- On flat ground, walking +x for 30 steps moves it 1.5 m along x, with y and elevation
+  unchanged. [`a_walking_character_moves_at_its_walking_speed`]
+- A character stands still until told to walk.
+  [`a_character_stands_still_until_told_to_walk`]
 - An intent lasts until it is replaced: walking, then `Stand`, then nothing more moves.
+  [`an_intent_lasts_until_it_is_replaced`]
 - Only the horizontal part of a direction moves a character, at full walking speed:
-  (0.6, 0, 0.8) walks along x at 1.5 m/s; straight up (0, 0, 1) doesn't move it.
+  (0.6, 0, 0.8) walks along x at 1.5 m/s; straight up doesn't move it.
+  [`only_the_horizontal_part_of_a_direction_moves_a_character`,
+  `walking_straight_up_goes_nowhere`]
 
 ### R7: The character follows the ground, within its step height and headroom
-With a step height of 0.5 m and a height of 1.8 m:
-- It walks up a 0.25 m step and stands on its top; it walks back down to the floor.
-- A rise of 1 m (a wall) stops it, short of the wall's face by no more than one tick's
-  travel plus one grid spacing.
-- A drop of 1 m (a ledge) stops it the same way: it never walks off.
-- A ceiling 1.5 m above the floor stops it; a ceiling 2.5 m above the floor doesn't.
-- Under an overhang whose top is out of reach, it stays on the floor below.
+In `world.rs`. Each feature starts at x = 2 m.
+- It walks up a 0.25 m step and stands on its top, and back down to the floor.
+  [`a_character_walks_up_a_low_step_and_stands_on_it`,
+  `a_character_walks_back_down_a_low_step`]
+- A 1 m wall stops it on the floor, short of the face by no more than one tick's travel
+  plus one grid spacing. [`a_wall_higher_than_a_step_stops_a_character`]
+- A 1 m drop stops it the same way: it never walks off.
+  [`a_character_never_walks_off_a_drop_deeper_than_a_step`]
+- A ceiling 1.5 m above the floor stops it; one 2.5 m above doesn't.
+  [`a_ceiling_lower_than_a_character_stops_it`,
+  `a_character_walks_under_a_ceiling_higher_than_itself`]
+- Under an overhang whose top (2.25 m) is out of reach, it stays on the floor.
+  [`under_an_overhang_out_of_reach_a_character_stays_on_the_floor`]
 
 ### R8: The simulation is deterministic
-- Two worlds built the same way, given the same intents on the same ticks, hold the same
-  positions after 300 steps, compared exactly.
+In `world.rs`.
+- Two worlds built the same way, given the same intents on the same ticks (a three-leg
+  route over a step and into a wall), are at the same time and hold the same position
+  after 300 steps, compared exactly. [`the_same_intents_give_the_same_positions`]
 
 ## Settled in discussion (2026-12-18)
 1. **Real time with pause.** The simulation advances only when `step` is called; turns can
@@ -149,6 +195,10 @@ How the tests are met is the owner's choice. A route that fits:
   solid (Decision 0005), so start a little above it.
 - Spawning uses the same "highest surface within reach" rule, measured from the given
   elevation.
+- `Direction::from_components` can divide by the largest part before squaring, so very
+  large parts don't overflow.
+- The agent checked these tests against a throwaway implementation (since deleted); they
+  pass with a rule like the one above.
 - `TICKS_PER_SECOND` and the rounding in `from_millis` live in one place; `SimTime +
   SimDuration` saturates, so it can't overflow or panic.
 
