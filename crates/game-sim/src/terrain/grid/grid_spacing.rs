@@ -32,10 +32,6 @@ impl GridSpacing {
     }
 
     /// The spacing in metres, as a bare `f64` for grid arithmetic; always non-zero.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "fill and sample use it in step 3")
-    )]
     pub fn metres(self) -> f64 {
         self.distance.metres()
     }

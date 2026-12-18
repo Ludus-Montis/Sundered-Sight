@@ -10,9 +10,8 @@ mod sample;
 mod surface;
 mod terrain_error;
 
-use grid::{GridIndex, GridSpacing};
+use grid::{Grid, GridSpacing};
 use sample::Sample;
-use std::collections::BTreeMap;
 
 pub use material::Material;
 pub use surface::Surface;
@@ -22,8 +21,7 @@ use super::spatial::{Point, WorldBounds, WorldCoordinate, WorldDistance, WorldPo
 
 /// The world's terrain, sampled at a regular spacing.
 pub struct Terrain {
-    _spacing: GridSpacing,
-    _grid: BTreeMap<GridIndex, Sample>,
+    grid: Grid,
 }
 
 impl Terrain {
@@ -34,11 +32,8 @@ impl Terrain {
     /// - [`TerrainError::TooFine`] if `spacing` is too fine for grid indices to reach the
     ///   edge of the world without overflowing.
     pub fn new(spacing: WorldDistance) -> Result<Self, TerrainError> {
-        let spacing = GridSpacing::new(spacing)?;
-
         Ok(Self {
-            _spacing: spacing,
-            _grid: BTreeMap::new(),
+            grid: Grid::new(GridSpacing::new(spacing)?),
         })
     }
 
@@ -46,7 +41,9 @@ impl Terrain {
     ///
     /// `region` follows [`WorldBounds::contains`]: each axis includes its minimum and
     /// excludes its maximum, so filling two adjacent regions leaves no gap or overlap.
-    pub fn fill(&mut self, _region: WorldBounds, _material: Material) {}
+    pub fn fill(&mut self, region: WorldBounds, material: Material) {
+        self.grid.fill(region, material);
+    }
 
     /// The material at `position`, or `None` if nothing solid is there (open air).
     ///

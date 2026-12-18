@@ -1,6 +1,6 @@
 use super::{
-    GridSpacing, Point, WorldBounds, WorldCoordinate, WorldDistance, box_signed_distance,
-    index_below,
+    Grid, GridIndex, GridSpacing, Material, Point, Sample, WorldBounds, WorldCoordinate,
+    WorldDistance,
 };
 use crate::spatial::WorldPosition;
 
@@ -10,7 +10,7 @@ fn index_of(coordinate: f64, spacing: f64) -> i64 {
     let world_distance =
         WorldDistance::from_metres(spacing).expect("test value is a valid distance");
     let spacing = GridSpacing::new(world_distance).expect("test value is a valid spacing");
-    index_below(coordinate, spacing)
+    Grid::index_below(coordinate, spacing)
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn two_metre_box() -> WorldBounds {
 }
 
 fn distance_to_box(x: f64, y: f64, z: f64) -> f64 {
-    box_signed_distance(Point { x, y, z }, two_metre_box())
+    Grid::box_signed_distance(Point { x, y, z }, two_metre_box())
 }
 
 #[expect(
@@ -101,4 +101,92 @@ fn off_a_corner_the_distance_is_to_the_corner() {
         (distance - 3.0_f64.sqrt()).abs() < 1e-12,
         "expected about \u{221a}3, got {distance}"
     );
+}
+
+// fill: what it stores, with 1 m spacing and the box from (0, 0, 0) to (2, 2, 2).
+
+fn one_metre_grid() -> Grid {
+    let spacing = WorldDistance::from_metres(1.0).expect("test value is a valid distance");
+    Grid::new(GridSpacing::new(spacing).expect("test value is a valid spacing"))
+}
+
+fn region(min: (f64, f64, f64), max: (f64, f64, f64)) -> WorldBounds {
+    let at = |(x, y, z)| WorldPosition::new(coordinate(x), coordinate(y), coordinate(z));
+    WorldBounds::new(at(min), at(max)).expect("test bounds are ordered")
+}
+
+fn stored(grid: &Grid, x: i64, y: i64, z: i64) -> Option<Sample> {
+    grid.sample_at(GridIndex::new(x, y, z))
+}
+
+fn solid(density: f64, material: Material) -> Sample {
+    Sample {
+        density,
+        material: Some(material),
+    }
+}
+
+#[test]
+fn fill_stores_the_depth_of_points_inside() {
+    let mut grid = one_metre_grid();
+    grid.fill(two_metre_box(), Material::Rock);
+
+    assert_eq!(stored(&grid, 1, 1, 1), Some(solid(-1.0, Material::Rock)));
+}
+
+#[test]
+fn fill_makes_points_on_a_face_solid_at_zero() {
+    let mut grid = one_metre_grid();
+    grid.fill(two_metre_box(), Material::Rock);
+
+    assert_eq!(stored(&grid, 1, 1, 2), Some(solid(0.0, Material::Rock)));
+    assert_eq!(stored(&grid, 0, 1, 1), Some(solid(0.0, Material::Rock)));
+}
+
+#[test]
+fn fill_stores_a_band_one_spacing_outside_without_material() {
+    let mut grid = one_metre_grid();
+    grid.fill(two_metre_box(), Material::Rock);
+
+    let band = Some(Sample {
+        density: 1.0,
+        material: None,
+    });
+    assert_eq!(stored(&grid, 1, 1, 3), band, "above");
+    assert_eq!(stored(&grid, 1, -1, 1), band, "beside, in negative indices");
+}
+
+#[test]
+fn fill_skips_points_further_out_than_one_spacing() {
+    let mut grid = one_metre_grid();
+    grid.fill(two_metre_box(), Material::Rock);
+
+    assert_eq!(stored(&grid, 1, 1, 4), None, "two spacings above");
+    assert_eq!(stored(&grid, 3, 3, 3), None, "off a corner, \u{221a}3 away");
+}
+
+#[test]
+fn a_later_fill_keeps_the_smaller_density_and_sets_material_only_where_it_covers() {
+    let mut grid = one_metre_grid();
+    grid.fill(two_metre_box(), Material::Rock);
+    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 3.0)), Material::Soil);
+
+    assert_eq!(
+        stored(&grid, 1, 1, 1),
+        Some(solid(-1.0, Material::Rock)),
+        "untouched below"
+    );
+    assert_eq!(
+        stored(&grid, 1, 1, 2),
+        Some(solid(0.0, Material::Soil)),
+        "the shared face"
+    );
+}
+
+#[test]
+fn fill_of_zero_thickness_stores_nothing() {
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 3.0), (2.0, 2.0, 3.0)), Material::Rock);
+
+    assert_eq!(stored(&grid, 1, 1, 3), None);
 }
