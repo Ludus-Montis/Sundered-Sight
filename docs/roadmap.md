@@ -1,6 +1,6 @@
 # Roadmap after terrain
 
-Agreed 2026-12-18; the reasons are in Decision 0006. This revises the order of handover §10
+Agreed 2026-12-18; the reasons are in Decision 0009. This revises the order of handover §10
 from Step E onward. Steps A–D stand as written. Each slice ends in something the owner can
 run, and gets its own spec when it starts.
 
@@ -15,8 +15,8 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
 | 5 | **Then choose** | — | Combat, locks and objects, blocked views with out-of-date memory, or excavation and deposition (Step E) |
 
 ## Open, to settle in each slice's spec
-- **Slice 2:** settled in spec 0004, with Decisions 0009 (simulation time) and 0010
-  (entities and movement that follows the ground).
+- **Slice 2:** settled in spec 0004, with Decisions 0016-1 (simulation time) and
+  0016-2 (entities and movement that follows the ground).
 - **Slice 3:** what touching teaches and how abilities shape it are settled (Decisions
   0018-1 and 0018-2). The split into crates and the session API are settled too
   (Decisions 0020-1 and 0020-2), and the slice comes in two parts: **3a**, the split, with
@@ -34,10 +34,10 @@ trimming Bevy's features, a Fyrox CI job, a local hook rejecting merge commits. 
 ## Captured for later
 Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a Decision then.
 - **Turn mode** sits on top of real time with pause: the caller steps until the player must
-  decide. The whole world waits; no entity pauses on its own (Decision 0009).
+  decide. The whole world waits; no entity pauses on its own (Decision 0016-1).
 - **Falling, jumping and momentum** extend movement that follows the ground with a second
   state, in the air, with a vertical speed and gravity. Landing is checked along each
-  tick's whole path. Only the "drops are refused" rule changes (Decision 0010). Sliding
+  tick's whole path. Only the "drops are refused" rule changes (Decision 0016-2). Sliding
   along walls and collisions between entities come with them or before.
 - **A physics engine (Rapier)** works behind the simulation's own motion types, inside one
   adapter, in a local frame around the active area. It needs collision shapes extracted

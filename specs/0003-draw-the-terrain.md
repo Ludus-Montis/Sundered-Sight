@@ -27,7 +27,7 @@ Soil is brown and rock grey; within each, a higher top is drawn lighter.
 `engines/bevy-spike/src/terrain_view/` reads simulation truth (`Terrain::surfaces_at`)
 directly. That is **not** the observation API: frontends must later get observations
 through an API layer, never truth (`CLAUDE.md`). The API replaces this adapter in the
-soft-stone slice (Decision 0006) or Step F, whichever comes first. It uses only
+soft-stone slice (Decision 0009) or Step F, whichever comes first. It uses only
 `game-sim`'s public API, and `game-sim` is unchanged.
 
 ## Requirements and acceptance criteria

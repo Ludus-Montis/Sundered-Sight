@@ -1,4 +1,4 @@
-# Decision 0006: Perception slices come before terrain damage
+# Decision 0009: Perception slices come before terrain damage
 
 - **Status:** accepted
 - **Date:** 2026-12-18
