@@ -190,3 +190,82 @@ fn fill_of_zero_thickness_stores_nothing() {
 
     assert_eq!(stored(&grid, 1, 1, 3), None);
 }
+
+// lerp: straight-line interpolation from `a` (t = 0) to `b` (t = 1).
+
+#[test]
+fn lerp_gives_each_end_and_the_middle() {
+    assert_exact(Grid::lerp(-1.0, 3.0, 0.0), -1.0);
+    assert_exact(Grid::lerp(-1.0, 3.0, 1.0), 3.0);
+    assert_exact(Grid::lerp(-1.0, 3.0, 0.5), 1.0);
+}
+
+#[test]
+fn lerp_between_equal_values_is_exactly_that_value() {
+    assert_exact(Grid::lerp(-0.25, -0.25, 0.3), -0.25);
+}
+
+// sample: interpolate the surrounding grid points; solid at zero or below.
+
+fn sample(grid: &Grid, x: f64, y: f64, z: f64) -> Option<Material> {
+    grid.sample(WorldPosition::new(
+        coordinate(x),
+        coordinate(y),
+        coordinate(z),
+    ))
+}
+
+#[test]
+fn an_empty_grid_samples_as_open_air() {
+    assert_eq!(sample(&one_metre_grid(), 0.5, 0.5, 0.5), None);
+}
+
+#[test]
+fn sample_reads_a_filled_grid_point_and_between_points() {
+    let mut grid = one_metre_grid();
+    grid.fill(two_metre_box(), Material::Rock);
+
+    assert_eq!(
+        sample(&grid, 1.0, 1.0, 1.0),
+        Some(Material::Rock),
+        "on a point"
+    );
+    assert_eq!(
+        sample(&grid, 0.5, 1.5, 0.25),
+        Some(Material::Rock),
+        "between points"
+    );
+    assert_eq!(sample(&grid, 1.0, 1.0, 2.5), None, "above the box");
+}
+
+#[test]
+fn sample_takes_the_material_of_the_nearest_corner() {
+    let mut grid = one_metre_grid();
+    grid.fill(two_metre_box(), Material::Rock);
+    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 4.0)), Material::Soil);
+
+    assert_eq!(sample(&grid, 1.0, 1.0, 1.25), Some(Material::Rock));
+    assert_eq!(sample(&grid, 1.0, 1.0, 1.75), Some(Material::Soil));
+}
+
+#[test]
+fn sample_takes_the_material_of_the_nearest_solid_corner() {
+    // The top is at 2.75 m: at 2.6 m the point is solid, but its nearest corner (3 m)
+    // is open air, so the material comes from the solid corner below.
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 0.0), (2.0, 2.0, 2.75)), Material::Rock);
+
+    assert_eq!(sample(&grid, 1.0, 1.0, 2.6), Some(Material::Rock));
+    assert_eq!(sample(&grid, 1.0, 1.0, 2.8), None);
+}
+
+#[test]
+fn a_seam_between_fills_samples_as_solid() {
+    // Both fills put the grid points on the shared face at exactly zero, so between them
+    // the density is zero all the way: solid, because zero counts as solid.
+    let mut grid = one_metre_grid();
+    grid.fill(two_metre_box(), Material::Rock);
+    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 3.0)), Material::Soil);
+
+    assert_eq!(sample(&grid, 1.0, 1.0, 2.5), Some(Material::Soil));
+}

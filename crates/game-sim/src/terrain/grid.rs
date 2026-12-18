@@ -6,7 +6,22 @@ pub use grid_spacing::GridSpacing;
 
 use std::collections::BTreeMap;
 
-use super::{Material, Point, Sample, TerrainError, WorldBounds, WorldCoordinate, WorldDistance};
+use super::{
+    Material, Point, Sample, TerrainError, WorldBounds, WorldCoordinate, WorldDistance,
+    WorldPosition,
+};
+
+/// The eight corners of a grid cube, as steps from its lowest corner.
+const CORNERS: [(i32, i32, i32); 8] = [
+    (0, 0, 0),
+    (1, 0, 0),
+    (0, 1, 0),
+    (1, 1, 0),
+    (0, 0, 1),
+    (1, 0, 1),
+    (0, 1, 1),
+    (1, 1, 1),
+];
 
 /// The terrain's storage: density samples at every grid point near something solid.
 /// Points with no sample are open air, one spacing from anything solid.
@@ -68,6 +83,59 @@ impl Grid {
         }
     }
 
+    /// The material at `position`, or `None` in open air. Interpolates the eight grid
+    /// points around `position`; it is solid where the result is zero or below, and takes
+    /// the material of the nearest of those points that is solid. Materials never blend.
+    pub(super) fn sample(&self, position: WorldPosition) -> Option<Material> {
+        let spacing = self.spacing;
+        let base = GridIndex::new(
+            Self::index_below(position.x, spacing),
+            Self::index_below(position.y, spacing),
+            Self::index_below(position.z, spacing),
+        );
+        // How far `position` is across its grid cube along each axis, from 0 to 1.
+        let corner = base.point(spacing);
+        let tx = (position.x.metres() - corner.x) / spacing.metres();
+        let ty = (position.y.metres() - corner.y) / spacing.metres();
+        let tz = (position.z.metres() - corner.z) / spacing.metres();
+
+        let density = |dx, dy, dz| self.density_at(base.offset(dx, dy, dz));
+        let along_x = |dy, dz| Self::lerp(density(0, dy, dz), density(1, dy, dz), tx);
+        let along_y = |dz| Self::lerp(along_x(0, dz), along_x(1, dz), ty);
+        if Self::lerp(along_y(0), along_y(1), tz) > 0.0 {
+            return None;
+        }
+
+        CORNERS
+            .iter()
+            .filter_map(|&(dx, dy, dz)| {
+                let sample = self
+                    .samples
+                    .get(&base.offset(dx.into(), dy.into(), dz.into()))?;
+                let material = sample.material.filter(|_| sample.density <= 0.0)?;
+                let distance = (tx - f64::from(dx)).powi(2)
+                    + (ty - f64::from(dy)).powi(2)
+                    + (tz - f64::from(dz)).powi(2);
+                Some((distance, material))
+            })
+            .min_by(|(a, _), (b, _)| a.total_cmp(b))
+            .map(|(_, material)| material)
+    }
+
+    /// The density at a grid point: its stored sample's, or open air one spacing from
+    /// anything solid where nothing is stored.
+    fn density_at(&self, index: GridIndex) -> f64 {
+        self.samples
+            .get(&index)
+            .map_or(self.spacing.metres(), |sample| sample.density)
+    }
+
+    /// Straight-line interpolation from `a` (at `t` = 0) to `b` (at `t` = 1). Written as
+    /// `a + t * (b - a)` so that equal ends give exactly that value.
+    fn lerp(a: f64, b: f64, t: f64) -> f64 {
+        a + t * (b - a)
+    }
+
     /// The sample stored at `index`, if any.
     #[cfg(test)]
     fn sample_at(&self, index: GridIndex) -> Option<Sample> {
@@ -113,10 +181,6 @@ impl Grid {
     fn clamp_to_zero(value: f64) -> f64 {
         value.max(0.0)
     }
-
-    // pub fn lerp(a, b, t) -> f64 {
-    //     a + (b - a) * t
-    // }
 }
 
 #[cfg(test)]

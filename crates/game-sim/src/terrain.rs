@@ -49,8 +49,8 @@ impl Terrain {
     ///
     /// `position` is continuous: the answer interpolates the grid points around it, so faces
     /// between grid points are honoured rather than snapped to the grid.
-    pub fn sample(&self, _position: WorldPosition) -> Option<Material> {
-        None
+    pub fn sample(&self, position: WorldPosition) -> Option<Material> {
+        self.grid.sample(position)
     }
 
     /// Every surface in the vertical column through `x`, `y`: each place where open air
