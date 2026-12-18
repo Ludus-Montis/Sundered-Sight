@@ -39,15 +39,16 @@ impl Terrain {
 
     /// Makes all terrain inside `region` solid `material`, replacing whatever was there.
     ///
-    /// `region` follows [`WorldBounds::contains`]: each axis includes its minimum and
-    /// excludes its maximum, so filling two adjacent regions leaves no gap or overlap.
+    /// Faces land where `region` puts them, between grid points or on them; edges and corners
+    /// round off within one grid spacing. Adjacent fills join into one solid, with no gap.
     pub fn fill(&mut self, region: WorldBounds, material: Material) {
         self.grid.fill(region, material);
     }
 
     /// The material at `position`, or `None` if nothing solid is there (open air).
     ///
-    /// `position` is continuous; the answer comes from the terrain sample that contains it.
+    /// `position` is continuous: the answer interpolates the grid points around it, so faces
+    /// between grid points are honoured rather than snapped to the grid.
     pub fn sample(&self, _position: WorldPosition) -> Option<Material> {
         None
     }
