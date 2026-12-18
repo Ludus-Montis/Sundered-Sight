@@ -1,7 +1,7 @@
 //! The ground of the world: its surfaces and what they are made of.
 //!
 //! Terrain is discretised, but entities are not: they keep continuous
-//! [`WorldPosition`](crate::spatial::WorldPosition)s, and grid cells are never entity
+//! [`WorldPosition`]s, and grid cells are never entity
 //! positions. How terrain is stored stays private to this module.
 
 mod grid;
