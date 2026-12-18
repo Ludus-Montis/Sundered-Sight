@@ -2,6 +2,10 @@
 """Decision numbers (Decision 0015): a new Decision file is numbered after the PR that adds
 it, and no two Decisions share a number.
 
+A Decision is `NNNN-slug.md`, or `NNNN-k-slug.md` when one PR adds several (k = 1, 2, …).
+Its identity is `NNNN` or `NNNN-k`; a slug starts with a letter, so the part is never
+mistaken for the slug.
+
 Usage: decision_numbers.py <event.json>  (in CI, $GITHUB_EVENT_PATH of a pull_request event)
 
 PR numbers are unique, so two PRs open at once can't take the same number. Decisions from
@@ -17,7 +21,7 @@ from collections import defaultdict
 from pathlib import Path
 
 FOLDER = "docs/decisions/"
-NAME = re.compile(r"^(\d{4})-[a-z0-9]+(-[a-z0-9]+)*\.md$")
+NAME = re.compile(r"^(\d{4})(?:-(\d+))?-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.md$")
 
 
 def decision_names(paths):
@@ -27,19 +31,35 @@ def decision_names(paths):
 
 def problems(added, existing, pr):
     """Problems with the `added` Decision paths of PR `pr`, given every Decision path."""
+    return added_problems(added, pr) + duplicate_problems(existing)
+
+
+def added_problems(added, pr):
     found = []
     for name in decision_names(added):
         match = NAME.match(name)
         if not match:
-            found.append(f"{FOLDER}{name}: name it NNNN-kebab-case-slug.md")
+            found.append(f"{FOLDER}{name}: name it NNNN-slug.md or NNNN-k-slug.md, slug from a letter")
         elif int(match.group(1)) != pr:
             found.append(f"{FOLDER}{name}: a new Decision is numbered after its PR: {pr:04d}-…")
-    by_number = defaultdict(list)
+    return found
+
+
+def duplicate_problems(existing):
+    """Two Decisions with one identity, or one number used both whole and in parts."""
+    by_identity = defaultdict(list)
     for name in decision_names(existing):
-        by_number[name[:4]].append(name)
-    for number, names in sorted(by_number.items()):
+        match = NAME.match(name)
+        number, part = (match.group(1), match.group(2)) if match else (name[:4], None)
+        by_identity[(number, part)].append(name)
+    found = []
+    for (number, part), names in sorted(by_identity.items(), key=lambda item: str(item[0])):
         if len(names) > 1:
-            found.append(f"Decision {number} is used by {', '.join(sorted(names))}")
+            found.append(f"Decision {number}{f'-{part}' if part else ''} is used by {', '.join(sorted(names))}")
+    whole = {number for number, part in by_identity if part is None}
+    for number in sorted(whole & {number for number, part in by_identity if part}):
+        names = sorted(n for (num, _), ns in by_identity.items() if num == number for n in ns)
+        found.append(f"Decision {number} is used both whole and in parts: {', '.join(names)}")
     return found
 
 

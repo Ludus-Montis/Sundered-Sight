@@ -42,6 +42,26 @@ class Rules(unittest.TestCase):
         self.assertTrue(problems(["14-a-choice.md"], ["14-a-choice.md"]))
         self.assertTrue(problems(["0014_A_Choice.md"], ["0014_A_Choice.md"]))
 
+    def test_a_pr_with_several_decisions_numbers_each_part(self):
+        added = ["0014-1-first.md", "0014-2-second.md"]
+        self.assertEqual(problems(added, ["0001-x.md", *added]), [])
+
+    def test_a_part_with_another_pr_number_fails(self):
+        self.assertTrue(problems(["0010-1-a-choice.md"], ["0010-1-a-choice.md"]))
+
+    def test_two_decisions_sharing_a_part_fail(self):
+        found = problems([], ["0016-1-time.md", "0016-1-movement.md"])
+        self.assertEqual(len(found), 1)
+        self.assertIn("0016-1", found[0])
+
+    def test_one_number_used_both_whole_and_in_parts_fails(self):
+        found = problems([], ["0016-time.md", "0016-1-movement.md"])
+        self.assertEqual(len(found), 1)
+        self.assertIn("0016", found[0])
+
+    def test_a_slug_starts_with_a_letter_so_parts_are_unambiguous(self):
+        self.assertTrue(problems(["0014-2d-view.md"], ["0014-2d-view.md"]))
+
     def test_files_outside_the_decisions_folder_are_ignored(self):
         found = decision_numbers.problems(["specs/0003-x.md"], [D + "0001-x.md"], 14)
         self.assertEqual(found, [])

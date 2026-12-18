@@ -41,8 +41,8 @@ code. Each step, the owner says who writes the tests and who writes the implemen
   unit in the name.
 - **Ask before deciding design.** Where the plan says a choice needs discussion (e.g. f64
   vs fixed point), lay out the options and a recommendation, and let the owner choose. A
-  choice they make goes in `docs/decisions/`, named after its PR's number: open the PR as
-  a draft first to learn it (Decision 0015). Decisions are append-only: a change is a new
+  choice they make goes in `docs/decisions/`, named after its PR's number (`NNNN-k-…` for
+  several in one PR): open the PR as a draft first to learn it (Decision 0015). Decisions are append-only: a change is a new
   Decision that supersedes the old, which gets only a `> Superseded by …` line.
 - **No speculative features.** Planes, manifestation, fluids, collapse and so on wait until
   a slice needs them.
@@ -54,7 +54,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 | `engines/bevy-spike` | Bevy presentation spike (root workspace member) |
 | `engines/fyrox-spike` | Fyrox spike: its **own** workspace, use `--manifest-path` |
 | `specs/` | One per slice or feature: requirements, acceptance criteria, open questions |
-| `docs/decisions/` | One file per settled choice, `NNNN-slug.md`, numbered after the PR that adds it (Decision 0015) |
+| `docs/decisions/` | One file per settled choice, `NNNN-slug.md` numbered after the PR that adds it, or `NNNN-k-slug.md` when it adds several (Decision 0015) |
 | `docs/handover-2026-12.md` | The plan carried over from the previous agent |
 | `docs/roadmap.md` | The current order of slices, revising the handover's Steps |
 
