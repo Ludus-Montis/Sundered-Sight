@@ -31,6 +31,8 @@ code. Each step, the owner says who writes the tests and who writes the implemen
   `unwrap`/`expect`/`panic`/indexing/`HashMap`/`float_cmp` outside tests (its
   `Cargo.toml`, `clippy.toml`). Return a `Result` or make bad states unrepresentable; a
   justified exception uses `#[expect(lint, reason = "…")]`.
+- **Size:** in `game-sim`, at most 40 lines per function and 300 per source file (test
+  files exempt); `clippy.toml` and `ci/size_check.py` check them (Decision 0006).
 - **Units are types.** Distances, durations and so on are newtypes, not bare floats with a
   unit in the name.
 - **Ask before deciding design.** Where the plan says a choice needs discussion (e.g. f64
