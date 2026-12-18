@@ -1,3 +1,4 @@
+mod capture;
 mod terrain_view;
 mod world;
 
