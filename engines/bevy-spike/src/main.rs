@@ -9,6 +9,7 @@ use world::{Cell, Direction, Map, TILE_GAP, TILE_SIZE, TerrainType, WorldPositio
 fn main() {
     App::new()
         .add_plugins(DefaultPlugins)
+        .add_plugins(capture::CapturePlugin)
         .init_resource::<MovementRepeat>()
         .add_systems(Startup, (setup_map, setup_terrain_room))
         .add_systems(Update, move_player)

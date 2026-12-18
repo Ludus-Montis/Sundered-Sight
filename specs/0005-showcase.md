@@ -58,6 +58,9 @@ spike's capture flag is tested beside its file. Test names in brackets.
   whole number of at least 1, is refused. [`test_a_bad_still_is_refused`]
 - A scenario becomes the spike's arguments: one `--still <frames>:<path>` per still, each
   path `<out>/<prefix><scenario>-<still>.png`. [`test_a_scenario_becomes_the_spikes_arguments`]
+- A scenario file's name is kebab-case, and every file in `scenarios/` is valid.
+  [`test_a_scenario_file_must_have_a_kebab_case_name`,
+  `test_the_repositorys_scenarios_are_valid`]
 
 ### R2: The spike saves a still at each requested frame, then quits
 (`engines/bevy-spike/src/capture.tests.rs`)
@@ -68,6 +71,8 @@ spike's capture flag is tested beside its file. Test names in brackets.
 - A still is due once its frame count has run, and the plan is done once every still is
   taken and saved. [`a_still_is_due_once_its_frames_have_run`,
   `the_plan_is_done_when_every_still_is_saved`]
+- Without stills, the plan is never done, so a played spike never quits by itself.
+  [`a_plan_without_stills_is_never_done`]
 
 Rendering and saving themselves have no tests; the capture run in CI shows them.
 
@@ -76,7 +81,9 @@ Rendering and saving themselves have no tests; the capture run in CI shows them.
   the report lists its title and still files. [`test_every_scenario_is_captured_in_order`]
 - A run that fails, times out or leaves a still missing marks that scenario failed with the
   reason, and the others still run; the command exits non-zero.
-  [`test_a_failed_scenario_is_reported_and_the_rest_still_run`]
+  [`test_a_failed_scenario_is_reported_and_the_rest_still_run`,
+  `test_an_invalid_scenario_is_reported_without_running`,
+  `test_main_writes_the_report_and_exits_non_zero_on_a_failure`]
 
 ### R4: The PR comment shows the stills, or says the capture failed (`test_comment.py`)
 - It starts with a marker, so it is found and edited in place.
