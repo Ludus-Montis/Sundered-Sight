@@ -1,8 +1,9 @@
 # Sundered-Sight
 
 A single-player, simulation-driven RPG in Rust: **the player sees the world as their
-character understands it, never as it is.** The vision, pillars and current plan are in
-`docs/handover-2026-12.md` (sections 1–11); settled choices are in `docs/decisions/`.
+character understands it, never as it is.** The vision, pillars and original plan are in
+`docs/handover-2026-12.md` (sections 1–11); the current route is `docs/roadmap.md`; settled
+choices are in `docs/decisions/`.
 
 This is a hands-on project: the owner writes code here to keep their skills sharp and to
 enjoy it. The agent pairs, reviews and automates bookkeeping; it doesn't take over the
@@ -49,6 +50,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 | `specs/` | One per slice or feature: requirements, acceptance criteria, open questions |
 | `docs/decisions/` | One file per settled choice, `NNNN-slug.md`, numbered in order |
 | `docs/handover-2026-12.md` | The plan carried over from the previous agent |
+| `docs/roadmap.md` | The current order of slices, revising the handover's Steps |
 
 ## Checks
 Automated, so nobody runs them by hand to stay honest:
