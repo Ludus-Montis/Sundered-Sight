@@ -1,8 +1,8 @@
 # Claude review in CI
 
-Decision 0007: when a PR is marked ready, `.github/workflows/claude-review.yml` has Claude
-review it read-only against `.github/claude-review-prompt.md` (DRY, SOLID and the
-`CLAUDE.md` non-negotiables). The prompt is read from the PR's base commit, so a PR can't
+Decision 0007: when a PR is opened ready or marked ready,
+`.github/workflows/claude-review.yml` has Claude review it read-only against
+`.github/claude-review-prompt.md` (DRY, SOLID and the `CLAUDE.md` non-negotiables). The prompt is read from the PR's base commit, so a PR can't
 rewrite its own reviewer; the PR's own copy is used only while the base has none.
 
 | File | What |
