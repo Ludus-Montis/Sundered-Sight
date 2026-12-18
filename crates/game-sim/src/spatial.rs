@@ -11,7 +11,7 @@ mod world_position;
 pub use bounds_error::BoundsError;
 pub use coordinate_error::CoordinateError;
 pub use distance_error::DistanceError;
-pub use point::Point;
+pub(crate) use point::Point;
 pub use world_bounds::WorldBounds;
 pub use world_coordinate::WorldCoordinate;
 pub use world_distance::WorldDistance;
