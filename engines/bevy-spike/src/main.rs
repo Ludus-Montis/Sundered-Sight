@@ -1,21 +1,44 @@
+mod terrain_view;
 mod world;
 
 use bevy::prelude::*;
+use terrain_view::{Rgb, Room, Tile, dungeon_room, tile_colour, top_tiles};
 use world::{Cell, Direction, Map, TILE_GAP, TILE_SIZE, TerrainType, WorldPosition, try_move};
 
 fn main() {
     App::new()
         .add_plugins(DefaultPlugins)
         .init_resource::<MovementRepeat>()
-        .add_systems(Startup, setup_map)
+        .add_systems(Startup, (setup_map, setup_terrain_room))
         .add_systems(Update, move_player)
         .run();
 }
 
+// Where the forest clearing and the terrain room are centred, side by side on screen.
+const FOREST_CENTRE: Vec2 = Vec2::new(-250.0, 0.0);
+const ROOM_CENTRE: Vec2 = Vec2::new(370.0, 0.0);
+
+// How far tile `index` of `count` sits from the middle of its row or column, in pixels.
+fn offset_from_middle(index: f32, count: f32) -> f32 {
+    (index - (count - 1.0) / 2.0) * TILE_SIZE
+}
+
+// Forest map rows run down the screen.
 fn grid_to_screen(width: usize, height: usize, x: i32, y: i32) -> Vec2 {
-    let screen_x = (x as f32 - (width as f32 - 1.0) / 2.0) * TILE_SIZE;
-    let screen_y = ((height as f32 - 1.0) / 2.0 - y as f32) * TILE_SIZE;
-    Vec2::new(screen_x, screen_y)
+    FOREST_CENTRE
+        + Vec2::new(
+            offset_from_middle(x as f32, width as f32),
+            -offset_from_middle(y as f32, height as f32),
+        )
+}
+
+// Room rows run up the screen, along the world's +Y.
+fn room_tile_to_screen(room: &Room, tile: &Tile) -> Vec2 {
+    ROOM_CENTRE
+        + Vec2::new(
+            offset_from_middle(tile.column as f32, room.grid.columns as f32),
+            offset_from_middle(tile.row as f32, room.grid.rows as f32),
+        )
 }
 
 #[derive(Resource)]
@@ -65,6 +88,26 @@ fn terrain_color(cell: Cell) -> Color {
     }
 }
 
+fn tile_sprite(color: Color, position: Vec2) -> (Sprite, Transform) {
+    (
+        Sprite::from_color(color, Vec2::splat(TILE_SIZE - TILE_GAP)),
+        Transform::from_xyz(position.x, position.y, 0.0),
+    )
+}
+
+// Runs once at startup: draws the terrain room's top surfaces through the throwaway
+// adapter in `terrain_view` (spec 0003), which reads simulation truth directly.
+fn setup_terrain_room(mut commands: Commands) {
+    let room = dungeon_room();
+
+    for tile in top_tiles(&room.terrain, &room.grid) {
+        let Rgb { red, green, blue } = tile_colour(tile.top, room.shading);
+        let position = room_tile_to_screen(&room, &tile);
+
+        commands.spawn(tile_sprite(Color::srgb(red, green, blue), position));
+    }
+}
+
 // Runs once when the application starts.
 fn setup_map(mut commands: Commands) {
     // Create the camera.
@@ -83,10 +126,7 @@ fn setup_map(mut commands: Commands) {
 
         let color = terrain_color(*cell);
 
-        commands.spawn((
-            Sprite::from_color(color, Vec2::splat(TILE_SIZE - TILE_GAP)),
-            Transform::from_xyz(position.x, position.y, 0.0),
-        ));
+        commands.spawn(tile_sprite(color, position));
     }
 
     // Our starting position in the world.
