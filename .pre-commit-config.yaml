@@ -33,6 +33,12 @@ repos:
         files: ^(crates/|engines/bevy-spike/|Cargo\.(toml|lock)$|clippy\.toml$)
         types_or: [rust, toml]
         pass_filenames: false
+      - id: size-check
+        name: Size check (game-sim files)
+        entry: python3 ci/size_check.py
+        language: system
+        files: ^crates/game-sim/.*\.rs$
+        pass_filenames: false
       - id: test-sim
         name: Tests (game-sim)
         entry: cargo test -p game-sim --locked
