@@ -57,6 +57,15 @@ fn terrain_rejects_zero_spacing() {
 }
 
 #[test]
+fn terrain_rejects_spacing_too_fine_for_the_world() {
+    let too_fine = WorldDistance::from_metres(1e-12).expect("a tiny distance");
+    let fine = WorldDistance::from_metres(1e-6).expect("a small distance");
+
+    assert_eq!(Terrain::new(too_fine).err(), Some(TerrainError::TooFine));
+    assert!(Terrain::new(fine).is_ok());
+}
+
+#[test]
 fn new_terrain_is_empty() {
     let terrain = terrain(1.0);
 
