@@ -62,6 +62,10 @@ Automated, so nobody runs them by hand to stay honest:
   a sim-only PR never builds Bevy). Rust jobs use the lean `ci` profile and save their
   cache even when they fail. A new workspace member needs an entry in `AREAS`; a test
   fails until it has one.
+- **Mutation testing** (`.github/workflows/mutants.yml`, Decision 0008): on a ready PR
+  that changes `game-sim` sources, `cargo-mutants` mutates the changed code and lists each
+  mutant no test caught in one sticky comment. Advisory: answer each with a test or a note
+  that it is equivalent.
 - **pre-commit** (`pre-commit install`): fmt, clippy, game-sim tests, typos, taplo,
   conventional commit messages.
 - **Claude hooks** (`.claude/settings.json`): rustfmt after each edit; fmt + clippy on

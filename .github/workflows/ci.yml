@@ -57,6 +57,7 @@ jobs:
           python3 -m unittest discover -s ci -p 'test_*.py'
           python3 -m unittest discover -s ci/release -p 'test_*.py'
           python3 -m unittest discover -s ci/review -p 'test_*.py'
+          python3 -m unittest discover -s ci/mutants -p 'test_*.py'
       - name: Workflow lint
         run: pip install --quiet "actionlint-py==1.7.12.25" && actionlint
 

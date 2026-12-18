@@ -1,0 +1,8 @@
+# cargo-mutants configuration (Decision 0008), read by .github/workflows/mutants.yml.
+# Only the simulation's sources are mutated; never Bevy, Fyrox or test code.
+examine_globs = ["crates/game-sim/src/**/*.rs"]
+# Unit tests sit beside their file as x.tests.rs (CLAUDE.md); a mutant there is meaningless.
+exclude_globs = ["*.tests.rs"]
+additional_cargo_args = ["--locked"]
+# The lean CI profile from Cargo.toml: no debug info or incremental state.
+profile = "ci"
