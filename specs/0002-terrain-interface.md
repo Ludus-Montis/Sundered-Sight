@@ -21,8 +21,8 @@ Everything under `game_sim::terrain`, unless noted:
 | Item | Shape |
 |---|---|
 | `Terrain` | No derives required. Private storage |
-| `Terrain::new(spacing: WorldDistance) -> Result<Terrain, TerrainError>` | Grid spacing; zero is rejected |
-| `TerrainError` | `Debug`, `PartialEq`; variant `ZeroSpacing` |
+| `Terrain::new(spacing: WorldDistance) -> Result<Terrain, TerrainError>` | Grid spacing; zero, or too fine for the world, is rejected |
+| `TerrainError` | `Debug`, `PartialEq`; variants `ZeroSpacing`, `TooFine` |
 | `Terrain::fill(&mut self, WorldBounds, Material)` | Makes the region solid with that material |
 | `Terrain::sample(&self, WorldPosition) -> Option<Material>` | The material there, or `None` for empty space |
 | `Terrain::surfaces_at(&self, x: WorldCoordinate, y: WorldCoordinate) -> Vec<Surface>` | Every upward-facing top at that X/Y, highest first |
@@ -35,8 +35,11 @@ Each line is one test in `terrain.rs` (names in brackets). Fills span x and y fr
 5 m and the checks stay near x = y = 0, away from a fill's sides, where corners round off
 (Decision 0005).
 
-### R1: Terrain has a grid spacing above zero, and starts empty
+### R1: Terrain has a usable grid spacing, and starts empty
 - A spacing of zero fails with `ZeroSpacing`. [`terrain_rejects_zero_spacing`]
+- A spacing so fine that grid indices at the edge of the world would overflow `i64`
+  (below about 1e-10 m) fails with `TooFine`; 1e-12 m is rejected, 1e-6 m accepted.
+  [`terrain_rejects_spacing_too_fine_for_the_world`]
 - A new terrain is empty everywhere and has no surfaces. [`new_terrain_is_empty`]
 
 ### R2: Filling a region makes it solid; everywhere else stays empty
@@ -80,6 +83,8 @@ names a grid index, sample or chunk. That's a review check, not a test.
 2. **Build by filling world-space regions**: `fill(WorldBounds, Material)` is how tests,
    and later world generation, make terrain. It also suits deposition in Step E.
 3. **Spacing per terrain**, a `WorldDistance` above zero. It sets detail, not blockiness.
+   (2026-12-18) The owner added a lower bound: spacing too fine for grid indices to
+   reach the world's edge is rejected with `TooFine`, so indices never saturate.
 4. **`Option<Material>`** for a sample (`None` is empty space), and a `Material` enum with
    only what the tests need: `Soil`, `Rock`.
 5. **Surfaces are upward-facing tops**: where something can stand. Ceilings and walls
