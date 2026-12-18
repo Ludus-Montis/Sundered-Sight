@@ -6,8 +6,8 @@ status: red (tests written, awaiting implementation)
 
 Roadmap slice 2. A character stands in the room from spec 0003 and walks around it: up
 low steps, stopped by walls, ledges and low ceilings. The simulation gains a clock,
-entities and its first movement rule. Built on specs 0001 and 0002, and Decisions 0009
-(simulation time) and 0010 (entities and movement that follows the ground).
+entities and its first movement rule. Built on specs 0001 and 0002, and Decisions 0016-1
+(simulation time) and 0016-2 (entities and movement that follows the ground).
 
 **Unlocks:** slice 3, the stone that's soft: a character who can walk up to a patch and
 touch it.
@@ -170,17 +170,17 @@ In `world.rs`.
 ## Settled in discussion (2026-12-18)
 1. **Real time with pause.** The simulation advances only when `step` is called; turns can
    be added later by the caller stopping until the player decides. The whole world waits,
-   never single entities (Decision 0009).
+   never single entities (Decision 0016-1).
 2. **30 whole ticks a second**, and no real time inside the simulation: the caller decides
    when to step, never how long a step is. Rules are written as durations, not tick counts
-   (Decision 0009).
+   (Decision 0016-1).
 3. **Three new types**: `WorldDisplacement` (Decision 0003 expected it), `Direction` and
    `Speed`. A physics engine, if one comes, works behind them, not in place of them
-   (Decision 0010).
+   (Decision 0016-2).
 4. **Entities are ids in a `BTreeMap` behind `World`**; an ECS can replace the inside
-   later if its iteration order is deterministic (Decision 0010).
+   later if its iteration order is deterministic (Decision 0016-2).
 5. **Movement follows the ground** with a step height and headroom; drops deeper than the
-   step height are refused; no falling, jumping, momentum or sliding yet (Decision 0010).
+   step height are refused; no falling, jumping, momentum or sliding yet (Decision 0016-2).
 6. **Intents last until replaced.** Click-to-move or turn-based actions would sit on top
    and produce intents.
 7. **The forest clearing goes.** Once the room has a character, the clearing and its grid

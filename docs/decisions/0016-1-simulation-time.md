@@ -1,4 +1,4 @@
-# Decision 0009: Simulation time is 30 whole ticks a second, advanced by the caller
+# Decision 0016-1: Simulation time is 30 whole ticks a second, advanced by the caller
 
 - **Status:** accepted
 - **Date:** 2026-12-18

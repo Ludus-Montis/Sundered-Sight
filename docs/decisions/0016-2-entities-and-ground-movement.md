@@ -1,4 +1,4 @@
-# Decision 0010: Entities are ids behind `World`, and move by following the ground
+# Decision 0016-2: Entities are ids behind `World`, and move by following the ground
 
 - **Status:** accepted
 - **Date:** 2026-12-18
