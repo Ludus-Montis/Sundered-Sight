@@ -1,7 +1,7 @@
 mod grid_spacing;
 pub use grid_spacing::GridSpacing;
 
-use super::{Material, TerrainError, WorldCoordinate, WorldDistance};
+use super::{Material, TerrainError, WorldBounds, WorldCoordinate, WorldDistance};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) struct GridIndex {
@@ -15,11 +15,12 @@ pub(super) struct Sample {
     _material: Option<Material>,
 }
 
-// struct Point {
-//     x: f64,
-//     y: f64,
-//     z: f64,
-// }
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Point {
+    x: f64,
+    y: f64,
+    z: f64,
+}
 
 /// The index of the grid sample at or below `coordinate` along one axis, for samples
 /// `spacing` apart starting from 0: `floor(coordinate / spacing)`. A coordinate exactly on
@@ -36,10 +37,30 @@ pub(super) fn index_below(coordinate: WorldCoordinate, spacing: GridSpacing) -> 
     (coordinate.metres() / spacing.metres()).floor() as i64
 }
 
-// pub fn box_signed_distance(point: Point, region: WorldBounds) -> f64 {
-//     // Implementation for signed distance calculation
-//     unimplemented!()
-// }
+pub(super) fn box_signed_distance(point: Point, region: WorldBounds) -> f64 {
+    let qx = axis_distance(point.x, region.min().x, region.max().x);
+    let qy = axis_distance(point.y, region.min().y, region.max().y);
+    let qz = axis_distance(point.z, region.min().z, region.max().z);
+
+    let clamp_out_x = clamp_to_zero(qx);
+    let clamp_out_y = clamp_to_zero(qy);
+    let clamp_out_z = clamp_to_zero(qz);
+    let max_distance = qx.max(qy).max(qz);
+
+    let outside =
+        (clamp_out_x * clamp_out_x + clamp_out_y * clamp_out_y + clamp_out_z * clamp_out_z).sqrt();
+    let inside = max_distance.min(0.0);
+
+    outside + inside
+}
+
+fn axis_distance(coordinate: f64, min: WorldCoordinate, max: WorldCoordinate) -> f64 {
+    (min.metres() - coordinate).max(coordinate - max.metres())
+}
+
+fn clamp_to_zero(value: f64) -> f64 {
+    value.max(0.0)
+}
 
 // pub fn lerp(a, b, t) -> f64 {
 //     a + (b - a) * t
