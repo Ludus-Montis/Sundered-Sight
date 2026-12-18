@@ -9,7 +9,7 @@ mod material;
 mod surface;
 mod terrain_error;
 
-use grid::{GridIndex, Sample};
+use grid::{GridIndex, GridSpacing, Sample};
 use std::collections::BTreeMap;
 
 pub use material::Material;
@@ -20,7 +20,7 @@ use super::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition}
 
 /// The world's terrain, sampled at a regular spacing.
 pub struct Terrain {
-    _spacing: WorldDistance,
+    _spacing: GridSpacing,
     _grid: BTreeMap<GridIndex, Sample>,
 }
 
@@ -30,9 +30,7 @@ impl Terrain {
     /// # Errors
     /// - [`TerrainError::ZeroSpacing`] if `spacing` is zero.
     pub fn new(spacing: WorldDistance) -> Result<Self, TerrainError> {
-        if spacing == WorldDistance::ZERO {
-            return Err(TerrainError::ZeroSpacing);
-        }
+        let spacing = GridSpacing::new(spacing)?;
 
         Ok(Self {
             _spacing: spacing,
