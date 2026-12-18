@@ -54,6 +54,11 @@ fn negative_zero_is_stored_with_the_bits_of_positive_zero() {
 }
 
 #[test]
+fn zero_equals_a_distance_of_zero_metres() {
+    assert_eq!(WorldDistance::from_metres(0.0), Ok(WorldDistance::ZERO));
+}
+
+#[test]
 fn between_measures_along_each_axis_alone() {
     let origin = at(0.0, 0.0, 0.0);
 
