@@ -37,22 +37,20 @@ fn stills_are_read_from_the_arguments() {
 
 #[test]
 fn a_malformed_still_is_an_error() {
-    for words in [
-        &["--still"][..],
-        &["--still", "room.png"],
-        &["--still", "0:room.png"],
-        &["--still", "x:room.png"],
-        &["--still", "30:"],
-        &["--stil", "30:room.png"],
+    // Each case, and the word its error must name.
+    for (words, named) in [
+        (&["--still"][..], "--still"),
+        (&["--still", "room.png"], "room.png"),
+        (&["--still", "0:room.png"], "0:room.png"),
+        (&["--still", "x:room.png"], "x:room.png"),
+        (&["--still", "30:"], "30:"),
+        (&["--stil", "30:room.png"], "--stil"),
     ] {
         let read = stills_from_args(args(words));
         let Err(error) = read else {
             panic!("{words:?} was read as {read:?}");
         };
-        assert!(
-            error.0.contains(words.last().copied().unwrap_or_default()),
-            "{error:?} doesn't name {words:?}"
-        );
+        assert!(error.0.contains(named), "{error:?} doesn't name {named}");
     }
 }
 
