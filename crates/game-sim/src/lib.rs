@@ -4,3 +4,4 @@
 //! directly; they will receive observations through a separate API layer.
 
 pub mod spatial;
+pub mod terrain;

@@ -9,6 +9,9 @@ pub struct WorldDistance {
 }
 
 impl WorldDistance {
+    /// No distance at all: the distance from any position to itself.
+    pub const ZERO: Self = Self { metres: 0.0 };
+
     /// Create a new world distance from metres.
     ///
     /// # Errors
@@ -47,3 +50,7 @@ impl WorldDistance {
         self.metres
     }
 }
+
+#[cfg(test)]
+#[path = "world_distance.tests.rs"]
+mod tests;

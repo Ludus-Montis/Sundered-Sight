@@ -277,3 +277,13 @@ fn bounds_of_zero_thickness_contain_nothing() {
 
     assert!(!flat.contains(at(5.0, 5.0, 3.0)));
 }
+
+// R6 (spec 0002): Bounds report their corners, for terrain to fill them.
+
+#[test]
+fn bounds_report_their_corners() {
+    let region = bounds((-1.5, 0.0, 2.25), (4.0, 8.5, 3.0));
+
+    assert_eq!(region.min(), at(-1.5, 0.0, 2.25));
+    assert_eq!(region.max(), at(4.0, 8.5, 3.0));
+}
