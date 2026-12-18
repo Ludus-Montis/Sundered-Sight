@@ -11,7 +11,7 @@ own copy is used only while the base has none.
 | `claude_review.py gate` | Whether a `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` secret is set; without one the job passes with a notice. |
 | `claude_review.py save <review>` | Writes the `review` field of Claude's structured output to the file. Claude has no file-writing tool, so the workflow chooses the path. |
 | `claude_review.py comment <review>` | Turns that review into one sticky comment (`<!-- claude-review -->`) and one verdict label, `ai-review:approve` or `ai-review:changes`. A review without a `Verdict:` line fails the step. |
-| `review_guard.py <root>` | The PreToolUse hook Claude runs under: no file writes, reads and searches only inside the checkout (never `.git`), and only plain `git diff`/`log`/`show` and `gh pr view`. Staged from the base commit, like the prompt. |
+| `review_guard.py <root>` | The PreToolUse hook Claude runs under: no file writes, reads and searches only inside the checkout (never `.git`), and only `git diff`/`log`/`show` and `gh pr view` with the flags in its `FLAGS` table; other arguments must be revisions or paths inside the checkout. Staged from the base commit, like the prompt. |
 | `test_*.py` | Their tests: `python3 -m unittest discover -s ci/review` |
 
 Checkout doesn't persist the token in `.git/config`. The review is advisory: no required

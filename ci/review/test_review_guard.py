@@ -80,17 +80,29 @@ class ReviewGuard(unittest.TestCase):
     # Commands: plain git diff, log and show, and gh pr view.
 
     def test_reading_commands_are_allowed(self):
-        self.assert_allowed("Bash", command="git diff abc123...def456")
-        self.assert_allowed("Bash", command="git diff abc123...def456 -- crates/game-sim")
-        self.assert_allowed("Bash", command="git log --oneline -5")
-        self.assert_allowed("Bash", command="git show abc123:CLAUDE.md")
-        self.assert_allowed("Bash", command="gh pr view 7")
+        for command in (
+            "git diff abc123...def456",
+            "git diff abc123...def456 -- crates/game-sim",
+            "git diff --stat origin/main...HEAD",
+            "git diff --name-only HEAD~1",
+            "git diff -U10 HEAD~1 -- ci/review/review_guard.py",
+            "git log --oneline -5",
+            "git log -n 3 --format='%h %s' -- CLAUDE.md",
+            "git log --max-count=10 --first-parent --no-merges",
+            "git show abc123:CLAUDE.md",
+            "git show --stat HEAD",
+            "gh pr view 7",
+            "gh pr view 7 --json title,body",
+            "gh pr view 7 --comments",
+        ):
+            self.assert_allowed("Bash", command=command)
 
     def test_other_commands_are_blocked(self):
         self.assert_blocked("Bash", command="cat /etc/passwd")
         self.assert_blocked("Bash", command="gh api repos/x/y")
         self.assert_blocked("Bash", command="git push origin HEAD")
         self.assert_blocked("Bash", command="git -c core.pager=sh diff")
+        self.assert_blocked("Bash", command="git diff-tree HEAD")
 
     def test_chained_or_redirected_commands_are_blocked(self):
         self.assert_blocked("Bash", command="git diff && cat /etc/passwd")
@@ -99,12 +111,28 @@ class ReviewGuard(unittest.TestCase):
         self.assert_blocked("Bash", command="git show $(cat ~/.token)")
         self.assert_blocked("Bash", command="git diff > notes.md")
         self.assert_blocked("Bash", command="git log\nenv")
+        self.assert_blocked("Bash", command="git log --format='%h")
 
-    def test_git_options_that_read_or_write_other_files_are_blocked(self):
-        self.assert_blocked("Bash", command="git diff --no-index /etc/passwd src/lib.rs")
-        self.assert_blocked("Bash", command="git diff --output=notes.md")
-        self.assert_blocked("Bash", command="git log --output notes.md")
-        self.assert_blocked("Bash", command="git diff --ext-diff")
+    def test_flags_outside_the_allowlist_are_blocked(self):
+        for command in (
+            "git diff --no-index /etc/passwd src/lib.rs",
+            "git diff --output=notes.md",
+            "git log --output notes.md",
+            "git diff --ext-diff",
+            "git diff -O/etc/passwd",
+            "git diff --orderfile=/etc/passwd",
+            "git diff --textconv",
+            "git log --format=%h -n",
+            "gh pr view 7 --web",
+            "gh pr view 7 --repo other/repo",
+            "gh pr view 7 --jq .body",
+        ):
+            self.assert_blocked("Bash", command=command)
+
+    def test_paths_outside_the_checkout_are_blocked(self):
+        self.assert_blocked("Bash", command="git diff HEAD -- /etc/passwd")
+        self.assert_blocked("Bash", command="git log -- ../other")
+        self.assert_blocked("Bash", command="git show ~/notes")
 
     # Anything else (the action's own tools, structured output) is not this guard's call.
 
