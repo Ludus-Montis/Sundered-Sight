@@ -1,6 +1,6 @@
 # Roadmap after terrain
 
-Agreed 2026-12-18; the reasons are in Decision 0006. This revises the order of handover §10
+Agreed 2026-12-18; the reasons are in Decision 0009. This revises the order of handover §10
 from Step E onward. Steps A–D stand as written. Each slice ends in something the owner can
 run, and gets its own spec when it starts.
 
