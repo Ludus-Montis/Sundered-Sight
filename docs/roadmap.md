@@ -18,8 +18,10 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
 - **Slice 2:** settled in spec 0004, with Decisions 0009 (simulation time) and 0010
   (entities and movement that follows the ground).
 - **Slice 3:** what touching teaches and how abilities shape it are settled (Decisions
-  0018-1 and 0018-2). Still open: which material plays the soft "stone" ("chalk" is a
-  placeholder), and the shape of the `api`/`play`/`perception` split.
+  0018-1 and 0018-2). The split into crates and the session API are settled too
+  (Decisions NNNN-1 and NNNN-2), and the slice comes in two parts: **3a**, the split, with
+  slice 2's gameplay unchanged; **3b**, the stone that's soft. Still open: which material
+  plays the soft "stone" ("chalk" is a placeholder).
 - **Slice 4:** the perception model from silhouette to detail follows the owner's Abhelm
   design, which isn't in this repository yet.
 
