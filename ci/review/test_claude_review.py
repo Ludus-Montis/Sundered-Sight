@@ -97,9 +97,9 @@ class ReadyPrTest(unittest.TestCase):
 class TriggerTest(unittest.TestCase):
     """Given a PR, the review runs once it is marked ready, against the base's prompt."""
 
-    def test_the_review_runs_when_a_pr_is_marked_ready(self):
+    def test_the_review_runs_when_a_pr_is_marked_ready_or_opened_ready(self):
         text = WORKFLOW.read_text()
-        self.assertRegex(text, r"pull_request:\n\s+types: \[ready_for_review\]")
+        self.assertRegex(text, r"pull_request:\n\s+types: \[opened, ready_for_review\]")
         self.assertIn("!github.event.pull_request.draft", text)
 
     def test_the_prompt_comes_from_the_base_commit_so_a_pr_cannot_rewrite_its_reviewer(self):

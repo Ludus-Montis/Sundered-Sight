@@ -1,5 +1,5 @@
 # Claude review in CI (Decision 0007): an independent, advisory review of design (DRY,
-# SOLID and the CLAUDE.md non-negotiables) when a PR is marked ready.
+# SOLID and the CLAUDE.md non-negotiables) when a PR is opened ready or marked ready.
 # - Claude reviews read-only against .github/claude-review-prompt.md, read from the base
 #   commit so a PR can't rewrite its own reviewer, and writes review.md.
 # - ci/review/claude_review.py turns that into one sticky comment (<!-- claude-review -->)
@@ -9,7 +9,7 @@ name: claude-review
 
 on:
   pull_request:
-    types: [ready_for_review]
+    types: [opened, ready_for_review]
 
 permissions: {}
 
