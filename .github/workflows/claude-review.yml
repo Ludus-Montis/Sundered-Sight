@@ -110,8 +110,9 @@ jobs:
           LABEL: ${{ steps.verdict.outputs.label }}
           OTHER_LABEL: ${{ steps.verdict.outputs.other_label }}
         run: |
+          # Only this workflow's own comment: anyone can post one starting with the marker.
           id=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" \
-            --jq '[.[] | select(.body | startswith("<!-- claude-review -->"))][0].id // empty')
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- claude-review -->")))][0].id // empty')
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@comment.md > /dev/null
           else

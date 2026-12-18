@@ -74,6 +74,11 @@ class ReadyPrTest(unittest.TestCase):
         self.assertEqual(out["label"], "ai-review:changes")
         self.assertEqual(out["other_label"], "ai-review:approve")
 
+    def test_only_the_bots_own_comment_is_updated(self):
+        # Anyone can post a comment starting with the marker; only ours is edited.
+        lookup = next(line for line in WORKFLOW.read_text().splitlines() if "startswith" in line)
+        self.assertIn('.user.login == "github-actions[bot]"', lookup)
+
     def test_an_overlong_review_is_cut_to_fit_one_comment(self):
         review = "x" * 70_000 + "\nVerdict: approve\n"
         code, body, out = self.run_comment(review)
