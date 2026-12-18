@@ -9,8 +9,8 @@ adds it, zero-padded to four digits. Open the PR as a draft first to learn the n
 Decisions 0001–0008 keep their numbers, except the duplicate route Decision, merged as a
 second 0006, which becomes 0009: issue #9 holds that number, so no PR can take it.
 Append-only covers what a Decision says; correcting its file number to resolve a clash
-isn't a change to it. `ci/decision_numbers.py`
-checks every PR: a Decision it adds carries its number, and no two Decisions share one.
+isn't a change to it. `ci/decision_numbers.py` checks every PR: a Decision it adds
+carries its number, and no two Decisions share one.
 
 ## Rationale
 Taking "the next free number" on a branch fails once PRs are open at the same time: PR #5
