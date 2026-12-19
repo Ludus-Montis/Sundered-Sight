@@ -21,6 +21,9 @@ import sys
 from html import escape
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import notes  # noqa: E402  (beside this file)
+
 VERSION_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 MAIN_TAG = "showcase-main"
 SPEC = "https://github.com/Ludus-Montis/Sundered-Sight/blob/main/specs/0005-showcase.md"
@@ -37,6 +40,8 @@ a { color: var(--accent); }
 main { max-width: 72rem; margin: 0 auto; padding: 1rem; }
 h2 { margin-top: 2rem; border-bottom: 1px solid var(--line); }
 .when, .empty { color: var(--muted); }
+.notes h4 { margin: 0.5rem 0 0.25rem; }
+.notes ul { margin: 0 0 0.5rem; }
 .stills { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
   gap: 0.5rem; }
 .stills figure { margin: 0; }
@@ -57,6 +62,11 @@ def _scenarios(release, report):
     return shown
 
 
+def _repository(release):
+    """The repository's address, from a release's page address."""
+    return release["html_url"].split("/releases/", 1)[0]
+
+
 def versions(releases, showcases):
     """The published versions, newest first; `showcases` maps a tag to its report."""
     listed = []
@@ -68,6 +78,7 @@ def versions(releases, showcases):
             "version": ".".join(match.groups()),
             "url": release["html_url"],
             "date": (release.get("published_at") or "")[:10],
+            "notes": notes.render(release.get("body"), _repository(release)),
             "scenarios": _scenarios(release, showcases.get(release["tag_name"])),
         }))
     return [version for _, version in sorted(listed, key=lambda pair: pair[0], reverse=True)]
@@ -103,6 +114,8 @@ def _scenario_stills(scenarios):
 def _version(version):
     lines = [f'<h2><a href="{escape(version["url"])}">{escape(version["version"])}</a></h2>',
              f'<p class="when">{escape(version["date"])}</p>']
+    if version["notes"]:
+        lines.append(f'<div class="notes">{version["notes"]}</div>')
     if not version["scenarios"]:
         lines.append('<p class="empty">No stills for this version.</p>')
     return "\n".join(lines + _scenario_stills(version["scenarios"]))
