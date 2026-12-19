@@ -289,8 +289,11 @@ jobs:
             --notes-file notes.md
       # A release made with this workflow's token starts no other workflow, so the site
       # (site-pages.yml, spec 0005 R6) is dispatched to list the new version.
+      # Advisory: a failed dispatch warns on the run rather than failing the release.
       - name: Rebuild the showcase site
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run site-pages.yml --ref main
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          gh workflow run site-pages.yml --ref main ||
+            echo "::warning::The showcase site wasn't rebuilt; run site-pages by hand to list v$VERSION."
