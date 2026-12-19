@@ -1,0 +1,84 @@
+//! The simulated game world and its entities.
+
+use std::collections::BTreeMap;
+
+mod entity_id;
+mod physique;
+mod spawn_error;
+
+use super::motion::Speed;
+use super::spatial::{WorldDistance, WorldPosition};
+use super::terrain::Terrain;
+use super::time::{SimDuration, SimTime};
+
+pub use entity_id::EntityId;
+pub use physique::Physique;
+pub use spawn_error::SpawnError;
+
+/// The simulated world: its terrain, its clock and the entities in it.
+pub struct World {
+    terrain: Terrain,
+    now: SimTime,
+    characters: BTreeMap<EntityId, WorldPosition>,
+    next_id: u64,
+}
+
+impl World {
+    /// Creates a simulated world with the given terrain and at the start time.
+    pub fn new(terrain: Terrain) -> Self {
+        Self {
+            terrain,
+            now: SimTime::START,
+            characters: BTreeMap::new(),
+            next_id: 0,
+        }
+    }
+
+    /// Returns the world's current simulation time.
+    pub fn now(&self) -> SimTime {
+        self.now
+    }
+
+    /// Advances the world clock by one simulation tick.
+    pub fn step(&mut self) {
+        self.now = self.now + SimDuration::from_ticks(1);
+    }
+
+    /// Returns the position of the character with `id`, if it exists.
+    pub fn position_of(&self, id: EntityId) -> Option<WorldPosition> {
+        self.characters.get(&id).copied()
+    }
+
+    /// Spawns a character at `at` if a supporting terrain surface is within
+    /// the character's step height.
+    ///
+    /// # Errors
+    ///
+    /// - [`SpawnError::NoGround`] if no terrain surface at `at`'s X/Y is within
+    ///   `physique.step_height` of `at`.
+    /// - [`SpawnError::NoIdsLeft`] if the world has handed out every
+    ///   [`EntityId`] it can.
+    pub fn spawn_character(
+        &mut self,
+        at: WorldPosition,
+        physique: Physique,
+    ) -> Result<EntityId, SpawnError> {
+        let surfaces = self.terrain.surfaces_at(at.x, at.y);
+        for surface in surfaces {
+            let standing = WorldPosition::new(at.x, at.y, surface.elevation);
+            if at.distance_to(standing) <= physique.step_height {
+                let character_id = self.allocate_id().ok_or(SpawnError::NoIdsLeft)?;
+                self.characters.insert(character_id, standing);
+                return Ok(character_id);
+            }
+        }
+
+        Err(SpawnError::NoGround)
+    }
+
+    fn allocate_id(&mut self) -> Option<EntityId> {
+        let id = EntityId(self.next_id);
+        self.next_id = self.next_id.checked_add(1)?;
+        Some(id)
+    }
+}
