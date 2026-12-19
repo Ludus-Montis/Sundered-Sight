@@ -124,6 +124,16 @@ Rendering and saving themselves have no tests; the capture run in CI shows them.
 - `main`'s latest capture is kept on the `showcase-main` pre-release, named after its
   commit; a new capture replaces it and rebuilds the site.
 
+### R8: Each version shows its release notes (`tools/site/test_build.py`)
+Added 2026-12-20, by the owner: a version shows its notes with or without stills.
+- A version shows its release's notes (git-cliff's Markdown): `###` sections, `-` items,
+  `**bold**`, `` `code` `` and `(#N)` as a link to its PR; the `## [version]` heading isn't
+  repeated. [`test_a_version_shows_its_release_notes`]
+- Everything else in the notes is escaped. [`test_notes_are_escaped`]
+- Notes show beside stills and in a version without them; a version without notes shows
+  none. [`test_notes_show_beside_stills_and_without_them`,
+  `test_a_version_without_notes_shows_none`]
+
 ### R7: The site shows main's latest capture above the versions
 (`tools/site/test_build.py`)
 - It is read from the `showcase-main` pre-release: its name, the date its stills were last

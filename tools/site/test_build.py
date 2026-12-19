@@ -16,10 +16,20 @@ spec.loader.exec_module(build)
 DOWNLOAD = "https://github.com/o/r/releases/download"
 
 
+NOTES = """## [0.4.0] - 2026-12-18
+
+### Added
+
+- **bevy:** Draw the terrain's top surfaces (#13)
+- Use `Terrain` <directly> & more
+"""
+
+
 def release(tag, *assets, draft=False, prerelease=False, date="2026-12-18T22:33:43Z",
-            name=None, updated="2026-12-18T22:40:00Z"):
+            name=None, updated="2026-12-18T22:40:00Z", body=""):
     return {
-        "tag_name": tag, "name": name or tag, "draft": draft, "prerelease": prerelease,
+        "tag_name": tag, "name": name or tag, "body": body, "draft": draft,
+        "prerelease": prerelease,
         "published_at": date, "html_url": f"https://github.com/o/r/releases/tag/{tag}",
         "assets": [{"name": asset, "browser_download_url": f"{DOWNLOAD}/{tag}/{asset}",
                     "updated_at": updated} for asset in assets],
@@ -69,6 +79,33 @@ class VersionsTest(unittest.TestCase):
         (listed,) = build.versions(releases, {"v0.5.0": report})
         self.assertEqual([s["title"] for s in listed["scenarios"]], ["Kept"])
         self.assertEqual([s["name"] for s in listed["scenarios"][0]["stills"]], ["x"])
+
+
+class NotesTest(unittest.TestCase):
+    def test_a_version_shows_its_release_notes(self):
+        html = build.page(build.versions([release("v0.4.0", body=NOTES)], {}))
+        self.assertIn("<h4>Added</h4>", html)
+        self.assertIn("<li><strong>bevy:</strong> Draw the terrain&#x27;s top surfaces "
+                      '(<a href="https://github.com/o/r/pull/13">#13</a>)</li>', html)
+        self.assertNotIn("[0.4.0]", html)
+
+    def test_notes_are_escaped(self):
+        html = build.page(build.versions([release("v0.4.0", body=NOTES)], {}))
+        self.assertIn("<li>Use <code>Terrain</code> &lt;directly&gt; &amp; more</li>", html)
+        self.assertNotIn("<directly>", html)
+
+    def test_notes_show_beside_stills_and_without_them(self):
+        releases = [release("v0.5.0", "showcase-a-room.png", body=NOTES),
+                    release("v0.4.0", body=NOTES)]
+        showcases = {"v0.5.0": showcase(("Room", ["showcase-a-room.png"]))}
+        html = build.page(build.versions(releases, showcases))
+        self.assertEqual(html.count("<h4>Added</h4>"), 2)
+        self.assertEqual(html.count("No stills for this version"), 1)
+
+    def test_a_version_without_notes_shows_none(self):
+        html = build.page(build.versions([release("v0.4.0")], {}))
+        self.assertNotIn("<h4>", html)
+        self.assertNotIn("<ul>", html)
 
 
 class LatestTest(unittest.TestCase):
