@@ -9,17 +9,27 @@ the page already shows the version and its date.
 import re
 from html import escape
 
-BOLD = re.compile(r"\*\*(.+?)\*\*")
-CODE = re.compile(r"`([^`]+)`")
-PULL = re.compile(r"\(#(\d+)\)")
+# One pass, leftmost first: code is taken whole, so nothing inside it is read as bold or
+# a link, and bold holds no backtick, so it never spans code (git-cliff's bold is only a
+# `**scope:**` prefix).
+TOKEN = re.compile(r"`(?P<code>[^`]+)`|\*\*(?P<bold>[^`]+?)\*\*|\(#(?P<pull>\d+)\)")
+
+
+def _token(match, repo_url):
+    if match["code"] is not None:
+        return f"<code>{escape(match['code'])}</code>"
+    if match["bold"] is not None:
+        return f"<strong>{_inline(match['bold'], repo_url)}</strong>"
+    return f'(<a href="{escape(repo_url)}/pull/{match["pull"]}">#{match["pull"]}</a>)'
 
 
 def _inline(text, repo_url):
     """One line's text, escaped, with its bold, code and pull request links."""
-    html = escape(text)
-    html = CODE.sub(r"<code>\1</code>", html)
-    html = BOLD.sub(r"<strong>\1</strong>", html)
-    return PULL.sub(lambda m: f'(<a href="{repo_url}/pull/{m[1]}">#{m[1]}</a>)', html)
+    parts, end = [], 0
+    for match in TOKEN.finditer(text):
+        parts += [escape(text[end:match.start()]), _token(match, repo_url)]
+        end = match.end()
+    return "".join(parts + [escape(text[end:])])
 
 
 def render(markdown, repo_url):
