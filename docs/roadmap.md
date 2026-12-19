@@ -96,6 +96,12 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
   built on the ability model (Decisions 0018-1, 0018-2).
 - **Abilities that change.** Modifiers (gloves, numbness, injury) and growth through
   practice slot in behind the one "effective ability" function (Decision 0018-2).
+- **Bodies drive movement; spawning needs only free space.** A creature's form and anatomy
+  (as in Abhelm) set its effective movement abilities, such as step height and speed, and
+  `Physique` becomes what movement reads from them (Decision 0018-2). Spawning then checks
+  only that the body fits in empty space, and falling settles it, so spec 0004's
+  step-height reach rule goes. Arrives with slice 4's first creature or with falling,
+  whichever comes first.
 - **Feeling the ground underfoot.** Walking over soft ground could reveal it without a
   deliberate touch; left out of slice 3 so that touch stays a choice.
 - **Minds at their own pace.** NPC minds choose their own intents from their own beliefs,
