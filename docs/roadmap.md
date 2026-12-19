@@ -24,7 +24,7 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
   observation API, and materials become data (Decisions 0021-1 and 0021-3). The soft
   material's label ("chalk") is only a content label; what the character calls it is
   knowledge.
-- **Slice 4:** settled in Decisions NNNN-1 and NNNN-2, taking Abhelm's perception design
+- **Slice 4:** settled in Decisions 0023-1 and 0023-2, taking Abhelm's perception design
   as inspiration: sight makes out elements by apparent size against acuity and light;
   recognition by best overlap, where ties give candidate sets; ambient light and a carried
   torch; motion as the first sign of life; a wandering creature with a minimal mind; a
