@@ -36,6 +36,11 @@ Still deferred, as before: surface normals, surface cover, a limit on `fill` siz
 trimming Bevy's features, a Fyrox CI job, a local hook rejecting merge commits. Physics
 (§7), NPC lives, planes and manifestation (§8) wait until a slice needs them.
 
+Tracked as issues, to pick up when a slice needs them: content and scenario loading (#25);
+forgetting, the journal and written records (#26); character death without world
+destruction (#27); physics and environmental simulation (#28); NPCs with independent lives
+(#29); conceptual planes and manifestation (#30). The Fyrox presentation stays deferred.
+
 ## Captured for later
 Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a Decision then.
 - **Turn mode** sits on top of real time with pause: the caller steps until the player must
