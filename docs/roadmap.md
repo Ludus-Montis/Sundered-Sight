@@ -64,7 +64,10 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
   decides what happens, such as an active ragdoll whose limb positions decide where a
   hit lands, that pose is simulation truth, not animation. It needs its own Decision on
   how bodies are modelled, likely when combat arrives, and the frontend then shows the
-  perceived pose.
+  perceived pose. The sim keeps a coarse body (a few shapes per limb, in the physics
+  adapter); cloth, secondary motion and IK polish stay in the frontend and never feed
+  back. A hit decided by the renderer would break determinism (frame rate, Bevy vs
+  Fyrox giving different fights) and need truth the frontend must not see.
 - **Learning names.** Touch can't name the soft stuff; study, teaching or written records
   can attach a name ("chalk") to the unnamed concept slice 3 creates (Decision 0018-1).
 - **Learning to see the difference.** With practice, a character notices a visual cue
@@ -77,3 +80,20 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
 - **Minds at their own pace.** NPC minds choose their own intents from their own beliefs,
   thinking at their own cadence, after a reaction time, and only on cues sustained long
   enough to mean something (Decision 0021-2). Arrives with the first NPC mind.
+- **Traces are simulation truth.** An action is an event that characters present may
+  observe, and it can also leave something behind that lasts: tracks in mud, a scent, a
+  carving, something out of place. Traces are features in the world, not frontend
+  decoration, so a character who wasn't there can still find, follow and misread them.
+  Perception decides what a character notices; the frontend draws only that. Each kind
+  of trace lasts on its own timescale and conditions act on it: rain washes tracks out of
+  mud while a carving in stone lasts, wind moves a scent. Traces also act on each other:
+  new tracks over old ones blur them rather than lying on top, so one person's trail on
+  a quiet path is easy to follow and the same trail across a busy town square is not.
+  The sim keeps only what causes things (where, made by what, direction, strength,
+  when), in a bounded store where traces fade and merge; the frontend adds the visual
+  detail and nothing flows back. New kinds of trace and new conditions must slot in as
+  rules, not special cases. Open question: a trace may need no new type, only a record
+  of where, when and made by what, with true properties read through the same
+  sense-to-evidence path as materials (Decision 0018-2); fading, conditions and blurring
+  would then be rules over its properties and its medium's (a carving lasts because
+  stone does). Wanted when a slice needs following or reading signs.
