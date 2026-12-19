@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""The showcase site (spec 0005 R6): one static page listing the game's versions, newest
+first, each with its stills.
+
+Usage: build.py <releases.json> <showcase-dir> <out-dir>
+  releases.json   the repository's releases, as `GET /repos/{owner}/{repo}/releases` gives
+  showcase-dir    `<tag>.json` per release: the release's `showcase.json` asset, the
+                  capture's report (ci/showcase/capture.py)
+  out-dir         gets `index.html`
+
+The data is fetched by `.github/workflows/site-pages.yml` at build time and never
+committed. Versions are the published `vMAJOR.MINOR.PATCH` releases (Decision 0004).
+"""
+
+import json
+import re
+import sys
+from html import escape
+from pathlib import Path
+
+VERSION_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+
+STYLE = """
+:root { --bg: #fbfaf7; --fg: #1d1d1b; --muted: #6b6a64; --line: #dedbd2; --accent: #8a4b14; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161614; --fg: #e9e7e0; --muted: #a09d94; --line: #34332f; --accent: #e0a464; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--accent); }
+main { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+h2 { margin-top: 2rem; border-bottom: 1px solid var(--line); }
+.when, .empty { color: var(--muted); }
+.stills { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 0.5rem; }
+.stills figure { margin: 0; }
+.stills img { width: 100%; height: auto; border: 1px solid var(--line); }
+.stills figcaption { font-size: 0.85rem; color: var(--muted); }
+"""
+
+
+def _scenarios(release, report):
+    """The captured scenarios of `report` whose stills `release` has, with their URLs."""
+    urls = {asset["name"]: asset["browser_download_url"] for asset in release["assets"]}
+    shown = []
+    for made in (report or {}).get("scenarios", []):
+        stills = [{"name": still["name"], "url": urls[still["file"]]}
+                  for still in made.get("stills", []) if still["file"] in urls]
+        if made.get("status") == "captured" and stills:
+            shown.append({"title": made["title"], "stills": stills})
+    return shown
+
+
+def versions(releases, showcases):
+    """The published versions, newest first; `showcases` maps a tag to its report."""
+    listed = []
+    for release in releases:
+        match = VERSION_TAG.match(release["tag_name"])
+        if not match or release["draft"] or release["prerelease"]:
+            continue
+        listed.append((tuple(int(part) for part in match.groups()), {
+            "version": ".".join(match.groups()),
+            "url": release["html_url"],
+            "date": (release.get("published_at") or "")[:10],
+            "scenarios": _scenarios(release, showcases.get(release["tag_name"])),
+        }))
+    return [version for _, version in sorted(listed, key=lambda pair: pair[0], reverse=True)]
+
+
+def _version(version):
+    lines = [f'<h2><a href="{escape(version["url"])}">{escape(version["version"])}</a></h2>',
+             f'<p class="when">{escape(version["date"])}</p>']
+    if not version["scenarios"]:
+        lines.append('<p class="empty">No stills for this version.</p>')
+    for scenario in version["scenarios"]:
+        lines.append(f"<h3>{escape(scenario['title'])}</h3>")
+        figures = "".join(
+            f'<figure><a href="{escape(still["url"])}"><img src="{escape(still["url"])}" '
+            f'alt="{escape(still["name"])}" loading="lazy"></a>'
+            f'<figcaption>{escape(still["name"])}</figcaption></figure>'
+            for still in scenario["stills"])
+        lines.append(f'<div class="stills">{figures}</div>')
+    return "\n".join(lines)
+
+
+def page(listed):
+    """The whole page for the versions `listed`."""
+    body = "\n".join(_version(version) for version in listed) or \
+        '<p class="empty">No versions yet.</p>'
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sundered-Sight showcase</title>
+<style>{STYLE}</style>
+</head>
+<body>
+<main>
+<h1>Sundered-Sight</h1>
+<p>Each version of the game, newest first, with stills of the playable spike taken in CI
+(<a href="https://github.com/Ludus-Montis/Sundered-Sight/blob/main/specs/0005-showcase.md">spec
+0005</a>). Downloads are on each version's release page.</p>
+{body}
+</main>
+</body>
+</html>
+"""
+
+
+def main(argv):
+    if len(argv) != 4:
+        print(__doc__, file=sys.stderr)
+        return 2
+    _, releases_path, showcase_dir, out_dir = argv
+    releases = json.loads(Path(releases_path).read_text(encoding="utf-8"))
+    showcases = {path.stem: json.loads(path.read_text(encoding="utf-8"))
+                 for path in sorted(Path(showcase_dir).glob("*.json"))}
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "index.html").write_text(page(versions(releases, showcases)), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
