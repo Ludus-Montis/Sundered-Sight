@@ -102,6 +102,14 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
   only that the body fits in empty space, and falling settles it, so spec 0004's
   step-height reach rule goes. Arrives with slice 4's first creature or with falling,
   whichever comes first.
+- **Entities inside solid space.** Teleporting, and later deposition or collapse, can
+  leave a body inside terrain or an object. Every placement goes through the same
+  free-space check as spawning. When the world changes around a body, a rule decides
+  between pushing it out and leaving it embedded, a state with consequences (stuck,
+  crushed, suffocating). The frontend never draws the inside of terrain: it shows what the
+  character perceives there (darkness, solid on every side), and others see an embedded
+  creature only if their sight reaches it. Wanted with the first teleport, or with
+  deposition (Step E).
 - **Feeling the ground underfoot.** Walking over soft ground could reveal it without a
   deliberate touch; left out of slice 3 so that touch stays a choice.
 - **Minds at their own pace.** NPC minds choose their own intents from their own beliefs,
