@@ -48,7 +48,10 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
   decides what happens, such as an active ragdoll whose limb positions decide where a
   hit lands, that pose is simulation truth, not animation. It needs its own Decision on
   how bodies are modelled, likely when combat arrives, and the frontend then shows the
-  perceived pose.
+  perceived pose. The sim keeps a coarse body (a few shapes per limb, in the physics
+  adapter); cloth, secondary motion and IK polish stay in the frontend and never feed
+  back. A hit decided by the renderer would break determinism (frame rate, Bevy vs
+  Fyrox giving different fights) and need truth the frontend must not see.
 - **Learning names.** Touch can't name the soft stuff; study, teaching or written records
   can attach a name ("chalk") to the unnamed concept slice 3 creates (Decision 0018-1).
 - **Learning to see the difference.** With practice, a character notices a visual cue
@@ -70,4 +73,8 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
   The sim keeps only what causes things (where, made by what, direction, strength,
   when), in a bounded store where traces fade and merge; the frontend adds the visual
   detail and nothing flows back. New kinds of trace and new conditions must slot in as
-  rules, not special cases. Wanted when a slice needs following or reading signs.
+  rules, not special cases. Open question: a trace may need no new type, only a record
+  of where, when and made by what, with true properties read through the same
+  sense-to-evidence path as materials (Decision 0018-2); fading, conditions and blurring
+  would then be rules over its properties and its medium's (a carving lasts because
+  stone does). Wanted when a slice needs following or reading signs.
