@@ -12,6 +12,9 @@ impl WorldDistance {
     /// No distance at all: the distance from any position to itself.
     pub const ZERO: Self = Self { metres: 0.0 };
 
+    /// The largest distance a `WorldDistance` can hold; results too large for it saturate here.
+    pub const MAX: Self = Self { metres: f64::MAX };
+
     /// Create a new world distance from metres.
     ///
     /// # Errors
