@@ -1,5 +1,5 @@
 ---
-status: red (step 1's tests written, awaiting implementation)
+status: green for step 1 (the simulation); step 2 and the spike wiring follow in #37
 ---
 
 # Spec 0004: A character in the room
@@ -24,8 +24,8 @@ The second is stacked on the first and merged after it.
 
 | Step | PR | Requirements | In the spike |
 |---|---|---|---|
-| **1. The character stands in the room** | #16 | R1 (time), R4 (speed: a `Physique` holds one), R5 (spawning), except setting an unknown id's intent | The character drawn standing on the room's floor; the forest clearing removed |
-| **2. The character walks** | stacked on #16 | R2 (displacement), R3 (direction), R6–R8 (walking, the ground, determinism), and setting an unknown id's intent | WASD walks it; the world steps 30 times a second |
+| **1. The character stands in the room** | #16 | R1 (time), R4 (speed: a `Physique` holds one), R5 (spawning), except setting an unknown id's intent | Nothing yet: the owner moved the spike wiring to step 2 on 2026-12-19 |
+| **2. The character walks** | #37, stacked on #16 | R2 (displacement), R3 (direction), R6–R8 (walking, the ground, determinism), and setting an unknown id's intent | The character drawn on the room's floor, the forest clearing removed; WASD walks it; the world steps 30 times a second |
 
 So step 1 adds `game_sim::time`, `motion::Speed`, and `World` with `new`, `now`, `step`
 (which only advances the clock), `spawn_character` and `position_of`, plus `Physique`,
@@ -202,19 +202,20 @@ In `world.rs`.
    The Bevy wiring removes them (`src/world/` and its tests).
 
 ## In the spike (no tests)
-- **Step 1:** the spike spawns a character on the room's floor and draws it as a marker
-  over spec 0003's tiles at its continuous X/Y. The forest clearing goes.
-- **Step 2:** WASD or the arrow keys set its intent (two keys together walk diagonally;
-  none is `Stand`), and the spike calls `World::step` 30 times a second from Bevy's fixed
-  timestep.
+All in step 2 (the owner moved it from step 1 on 2026-12-19, so the throwaway wiring is
+written once):
+- The spike spawns a character on the room's floor and draws it as a marker over spec
+  0003's tiles at its continuous X/Y. The forest clearing goes.
+- WASD or the arrow keys set its intent (two keys together walk diagonally; none is
+  `Stand`), and the spike calls `World::step` 30 times a second from Bevy's fixed timestep.
 
-Both read positions through spec 0003's throwaway adapter, which is still not the
+It reads positions through spec 0003's throwaway adapter, which is still not the
 observation API.
 
 ## Showcase moments
 What a capture of this slice should show, once the showcase exists (agreed 2026-12-18,
 to come as its own step):
-- **Still (step 1):** the character standing on the room's floor.
+- **Still (step 2):** the character standing on the room's floor.
 - **Clip (step 2):** it walks east across the floor, climbs the lower and upper steps, then walks
   north into the wall and stops there.
 

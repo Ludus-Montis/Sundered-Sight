@@ -7,7 +7,7 @@ pub struct Speed {
 }
 
 impl Speed {
-    /// Creates a speed from a finite, non-negative value in metres per second./// Creates a speed from a value in metres per second.
+    /// Creates a speed from a finite, non-negative value in metres per second.
     ///
     /// # Errors
     /// - [`SpeedError::NotFinite`] if the value is NaN or infinite.

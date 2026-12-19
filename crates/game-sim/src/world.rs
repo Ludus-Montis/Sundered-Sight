@@ -49,8 +49,8 @@ impl World {
         self.characters.get(&id).copied()
     }
 
-    /// Spawns a character at `at` if a supporting terrain surface is within
-    /// the character's step height.
+    /// Spawns a character standing on the highest terrain surface at `at`'s X/Y that is
+    /// within the character's step height of `at`, above or below it.
     ///
     /// # Errors
     ///
