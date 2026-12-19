@@ -14,6 +14,8 @@
 # software renderer and saves stills of every scenario in scenarios/: a PR gets them in one
 # comment, a release attaches them. It is advisory: every step continues on error, and a
 # release goes ahead without stills. Publishing then dispatches the Pages site to list it.
+# main is also built and captured, without releasing, when a push changes the game or its
+# showcase and by hand: the site shows that capture as "latest on main" (Decision 0042).
 #
 # GitHub-owned actions only, pinned to full commit SHAs; git-cliff from PyPI, pinned.
 name: release
@@ -23,6 +25,8 @@ on:
     branches: [main]
   # Every PR: the plan job, not a paths filter, decides whether the game's inputs changed.
   pull_request:
+  # Captures main by hand for the showcase site's "latest on main" (Decision 0042).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -52,18 +56,20 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
         run: |
+          # Whether the game's build inputs, the release or showcase tooling, or a scenario
+          # differ between $1 and HEAD.
+          changed() {
+            [ "$(python3 ci/release/build_key.py any "$1")" != \
+              "$(python3 ci/release/build_key.py any HEAD)" ] ||
+              ! git diff --quiet "$1" HEAD -- ci/release ci/showcase scenarios \
+                .github/workflows/release.yml
+          }
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            # A preview named after the PR, never published: only when the game's build
-            # inputs, the release or showcase tooling, or a scenario differ from the base.
+            # A preview named after the PR, never published.
             build=false
-            if [ "$(python3 ci/release/build_key.py any "$BASE_SHA")" != \
-                 "$(python3 ci/release/build_key.py any HEAD)" ]; then
-              build=true
-            elif ! git diff --quiet "$BASE_SHA" HEAD -- ci/release ci/showcase scenarios \
-                 .github/workflows/release.yml; then
-              build=true
-            fi
+            if changed "$BASE_SHA"; then build=true; fi
             {
               echo "build=$build"
               echo "publish=false"
@@ -71,13 +77,31 @@ jobs:
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            # By hand: build and capture this commit, never publish.
+            printf 'build=true\npublish=false\nversion=main-%s\n' "${GITHUB_SHA::7}" \
+              >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           python3 ci/release/version.py plan | tee plan.txt
           release=$(sed -n 's/^release=//p' plan.txt)
-          {
-            echo "build=$release"
-            echo "publish=$release"
-            echo "version=$(sed -n 's/^version=//p' plan.txt)"
-          } >> "$GITHUB_OUTPUT"
+          if [ "$release" = true ]; then
+            {
+              echo "build=true"
+              echo "publish=true"
+              echo "version=$(sed -n 's/^version=//p' plan.txt)"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # No release: still build and capture main when the game or its showcase changed,
+          # for the site's "latest on main" (Decision 0042).
+          if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            BEFORE=HEAD~1
+          fi
+          build=false
+          if changed "$BEFORE"; then build=true; fi
+          printf 'build=%s\npublish=false\nversion=main-%s\n' "$build" "${GITHUB_SHA::7}" \
+            >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -166,14 +190,15 @@ jobs:
     needs: [plan, build]
     if: >-
       !cancelled() && needs.plan.outputs.build == 'true' &&
-      (github.event_name == 'push' ||
+      (github.event_name != 'pull_request' ||
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write       # the stills on the showcase-prs pre-release
+      contents: write       # the stills on the showcase-prs and showcase-main pre-releases
       pull-requests: write  # the PR comment
       issues: write         # PR comments go through the issues API
+      actions: write        # rebuilds the site after main's capture
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -236,7 +261,8 @@ jobs:
         id: stills
         if: github.event_name == 'pull_request' && hashFiles('shots/captures.json') != ''
         continue-on-error: true
-        run: bash ci/showcase/pr_stills.sh "$PR" shots
+        run: |
+          bash ci/showcase/keep_stills.sh showcase-prs "Showcase: PR stills" "pr$PR-" shots
       - name: The PR comment
         if: steps.stills.outcome == 'success'
         continue-on-error: true
@@ -253,6 +279,19 @@ jobs:
           python3 ci/showcase/comment.py failed "$SHA" "$RUN_URL" > comment.md
           bash ci/showcase/post_comment.sh "$PR" comment.md
           echo "Showcase capture failed (advisory): see the steps above." >> "$GITHUB_STEP_SUMMARY"
+      # main's latest capture, shown above the versions on the site (Decision 0042). Only a
+      # capture of every scenario replaces it, so a failed one keeps the last good stills.
+      - name: Keep main's stills and rebuild the site
+        if: >-
+          github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+          steps.capture.outcome == 'success'
+        continue-on-error: true
+        run: |
+          bash ci/showcase/keep_stills.sh showcase-main "Showcase: main" showcase- shots
+          gh release upload showcase-main shots/showcase.json --clobber
+          gh release edit showcase-main --title "Showcase: main at ${SHA::7}"
+          gh workflow run site-pages.yml --ref main ||
+            echo "::warning::The showcase site wasn't rebuilt; run site-pages by hand."
 
   # The showcase is advisory: a release goes ahead whether or not its stills were taken.
   publish:

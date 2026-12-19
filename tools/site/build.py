@@ -8,6 +8,9 @@ Usage: build.py <releases.json> <showcase-dir> <out-dir>
                   capture's report (ci/showcase/capture.py)
   out-dir         gets `index.html`
 
+`main`'s latest capture (R7, Decision 0042) is the `showcase-main` pre-release: it is shown
+above the versions, never listed as one.
+
 The data is fetched by `.github/workflows/site-pages.yml` at build time and never
 committed. Versions are the published `vMAJOR.MINOR.PATCH` releases (Decision 0004).
 """
@@ -19,6 +22,8 @@ from html import escape
 from pathlib import Path
 
 VERSION_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+MAIN_TAG = "showcase-main"
+SPEC = "https://github.com/Ludus-Montis/Sundered-Sight/blob/main/specs/0005-showcase.md"
 
 STYLE = """
 :root { --bg: #fbfaf7; --fg: #1d1d1b; --muted: #6b6a64; --line: #dedbd2; --accent: #8a4b14; }
@@ -68,12 +73,23 @@ def versions(releases, showcases):
     return [version for _, version in sorted(listed, key=lambda pair: pair[0], reverse=True)]
 
 
-def _version(version):
-    lines = [f'<h2><a href="{escape(version["url"])}">{escape(version["version"])}</a></h2>',
-             f'<p class="when">{escape(version["date"])}</p>']
-    if not version["scenarios"]:
-        lines.append('<p class="empty">No stills for this version.</p>')
-    for scenario in version["scenarios"]:
+def latest(releases, showcases):
+    """`main`'s latest capture, or None when there is none."""
+    release = next((r for r in releases if r["tag_name"] == MAIN_TAG), None)
+    if release is None or MAIN_TAG not in showcases:
+        return None
+    updated = max((asset.get("updated_at") or "" for asset in release["assets"]), default="")
+    return {
+        "name": release.get("name") or MAIN_TAG,
+        "url": release["html_url"],
+        "date": updated[:10],
+        "scenarios": _scenarios(release, showcases[MAIN_TAG]),
+    }
+
+
+def _scenario_stills(scenarios):
+    lines = []
+    for scenario in scenarios:
         lines.append(f"<h3>{escape(scenario['title'])}</h3>")
         figures = "".join(
             f'<figure><a href="{escape(still["url"])}"><img src="{escape(still["url"])}" '
@@ -81,13 +97,30 @@ def _version(version):
             f'<figcaption>{escape(still["name"])}</figcaption></figure>'
             for still in scenario["stills"])
         lines.append(f'<div class="stills">{figures}</div>')
-    return "\n".join(lines)
+    return lines
 
 
-def page(listed):
-    """The whole page for the versions `listed`."""
+def _version(version):
+    lines = [f'<h2><a href="{escape(version["url"])}">{escape(version["version"])}</a></h2>',
+             f'<p class="when">{escape(version["date"])}</p>']
+    if not version["scenarios"]:
+        lines.append('<p class="empty">No stills for this version.</p>')
+    return "\n".join(lines + _scenario_stills(version["scenarios"]))
+
+
+def _latest(capture):
+    lines = ["<h2>Latest on main</h2>",
+             f'<p class="when"><a href="{escape(capture["url"])}">{escape(capture["name"])}</a>'
+             f' · {escape(capture["date"])}</p>']
+    return "\n".join(lines + _scenario_stills(capture["scenarios"]))
+
+
+def page(listed, capture=None):
+    """The whole page: `main`'s latest `capture`, if any, then the versions `listed`."""
     body = "\n".join(_version(version) for version in listed) or \
         '<p class="empty">No versions yet.</p>'
+    if capture is not None:
+        body = _latest(capture) + "\n" + body
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -99,9 +132,9 @@ def page(listed):
 <body>
 <main>
 <h1>Sundered-Sight</h1>
-<p>Each version of the game, newest first, with stills of the playable spike taken in CI
-(<a href="https://github.com/Ludus-Montis/Sundered-Sight/blob/main/specs/0005-showcase.md">spec
-0005</a>). Downloads are on each version's release page.</p>
+<p>The game as it is on main, then each version, newest first, with stills of the playable
+spike taken in CI (<a href="{SPEC}">spec 0005</a>). Downloads are on each version's release
+page.</p>
 {body}
 </main>
 </body>
@@ -119,7 +152,8 @@ def main(argv):
                  for path in sorted(Path(showcase_dir).glob("*.json"))}
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "index.html").write_text(page(versions(releases, showcases)), encoding="utf-8")
+    html = page(versions(releases, showcases), latest(releases, showcases))
+    (out / "index.html").write_text(html, encoding="utf-8")
     return 0
 
 
