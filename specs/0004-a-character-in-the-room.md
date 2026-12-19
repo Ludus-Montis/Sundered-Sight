@@ -1,5 +1,5 @@
 ---
-status: red (step 1's tests written, awaiting implementation)
+status: red (step 2's tests written, awaiting step 1 and its implementation)
 ---
 
 # Spec 0004: A character in the room
