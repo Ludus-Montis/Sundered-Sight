@@ -22,7 +22,9 @@
    committed, lists versions newest first (spec 0005's next PR).
 5. **Advisory.** Every capture step continues on error. A failure says so in the comment
    and never fails a PR's checks or holds back a release.
-6. A PR that changes only a scenario or the showcase tooling also gets a capture; its
+6. **Stills** are PNG at the spike's window size, 1280×720. A PR keeps only its latest
+   capture; a release keeps its stills as long as the release (the owner, 2026-12-19).
+7. A PR that changes only a scenario or the showcase tooling also gets a capture; its
    binary is re-packaged from the cache, not rebuilt.
 
 ## Rationale

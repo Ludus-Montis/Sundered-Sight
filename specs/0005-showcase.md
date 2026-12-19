@@ -107,8 +107,7 @@ Rendering and saving themselves have no tests; the capture run in CI shows them.
 - Abhelm's binary store, milestones, behaviour checks and truth sidecar.
 - Captures on Windows; comparing stills between versions.
 
-## Open questions for the owner
-Defaults taken so the step can run; each is a one-line change.
+## Settled with the owner (2026-12-19)
 - **Format and size:** PNG at the spike's window size, 1280×720.
 - **How long captures are kept:** a PR keeps only its latest capture, forever; a release
   keeps its stills as long as the release.
