@@ -58,3 +58,16 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
   practice slot in behind the one "effective ability" function (Decision 0018-2).
 - **Feeling the ground underfoot.** Walking over soft ground could reveal it without a
   deliberate touch; left out of slice 3 so that touch stays a choice.
+- **Traces are simulation truth.** An action is an event that characters present may
+  observe, and it can also leave something behind that lasts: tracks in mud, a scent, a
+  carving, something out of place. Traces are features in the world, not frontend
+  decoration, so a character who wasn't there can still find, follow and misread them.
+  Perception decides what a character notices; the frontend draws only that. Each kind
+  of trace lasts on its own timescale and conditions act on it: rain washes tracks out of
+  mud while a carving in stone lasts, wind moves a scent. Traces also act on each other:
+  new tracks over old ones blur them rather than lying on top, so one person's trail on
+  a quiet path is easy to follow and the same trail across a busy town square is not.
+  The sim keeps only what causes things (where, made by what, direction, strength,
+  when), in a bounded store where traces fade and merge; the frontend adds the visual
+  detail and nothing flows back. New kinds of trace and new conditions must slot in as
+  rules, not special cases. Wanted when a slice needs following or reading signs.
