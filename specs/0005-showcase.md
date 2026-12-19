@@ -1,0 +1,117 @@
+---
+status: green
+---
+
+# Spec 0005: The showcase
+
+A step between slices (roadmap), brought over from Abhelm's showcase and simplified. CI runs
+the playable Bevy spike, takes stills at named moments of a scenario, and shows them where
+the owner looks: on each PR that changes the game, on each release, and on a GitHub Pages
+site listing versions newest first. The captures show what the player sees, from the real
+spike, not a separate renderer. Decision 0019 records how.
+
+**Unlocks:** slice 2's PR shows the character standing (spec 0004's showcase moments), and
+a clip of it walking once timed inputs and clips arrive.
+
+## Who writes what
+The owner asked the agent to build this step: the spec, the tests and the code.
+
+## What the owner sees
+- **On a PR that changes the game:** one comment, edited in place on every push, with a
+  still of each scenario's moments, named after the commit it shows. If the capture fails,
+  the same comment says so and links the run; the PR's checks don't change.
+- **On a release** (`feat`, `fix`, `perf` or breaking, Decision 0004): its stills attached
+  to the GitHub Release beside the zips, as `showcase-<scenario>-<still>.png`.
+- **On the site** (the next PR): versions newest first, each with its stills.
+
+The first scenario, `scenarios/the-room.json`, starts the spike, waits for the first frames
+to render and takes one still: spec 0003's room.
+
+## Scenarios
+One JSON file per scenario in `scenarios/`, named `<scenario>.json` (kebab-case):
+
+```json
+{
+  "title": "The room from spec 0003",
+  "stills": [{ "name": "room", "after_frames": 30 }]
+}
+```
+
+- `title`: one line a viewer reads beside the stills.
+- `stills`: at least one; each `name` is kebab-case and unique in the scenario, and is
+  taken once `after_frames` frames (a whole number, at least 1) have run.
+
+Any other key is refused, so a file written for a later format fails loudly rather than
+being half-played. Timed inputs and a clip (slice 2's walk) will be new keys, added when a
+slice needs them.
+
+## Requirements and acceptance criteria
+Python tooling under `ci/showcase/`, tested with `unittest` in CI's tooling step; the
+spike's capture flag is tested beside its file. Test names in brackets.
+
+### R1: A scenario file is read, or refused with the reason (`test_scenario.py`)
+- A valid file gives its name (from the file name), title and stills.
+  [`test_a_valid_scenario_is_read`]
+- A file missing its title or stills, with no stills, or with an unknown key is refused,
+  naming the problem. [`test_a_missing_or_unknown_key_is_refused`]
+- A still with a missing, non-kebab-case or repeated name, or a frame count that isn't a
+  whole number of at least 1, is refused. [`test_a_bad_still_is_refused`]
+- A scenario becomes the spike's arguments: one `--still <frames>:<path>` per still, each
+  path `<out>/<prefix><scenario>-<still>.png`. [`test_a_scenario_becomes_the_spikes_arguments`]
+- A scenario file's name is kebab-case, and every file in `scenarios/` is valid.
+  [`test_a_scenario_file_must_have_a_kebab_case_name`,
+  `test_the_repositorys_scenarios_are_valid`]
+
+### R2: The spike saves a still at each requested frame, then quits
+(`engines/bevy-spike/src/capture.tests.rs`)
+- Without `--still`, the spike runs as before and captures nothing.
+  [`no_arguments_capture_nothing`]
+- `--still <frames>:<path>` is read; it may repeat. A malformed one is an error naming it.
+  [`stills_are_read_from_the_arguments`, `a_malformed_still_is_an_error`]
+- A still is due once its frame count has run, and the plan is done once every still is
+  taken and saved. [`a_still_is_due_once_its_frames_have_run`,
+  `the_plan_is_done_when_every_still_is_saved`]
+- Without stills, the plan is never done, so a played spike never quits by itself.
+  [`a_plan_without_stills_is_never_done`]
+
+Rendering and saving themselves have no tests; the capture run in CI shows them.
+
+### R3: Capturing runs every scenario and reports what it made (`test_capture.py`)
+- Each scenario in the folder, in name order, runs the spike once with its arguments, and
+  the report lists its title and still files. [`test_every_scenario_is_captured_in_order`]
+- A run that fails, times out or leaves a still missing marks that scenario failed with the
+  reason, and the others still run; the command exits non-zero.
+  [`test_a_failed_scenario_is_reported_and_the_rest_still_run`,
+  `test_an_invalid_scenario_is_reported_without_running`,
+  `test_main_writes_the_report_and_exits_non_zero_on_a_failure`]
+
+### R4: The PR comment shows the stills, or says the capture failed (`test_comment.py`)
+- It starts with a marker, so it is found and edited in place.
+  [`test_the_comment_is_marked`]
+- It names the commit, and shows each scenario's title and stills from their URLs.
+  [`test_the_comment_shows_each_scenarios_stills`]
+- A failed scenario is listed with its reason; a failed capture says so and links the run.
+  [`test_failures_are_said_in_the_comment`]
+
+### R5: The workflow (by its runs)
+- The capture reuses the release workflow's Linux build of the PR (Decision 0004): a game
+  binary is never built only for the showcase.
+- A PR that changes the game, a scenario or this tooling gets a capture; others don't.
+- Every capture step is advisory: a failure never fails the PR's checks or blocks a
+  release.
+- A PR's stills are kept on the `showcase-prs` pre-release; a new capture of a PR replaces
+  its older stills.
+
+## Out of scope
+- Timed inputs, clips and replays: when slice 2's walking lands.
+- Abhelm's binary store, milestones, behaviour checks and truth sidecar.
+- Captures on Windows; comparing stills between versions.
+
+## Settled with the owner (2026-12-19)
+- **Format and size:** PNG at the spike's window size, 1280×720.
+- **How long captures are kept:** a PR keeps only its latest capture, forever; a release
+  keeps its stills as long as the release.
+
+## Done when
+A PR that changes the game shows the room's still in its comment, CI is green, and this
+spec's status is `green`. The site follows in its own PR.

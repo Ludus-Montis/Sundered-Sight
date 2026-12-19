@@ -10,6 +10,11 @@
 # Each binary is cached under the key of its build inputs (ci/release/build_key.py): when
 # a binary for that key exists it is re-packaged, not rebuilt.
 #
+# The showcase (spec 0005, Decision 0019) runs that Linux build under a virtual display on a
+# software renderer and saves stills of every scenario in scenarios/: a PR gets them in one
+# comment, a release attaches them. It is advisory: every step continues on error, and a
+# release goes ahead without stills.
+#
 # GitHub-owned actions only, pinned to full commit SHAs; git-cliff from PyPI, pinned.
 name: release
 
@@ -50,12 +55,13 @@ jobs:
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             # A preview named after the PR, never published: only when the game's build
-            # inputs or the release tooling differ from the base.
+            # inputs, the release or showcase tooling, or a scenario differ from the base.
             build=false
             if [ "$(python3 ci/release/build_key.py any "$BASE_SHA")" != \
                  "$(python3 ci/release/build_key.py any HEAD)" ]; then
               build=true
-            elif ! git diff --quiet "$BASE_SHA" HEAD -- ci/release .github/workflows/release.yml; then
+            elif ! git diff --quiet "$BASE_SHA" HEAD -- ci/release ci/showcase scenarios \
+                 .github/workflows/release.yml; then
               build=true
             fi
             {
@@ -153,9 +159,99 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  publish:
+  # Spec 0005: stills of the spike at each scenario's moments, from the Linux build above.
+  # A PR's go to the showcase-prs pre-release and its comment; a release's are uploaded as an
+  # artifact, which publish attaches. A fork's PR can't write, so it isn't captured.
+  showcase:
     needs: [plan, build]
-    if: needs.plan.outputs.publish == 'true'
+    if: >-
+      !cancelled() && needs.plan.outputs.build == 'true' &&
+      (github.event_name == 'push' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write       # the stills on the showcase-prs pre-release
+      pull-requests: write  # the PR comment
+      issues: write         # PR comments go through the issues API
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      STILLS_URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/showcase-prs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install a virtual display and a software renderer
+        id: apt
+        continue-on-error: true
+        timeout-minutes: 10
+        # Xvfb, Mesa's lavapipe (Vulkan on the CPU) and the libraries the game loads.
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends xvfb xauth mesa-vulkan-drivers \
+            libvulkan1 libx11-xcb1 libxcursor1 libxrandr2 libxi6 libxkbcommon-x11-0 \
+            libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev > /dev/null
+      - name: Fetch the Linux build
+        id: game
+        if: steps.apt.outcome == 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sundered-sight-${{ needs.plan.outputs.version }}-linux-x86_64
+          path: game
+      - name: Capture every scenario
+        id: capture
+        if: steps.game.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          WGPU_BACKEND: vulkan
+        run: |
+          unzip -q game/*.zip -d game
+          spike="game/sundered-sight-$VERSION-linux-x86_64/bevy-spike"
+          chmod +x "$spike"
+          prefix=showcase-
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then prefix="$VERSION-"; fi
+          xvfb-run -a -s "-screen 0 1920x1080x24" \
+            python3 ci/showcase/capture.py "$spike" scenarios shots "$prefix"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: showcase-${{ needs.plan.outputs.version }}
+          path: shots/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Keep the PR's stills
+        id: stills
+        if: github.event_name == 'pull_request' && hashFiles('shots/captures.json') != ''
+        continue-on-error: true
+        run: bash ci/showcase/pr_stills.sh "$PR" shots
+      - name: The PR comment
+        if: steps.stills.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python3 ci/showcase/comment.py body shots/captures.json "$SHA" "$STILLS_URL" \
+            "$RUN_URL" > comment.md
+          bash ci/showcase/post_comment.sh "$PR" comment.md
+      - name: Say the capture failed
+        if: >-
+          !cancelled() && github.event_name == 'pull_request' &&
+          (hashFiles('shots/captures.json') == '' || steps.stills.outcome == 'failure')
+        continue-on-error: true
+        run: |
+          python3 ci/showcase/comment.py failed "$SHA" "$RUN_URL" > comment.md
+          bash ci/showcase/post_comment.sh "$PR" comment.md
+          echo "Showcase capture failed (advisory): see the steps above." >> "$GITHUB_STEP_SUMMARY"
+
+  # The showcase is advisory: a release goes ahead whether or not its stills were taken.
+  publish:
+    needs: [plan, build, showcase]
+    if: >-
+      !cancelled() && needs.plan.outputs.publish == 'true' && needs.build.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
