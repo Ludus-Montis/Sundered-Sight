@@ -16,29 +16,37 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
 
 ## Slices 2 and 3 in steps
 The intent of slices 2 and 3 together (agreed 2026-12-19): a character in the world who can
-move, touch, and discern something new about a terrain they didn't know. The owner split
-them into five steps, one PR each, each ending in something to see.
+move, touch, and discern something new about a terrain they didn't know. Each step is one
+PR ending in something to see. Slice 3's two parts (Decision 0020-1) are 3a, the split,
+and 3b, the soft stone, which comes in three steps.
 
 | Step | What the player sees | New pieces |
 |---|---|---|
 | **2.1 The character stands** | The character standing on the room's floor; the forest clearing is gone | Simulation time, `World`, entities, spawning onto the ground (spec 0004, #16) |
 | **2.2 The character walks** | WASD walks it over the floor and up the steps; walls and drops stop it | Displacement, direction, intents, movement that follows the ground (spec 0004, #37) |
-| **3.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Materials with true properties (hardness first) and an appearance; the soft material in one wall; the `api` the frontend reads, never a `Material`, replacing spec 0003's adapter; sight as a stub that sees the whole room |
-| **3.2 Touch** | A key touches the wall the character faces, and shows what it felt | Touch as an ability with a fixed acuity per entity, returning evidence (Decision 0018-2); the character faces the last direction it walked (Decision 0038) |
-| **3.3 Touch teaches** | The touched patch shown as soft; every other stone-looking patch shown as uncertain | Knowledge (concepts) and beliefs (candidate sets per remembered place), updated from touch evidence (Decision 0018-1) |
+| **3a The split** | The same game, now drawn from updates the client gets through `api::Session` | The crates of Decision 0020-1 and the session of 0020-2; spec 0003's adapter goes; perception believes what it sees |
+| **3b.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Materials as data with true hardness and a shared appearance (Decision 0021-3); the soft material in one wall; sight reporting appearance through the one observation path (0021-1) |
+| **3b.2 Touch** | A key touches the wall the character faces, and shows what it felt | Touch as a sense with a fixed acuity per entity (0018-2), reporting hardness; facing from the last walk (0020-2) |
+| **3b.3 Touch teaches** | The touched patch shown as soft; every other stone-looking patch shown as uncertain | Knowledge (concepts) and beliefs (candidate sets per remembered place) in `perception`, updated from touch (0018-1) |
 
-Sight stays a stub until slice 4: the character sees the whole room, and sight reports
-appearance only, so rock and the soft material look the same (Decision 0018-1).
+Until slice 4 (Decisions 0023-1, 0023-2), the character sees the whole room and sight
+reports appearance only, so rock and the soft material look the same (Decision 0018-1).
 
 ## Open, to settle in each slice's spec
-- **Slice 2:** settled in spec 0004, with Decisions 0016-1 (simulation time) and 0016-2
-  (entities and movement that follows the ground).
+- **Slice 2:** settled in spec 0004, with Decisions 0016-1 (simulation time) and
+  0016-2 (entities and movement that follows the ground).
 - **Slice 3:** what touching teaches and how abilities shape it are settled (Decisions
-  0018-1 and 0018-2), and touch acts along the last direction the character walked
-  (Decision 0038). Still open: which material plays the soft "stone" ("chalk" is a
-  placeholder), and the shape of the `api`/`play`/`perception` split, for step 3.1's spec.
-- **Slice 4:** the perception model from silhouette to detail follows the owner's Abhelm
-  design, which isn't in this repository yet.
+  0018-1 and 0018-2). The split into crates and the session API are settled too
+  (Decisions 0020-1 and 0020-2), and the slice comes in two parts: **3a**, the split, with
+  slice 2's gameplay unchanged; **3b**, the stone that's soft. Every sense reports through one
+  observation API, and materials become data (Decisions 0021-1 and 0021-3). The soft
+  material's label ("chalk") is only a content label; what the character calls it is
+  knowledge.
+- **Slice 4:** settled in Decisions 0023-1 and 0023-2, taking Abhelm's perception design
+  as inspiration: sight makes out elements by apparent size against acuity and light;
+  recognition by best overlap, where ties give candidate sets; ambient light and a carried
+  torch; motion as the first sign of life; a wandering creature with a minimal mind; a
+  known kind and a lookalike.
 
 ## Deferred
 Still deferred, as before: surface normals, surface cover, a limit on `fill` size,
@@ -46,13 +54,22 @@ Still deferred, as before: surface normals, surface cover, a limit on `fill` siz
 trimming Bevy's features, a Fyrox CI job, a local hook rejecting merge commits. Physics
 (§7), NPC lives, planes and manifestation (§8) wait until a slice needs them.
 
+Tracked as issues, to pick up when a slice needs them: content and scenario loading (#25);
+forgetting, the journal and written records (#26); character death without world
+destruction (#27); physics and environmental simulation (#28); NPCs with independent lives
+(#29); conceptual planes and manifestation (#30). The Fyrox presentation stays deferred.
+From the owner's later design notes: mental state and sanity, with hallucinations (#31);
+bodily and mental resources (#32); naming unknown kinds and asking locals (#33); senses
+beyond sight and touch (#34); concepts as the world's basis, from Abbrew (#35); and
+synesthetics and the Fade (#36).
+
 ## Captured for later
 Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a Decision then.
 - **Turn mode** sits on top of real time with pause: the caller steps until the player must
-  decide. The whole world waits; no entity pauses on its own (Decision 0009).
+  decide. The whole world waits; no entity pauses on its own (Decision 0016-1).
 - **Falling, jumping and momentum** extend movement that follows the ground with a second
   state, in the air, with a vertical speed and gravity. Landing is checked along each
-  tick's whole path. Only the "drops are refused" rule changes (Decision 0010). Sliding
+  tick's whole path. Only the "drops are refused" rule changes (Decision 0016-2). Sliding
   along walls and collisions between entities come with them or before.
 - **A physics engine (Rapier)** works behind the simulation's own motion types, inside one
   adapter, in a local frame around the active area. It needs collision shapes extracted
@@ -75,3 +92,6 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
   practice slot in behind the one "effective ability" function (Decision 0018-2).
 - **Feeling the ground underfoot.** Walking over soft ground could reveal it without a
   deliberate touch; left out of slice 3 so that touch stays a choice.
+- **Minds at their own pace.** NPC minds choose their own intents from their own beliefs,
+  thinking at their own cadence, after a reaction time, and only on cues sustained long
+  enough to mean something (Decision 0021-2). Arrives with the first NPC mind.
