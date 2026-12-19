@@ -24,7 +24,7 @@ them into five steps, one PR each, each ending in something to see.
 | **2.1 The character stands** | The character standing on the room's floor; the forest clearing is gone | Simulation time, `World`, entities, spawning onto the ground (spec 0004, #16) |
 | **2.2 The character walks** | WASD walks it over the floor and up the steps; walls and drops stop it | Displacement, direction, intents, movement that follows the ground (spec 0004, #37) |
 | **3.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Materials with true properties (hardness first) and an appearance; the soft material in one wall; the `api` the frontend reads, never a `Material`, replacing spec 0003's adapter; sight as a stub that sees the whole room |
-| **3.2 Touch** | A key touches the wall the character faces, and shows what it felt | Touch as an ability with a fixed acuity per entity, returning evidence (Decision 0018-2); the character faces the last direction it walked |
+| **3.2 Touch** | A key touches the wall the character faces, and shows what it felt | Touch as an ability with a fixed acuity per entity, returning evidence (Decision 0018-2); the character faces the last direction it walked (Decision 0038) |
 | **3.3 Touch teaches** | The touched patch shown as soft; every other stone-looking patch shown as uncertain | Knowledge (concepts) and beliefs (candidate sets per remembered place), updated from touch evidence (Decision 0018-1) |
 
 Sight stays a stub until slice 4: the character sees the whole room, and sight reports
@@ -34,8 +34,9 @@ appearance only, so rock and the soft material look the same (Decision 0018-1).
 - **Slice 2:** settled in spec 0004, with Decisions 0016-1 (simulation time) and 0016-2
   (entities and movement that follows the ground).
 - **Slice 3:** what touching teaches and how abilities shape it are settled (Decisions
-  0018-1 and 0018-2). Still open: which material plays the soft "stone" ("chalk" is a
-  placeholder), and the shape of the `api`/`play`/`perception` split.
+  0018-1 and 0018-2), and touch acts along the last direction the character walked
+  (Decision 0038). Still open: which material plays the soft "stone" ("chalk" is a
+  placeholder), and the shape of the `api`/`play`/`perception` split, for step 3.1's spec.
 - **Slice 4:** the perception model from silhouette to detail follows the owner's Abhelm
   design, which isn't in this repository yet.
 
