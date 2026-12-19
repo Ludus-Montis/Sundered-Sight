@@ -21,7 +21,7 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
   0018-1 and 0018-2). The split into crates and the session API are settled too
   (Decisions 0020-1 and 0020-2), and the slice comes in two parts: **3a**, the split, with
   slice 2's gameplay unchanged; **3b**, the stone that's soft. Every sense reports through one
-  observation API, and materials become data (Decisions NNNN-1 and NNNN-3). The soft
+  observation API, and materials become data (Decisions 0021-1 and 0021-3). The soft
   material's label ("chalk") is only a content label; what the character calls it is
   knowledge.
 - **Slice 4:** the perception model from silhouette to detail follows the owner's Abhelm
@@ -64,4 +64,4 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
   deliberate touch; left out of slice 3 so that touch stays a choice.
 - **Minds at their own pace.** NPC minds choose their own intents from their own beliefs,
   thinking at their own cadence, after a reaction time, and only on cues sustained long
-  enough to mean something (Decision NNNN-2). Arrives with the first NPC mind.
+  enough to mean something (Decision 0021-2). Arrives with the first NPC mind.
