@@ -40,6 +40,10 @@ Tracked as issues, to pick up when a slice needs them: content and scenario load
 forgetting, the journal and written records (#26); character death without world
 destruction (#27); physics and environmental simulation (#28); NPCs with independent lives
 (#29); conceptual planes and manifestation (#30). The Fyrox presentation stays deferred.
+From the owner's later design notes: mental state and sanity, with hallucinations (#31);
+bodily and mental resources (#32); naming unknown kinds and asking locals (#33); senses
+beyond sight and touch (#34); concepts as the world's basis, from Abbrew (#35); and
+synesthetics and the Fade (#36).
 
 ## Captured for later
 Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a Decision then.
