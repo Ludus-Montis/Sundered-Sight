@@ -24,14 +24,26 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
   observation API, and materials become data (Decisions 0021-1 and 0021-3). The soft
   material's label ("chalk") is only a content label; what the character calls it is
   knowledge.
-- **Slice 4:** the perception model from silhouette to detail follows the owner's Abhelm
-  design, which isn't in this repository yet.
+- **Slice 4:** settled in Decisions 0023-1 and 0023-2, taking Abhelm's perception design
+  as inspiration: sight makes out elements by apparent size against acuity and light;
+  recognition by best overlap, where ties give candidate sets; ambient light and a carried
+  torch; motion as the first sign of life; a wandering creature with a minimal mind; a
+  known kind and a lookalike.
 
 ## Deferred
 Still deferred, as before: surface normals, surface cover, a limit on `fill` size,
 `Display`/`Error` for errors, `Eq`/`Ord` for spatial values, property tests, fixed point,
 trimming Bevy's features, a Fyrox CI job, a local hook rejecting merge commits. Physics
 (§7), NPC lives, planes and manifestation (§8) wait until a slice needs them.
+
+Tracked as issues, to pick up when a slice needs them: content and scenario loading (#25);
+forgetting, the journal and written records (#26); character death without world
+destruction (#27); physics and environmental simulation (#28); NPCs with independent lives
+(#29); conceptual planes and manifestation (#30). The Fyrox presentation stays deferred.
+From the owner's later design notes: mental state and sanity, with hallucinations (#31);
+bodily and mental resources (#32); naming unknown kinds and asking locals (#33); senses
+beyond sight and touch (#34); concepts as the world's basis, from Abbrew (#35); and
+synesthetics and the Fade (#36).
 
 ## Captured for later
 Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a Decision then.
