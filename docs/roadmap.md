@@ -9,12 +9,15 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
 | # | Slice | What the player sees | New pieces |
 |---|---|---|---|
 | 1 | **E½: draw the terrain** | A small `Terrain`'s top surfaces as coloured tiles in the Bevy spike | A throwaway adapter, clearly marked as not the observation API |
+| 1½ | **The showcase** | Stills of the spike at a scenario's moments, on each PR, each release and a Pages site (spec 0005) | A capture flag in the spike, `scenarios/`, CI capture on a software renderer |
 | 2 | **A character in the room** | A character walking around a room built from fills | Entities, continuous movement over surfaces, a fixed-step clock, a displacement type |
 | 3 | **The stone that's soft** | Two patches that both look like stone; touching one shows it's soft, and the character remembers it | Appearance separate from material, character knowledge and belief, a touch action, the `api`/`play`/`perception` split |
 | 4 | **Something in the dark** | A creature perceived from silhouette to shape to identity, by distance and what the character knows | Creatures, level of perceived detail, recognition |
 | 5 | **Then choose** | — | Combat, locks and objects, blocked views with out-of-date memory, or excavation and deposition (Step E) |
 
 ## Open, to settle in each slice's spec
+- **Showcase (1½):** stills first; timed inputs and a clip of slice 2's walk come when it
+  lands (spec 0004's showcase moments).
 - **Slice 2:** settled in spec 0004, with Decisions 0016-1 (simulation time) and
   0016-2 (entities and movement that follows the ground).
 - **Slice 3:** what touching teaches and how abilities shape it are settled (Decisions
