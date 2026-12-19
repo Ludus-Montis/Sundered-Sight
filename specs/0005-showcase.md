@@ -1,5 +1,5 @@
 ---
-status: red
+status: green
 ---
 
 # Spec 0005: The showcase
