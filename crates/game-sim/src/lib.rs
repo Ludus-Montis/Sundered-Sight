@@ -3,5 +3,8 @@
 //! No engine (Bevy, Fyrox, …) is a dependency of this crate. Frontends never read it
 //! directly; they will receive observations through a separate API layer.
 
+pub mod motion;
 pub mod spatial;
 pub mod terrain;
+pub mod time;
+pub mod world;
