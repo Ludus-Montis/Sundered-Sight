@@ -15,13 +15,20 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
 | 5 | **Then choose** | — | Combat, locks and objects, blocked views with out-of-date memory, or excavation and deposition (Step E) |
 
 ## Open, to settle in each slice's spec
-- **Slice 2:** settled in spec 0004, with Decisions 0009 (simulation time) and 0010
-  (entities and movement that follows the ground).
+- **Slice 2:** settled in spec 0004, with Decisions 0016-1 (simulation time) and
+  0016-2 (entities and movement that follows the ground).
 - **Slice 3:** what touching teaches and how abilities shape it are settled (Decisions
-  0018-1 and 0018-2). Still open: which material plays the soft "stone" ("chalk" is a
-  placeholder), and the shape of the `api`/`play`/`perception` split.
-- **Slice 4:** the perception model from silhouette to detail follows the owner's Abhelm
-  design, which isn't in this repository yet.
+  0018-1 and 0018-2). The split into crates and the session API are settled too
+  (Decisions 0020-1 and 0020-2), and the slice comes in two parts: **3a**, the split, with
+  slice 2's gameplay unchanged; **3b**, the stone that's soft. Every sense reports through one
+  observation API, and materials become data (Decisions 0021-1 and 0021-3). The soft
+  material's label ("chalk") is only a content label; what the character calls it is
+  knowledge.
+- **Slice 4:** settled in Decisions 0023-1 and 0023-2, taking Abhelm's perception design
+  as inspiration: sight makes out elements by apparent size against acuity and light;
+  recognition by best overlap, where ties give candidate sets; ambient light and a carried
+  torch; motion as the first sign of life; a wandering creature with a minimal mind; a
+  known kind and a lookalike.
 
 ## Deferred
 Still deferred, as before: surface normals, surface cover, a limit on `fill` size,
@@ -32,10 +39,10 @@ trimming Bevy's features, a Fyrox CI job, a local hook rejecting merge commits. 
 ## Captured for later
 Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a Decision then.
 - **Turn mode** sits on top of real time with pause: the caller steps until the player must
-  decide. The whole world waits; no entity pauses on its own (Decision 0009).
+  decide. The whole world waits; no entity pauses on its own (Decision 0016-1).
 - **Falling, jumping and momentum** extend movement that follows the ground with a second
   state, in the air, with a vertical speed and gravity. Landing is checked along each
-  tick's whole path. Only the "drops are refused" rule changes (Decision 0010). Sliding
+  tick's whole path. Only the "drops are refused" rule changes (Decision 0016-2). Sliding
   along walls and collisions between entities come with them or before.
 - **A physics engine (Rapier)** works behind the simulation's own motion types, inside one
   adapter, in a local frame around the active area. It needs collision shapes extracted
@@ -58,3 +65,6 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
   practice slot in behind the one "effective ability" function (Decision 0018-2).
 - **Feeling the ground underfoot.** Walking over soft ground could reveal it without a
   deliberate touch; left out of slice 3 so that touch stays a choice.
+- **Minds at their own pace.** NPC minds choose their own intents from their own beliefs,
+  thinking at their own cadence, after a reaction time, and only on cues sustained long
+  enough to mean something (Decision 0021-2). Arrives with the first NPC mind.
