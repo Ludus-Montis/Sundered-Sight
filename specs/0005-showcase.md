@@ -25,6 +25,10 @@ The owner asked the agent to build this step: the spec, the tests and the code.
 - **On the site** (<https://ludus-montis.github.io/Sundered-Sight/>): versions newest
   first, each with its stills. A release also attaches `showcase.json`, the capture's report,
   which gives the site each scenario's title.
+- **Latest on main** (added 2026-12-20, by the owner): `main`'s latest capture, at the top
+  of the site above the versions. `main` is captured on each push that changes the game, a
+  scenario or the showcase tooling, and by hand (`workflow_dispatch` on the release
+  workflow), so the site shows the game before its next release.
 
 The first scenario, `scenarios/the-room.json`, starts the spike, waits for the first frames
 to render and takes one still: spec 0003's room.
@@ -117,6 +121,29 @@ Rendering and saving themselves have no tests; the capture run in CI shows them.
   release.
 - A PR's stills are kept on the `showcase-prs` pre-release; a new capture of a PR replaces
   its older stills.
+- `main`'s latest capture is kept on the `showcase-main` pre-release, named after its
+  commit; a new capture replaces it and rebuilds the site.
+
+### R8: Each version shows its release notes (`tools/site/test_build.py`)
+Added 2026-12-20, by the owner: a version shows its notes with or without stills.
+- A version shows its release's notes (git-cliff's Markdown): `###` sections, `-` items,
+  `**bold**`, `` `code` `` and `(#N)` as a link to its PR; the `## [version]` heading isn't
+  repeated. [`test_a_version_shows_its_release_notes`]
+- Everything else in the notes is escaped. [`test_notes_are_escaped`]
+- Notes show beside stills and in a version without them; a version without notes shows
+  none. [`test_notes_show_beside_stills_and_without_them`,
+  `test_a_version_without_notes_shows_none`]
+
+### R7: The site shows main's latest capture above the versions
+(`tools/site/test_build.py`)
+- It is read from the `showcase-main` pre-release: its name, the date its stills were last
+  updated, and each captured scenario's stills; it is never listed as a version.
+  [`test_the_latest_main_capture_is_read_from_its_pre_release`,
+  `test_the_main_capture_is_not_listed_as_a_version`]
+- Without that pre-release or its `showcase.json`, there is no latest section.
+  [`test_without_a_main_capture_there_is_no_latest`,
+  `test_without_a_main_capture_the_page_has_no_latest_section`]
+- It comes before the versions. [`test_the_latest_main_capture_comes_before_the_versions`]
 
 ## Out of scope
 - Timed inputs, clips and replays: when slice 2's walking lands.
