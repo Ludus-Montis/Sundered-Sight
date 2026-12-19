@@ -13,7 +13,7 @@
 # The showcase (spec 0005, Decision 0019) runs that Linux build under a virtual display on a
 # software renderer and saves stills of every scenario in scenarios/: a PR gets them in one
 # comment, a release attaches them. It is advisory: every step continues on error, and a
-# release goes ahead without stills.
+# release goes ahead without stills. Publishing then dispatches the Pages site to list it.
 #
 # GitHub-owned actions only, pinned to full commit SHAs; git-cliff from PyPI, pinned.
 name: release
@@ -217,12 +217,19 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then prefix="$VERSION-"; fi
           xvfb-run -a -s "-screen 0 1920x1080x24" \
             python3 ci/showcase/capture.py "$spike" scenarios shots "$prefix"
+      # A release attaches the report as showcase.json: the site reads the titles from it.
+      - name: Keep the report as showcase.json
+        if: hashFiles('shots/captures.json') != ''
+        continue-on-error: true
+        run: cp shots/captures.json shots/showcase.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         continue-on-error: true
         with:
           name: showcase-${{ needs.plan.outputs.version }}
-          path: shots/*.png
+          path: |
+            shots/*.png
+            shots/showcase.json
           if-no-files-found: ignore
           retention-days: 14
       - name: Keep the PR's stills
@@ -255,6 +262,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write    # dispatches the showcase site's rebuild
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -279,3 +287,10 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Sundered-Sight $VERSION" \
             --notes-file notes.md
+      # A release made with this workflow's token starts no other workflow, so the site
+      # (site-pages.yml, spec 0005 R6) is dispatched to list the new version.
+      - name: Rebuild the showcase site
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run site-pages.yml --ref main
