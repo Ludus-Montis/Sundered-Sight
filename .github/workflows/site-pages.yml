@@ -1,0 +1,64 @@
+# The showcase site (spec 0005 R6, Decision 0019): one static page listing the game's
+# versions newest first, each with its stills, built by tools/site/build.py. Its data, the
+# releases and each release's showcase.json, is fetched here at build time and never
+# committed. Deployed on push to main, by hand, and after each release (release.yml's
+# publish job dispatches it). A PR that changes the site builds it without deploying.
+# The Pages source must be "GitHub Actions" (repository settings).
+# GitHub-owned actions only, pinned to full commit SHAs.
+name: site-pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - tools/site/**
+      - .github/workflows/site-pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer one waits rather than cancelling one under way.
+concurrency:
+  group: site-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch the releases and their showcase reports
+        run: |
+          mkdir -p data/showcase
+          gh api "repos/$GH_REPO/releases?per_page=100" > data/releases.json
+          jq -r '.[] | select(.assets | any(.name == "showcase.json")) | .tag_name' \
+            data/releases.json | while read -r tag; do
+              gh release download "$tag" -p showcase.json -O "data/showcase/$tag.json"
+            done
+      - name: Build
+        run: python3 tools/site/build.py data/releases.json data/showcase site
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write       # the deployment
+      id-token: write    # proves the deployment comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

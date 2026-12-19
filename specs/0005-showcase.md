@@ -22,7 +22,9 @@ The owner asked the agent to build this step: the spec, the tests and the code.
   the same comment says so and links the run; the PR's checks don't change.
 - **On a release** (`feat`, `fix`, `perf` or breaking, Decision 0004): its stills attached
   to the GitHub Release beside the zips, as `showcase-<scenario>-<still>.png`.
-- **On the site** (the next PR): versions newest first, each with its stills.
+- **On the site** (<https://ludus-montis.github.io/Sundered-Sight/>): versions newest
+  first, each with its stills. A release also attaches `showcase.json`, the capture's report,
+  which gives the site each scenario's title.
 
 The first scenario, `scenarios/the-room.json`, starts the spike, waits for the first frames
 to render and takes one still: spec 0003's room.
@@ -93,6 +95,20 @@ Rendering and saving themselves have no tests; the capture run in CI shows them.
 - A failed scenario is listed with its reason; a failed capture says so and links the run.
   [`test_failures_are_said_in_the_comment`]
 
+### R6: The Pages site lists versions newest first, with their stills
+(`tools/site/test_build.py`)
+- Versions are the published `vMAJOR.MINOR.PATCH` releases, newest first by version, not
+  by name; drafts, pre-releases and other tags are left out.
+  [`test_versions_are_listed_newest_first`, `test_only_published_version_releases_are_listed`]
+- A version shows its date, a link to its release, and each captured scenario's title and
+  stills, from the release's `showcase.json` and assets. A still missing from the release,
+  or a failed scenario, is left out. [`test_a_version_shows_its_stills_from_its_assets`,
+  `test_stills_missing_from_the_release_and_failed_scenarios_are_left_out`]
+- A version without stills says so; a site without versions says so; titles are escaped.
+  [`test_the_page_shows_each_version_and_its_stills`, `test_a_site_without_versions_says_so`]
+- The page is built from data fetched at build time, never committed.
+  [`test_main_writes_the_page_from_fetched_data`]
+
 ### R5: The workflow (by its runs)
 - The capture reuses the release workflow's Linux build of the PR (Decision 0004): a game
   binary is never built only for the showcase.
@@ -113,5 +129,5 @@ Rendering and saving themselves have no tests; the capture run in CI shows them.
   keeps its stills as long as the release.
 
 ## Done when
-A PR that changes the game shows the room's still in its comment, CI is green, and this
-spec's status is `green`. The site follows in its own PR.
+A PR that changes the game shows the room's still in its comment, the site lists the
+releases, CI is green, and this spec's status is `green`.
