@@ -36,7 +36,9 @@ jobs:
       - name: Fetch the releases and their showcase reports
         run: |
           mkdir -p data/showcase
-          gh api "repos/$GH_REPO/releases?per_page=100" > data/releases.json
+          # Every page: --paginate gives one array per page, flattened into one array.
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[]' \
+            | jq -s . > data/releases.json
           jq -r '.[] | select(.assets | any(.name == "showcase.json")) | .tag_name' \
             data/releases.json | while read -r tag; do
               gh release download "$tag" -p showcase.json -O "data/showcase/$tag.json"
