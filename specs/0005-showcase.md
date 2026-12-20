@@ -129,7 +129,11 @@ Added 2026-12-20, by the owner: a version shows its notes with or without stills
 - A version shows its release's notes (git-cliff's Markdown): `###` sections, `-` items,
   `**bold**`, `` `code` `` and `(#N)` as a link to its PR; the `## [version]` heading isn't
   repeated. [`test_a_version_shows_its_release_notes`]
-- Everything else in the notes is escaped. [`test_notes_are_escaped`]
+- Everything else in the notes is escaped, the repository's address included.
+  [`test_notes_are_escaped`, `test_notes.py`: `test_the_repository_address_is_escaped`]
+- Notes are read in one pass: code is left as written, and bold never spans it.
+  [`test_notes.py`: `test_code_is_left_as_written`, `test_bold_does_not_span_code`,
+  `test_bold_and_pull_requests_still_render`]
 - Notes show beside stills and in a version without them; a version without notes shows
   none. [`test_notes_show_beside_stills_and_without_them`,
   `test_a_version_without_notes_shows_none`]
