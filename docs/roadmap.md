@@ -25,7 +25,7 @@ and 3b, the soft stone, which comes in three steps.
 |---|---|---|
 | **2.1 The character stands** | The character standing on the room's floor; the forest clearing is gone | Simulation time, `World`, entities, spawning onto the ground (spec 0004, #16) |
 | **2.2 The character walks** | WASD walks it over the floor and up the steps; walls and drops stop it | Displacement, direction, intents, movement that follows the ground (spec 0004, #37) |
-| **3a The split** | The same game, now drawn from updates the client gets through `api::Session` | The crates of Decision 0020-1 and the session of 0020-2; spec 0003's adapter goes; perception believes what it sees |
+| **3a The split** | The same game, now drawn in 3D from updates the client gets through `api::Session`: an isometric view where steps and walls show their height | The crates of Decision 0020-1 and the session of 0020-2; spec 0003's adapter goes; perception believes what it sees; `bevy-client` draws terrain columns as boxes under a fixed orthographic camera (Decision 0047) |
 | **3b.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Materials as data with true hardness and a shared appearance (Decision 0021-3); the soft material in one wall; sight reporting appearance through the one observation path (0021-1) |
 | **3b.2 Touch** | A key touches the wall the character faces, and shows what it felt | Touch as a sense with a fixed acuity per entity (0018-2), reporting hardness; facing from the last walk (0020-2) |
 | **3b.3 Touch teaches** | The touched patch shown as soft; every other stone-looking patch shown as uncertain | Knowledge (concepts) and beliefs (candidate sets per remembered place) in `perception`, updated from touch (0018-1) |
