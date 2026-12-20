@@ -75,9 +75,18 @@ So step 1 adds `game_sim::time`, `motion::Speed`, and `World` with `new`, `now`,
 | `Physique` | `Copy`, `Debug`; `pub height`, `pub step_height: WorldDistance`, `pub walking_speed: Speed` |
 | `World::spawn_character(&mut self, WorldPosition, Physique) -> Result<EntityId, SpawnError>` | `SpawnError` and `WorldError` are `Debug`, `PartialEq`; `SpawnError::NoGround` |
 | `World::position_of(&self, EntityId) -> Option<WorldPosition>` | Its feet; `None` for an unknown id |
-| `Intent` | `Copy`, `Debug`, `PartialEq`; `Stand`, `Walk(Direction)` |
 | `World::set_intent(&mut self, EntityId, Intent) -> Result<(), WorldError>` | `WorldError::UnknownEntity` |
 | `EntityId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque |
+
+### `game_sim::intent`
+| Item | Shape |
+|---|---|
+| `Intent` | `Copy`, `Debug`, `PartialEq`; `Stand`, `Walk(Direction)` |
+
+An intent is what an entity is trying to do, kept until it is replaced. It has its own
+module because the world isn't its only party: the player (through `play`, from slice 3)
+and later NPC minds produce intents, and the world applies them (`World::set_intent`,
+`World::step`). So `world` depends on `intent`, never the reverse (owner, 2026-12-20).
 
 `World` replaces nothing yet: the Bevy spike keeps its throwaway adapter (spec 0003) and
 reads positions through it until the API split in slice 3.
