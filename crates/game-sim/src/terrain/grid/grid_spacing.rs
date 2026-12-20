@@ -11,7 +11,7 @@ pub struct GridSpacing {
 }
 
 impl GridSpacing {
-    /// Spacing below this bound at edge-of-world (1e9m) would overflow
+    /// Spacing below this bound at edge-of-world (1e9m) would overflow.
     pub const LOWER_BOUND: f64 = 1e-9;
 
     /// A grid spacing of `distance`.
@@ -36,3 +36,7 @@ impl GridSpacing {
         self.distance.metres()
     }
 }
+
+#[cfg(test)]
+#[path = "grid_spacing.tests.rs"]
+mod tests;

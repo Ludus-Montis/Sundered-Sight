@@ -1,4 +1,5 @@
 use super::{DistanceError, WorldPosition};
+use crate::numeric::positive_zero;
 
 /// A distance in the world, measured in metres.
 ///
@@ -11,6 +12,9 @@ pub struct WorldDistance {
 impl WorldDistance {
     /// No distance at all: the distance from any position to itself.
     pub const ZERO: Self = Self { metres: 0.0 };
+
+    /// The largest distance a `WorldDistance` can hold; results too large for it saturate here.
+    pub const MAX: Self = Self { metres: f64::MAX };
 
     /// Create a new world distance from metres.
     ///
@@ -27,9 +31,8 @@ impl WorldDistance {
             return Err(DistanceError::Negative);
         }
 
-        // Negatives are rejected above, so abs() only turns -0.0 into 0.0.
         Ok(Self {
-            metres: metres.abs(),
+            metres: positive_zero(metres),
         })
     }
 
