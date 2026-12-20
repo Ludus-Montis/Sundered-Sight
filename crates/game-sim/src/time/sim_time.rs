@@ -24,3 +24,7 @@ impl Add<SimDuration> for SimTime {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "sim_time.tests.rs"]
+mod tests;

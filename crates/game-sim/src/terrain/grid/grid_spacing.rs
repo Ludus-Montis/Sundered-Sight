@@ -36,3 +36,7 @@ impl GridSpacing {
         self.distance.metres()
     }
 }
+
+#[cfg(test)]
+#[path = "grid_spacing.tests.rs"]
+mod tests;

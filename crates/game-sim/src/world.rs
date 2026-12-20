@@ -82,3 +82,7 @@ impl World {
         Some(id)
     }
 }
+
+#[cfg(test)]
+#[path = "world.tests.rs"]
+mod tests;

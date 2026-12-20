@@ -34,3 +34,7 @@ impl SimDuration {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "sim_duration.tests.rs"]
+mod tests;

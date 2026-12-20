@@ -42,3 +42,7 @@ impl GridIndex {
 pub(super) fn axis_metres(index: i64, spacing: GridSpacing) -> f64 {
     index as f64 * spacing.metres()
 }
+
+#[cfg(test)]
+#[path = "grid_index.tests.rs"]
+mod tests;
