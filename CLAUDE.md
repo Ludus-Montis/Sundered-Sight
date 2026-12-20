@@ -59,7 +59,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 | `specs/` | One per slice or feature: requirements, acceptance criteria, open questions |
 | `docs/decisions/` | One file per settled choice, `NNNN-slug.md` numbered after the PR that adds it, or `NNNN-k-slug.md` when it adds several (Decision 0015) |
 | `docs/handover-2026-12.md` | The plan carried over from the previous agent |
-| `docs/roadmap.md` | The current order of slices, revising the handover's Steps |
+| `docs/roadmap.md` | The current order of slices, revising the handover's Steps; future work lives in issues labelled `captured`, `deferred` or `proposal` |
 
 ## Checks
 Automated, so nobody runs them by hand to stay honest:
