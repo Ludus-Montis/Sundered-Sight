@@ -4,6 +4,8 @@
 - **Date:** 2026-12-18
 - **Supersedes:** none
 
+> Superseded in part by Decision 0042: point 4, the site also shows main's latest capture.
+
 ## Decision
 1. **What is captured.** The showcase (spec 0005) runs the playable Bevy spike itself and
    saves screenshots with Bevy's screenshot API at a scenario's named moments, so a still

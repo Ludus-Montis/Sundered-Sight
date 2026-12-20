@@ -10,10 +10,28 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
 |---|---|---|---|
 | 1 | **E½: draw the terrain** | A small `Terrain`'s top surfaces as coloured tiles in the Bevy spike | A throwaway adapter, clearly marked as not the observation API |
 | 1½ | **The showcase** | Stills of the spike at a scenario's moments, on each PR, each release and a Pages site (spec 0005) | A capture flag in the spike, `scenarios/`, CI capture on a software renderer |
-| 2 | **A character in the room** | A character walking around a room built from fills | Entities, continuous movement over surfaces, a fixed-step clock, a displacement type |
-| 3 | **The stone that's soft** | Two patches that both look like stone; touching one shows it's soft, and the character remembers it | Appearance separate from material, character knowledge and belief, a touch action, the `api`/`play`/`perception` split |
+| 2 | **A character in the room** | A character standing, then walking, in a room built from fills | Entities, continuous movement over surfaces, a fixed-step clock, a displacement type |
+| 3 | **The stone that's soft** | Two patches that both look like stone; touching one shows it's soft, and the character remembers it and doubts the rest | Appearance separate from material, the `api`/`play`/`perception` split, a touch ability, character knowledge and belief |
 | 4 | **Something in the dark** | A creature perceived from silhouette to shape to identity, by distance and what the character knows | Creatures, level of perceived detail, recognition |
 | 5 | **Then choose** | — | Combat, locks and objects, blocked views with out-of-date memory, or excavation and deposition (Step E) |
+
+## Slices 2 and 3 in steps
+The intent of slices 2 and 3 together (agreed 2026-12-19): a character in the world who can
+move, touch, and discern something new about a terrain they didn't know. Each step is one
+PR ending in something to see. Slice 3's two parts (Decision 0020-1) are 3a, the split,
+and 3b, the soft stone, which comes in three steps.
+
+| Step | What the player sees | New pieces |
+|---|---|---|
+| **2.1 The character stands** | The character standing on the room's floor; the forest clearing is gone | Simulation time, `World`, entities, spawning onto the ground (spec 0004, #16) |
+| **2.2 The character walks** | WASD walks it over the floor and up the steps; walls and drops stop it | Displacement, direction, intents, movement that follows the ground (spec 0004, #37) |
+| **3a The split** | The same game, now drawn in 3D from updates the client gets through `api::Session`: an isometric view where steps, walls and slopes show their shape | The crates of Decision 0020-1 and the session of 0020-2; spec 0003's adapter goes; perception believes what it sees; terrain regions carry a sampled volume, which `bevy-client` meshes as a continuous top surface (a heightfield) under a fixed orthographic camera (Decision 0047) |
+| **3b.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Materials as data with true hardness and a shared appearance (Decision 0021-3); the soft material in one wall; sight reporting appearance through the one observation path (0021-1) |
+| **3b.2 Touch** | A key touches the wall the character faces, and shows what it felt | Touch as a sense with a fixed acuity per entity (0018-2), reporting hardness; facing from the last walk (0020-2) |
+| **3b.3 Touch teaches** | The touched patch shown as soft; every other stone-looking patch shown as uncertain | Knowledge (concepts) and beliefs (candidate sets per remembered place) in `perception`, updated from touch (0018-1) |
+
+Until slice 4 (Decisions 0023-1, 0023-2), the character sees the whole room and sight
+reports appearance only, so rock and the soft material look the same (Decision 0018-1).
 
 ## Open, to settle in each slice's spec
 - **Showcase (1½):** stills first; timed inputs and a clip of slice 2's walk come when it
@@ -78,6 +96,25 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
   built on the ability model (Decisions 0018-1, 0018-2).
 - **Abilities that change.** Modifiers (gloves, numbness, injury) and growth through
   practice slot in behind the one "effective ability" function (Decision 0018-2).
+- **Bodies drive movement; spawning needs only free space.** A creature's form and anatomy
+  (as in Abhelm) set its effective movement abilities, such as step height and speed, and
+  `Physique` becomes what movement reads from them (Decision 0018-2). Spawning then checks
+  only that the body fits in empty space, and falling settles it, so spec 0004's
+  step-height reach rule goes. Arrives with slice 4's first creature or with falling,
+  whichever comes first.
+- **Full terrain meshes.** Step 3a's client meshes only the top surface of each region
+  (a heightfield), so overhangs and caves don't show. Because regions already carry a
+  sampled volume, full surface extraction (surface nets or marching cubes) replaces only
+  the client's mesher: the API, perception and the rest of the client stay. Wanted with
+  the first slice that has caves or overhangs, such as excavation (Step E).
+- **Entities inside solid space.** Teleporting, and later deposition or collapse, can
+  leave a body inside terrain or an object. Every placement goes through the same
+  free-space check as spawning. When the world changes around a body, a rule decides
+  between pushing it out and leaving it embedded, a state with consequences (stuck,
+  crushed, suffocating). The frontend never draws the inside of terrain: it shows what the
+  character perceives there (darkness, solid on every side), and others see an embedded
+  creature only if their sight reaches it. Wanted with the first teleport, or with
+  deposition (Step E).
 - **Feeling the ground underfoot.** Walking over soft ground could reveal it without a
   deliberate touch; left out of slice 3 so that touch stays a choice.
 - **Minds at their own pace.** NPC minds choose their own intents from their own beliefs,

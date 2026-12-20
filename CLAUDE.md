@@ -37,6 +37,9 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 - **DRY and SOLID.** Each rule lives in one place; each function, type and module does one
   thing its name says. A Claude review in CI judges them when a PR is ready for review
   (Decision 0007): one comment and an advisory `ai-review:` label.
+- **Cost is stated.** In `game-sim`, code that costs more than linear time or space in an
+  input that can grow says why in a comment; the Claude review fails it otherwise
+  (Decision 0043).
 - **Units are types.** Distances, durations and so on are newtypes, not bare floats with a
   unit in the name.
 - **Ask before deciding design.** Where the plan says a choice needs discussion (e.g. f64

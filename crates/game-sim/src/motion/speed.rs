@@ -1,4 +1,5 @@
 use super::{SimDuration, TICKS_PER_SECOND, WorldDistance, speed_error::SpeedError};
+use crate::numeric::positive_zero;
 
 /// How fast something moves: metres per second, finite and never negative.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
@@ -19,7 +20,7 @@ impl Speed {
             Err(SpeedError::Negative)
         } else {
             Ok(Self {
-                metres_per_second: if value == -0.0 { 0.0 } else { value },
+                metres_per_second: positive_zero(value),
             })
         }
     }
@@ -27,7 +28,7 @@ impl Speed {
     /// Returns the distance travelled at this speed over `duration`.
     #[expect(
         clippy::cast_precision_loss,
-        reason = "Precision lost at a play duration well exceeding expectations"
+        reason = "precision is lost only for play far longer than expected"
     )]
     pub fn distance_in(self, duration: SimDuration) -> WorldDistance {
         WorldDistance::from_metres(

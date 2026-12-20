@@ -57,7 +57,8 @@ impl World {
     /// - [`SpawnError::NoGround`] if no terrain surface at `at`'s X/Y is within
     ///   `physique.step_height` of `at`.
     /// - [`SpawnError::NoIdsLeft`] if the world has handed out every
-    ///   [`EntityId`] it can.
+    ///   [`EntityId`] it can: `u64::MAX` of them, as the last value is never handed
+    ///   out (a known limit, far beyond any expected number of spawns).
     pub fn spawn_character(
         &mut self,
         at: WorldPosition,
@@ -82,3 +83,7 @@ impl World {
         Some(id)
     }
 }
+
+#[cfg(test)]
+#[path = "world.tests.rs"]
+mod tests;
