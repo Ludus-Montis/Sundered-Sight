@@ -66,6 +66,19 @@ bodily and mental resources (#32); naming unknown kinds and asking locals (#33);
 beyond sight and touch (#34); concepts as the world's basis, from Abbrew (#35); and
 synesthetics and the Fade (#36).
 
+## Proposals, not yet agreed
+Ideas raised in discussion that the owner hasn't settled. Each needs agreeing before it
+moves to "Captured for later" or into a spec.
+- **Ground, cover and objects.** Three places for what lies on a floor, by one rule of
+  thumb: what is the ground itself is terrain material (a stone or wooden floor is a fill,
+  and `Surface.material` reports whatever is on top); a thin skin that changes how the
+  ground looks or feels but not its shape is surface cover (grass, moss, snow, dust; see
+  "surface cover" under Deferred); anything that could be lifted, moved or broken is an
+  object (loose boards, a rug, a crate), and standing on it is movement over the object,
+  not the terrain. Cover and objects hide what is under them: a character sees the grass
+  or the boards, and finding the soil or the dirt floor beneath takes touch, lifting or
+  digging. Raised by the owner's review question in `terrain/surface.rs` (2026-12-20).
+
 ## Captured for later
 Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a Decision then.
 - **Turn mode** sits on top of real time with pause: the caller steps until the player must
