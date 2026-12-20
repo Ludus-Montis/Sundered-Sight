@@ -25,7 +25,7 @@ and 3b, the soft stone, which comes in three steps.
 |---|---|---|
 | **2.1 The character stands** | The character standing on the room's floor; the forest clearing is gone | Simulation time, `World`, entities, spawning onto the ground (spec 0004, #16) |
 | **2.2 The character walks** | WASD walks it over the floor and up the steps; walls and drops stop it | Displacement, direction, intents, movement that follows the ground (spec 0004, #37) |
-| **3a The split** | The same game, now drawn from updates the client gets through `api::Session` | The crates of Decision 0020-1 and the session of 0020-2; spec 0003's adapter goes; perception believes what it sees |
+| **3a The split** | The same game, now drawn in 3D from updates the client gets through `api::Session`: an isometric view where steps, walls and slopes show their shape | The crates of Decision 0020-1 and the session of 0020-2; spec 0003's adapter goes; perception believes what it sees; terrain regions carry a sampled volume, which `bevy-client` meshes as a continuous top surface (a heightfield) under a fixed orthographic camera (Decision 0047) |
 | **3b.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Materials as data with true hardness and a shared appearance (Decision 0021-3); the soft material in one wall; sight reporting appearance through the one observation path (0021-1) |
 | **3b.2 Touch** | A key touches the wall the character faces, and shows what it felt | Touch as a sense with a fixed acuity per entity (0018-2), reporting hardness; facing from the last walk (0020-2) |
 | **3b.3 Touch teaches** | The touched patch shown as soft; every other stone-looking patch shown as uncertain | Knowledge (concepts) and beliefs (candidate sets per remembered place) in `perception`, updated from touch (0018-1) |
@@ -96,6 +96,25 @@ Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a D
   built on the ability model (Decisions 0018-1, 0018-2).
 - **Abilities that change.** Modifiers (gloves, numbness, injury) and growth through
   practice slot in behind the one "effective ability" function (Decision 0018-2).
+- **Bodies drive movement; spawning needs only free space.** A creature's form and anatomy
+  (as in Abhelm) set its effective movement abilities, such as step height and speed, and
+  `Physique` becomes what movement reads from them (Decision 0018-2). Spawning then checks
+  only that the body fits in empty space, and falling settles it, so spec 0004's
+  step-height reach rule goes. Arrives with slice 4's first creature or with falling,
+  whichever comes first.
+- **Full terrain meshes.** Step 3a's client meshes only the top surface of each region
+  (a heightfield), so overhangs and caves don't show. Because regions already carry a
+  sampled volume, full surface extraction (surface nets or marching cubes) replaces only
+  the client's mesher: the API, perception and the rest of the client stay. Wanted with
+  the first slice that has caves or overhangs, such as excavation (Step E).
+- **Entities inside solid space.** Teleporting, and later deposition or collapse, can
+  leave a body inside terrain or an object. Every placement goes through the same
+  free-space check as spawning. When the world changes around a body, a rule decides
+  between pushing it out and leaving it embedded, a state with consequences (stuck,
+  crushed, suffocating). The frontend never draws the inside of terrain: it shows what the
+  character perceives there (darkness, solid on every side), and others see an embedded
+  creature only if their sight reaches it. Wanted with the first teleport, or with
+  deposition (Step E).
 - **Feeling the ground underfoot.** Walking over soft ground could reveal it without a
   deliberate touch; left out of slice 3 so that touch stays a choice.
 - **Minds at their own pace.** NPC minds choose their own intents from their own beliefs,
