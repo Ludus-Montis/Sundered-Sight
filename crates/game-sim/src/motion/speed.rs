@@ -27,7 +27,7 @@ impl Speed {
     /// Returns the distance travelled at this speed over `duration`.
     #[expect(
         clippy::cast_precision_loss,
-        reason = "Precision lost at a play duration well exceeding expectations"
+        reason = "precision is lost only for play far longer than expected"
     )]
     pub fn distance_in(self, duration: SimDuration) -> WorldDistance {
         WorldDistance::from_metres(
