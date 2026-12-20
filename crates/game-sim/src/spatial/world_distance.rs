@@ -1,4 +1,5 @@
 use super::{DistanceError, WorldPosition};
+use crate::numeric::positive_zero;
 
 /// A distance in the world, measured in metres.
 ///
@@ -30,9 +31,8 @@ impl WorldDistance {
             return Err(DistanceError::Negative);
         }
 
-        // Negatives are rejected above, so abs() only turns -0.0 into 0.0.
         Ok(Self {
-            metres: metres.abs(),
+            metres: positive_zero(metres),
         })
     }
 

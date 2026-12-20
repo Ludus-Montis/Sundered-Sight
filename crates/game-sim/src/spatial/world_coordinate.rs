@@ -1,4 +1,5 @@
 use super::CoordinateError;
+use crate::numeric::positive_zero;
 
 /// A place on one world axis, in metres.
 ///
@@ -31,10 +32,7 @@ impl WorldCoordinate {
         }
 
         Ok(Self {
-            // Store -0.0 as 0.0: they compare equal, but differ in their bits, and a later
-            // `to_bits()`-based `Eq`/`Hash` must not see two zeros. (`== -0.0` also matches
-            // 0.0, which is harmless.)
-            metres: if metres == -0.0 { 0.0 } else { metres },
+            metres: positive_zero(metres),
         })
     }
 
