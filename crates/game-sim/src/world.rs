@@ -2,24 +2,29 @@
 
 use std::collections::BTreeMap;
 
+mod character;
 mod entity_id;
 mod physique;
 mod spawn_error;
+mod world_error;
 
+use super::intent::Intent;
 use super::motion::Speed;
 use super::spatial::{WorldDistance, WorldPosition};
 use super::terrain::Terrain;
 use super::time::{SimDuration, SimTime};
 
+use character::Character;
 pub use entity_id::EntityId;
 pub use physique::Physique;
 pub use spawn_error::SpawnError;
+pub use world_error::WorldError;
 
 /// The simulated world: its terrain, its clock and the entities in it.
 pub struct World {
     terrain: Terrain,
     now: SimTime,
-    characters: BTreeMap<EntityId, WorldPosition>,
+    characters: BTreeMap<EntityId, Character>,
     next_id: u64,
 }
 
@@ -46,7 +51,7 @@ impl World {
 
     /// Returns the position of the character with `id`, if it exists.
     pub fn position_of(&self, id: EntityId) -> Option<WorldPosition> {
-        self.characters.get(&id).copied()
+        self.characters.get(&id).map(|character| character.position)
     }
 
     /// Spawns a character standing on the highest terrain surface at `at`'s X/Y that is
@@ -69,12 +74,34 @@ impl World {
             let standing = WorldPosition::new(at.x, at.y, surface.elevation);
             if at.distance_to(standing) <= physique.step_height {
                 let character_id = self.allocate_id().ok_or(SpawnError::NoIdsLeft)?;
-                self.characters.insert(character_id, standing);
+                self.characters.insert(
+                    character_id,
+                    Character {
+                        position: standing,
+                        physique,
+                        intent: Intent::Stand,
+                    },
+                );
                 return Ok(character_id);
             }
         }
 
         Err(SpawnError::NoGround)
+    }
+
+    /// Gives the character with `id` a new intent, replacing its current one. It takes
+    /// effect from the next [`step`](Self::step).
+    ///
+    /// # Errors
+    ///
+    /// - [`WorldError::UnknownEntity`] if no character has `id`.
+    pub fn set_intent(&mut self, id: EntityId, intent: Intent) -> Result<(), WorldError> {
+        let character = self
+            .characters
+            .get_mut(&id)
+            .ok_or(WorldError::UnknownEntity)?;
+        character.intent = intent;
+        Ok(())
     }
 
     fn allocate_id(&mut self) -> Option<EntityId> {
