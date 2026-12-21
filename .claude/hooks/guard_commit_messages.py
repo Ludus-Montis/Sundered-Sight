@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""PreToolUse hook on Bash: an agent doesn't push a commit message that CI would reject.
+"""PreToolUse hook on Bash: an agent doesn't commit or push a message that CI would reject.
 
-Agent sessions don't run pre-commit's commit-msg hook, so before any `git push` this checks
+Agent sessions don't run pre-commit's commit-msg hook, so this checks the message of a
+`git commit` given with -m/--message, -F/--file or a heredoc, and before any `git push`
 every commit not yet on a remote. It uses `committed` (with committed.toml) where it is
-installed, and the shared rules in ci/commit_rules.py otherwise. Exit 2 blocks the push
-and shows stderr to Claude, who rewords the unpushed commits; pushed history is never
-rewritten (CLAUDE.md).
+installed, and the shared rules in ci/commit_rules.py otherwise. Exit 2 blocks the call
+and shows stderr to Claude, who rewords the message; pushed history is never rewritten
+(CLAUDE.md).
 
-Known limit: a script or alias that runs git is not seen; pr-lint.yml is the backstop.
+Known limits: a script or alias that runs git is not seen, nor a message written in an
+editor or read from stdin; pr-lint.yml is the backstop.
 """
 
 import importlib.util
 import json
+import re
 import shlex
 import shutil
 import subprocess
@@ -33,19 +36,70 @@ branch_guard = sibling("guard_git_branch", HOOKS / "guard_git_branch.py")
 commit_rules = sibling("commit_rules", ROOT / "ci" / "commit_rules.py")
 
 GUIDE = (
-    "Reword the unpushed commits before pushing (their messages become the changelog):\n"
-    "  the last one: git commit --amend; earlier ones: git reset --soft <base> and recommit.\n"
-    "Allowed types and the subject limit are in committed.toml."
+    "Reword the message before committing, and the unpushed commits before pushing (their\n"
+    "messages become the changelog): the last one: git commit --amend; earlier ones:\n"
+    "git reset --soft <base> and recommit. Types and the subject limit are in committed.toml."
 )
+# The body of a heredoc opened on a git commit's own line, as agents write messages:
+# -m "$(cat <<'EOF' ... EOF)" or -F - <<'EOF'. git must start a command (a line, or after
+# ; & |), and the heredoc must open before the next command, so quoted mentions don't count.
+COMMIT_HEREDOC = re.compile(
+    r"(?:^|[;&|])[ \t]*git\b[^\n`;&|]*?\bcommit\b[^\n`;&|]*?<<-?\s*(['\"]?)(?P<tag>\w+)\1[^\n]*\n"
+    r"(?P<body>.*?)\n\s*(?P=tag)\b",
+    re.S | re.M,
+)
+MESSAGE_FLAGS = {"-m": "message", "--message": "message", "-F": "file", "--file": "file"}
 
 
-def is_push(segment):
+def words_of(segment):
     try:
-        words = shlex.split(segment)
+        return shlex.split(segment)
     except ValueError:
-        words = segment.split()
-    args, _ = branch_guard.git_args(words)
-    return bool(args) and args[0] == "push"
+        return segment.split()
+
+
+def subcommand_args(segment, name):
+    """The arguments after `git <name>` in `segment`, or None if it runs something else."""
+    args, _ = branch_guard.git_args(words_of(segment))
+    return args[1:] if args and args[0] == name else None
+
+
+def message_options(args):
+    """(kind, value) for each -m/--message/-F/--file in a commit's arguments, in order.
+    A short-option cluster ending in the flag (-am) takes the next word as its value."""
+    found, i = [], 0
+    while i < len(args):
+        arg = args[i]
+        flag, _, value = arg.partition("=") if arg.startswith("--") else (arg, "", "")
+        if not arg.startswith("--") and re.fullmatch(r"-[a-zA-Z]*[mF]", arg):
+            flag = "-" + arg[-1]
+        elif not arg.startswith("--") and arg[:2] in MESSAGE_FLAGS and len(arg) > 2:
+            flag, value = arg[:2], arg[2:]
+        if flag in MESSAGE_FLAGS:
+            if not value and "=" not in arg:
+                i, value = i + 1, args[i + 1] if i + 1 < len(args) else ""
+            found.append((MESSAGE_FLAGS[flag], value))
+        i += 1
+    return found
+
+
+def commit_message(command, segments):
+    """The message a `git commit` in `command` gives, or None if it gives none we can read
+    (an editor, stdin, or a substitution other than a heredoc)."""
+    commits = [a for a in (subcommand_args(s, "commit") for s in segments) if a is not None]
+    if not commits:
+        return None
+    heredoc = COMMIT_HEREDOC.search(command)
+    if heredoc:
+        return heredoc["body"]
+    options = message_options(commits[0])
+    if not options or any(value.strip("\"'") in ("", "-") for _, value in options):
+        return None
+    files = [value for kind, value in options if kind == "file"]
+    if files:
+        path = Path(files[0])
+        return path.read_text() if path.is_file() else None
+    return "\n\n".join(value for _, value in options)
 
 
 def git(*args, repo=ROOT):
@@ -76,20 +130,23 @@ def installed_committed():
     return check
 
 
+def fallback_check(message):
+    """The shared rules' verdict on a message's subject, for sessions without `committed`."""
+    subject = message.splitlines()[0] if message else ""
+    return "; ".join(commit_rules.subject_problems(subject, commit_rules.load(ROOT))) or None
+
+
 def problems_for(command, unpushed=unpushed_commits, committed=None):
     segments = branch_guard.SEPARATORS.split(branch_guard.REDIRECT.sub(" ", command))
-    if not any(is_push(segment) for segment in segments):
-        return []
-    rules = None if committed else commit_rules.load(ROOT)
+    check = committed or fallback_check
     found = []
-    for sha, message in unpushed():
-        if committed:
-            problem = committed(message)
-        else:
-            subject = message.splitlines()[0] if message else ""
-            problem = "; ".join(commit_rules.subject_problems(subject, rules))
-        if problem:
-            found.append(f"{sha[:7]}: {problem}")
+    message = commit_message(command, segments)
+    if message is not None and (problem := check(message)):
+        found.append(f"commit message: {problem}")
+    if any(subcommand_args(segment, "push") is not None for segment in segments):
+        for sha, pushed_message in unpushed():
+            if problem := check(pushed_message):
+                found.append(f"{sha[:7]}: {problem}")
     return found
 
 
