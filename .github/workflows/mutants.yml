@@ -1,10 +1,10 @@
-# Mutation testing (Decision 0008): cargo-mutants changes game-sim code and checks that a
+# Mutation testing (Decisions 0008, 0080): cargo-mutants changes headless crates' code and checks that a
 # test notices. Advisory: a mutant no test caught never fails the PR; a person answers it
 # with a test or a note that it is equivalent.
-# - On a ready PR that changes game-sim sources, only the changed code is mutated
+# - On a ready PR that changes a headless crate's sources, only the changed code is mutated
 #   (--in-diff), and ci/mutants/mutants_report.py turns the result into one sticky comment
 #   (<!-- mutants -->), posted by a separate job that alone can write to the PR.
-# - By hand (workflow_dispatch), the whole crate is mutated; the result goes to the job
+# - By hand (workflow_dispatch), the whole of each crate is mutated; the result goes to the job
 #   summary and the `mutants` artifact.
 # Which files are mutated, and the cargo arguments, live in .cargo/mutants.toml.
 name: mutants
@@ -14,6 +14,7 @@ on:
     types: [opened, ready_for_review, synchronize, reopened]
     paths:
       - crates/game-sim/src/**
+      - crates/quantities/src/**
       - .cargo/mutants.toml
       - .github/workflows/mutants.yml
   workflow_dispatch:
@@ -70,7 +71,7 @@ jobs:
           if [ -f diff.txt ]; then in_diff=(--in-diff diff.txt); fi
           # Exit 2 (missed) and 3 (timed out) are advisory; the report reads every code.
           set +e
-          cargo mutants --package game-sim --no-shuffle "${in_diff[@]}"
+          cargo mutants --package game-sim --package quantities --no-shuffle "${in_diff[@]}"
           echo "code=$?" >> "$GITHUB_OUTPUT"
       - name: Report
         if: always()

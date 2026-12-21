@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""PreToolUse hook on Bash: in a cloud session, compile only the simulation crate.
+"""PreToolUse hook on Bash: in a cloud session, compile only the headless crates.
 
 Building Bevy (or Fyrox) from a cold cache takes many minutes in a cloud container, and CI
 or the owner's machine does it anyway. So when CLAUDE_CODE_REMOTE is "true", a cargo
-command that compiles must name `-p game-sim` and must not widen with `--workspace`,
+command that compiles must name only headless crates (`-p game-sim`, …) and must not widen with `--workspace`,
 `--all` or `--manifest-path`. Commands that don't compile (fmt, metadata, --version) and
 every command off the cloud are allowed. Exit 2 blocks the call and shows stderr to Claude.
 
@@ -16,14 +16,14 @@ import re
 import shlex
 import sys
 
-SESSION_CRATES = {"game-sim"}
+SESSION_CRATES = {"game-sim", "quantities"}  # the headless crates (Decision 0080)
 COMPILING = {"build", "b", "check", "c", "clippy", "test", "t", "run", "r", "bench",
              "doc", "d", "nextest", "rustc", "llvm-cov", "mutants", "install"}
 WIDENING = {"--workspace", "--all", "--manifest-path"}
 SEPARATORS = re.compile(r"&&|\|\||[;|&\n()`]|\$\(")
 
 GUIDE = (
-    "Cloud sessions compile only the simulation crate; Bevy, Fyrox and whole-workspace\n"
+    "Cloud sessions compile only the headless crates; Bevy, Fyrox and whole-workspace\n"
     "builds run in CI or on the owner's machine (CLAUDE.md). Scope it, e.g.\n"
     "  cargo test -p game-sim <test_name>\n"
     "  cargo clippy -p game-sim --all-targets -- -D warnings"
