@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 mod body_extent;
 mod character;
 mod entity_id;
+mod movement;
 mod physique;
 mod spawn_error;
 mod world_error;
@@ -47,8 +48,17 @@ impl World {
         self.now
     }
 
-    /// Advances the world clock by one simulation tick.
+    /// Advances one tick: every character acts on its intent, in id order, then the clock moves on.
     pub fn step(&mut self) {
+        let World {
+            terrain,
+            characters,
+            ..
+        } = self;
+        for character in characters.values_mut() {
+            character.position = movement::next_position(terrain, character);
+        }
+
         self.now = self.now + SimDuration::from_ticks(1);
     }
 
