@@ -81,12 +81,17 @@ So step 1 adds `game_sim::time`, `motion::Speed`, and `World` with `new`, `now`,
 ### `game_sim::intent`
 | Item | Shape |
 |---|---|
-| `Intent` | `Copy`, `Debug`, `PartialEq`; `Stand`, `Walk(Direction)` |
+| `Intent` | `Copy`, `Debug`, `PartialEq`; `Stand`, `Move(Direction)` |
 
 An intent is what an entity is trying to do, kept until it is replaced. It has its own
 module because the world isn't its only party: the player (through `play`, from slice 3)
 and later NPC minds produce intents, and the world applies them (`World::set_intent`,
 `World::step`). So `world` depends on `intent`, never the reverse (owner, 2026-12-20).
+
+An intent is means-neutral (owner, 2026-12-21): `Move` says which way, not how. The mind
+holds goals and turns them into intents; the entity's body and abilities decide how it
+moves (walking, for the character here). Goals such as "move to" or "chase", and what a
+mind does when blocked, come with the first NPC mind.
 
 `World` replaces nothing yet: the Bevy spike keeps its throwaway adapter (spec 0003) and
 reads positions through it until the API split in slice 3.

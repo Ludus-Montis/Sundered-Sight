@@ -96,7 +96,7 @@ fn world_with_character(terrain: Terrain) -> (World, EntityId) {
 
 fn walk(world: &mut World, character: EntityId, towards: Direction, steps: u32) {
     world
-        .set_intent(character, Intent::Walk(towards))
+        .set_intent(character, Intent::Move(towards))
         .expect("the character exists");
     run(world, steps);
 }
@@ -208,7 +208,7 @@ fn an_unknown_id_has_no_position() {
 fn an_unknown_id_cannot_be_given_an_intent() {
     let (unknown, mut world) = unknown_id_and_world();
 
-    let result = world.set_intent(unknown, Intent::Walk(east()));
+    let result = world.set_intent(unknown, Intent::Move(east()));
 
     assert_eq!(result, Err(WorldError::UnknownEntity));
 }
