@@ -19,7 +19,7 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
 The intent of slices 2 and 3 together (agreed 2026-12-19): a character in the world who can
 move, touch, and discern something new about a terrain they didn't know. Each step is one
 PR ending in something to see. Slice 3's two parts (Decision 0020-1) are 3a, the split,
-and 3b, the soft stone, which comes in three steps.
+which comes in six steps (spec 0006), and 3b, the soft stone, which comes in three.
 
 | Step | What the player sees | New pieces |
 |---|---|---|
