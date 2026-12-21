@@ -311,3 +311,33 @@ fn solid_just_above_the_top_of_the_range_does_not_block() {
 
     assert!(is_clear(&grid, 1.0, 3.25));
 }
+
+#[test]
+fn solid_reached_partway_into_the_top_cell_blocks() {
+    // A slab from 3.4 m: the density is 0.4 at 3 m and -0.5 at 4 m, so at 3.8 m it is
+    // -0.32. No stored height in the range is solid; only the top of the range is.
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 3.4), (2.0, 2.0, 4.5)), Material::Rock);
+
+    assert!(!is_clear(&grid, 1.0, 3.8));
+}
+
+#[test]
+fn a_ceiling_exactly_at_the_top_of_the_range_blocks() {
+    // A slab from 3.5 m: halfway between 0.5 at 3 m and -0.5 at 4 m, the density at 3.5 m
+    // is exactly zero, which is solid. The range includes its top.
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 3.5), (2.0, 2.0, 4.5)), Material::Rock);
+
+    assert!(!is_clear(&grid, 1.0, 3.5));
+}
+
+#[test]
+fn a_slab_with_faces_on_grid_heights_blocks() {
+    // A slab from 2 m to 3 m reads zero at both faces and nowhere below zero; open air
+    // above it at 3.5 m. Its zero-density faces inside the range are what block.
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 3.0)), Material::Rock);
+
+    assert!(!is_clear(&grid, 1.0, 3.5));
+}
