@@ -40,6 +40,10 @@ impl WorldCoordinate {
     pub fn metres(self) -> f64 {
         self.metres
     }
+
+    pub(crate) fn offset_by(self, metres: f64) -> Result<Self, CoordinateError> {
+        Self::from_metres(self.metres + metres)
+    }
 }
 
 #[cfg(test)]

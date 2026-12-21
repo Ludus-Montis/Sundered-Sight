@@ -1,12 +1,22 @@
-use super::{Speed, WorldDistance};
+use super::{BodyExtent, Speed, WorldDistance};
 
-/// A character's body, as movement uses it.
+/// A creature's body, as movement uses it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Physique {
-    /// How tall it stands, from its feet.
+    /// Its standing height, from its feet to the top of its head.
     pub height: WorldDistance,
-    /// The highest step it can climb, or the deepest it can step down.
+    /// The most it can climb or drop in one step.
     pub step_height: WorldDistance,
     /// How fast it walks.
     pub walking_speed: Speed,
+}
+
+impl Physique {
+    /// The body's extent as it stands now; postures (#74) will change it.
+    pub(super) fn extent(&self) -> BodyExtent {
+        BodyExtent {
+            height: self.height,
+            step_height: self.step_height,
+        }
+    }
 }

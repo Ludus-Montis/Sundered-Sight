@@ -1,8 +1,10 @@
 mod box_distance;
+mod column;
 mod grid_index;
 mod grid_spacing;
 
 use box_distance::box_signed_distance;
+pub use column::Column;
 pub(super) use grid_index::GridIndex;
 use grid_index::axis_metres;
 pub use grid_spacing::GridSpacing;
@@ -107,34 +109,9 @@ impl Grid {
         self.nearest_solid(GridIndex::new(bx, by, bz), &CORNERS, (tx, ty, tz))
     }
 
-    /// Every upward-facing surface in the vertical column through `x`, `y`, highest first.
-    /// Interpolates the four grid columns around `x`, `y`; a surface is wherever the
-    /// density rises from solid (zero or below) at one grid height to open air at the next.
-    /// The elevation is where the density crosses zero between them, and the material is
-    /// that of the nearest solid grid point at the lower height.
-    pub(super) fn surfaces_at(&self, x: WorldCoordinate, y: WorldCoordinate) -> Vec<Surface> {
-        let (bx, tx) = self.locate(x);
-        let (by, ty) = self.locate(y);
-        self.stored_heights(bx, by)
-            .iter()
-            .rev()
-            .filter_map(|&z| {
-                let rise = Self::crossing(
-                    self.column_density(bx, by, (tx, ty), z),
-                    self.column_density(bx, by, (tx, ty), z + 1),
-                )?;
-                let metres = axis_metres(z, self.spacing) + rise * self.spacing.metres();
-                // Always in range for terrain inside the world: even a top on the limit
-                // interpolates to the limit, never past it.
-                let elevation = WorldCoordinate::from_metres(metres).ok()?;
-                let base = GridIndex::new(bx, by, z);
-                let material = self.nearest_solid(base, &COLUMNS, (tx, ty, 0.0))?;
-                Some(Surface {
-                    elevation,
-                    material,
-                })
-            })
-            .collect()
+    /// The terrain in the vertical column through `x`, `y`.
+    pub(super) fn column(&self, x: WorldCoordinate, y: WorldCoordinate) -> Column<'_> {
+        Column::new(self, x, y)
     }
 
     /// The grid index at or below `coordinate`, and how far `coordinate` is across the

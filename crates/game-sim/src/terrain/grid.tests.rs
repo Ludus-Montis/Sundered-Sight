@@ -231,7 +231,7 @@ fn a_seam_between_fills_samples_as_solid() {
     assert_eq!(sample(&grid, 1.0, 1.0, 2.5), Some(Material::Soil));
 }
 
-// surfaces_at: interpolate the four columns around x, y; a surface is each step up from
+// Column::surfaces: interpolate the four columns around x, y; a surface is each step up from
 // solid to open air, highest first.
 
 #[test]
@@ -244,7 +244,7 @@ fn a_top_at_the_edge_of_the_world_is_reported_there() {
         Material::Rock,
     );
 
-    let surfaces = grid.surfaces_at(coordinate(0.0), coordinate(0.0));
+    let surfaces = grid.column(coordinate(0.0), coordinate(0.0)).surfaces();
 
     assert_eq!(
         surfaces,
@@ -253,4 +253,87 @@ fn a_top_at_the_edge_of_the_world_is_reported_there() {
             material: Material::Rock,
         }]
     );
+}
+
+// Column::is_clear: open air above `above`, up to and including `up_to`, in the column at 1, 1.
+
+fn is_clear(grid: &Grid, above: f64, up_to: f64) -> bool {
+    grid.column(coordinate(1.0), coordinate(1.0))
+        .is_clear(coordinate(above), coordinate(up_to))
+}
+
+#[test]
+fn the_column_above_a_floor_is_clear() {
+    // The floor's top face at 2 m reads solid at zero; leaving `above` out skips it.
+    let mut grid = one_metre_grid();
+    grid.fill(two_metre_box(), Material::Rock);
+
+    assert!(is_clear(&grid, 2.0, 3.8));
+}
+
+#[test]
+fn a_slab_overhead_blocks_the_column() {
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 3.0), (2.0, 2.0, 4.0)), Material::Rock);
+
+    assert!(!is_clear(&grid, 1.0, 3.5));
+}
+
+#[test]
+fn an_empty_range_is_clear_even_inside_rock() {
+    let mut grid = one_metre_grid();
+    grid.fill(two_metre_box(), Material::Rock);
+
+    assert!(is_clear(&grid, 1.0, 1.0), "equal ends");
+    assert!(is_clear(&grid, 1.5, 1.0), "inverted");
+}
+
+#[test]
+fn a_thin_layer_between_half_spacing_samples_still_blocks() {
+    // A layer from 2.9 m to 3.1 m is solid only near the grid height at 3 m: the
+    // interpolated density is -0.1 there and positive at 2 m and 4 m. Half-spacing samples
+    // from 2.25 m (2.75 m, 3.25 m, then 3.75 m) all land in open air either side of it.
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 2.9), (2.0, 2.0, 3.1)), Material::Rock);
+
+    assert!(!is_clear(&grid, 2.25, 3.75));
+}
+
+#[test]
+fn solid_just_above_the_top_of_the_range_does_not_block() {
+    // A slab starting at 3.5 m lies above a range that ends at 3.25 m.
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 3.5), (2.0, 2.0, 4.5)), Material::Rock);
+
+    assert!(is_clear(&grid, 1.0, 3.25));
+}
+
+#[test]
+fn solid_reached_partway_into_the_top_cell_blocks() {
+    // A slab from 3.4 m: the density is 0.4 at 3 m and -0.5 at 4 m, so at 3.8 m it is
+    // -0.32. No stored height in the range is solid; only the top of the range is.
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 3.4), (2.0, 2.0, 4.5)), Material::Rock);
+
+    assert!(!is_clear(&grid, 1.0, 3.8));
+}
+
+#[test]
+fn a_ceiling_exactly_at_the_top_of_the_range_blocks() {
+    // A slab from 3.5 m: halfway between 0.5 at 3 m and -0.5 at 4 m, the density at 3.5 m
+    // is exactly zero, which is solid. The range includes its top.
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 3.5), (2.0, 2.0, 4.5)), Material::Rock);
+
+    assert!(!is_clear(&grid, 1.0, 3.5));
+}
+
+#[test]
+fn a_slab_with_faces_on_grid_heights_blocks() {
+    // A slab from 2 m to 3 m reads zero at both faces and nowhere below zero; open air
+    // above it at 3.5 m. Its zero-density faces inside the range are what block.
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 3.0)), Material::Rock);
+
+    assert!(!is_clear(&grid, 1.0, 3.5));
 }

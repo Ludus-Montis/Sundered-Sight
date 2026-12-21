@@ -13,6 +13,7 @@ mod terrain_error;
 use grid::{Grid, GridSpacing};
 use sample::Sample;
 
+pub use grid::Column;
 pub use material::Material;
 pub use surface::Surface;
 pub use terrain_error::TerrainError;
@@ -55,12 +56,20 @@ impl Terrain {
         self.grid.sample(position)
     }
 
+    /// The terrain in the vertical column through `x`, `y`: its surfaces, and whether a
+    /// stretch of it is open air. Reads the terrain there once, however many questions
+    /// are asked of it.
+    pub fn column(&self, x: WorldCoordinate, y: WorldCoordinate) -> Column<'_> {
+        self.grid.column(x, y)
+    }
+
     /// Every surface in the vertical column through `x`, `y`: each place where open air
     /// rests on solid terrain, with its elevation and the material underfoot.
     ///
     /// Empty if the column holds no solid terrain. A column can hold more than one
-    /// surface, such as a floor under an overhang.
+    /// surface, such as a floor under an overhang. Short for
+    /// [`column`](Self::column)`(x, y).`[`surfaces`](Column::surfaces)`()`.
     pub fn surfaces_at(&self, x: WorldCoordinate, y: WorldCoordinate) -> Vec<Surface> {
-        self.grid.surfaces_at(x, y)
+        self.column(x, y).surfaces()
     }
 }

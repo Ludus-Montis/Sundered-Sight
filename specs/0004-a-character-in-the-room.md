@@ -1,5 +1,5 @@
 ---
-status: green for step 1 (the simulation); step 2 and the spike wiring follow in #37
+status: green (steps 1 and 2; the owner ran the walk on 2026-12-21)
 ---
 
 # Spec 0004: A character in the room
@@ -28,7 +28,7 @@ The second is stacked on the first and merged after it.
 | **2. The character walks** | #37, stacked on #16 | R2 (displacement), R3 (direction), R6–R8 (walking, the ground, determinism), and setting an unknown id's intent | The character drawn on the room's floor, the forest clearing removed; WASD walks it; the world steps 30 times a second |
 
 So step 1 adds `game_sim::time`, `motion::Speed`, and `World` with `new`, `now`, `step`
-(which only advances the clock), `spawn_character` and `position_of`, plus `Physique`,
+(which only advances the clock), `spawn_creature` and `position_of`, plus `Physique`,
 `EntityId` and `SpawnError`. Step 2 adds `WorldDisplacement`, `Direction`, `Intent`,
 `set_intent`, `WorldError` and the movement rule inside `step`.
 
@@ -73,11 +73,25 @@ So step 1 adds `game_sim::time`, `motion::Speed`, and `World` with `new`, `now`,
 | `World::now(&self) -> SimTime` | The current tick |
 | `World::step(&mut self)` | Advances exactly one tick, applying every entity's intent |
 | `Physique` | `Copy`, `Debug`; `pub height`, `pub step_height: WorldDistance`, `pub walking_speed: Speed` |
-| `World::spawn_character(&mut self, WorldPosition, Physique) -> Result<EntityId, SpawnError>` | `SpawnError` and `WorldError` are `Debug`, `PartialEq`; `SpawnError::NoGround` |
+| `World::spawn_creature(&mut self, WorldPosition, Physique) -> Result<EntityId, SpawnError>` | `SpawnError` and `WorldError` are `Debug`, `PartialEq`; `SpawnError::NoGround` |
 | `World::position_of(&self, EntityId) -> Option<WorldPosition>` | Its feet; `None` for an unknown id |
-| `Intent` | `Copy`, `Debug`, `PartialEq`; `Stand`, `Walk(Direction)` |
 | `World::set_intent(&mut self, EntityId, Intent) -> Result<(), WorldError>` | `WorldError::UnknownEntity` |
 | `EntityId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque |
+
+### `game_sim::intent`
+| Item | Shape |
+|---|---|
+| `Intent` | `Copy`, `Debug`, `PartialEq`; `Stand`, `Move(Direction)` |
+
+An intent is what an entity is trying to do, kept until it is replaced. It has its own
+module because the world isn't its only party: the player (through `play`, from slice 3)
+and later NPC minds produce intents, and the world applies them (`World::set_intent`,
+`World::step`). So `world` depends on `intent`, never the reverse (owner, 2026-12-20).
+
+An intent is means-neutral (owner, 2026-12-21): `Move` says which way, not how. The mind
+holds goals and turns them into intents; the entity's body and abilities decide how it
+moves (walking, for the character here). Goals such as "move to" or "chase", and what a
+mind does when blocked, come with the first NPC mind.
 
 `World` replaces nothing yet: the Bevy spike keeps its throwaway adapter (spec 0003) and
 reads positions through it until the API split in slice 3.
@@ -218,6 +232,29 @@ to come as its own step):
 - **Still (step 2):** the character standing on the room's floor.
 - **Clip (step 2):** it walks east across the floor, climbs the lower and upper steps, then walks
   north into the wall and stops there.
+
+## Movement seams (owner, 2026-12-21)
+So that stances (#74) and a physics engine (#51) slot in without rework:
+1. **One swap point.** `World::step` only goes through the entities in id order and calls
+   one movement function for each. Everything kinematic sits behind that call; a
+   physics-backed movement model replaces its inside, and `World`, intents and these tests
+   stay (except refusing drops, which changes with falling, #50).
+2. **Footing takes the body's current extent.** Where a body can stand is asked with its
+   extent right now (height and step height), not by reading `Physique` fields. Stances
+   change the extent; a physics engine grows it into a capsule.
+3. **Nothing kinematic is public.** Footing, the extent and the movement model stay
+   private to `world`.
+
+Spawning and movement share one footing rule: the highest surface within step height,
+with headroom for the body's height. So spawning under a ceiling too low for the body
+fails too (owner, 2026-12-21). Footing asks the terrain for one column
+(`Terrain::column`) and reads both the surfaces and the headroom (`Column::is_clear`)
+from it, so the terrain there is read once (owner, 2026-12-21). These map onto a kinematic
+character controller's terms (autostep, snap to ground, capsule against the ceiling).
+
+**Creatures, not characters (owner, 2026-12-21).** The world keeps creatures and spawns
+them with `spawn_creature`. The player's character is a creature like any other, whose
+driver is the player (Decision 0021-2, #76); "character" stays the word for that one.
 
 ## Implementation notes (not requirements)
 How the tests are met is the owner's choice. A route that fits:
