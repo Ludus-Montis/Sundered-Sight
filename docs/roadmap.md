@@ -52,88 +52,17 @@ reports appearance only, so rock and the soft material look the same (Decision 0
   known kind and a lookalike.
 
 ## Deferred
-Still deferred, as before: surface normals, surface cover, a limit on `fill` size,
-`Display`/`Error` for errors, `Eq`/`Ord` for spatial values, property tests, fixed point,
-trimming Bevy's features, a Fyrox CI job, a local hook rejecting merge commits. Physics
-(§7), NPC lives, planes and manifestation (§8) wait until a slice needs them.
-
-Tracked as issues, to pick up when a slice needs them: content and scenario loading (#25);
-forgetting, the journal and written records (#26); character death without world
-destruction (#27); physics and environmental simulation (#28); NPCs with independent lives
-(#29); conceptual planes and manifestation (#30). The Fyrox presentation stays deferred.
-From the owner's later design notes: mental state and sanity, with hallucinations (#31);
-bodily and mental resources (#32); naming unknown kinds and asking locals (#33); senses
-beyond sight and touch (#34); concepts as the world's basis, from Abbrew (#35); and
-synesthetics and the Fade (#36).
+Work put off until a slice needs it is tracked as issues labelled [`deferred`][deferred],
+including physics (#28), NPC lives (#29), and planes and manifestation (#30). Earlier
+issues from the handover and the owner's design notes are #25–#36. The Fyrox
+presentation stays deferred.
 
 ## Captured for later
-Ideas agreed in discussion, to pick up when a slice needs them. Each becomes a Decision then.
-- **Turn mode** sits on top of real time with pause: the caller steps until the player must
-  decide. The whole world waits; no entity pauses on its own (Decision 0016-1).
-- **Falling, jumping and momentum** extend movement that follows the ground with a second
-  state, in the air, with a vertical speed and gravity. Landing is checked along each
-  tick's whole path. Only the "drops are refused" rule changes (Decision 0016-2). Sliding
-  along walls and collisions between entities come with them or before.
-- **A physics engine (Rapier)** works behind the simulation's own motion types, inside one
-  adapter, in a local frame around the active area. It needs collision shapes extracted
-  from the density terrain. Its character controller could replace the inside of
-  movement while the acceptance tests stay.
-- **Procedural animation is presentation.** Feet placed on slopes, leaning into turns, a
-  limp: the frontend animates from perceived motion the API gives it (direction, speed,
-  ground contact and slope, states such as "limping"), in its own maths types.
-- **Animation that changes outcomes belongs in the simulation.** Where a body's pose
-  decides what happens, such as an active ragdoll whose limb positions decide where a
-  hit lands, that pose is simulation truth, not animation. It needs its own Decision on
-  how bodies are modelled, likely when combat arrives, and the frontend then shows the
-  perceived pose. The sim keeps a coarse body (a few shapes per limb, in the physics
-  adapter); cloth, secondary motion and IK polish stay in the frontend and never feed
-  back. A hit decided by the renderer would break determinism (frame rate, Bevy vs
-  Fyrox giving different fights) and need truth the frontend must not see.
-- **Learning names.** Touch can't name the soft stuff; study, teaching or written records
-  can attach a name ("chalk") to the unnamed concept slice 3 creates (Decision 0018-1).
-- **Learning to see the difference.** With practice, a character notices a visual cue
-  (chalk is paler) and tells the two apart by sight: knowledge gating what sight reports,
-  built on the ability model (Decisions 0018-1, 0018-2).
-- **Abilities that change.** Modifiers (gloves, numbness, injury) and growth through
-  practice slot in behind the one "effective ability" function (Decision 0018-2).
-- **Bodies drive movement; spawning needs only free space.** A creature's form and anatomy
-  (as in Abhelm) set its effective movement abilities, such as step height and speed, and
-  `Physique` becomes what movement reads from them (Decision 0018-2). Spawning then checks
-  only that the body fits in empty space, and falling settles it, so spec 0004's
-  step-height reach rule goes. Arrives with slice 4's first creature or with falling,
-  whichever comes first.
-- **Full terrain meshes.** Step 3a's client meshes only the top surface of each region
-  (a heightfield), so overhangs and caves don't show. Because regions already carry a
-  sampled volume, full surface extraction (surface nets or marching cubes) replaces only
-  the client's mesher: the API, perception and the rest of the client stay. Wanted with
-  the first slice that has caves or overhangs, such as excavation (Step E).
-- **Entities inside solid space.** Teleporting, and later deposition or collapse, can
-  leave a body inside terrain or an object. Every placement goes through the same
-  free-space check as spawning. When the world changes around a body, a rule decides
-  between pushing it out and leaving it embedded, a state with consequences (stuck,
-  crushed, suffocating). The frontend never draws the inside of terrain: it shows what the
-  character perceives there (darkness, solid on every side), and others see an embedded
-  creature only if their sight reaches it. Wanted with the first teleport, or with
-  deposition (Step E).
-- **Feeling the ground underfoot.** Walking over soft ground could reveal it without a
-  deliberate touch; left out of slice 3 so that touch stays a choice.
-- **Minds at their own pace.** NPC minds choose their own intents from their own beliefs,
-  thinking at their own cadence, after a reaction time, and only on cues sustained long
-  enough to mean something (Decision 0021-2). Arrives with the first NPC mind.
-- **Traces are simulation truth.** An action is an event that characters present may
-  observe, and it can also leave something behind that lasts: tracks in mud, a scent, a
-  carving, something out of place. Traces are features in the world, not frontend
-  decoration, so a character who wasn't there can still find, follow and misread them.
-  Perception decides what a character notices; the frontend draws only that. Each kind
-  of trace lasts on its own timescale and conditions act on it: rain washes tracks out of
-  mud while a carving in stone lasts, wind moves a scent. Traces also act on each other:
-  new tracks over old ones blur them rather than lying on top, so one person's trail on
-  a quiet path is easy to follow and the same trail across a busy town square is not.
-  The sim keeps only what causes things (where, made by what, direction, strength,
-  when), in a bounded store where traces fade and merge; the frontend adds the visual
-  detail and nothing flows back. New kinds of trace and new conditions must slot in as
-  rules, not special cases. Open question: a trace may need no new type, only a record
-  of where, when and made by what, with true properties read through the same
-  sense-to-evidence path as materials (Decision 0018-2); fading, conditions and blurring
-  would then be rules over its properties and its medium's (a carving lasts because
-  stone does). Wanted when a slice needs following or reading signs.
+Ideas agreed in discussion, to pick up when a slice needs them, are issues labelled
+[`captured`][captured]; each becomes a Decision then. Ideas raised but not yet agreed are
+issues labelled [`proposal`][proposal]. New future work goes in as an issue with one of
+these labels, not in this file.
+
+[deferred]: https://github.com/Ludus-Montis/Sundered-Sight/issues?q=is%3Aissue+is%3Aopen+label%3Adeferred
+[captured]: https://github.com/Ludus-Montis/Sundered-Sight/issues?q=is%3Aissue+is%3Aopen+label%3Acaptured
+[proposal]: https://github.com/Ludus-Montis/Sundered-Sight/issues?q=is%3Aissue+is%3Aopen+label%3Aproposal
