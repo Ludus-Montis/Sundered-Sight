@@ -1,4 +1,14 @@
 {
   "title": "A character in the room (spec 0004)",
-  "stills": [{ "name": "room", "after_frames": 30 }]
+  "stills": [
+    { "name": "room", "after_frames": 30 },
+    { "name": "at-the-wall", "after_frames": 300 }
+  ],
+  "inputs": [
+    { "hold": [], "frames": 30 },
+    { "hold": ["d"], "frames": 100 },
+    { "hold": ["s"], "frames": 20 },
+    { "hold": ["w"], "frames": 140 }
+  ],
+  "clip": { "from_frame": 1, "frames": 300 }
 }

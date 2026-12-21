@@ -47,10 +47,11 @@ refused:
 }
 ```
 
-- **The clock.** When the spike captures, each frame runs exactly one simulation tick,
-  whatever the frame took to render. Frame *n* is tick *n*, and `after_frames` counts ticks
-  too, so a clip is the same on CI's software renderer as on a fast machine (Decision
-  0079-1). When the spike is played, its clock is real time, as before.
+- **The clock.** When the spike captures, each frame after the first runs exactly one
+  simulation tick, whatever the frame took to render; the first only starts Bevy's clock.
+  So frame *n* always shows tick *n* − 1, and a script or clip is the same on CI's software
+  renderer as on a fast machine (Decision 0079-1). When the spike is played, its clock is
+  real time, as before.
 - **`inputs`:** segments in order, back to back from frame 1. Each one holds its keys for
   `frames` frames (a whole number, at least 1), then lets them go. `hold` lists keys the
   spike maps to an intent: `w`, `a`, `s`, `d`, `up`, `down`, `left`, `right`, with no key
@@ -89,8 +90,9 @@ the spike's flags beside their file. Test names in brackets.
   `<out>/<prefix><scenario>-clip/`. [`test_a_clip_becomes_a_clip_argument`]
 
 ### R2: When capturing, each frame runs exactly one tick (`engines/bevy-spike/src/capture.tests.rs`)
-- With any capture argument, after *n* updates of the app the fixed step has run *n* times,
-  however much real time passed. [`each_frame_runs_exactly_one_tick_when_capturing`]
+- With any capture argument, each update of the app after the first runs the fixed step
+  exactly once, however much real time passed; the first runs none.
+  [`each_frame_runs_exactly_one_tick_when_capturing`]
 - Without capture arguments, the app's clock is left as it was.
   [`the_clock_is_left_alone_when_playing`]
 
@@ -110,12 +112,14 @@ the spike's flags beside their file. Test names in brackets.
   `frame000001.png`, … in order. [`each_clip_frame_is_due_on_its_frame`]
 - The plan is done only once every still and every clip frame is saved.
   [`the_plan_waits_for_every_clip_frame`]
+- With keys to hold but no still or clip, the spike is being played: the plan is never
+  done. [`a_plan_without_stills_is_never_done`, from spec 0005, extended]
 
 ### R5: The frames become a WebM (`test_clip.py`)
 Like Abhelm's showcase, which the owner asked to follow (Decision 0079-2).
 - ffmpeg encodes the frames at 30 a second with VP9 (`-crf 36`, `yuv420p`), into
   `<prefix><scenario>.webm`. [`test_the_frames_become_a_vp9_webm_at_thirty_frames_a_second`]
-- A clip over 5 MB is encoded again at a bit rate that fits 90% of 5 MB over its length.
+- A clip over 5 MiB is encoded again at a bit rate that fits 90% of 5 MiB over its length.
   [`test_a_clip_over_five_megabytes_is_encoded_again_to_fit`]
 - A failed encode, or no ffmpeg, gives the reason.
   [`test_a_failed_encode_gives_the_reason`]
@@ -152,6 +156,8 @@ Like Abhelm's showcase, which the owner asked to follow (Decision 0079-2).
 - `scenarios/the-room.json` holds the inputs and clip above, and a second still,
   `at-the-wall`. [`test_scenario.py`: the check that every scenario in the repository is
   valid, from spec 0005]
+- Reports and the site carry `"clip"` on every scenario, `null` without one, so two of
+  spec 0005's tests that compare a scenario whole now expect it.
 - That the clip shows spec 0004's moment is checked by watching it on this spec's PR.
 
 ## Out of scope
@@ -163,13 +169,30 @@ Like Abhelm's showcase, which the owner asked to follow (Decision 0079-2).
 - **Inputs:** held keys over frame counts, with one tick a frame while capturing
   (Decision 0079-1).
 - **Format:** as Abhelm did: VP9 WebM through ffmpeg, 30 frames a second, re-encoded under
-  5 MB (Decision 0079-2).
+  5 MiB (Decision 0079-2).
 - **Where:** everywhere stills go, kept by the stills' rules (Decision 0079-2).
 - **A new spec**, 0006, rather than reopening spec 0005.
 
+## Interfaces the tests assume
+| Where | Item | Shape |
+|---|---|---|
+| `scenario.py` | `Scenario.inputs` | A tuple of segments, each with `hold` (a tuple of key names) and `frames`; `()` without inputs |
+| | `Scenario.clip` | `None`, or with `from_frame` and `frames` |
+| | `clip_file(scenario, prefix)` | `"<prefix><scenario>.webm"` |
+| | `clip_frames_dir(scenario, out_dir, prefix)` | `out_dir / "<prefix><scenario>-clip"` |
+| | `spike_arguments(...)` | The `--still`s, then the `--hold`s, then the `--clip` |
+| `clip.py` | `encode(frames_dir, out_path, ffmpeg="ffmpeg")` | `None` once encoded, or the reason it wasn't; `MAX_BYTES` is 5 MiB |
+| `capture.py` | `capture_all(..., ffmpeg="ffmpeg")`, `main` | `main` takes ffmpeg's path as an optional fifth argument |
+| | `spike_timeout(scenario, timeout)` | `timeout` plus a second per clip frame |
+| `capture.rs` | `capture_args(args) -> Result<CaptureArgs, CaptureArgsError>` | Replaces `stills_from_args` |
+| | `CaptureArgs` | `Debug`, `Default`, `PartialEq`; `pub stills: Vec<Still>`, `holds: Vec<Hold>`, `clip: Option<Clip>` |
+| | `Hold`, `Clip` | `pub first`, `pub last: u32` (frames, inclusive); `Hold::keys: Vec<KeyCode>`, `Clip::dir: PathBuf` |
+| | `CapturePlan::new(CaptureArgs)` | `next_frame() -> Vec<PathBuf>`: the screenshots due, stills before the clip frame; `hold_keys(&mut ButtonInput<KeyCode>)`: this frame's keys |
+| | `CapturePlugin::from_args(args)` | `main.rs` passes `std::env::args().skip(1)` |
+
 ## Implementation notes (not requirements)
-- Bevy's `TimeUpdateStrategy::ManualDuration` with the fixed step's own period
-  (`1 / TICKS_PER_SECOND` s) gives one fixed step per update.
+- Bevy 0.20's `TimeUpdateStrategy::FixedTimesteps(1)` runs the fixed loop once an update;
+  its first update only starts the clock, as for any strategy.
 - Pressing scripted keys in `ButtonInput<KeyCode>` after Bevy's input system, before
   `FixedUpdate`, leaves `step_world` and `intent_from` unchanged.
 - `keep_stills.sh` keeps `<prefix>*.png` and `<prefix>*.webm`; the frames are in a
