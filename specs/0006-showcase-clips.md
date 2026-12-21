@@ -193,6 +193,10 @@ Like Abhelm's showcase, which the owner asked to follow (Decision 0079-2).
 ## Implementation notes (not requirements)
 - Bevy 0.20's `TimeUpdateStrategy::FixedTimesteps(1)` runs the fixed loop once an update;
   its first update only starts the clock, as for any strategy.
+- Bevy takes one screenshot of a window a frame and skips any other ("Duplicate render
+  target for screenshot"), so a frame with a still and a clip frame due takes one
+  screenshot, saved to both paths. The first capture on PR #79 timed out waiting for the
+  skipped one.
 - Pressing scripted keys in `ButtonInput<KeyCode>` after Bevy's input system, before
   `FixedUpdate`, leaves `step_world` and `intent_from` unchanged.
 - `keep_stills.sh` keeps `<prefix>*.png` and `<prefix>*.webm`; the frames are in a

@@ -263,17 +263,19 @@ fn make_clip_dir(plan: Res<CapturePlan>, mut exit: MessageWriter<AppExit>) {
 }
 
 // After the input system and before the fixed step, so the tick this frame runs sees the
-// keys held on it.
+// keys held on it. Bevy takes one screenshot of a window a frame and skips any other, so a
+// frame with several paths due (a still on a clip frame) takes one, saved to each path.
 fn play_frame(
     mut commands: Commands,
     mut plan: ResMut<CapturePlan>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
 ) {
-    for path in plan.next_frame() {
-        commands
-            .spawn(Screenshot::primary_window())
-            .observe(save_to_disk(path))
-            .observe(count_saved);
+    let due = plan.next_frame();
+    if !due.is_empty() {
+        let mut screenshot = commands.spawn(Screenshot::primary_window());
+        for path in due {
+            screenshot.observe(save_to_disk(path)).observe(count_saved);
+        }
     }
     plan.hold_keys(&mut keys);
 }
