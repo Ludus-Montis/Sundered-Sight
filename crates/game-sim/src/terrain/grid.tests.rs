@@ -291,3 +291,23 @@ fn an_empty_range_is_clear_even_inside_rock() {
     assert!(is_clear(&grid, 1.0, 1.0), "equal ends");
     assert!(is_clear(&grid, 1.5, 1.0), "inverted");
 }
+
+#[test]
+fn a_thin_layer_between_half_spacing_samples_still_blocks() {
+    // A layer from 2.9 m to 3.1 m is solid only near the grid height at 3 m: the
+    // interpolated density is -0.1 there and positive at 2 m and 4 m. Half-spacing samples
+    // from 2.25 m (2.75 m, 3.25 m, then 3.75 m) all land in open air either side of it.
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 2.9), (2.0, 2.0, 3.1)), Material::Rock);
+
+    assert!(!is_clear(&grid, 2.25, 3.75));
+}
+
+#[test]
+fn solid_just_above_the_top_of_the_range_does_not_block() {
+    // A slab starting at 3.5 m lies above a range that ends at 3.25 m.
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 3.5), (2.0, 2.0, 4.5)), Material::Rock);
+
+    assert!(is_clear(&grid, 1.0, 3.25));
+}
