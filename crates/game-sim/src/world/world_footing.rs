@@ -1,7 +1,7 @@
 use super::{BodyExtent, Terrain, WorldPosition};
 
-/// Where a body with `extent` can stand near `near`: on the highest surface at its X/Y
-/// within its step height, up or down, with room for its height above it.
+/// Where a body with `extent` fits near `near`: on the highest surface at its X/Y within its
+/// step height, up or down, with room for its height above it. `None` if it fits nowhere there.
 pub(super) fn fit_at(
     terrain: &Terrain,
     near: WorldPosition,
@@ -17,3 +17,7 @@ pub(super) fn fit_at(
         .is_clear(near.x, near.y, standing.z, head)
         .then_some(standing)
 }
+
+#[cfg(test)]
+#[path = "world_footing.tests.rs"]
+mod tests;

@@ -42,10 +42,18 @@ fn floored_world() -> World {
     World::new(terrain)
 }
 
-/// A floored world with a shelf over the floor, from 1 m up to its top at 1.5 m.
+/// A floored world with a shelf over the floor, from 1 m up to its top at 1.5 m: too low to
+/// stand under for a body 1.8 m tall.
 fn shelved_world() -> World {
     let mut world = floored_world();
     layer(&mut world.terrain, 1.0, 1.5);
+    world
+}
+
+/// A floored world with a shelf from 2.5 m up to its top at 3 m: high enough to stand under.
+fn high_shelved_world() -> World {
+    let mut world = floored_world();
+    layer(&mut world.terrain, 2.5, 3.0);
     world
 }
 
@@ -147,13 +155,23 @@ fn of_two_surfaces_in_reach_the_character_stands_on_the_higher() {
 
 #[test]
 fn a_higher_surface_out_of_reach_is_passed_over_for_one_in_reach() {
-    let mut world = shelved_world();
+    let mut world = high_shelved_world();
 
     let id = world
         .spawn_character(at(0.0, 0.0, 0.2), stepping(0.5))
         .expect("the floor is within reach");
 
     assert_eq!(elevation_of(&world, id), 0.0);
+}
+
+#[test]
+fn a_ceiling_lower_than_the_body_stops_a_spawn() {
+    let mut world = shelved_world();
+
+    // The floor is within reach, but the shelf's underside at 1 m is below a 1.8 m head.
+    let result = world.spawn_character(at(0.0, 0.0, 0.2), stepping(0.5));
+
+    assert_eq!(result, Err(SpawnError::NoGround));
 }
 
 #[test]

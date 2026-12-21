@@ -13,7 +13,7 @@ pub struct Physique {
 
 impl Physique {
     /// The body's extent as it stands now; postures (#74) will change it.
-    pub(crate) fn extent(&self) -> BodyExtent {
+    pub(super) fn extent(&self) -> BodyExtent {
         BodyExtent {
             height: self.height,
             step_height: self.step_height,
