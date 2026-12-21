@@ -19,6 +19,8 @@ fn main() {
         .run();
 }
 
+// THROWAWAY until 3a: `game` builds the world and `play` holds it; the client gets an
+// `api::Session` instead (Decision 0020-1).
 /// The simulated room, the character the keys steer, and the columns it is drawn on.
 #[derive(Resource)]
 struct Sim {
@@ -48,6 +50,8 @@ fn tile_sprite(color: Color, position: Vec2) -> (Sprite, Transform) {
     )
 }
 
+// THROWAWAY until 3a: the client draws terrain regions from updates, and `game` builds
+// the room and spawns the player (Decisions 0020-1, 0020-2).
 // Runs once at startup: draws the room's top surfaces through the throwaway adapter in
 // `terrain_view` (spec 0003), then moves its terrain into a `World` and spawns the player.
 // The tiles come first: `World` keeps its terrain to itself.
@@ -78,6 +82,8 @@ fn setup_room(mut commands: Commands) {
     });
 }
 
+// THROWAWAY until 3a: the client sends commands and calls `session.advance(elapsed)`;
+// `play` turns real time into ticks (Decision 0020-2).
 // Every fixed tick, 30 a second: the held keys set the player's intent, then the world
 // steps. Both in one tick, so no key press misses a step.
 fn step_world(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<Sim>) {
@@ -88,8 +94,9 @@ fn step_world(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<Sim>) {
     sim.world.step();
 }
 
-// Every frame: moves the marker to where the world says the player stands. Reads
-// `World` directly, like `terrain_view`: a throwaway, not the observation API.
+// THROWAWAY until 3a: the client draws the character's believed position from
+// `updates()`, by id, not the truth from `World` (Decision 0020-2).
+// Every frame: moves the marker to where the world says the player stands.
 fn draw_player(sim: Res<Sim>, mut markers: Query<&mut Transform, With<PlayerMarker>>) {
     let Some(position) = sim.world.position_of(sim.player) else {
         return;

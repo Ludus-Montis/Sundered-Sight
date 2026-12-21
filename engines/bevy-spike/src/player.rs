@@ -1,4 +1,7 @@
 //! The character the keys steer: where it starts, its body, and what the keys ask of it.
+//!
+//! THROWAWAY until 3a: the spawn point and body move to `game`, which builds the session,
+//! and the keys map to an `api` command rather than a simulation `Intent` (Decision 0020-1).
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
 use game_sim::intent::Intent;

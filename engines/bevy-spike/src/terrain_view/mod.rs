@@ -1,3 +1,5 @@
+//! THROWAWAY until 3a: the client meshes terrain regions from updates (Decision 0020-1).
+//!
 //! A **throwaway** adapter from simulation truth to coloured tiles (spec 0003).
 //!
 //! This is **not** the observation API. It reads `game_sim`'s terrain truth directly, which
