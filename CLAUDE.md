@@ -49,9 +49,9 @@ code. Each step, the owner says who writes the tests and who writes the implemen
   Decision that supersedes the old, which gets only a `> Superseded by …` line.
 - **No speculative features.** Planes, manifestation, fluids, collapse and so on wait until
   a slice needs them.
-- **Throwaway code says so.** Code meant to be replaced starts with
-  `// THROWAWAY until <step>: <what replaces it>`, so the step that replaces it finds it
-  all with one search.
+- **Throwaway code says so.** Code meant to be replaced starts with a
+  `THROWAWAY until <step>: <what replaces it>` comment, in the file's own comment syntax,
+  so the step that replaces it finds it all with one search.
 
 ## Layout
 | Path | What |
