@@ -34,8 +34,8 @@ Until slice 4 (Decisions 0023-1, 0023-2), the character sees the whole room and 
 reports appearance only, so rock and the soft material look the same (Decision 0018-1).
 
 ## Open, to settle in each slice's spec
-- **Showcase (1½):** stills first; timed inputs and a clip of slice 2's walk come when it
-  lands (spec 0004's showcase moments).
+- **Showcase (1½):** stills first (spec 0005); timed inputs and a clip of slice 2's walk
+  (spec 0004's showcase moments) are spec 0006.
 - **Slice 2:** settled in spec 0004, with Decisions 0016-1 (simulation time) and
   0016-2 (entities and movement that follows the ground).
 - **Slice 3:** what touching teaches and how abilities shape it are settled (Decisions
