@@ -8,7 +8,7 @@ A step on the showcase (spec 0005, roadmap step 1½). A scenario can now hold ke
 ticks and record a clip, and the showcase shows the clip wherever it shows stills. The
 first clip is spec 0004's showcase moment: the character walks east across the floor,
 climbs the lower and upper steps, then walks north into the wall and stops there.
-Decisions NNNN-1 (scripted keys on a tick clock) and NNNN-2 (clips as WebM, everywhere)
+Decisions 0079-1 (scripted keys on a tick clock) and 0079-2 (clips as WebM, everywhere)
 record the choices.
 
 **Unlocks:** every later slice can show behaviour that moves, not only a moment of it.
@@ -50,7 +50,7 @@ refused:
 - **The clock.** When the spike captures, each frame runs exactly one simulation tick,
   whatever the frame took to render. Frame *n* is tick *n*, and `after_frames` counts ticks
   too, so a clip is the same on CI's software renderer as on a fast machine (Decision
-  NNNN-1). When the spike is played, its clock is real time, as before.
+  0079-1). When the spike is played, its clock is real time, as before.
 - **`inputs`:** segments in order, back to back from frame 1. Each one holds its keys for
   `frames` frames (a whole number, at least 1), then lets them go. `hold` lists keys the
   spike maps to an intent: `w`, `a`, `s`, `d`, `up`, `down`, `left`, `right`, with no key
@@ -112,7 +112,7 @@ the spike's flags beside their file. Test names in brackets.
   [`the_plan_waits_for_every_clip_frame`]
 
 ### R5: The frames become a WebM (`test_clip.py`)
-Like Abhelm's showcase, which the owner asked to follow (Decision NNNN-2).
+Like Abhelm's showcase, which the owner asked to follow (Decision 0079-2).
 - ffmpeg encodes the frames at 30 a second with VP9 (`-crf 36`, `yuv420p`), into
   `<prefix><scenario>.webm`. [`test_the_frames_become_a_vp9_webm_at_thirty_frames_a_second`]
 - A clip over 5 MB is encoded again at a bit rate that fits 90% of 5 MB over its length.
@@ -150,7 +150,8 @@ Like Abhelm's showcase, which the owner asked to follow (Decision NNNN-2).
 
 ### R10: The room's scenario records the walk
 - `scenarios/the-room.json` holds the inputs and clip above, and a second still,
-  `at-the-wall`. [`test_scenario.py`: `test_the_repositorys_scenarios_are_valid`]
+  `at-the-wall`. [`test_scenario.py`: the check that every scenario in the repository is
+  valid, from spec 0005]
 - That the clip shows spec 0004's moment is checked by watching it on this spec's PR.
 
 ## Out of scope
@@ -160,10 +161,10 @@ Like Abhelm's showcase, which the owner asked to follow (Decision NNNN-2).
 
 ## Settled with the owner (2026-12-21)
 - **Inputs:** held keys over frame counts, with one tick a frame while capturing
-  (Decision NNNN-1).
+  (Decision 0079-1).
 - **Format:** as Abhelm did: VP9 WebM through ffmpeg, 30 frames a second, re-encoded under
-  5 MB (Decision NNNN-2).
-- **Where:** everywhere stills go, kept by the stills' rules (Decision NNNN-2).
+  5 MB (Decision 0079-2).
+- **Where:** everywhere stills go, kept by the stills' rules (Decision 0079-2).
 - **A new spec**, 0006, rather than reopening spec 0005.
 
 ## Implementation notes (not requirements)
