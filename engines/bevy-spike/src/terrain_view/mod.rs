@@ -10,3 +10,9 @@ mod tiles;
 pub use colour::{Rgb, Shading, tile_colour};
 pub use room::{Room, dungeon_room};
 pub use tiles::{ColumnGrid, Tile, top_tiles};
+
+// How large each tile appears on screen.
+pub const TILE_SIZE: f32 = 44.0;
+
+// The gap between tiles, to make the grid visible.
+pub const TILE_GAP: f32 = 2.0;
