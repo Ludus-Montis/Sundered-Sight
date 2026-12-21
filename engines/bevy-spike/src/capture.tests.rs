@@ -74,7 +74,7 @@ fn stills_are_read_from_the_arguments() {
 #[test]
 fn a_malformed_still_is_an_error() {
     each_is_refused(&[
-        (&["--still"], "--still"),
+        (&["--still"][..], "--still"),
         (&["--still", "room.png"], "room.png"),
         (&["--still", "0:room.png"], "0:room.png"),
         (&["--still", "x:room.png"], "x:room.png"),
@@ -214,7 +214,7 @@ fn holds_are_read_from_the_arguments() {
 #[test]
 fn a_malformed_hold_is_an_error() {
     each_is_refused(&[
-        (&["--hold"], "--hold"),
+        (&["--hold"][..], "--hold"),
         (&["--hold", "0:3:d"], "0:3:d"),
         (&["--hold", "4:3:d"], "4:3:d"),
         (&["--hold", "x:3:d"], "x:3:d"),
@@ -285,7 +285,7 @@ fn a_clip_is_read_from_the_arguments() {
 #[test]
 fn a_malformed_or_repeated_clip_is_an_error() {
     each_is_refused(&[
-        (&["--clip"], "--clip"),
+        (&["--clip"][..], "--clip"),
         (&["--clip", "0:3:frames"], "0:3:frames"),
         (&["--clip", "4:3:frames"], "4:3:frames"),
         (&["--clip", "x:3:frames"], "x:3:frames"),

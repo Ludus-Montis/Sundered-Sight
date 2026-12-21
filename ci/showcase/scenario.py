@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""A showcase scenario (spec 0005): `scenarios/<name>.json`, read or refused with the reason.
+"""A showcase scenario (specs 0005 and 0006): `scenarios/<name>.json`, read or refused with
+the reason.
 
-    {"title": "The room from spec 0003", "stills": [{"name": "room", "after_frames": 30}]}
+    {"title": "The room from spec 0003", "stills": [{"name": "room", "after_frames": 30}],
+     "inputs": [{"hold": [], "frames": 30}, {"hold": ["d"], "frames": 100}],
+     "clip": {"from_frame": 1, "frames": 300}}
 
-Any other key is refused, so a file written for a later format (timed inputs, a clip)
-fails loudly instead of being half-played. A scenario becomes the spike's arguments: one
-`--still <frames>:<path>` per still.
+`inputs` and `clip` are optional. Any other key is refused, so a file written for a later
+format fails loudly instead of being half-played. A scenario becomes the spike's arguments:
+one `--still <frames>:<path>` per still, one `--hold <first>:<last>:<keys>` per segment that
+holds keys (segments run back to back from frame 1), and `--clip <first>:<last>:<dir>`.
 """
 
 import json
@@ -15,7 +19,13 @@ from pathlib import Path
 
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 SCENARIO_KEYS = {"title", "stills"}
+OPTIONAL_KEYS = {"inputs", "clip"}
 STILL_KEYS = {"name", "after_frames"}
+SEGMENT_KEYS = {"hold", "frames"}
+CLIP_KEYS = {"from_frame", "frames"}
+# The keys the spike maps to an intent (engines/bevy-spike/src/player.rs).
+KEYS = {"w", "a", "s", "d", "up", "down", "left", "right"}
+MAX_CLIP_FRAMES = 600
 
 
 class ScenarioError(ValueError):
@@ -29,16 +39,30 @@ class Still:
 
 
 @dataclass(frozen=True)
+class Segment:
+    hold: tuple
+    frames: int
+
+
+@dataclass(frozen=True)
+class Clip:
+    from_frame: int
+    frames: int
+
+
+@dataclass(frozen=True)
 class Scenario:
     name: str
     title: str
     stills: tuple
+    inputs: tuple = ()
+    clip: Clip | None = None
 
 
-def _object(value, keys, where):
+def _object(value, keys, where, optional=frozenset()):
     if not isinstance(value, dict):
         raise ScenarioError(f"{where} must be an object")
-    unknown = sorted(set(value) - keys)
+    unknown = sorted(set(value) - keys - optional)
     if unknown:
         raise ScenarioError(f"{where} has unknown keys: {', '.join(unknown)}")
     missing = sorted(keys - set(value))
@@ -53,17 +77,54 @@ def _kebab(name, where):
     return name
 
 
+def _whole(fields, key, where, most=None):
+    value = fields[key]
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1 or \
+            (most is not None and value > most):
+        limit = f" and at most {most}" if most is not None else ""
+        raise ScenarioError(f"{where}: {key} must be a whole number of at least 1{limit}")
+    return value
+
+
 def _still(value, where):
     fields = _object(value, STILL_KEYS, where)
-    frames = fields["after_frames"]
-    if isinstance(frames, bool) or not isinstance(frames, int) or frames < 1:
-        raise ScenarioError(f"{where}: after_frames must be a whole number of at least 1")
-    return Still(_kebab(fields["name"], where), frames)
+    return Still(_kebab(fields["name"], where), _whole(fields, "after_frames", where))
+
+
+def _segment(value, where):
+    fields = _object(value, SEGMENT_KEYS, where)
+    hold = fields["hold"]
+    if not isinstance(hold, list):
+        raise ScenarioError(f"{where}: hold must list keys")
+    unknown = [key for key in hold if key not in KEYS]
+    if unknown:
+        raise ScenarioError(f"{where}: unknown keys to hold: {unknown}; "
+                            f"known: {', '.join(sorted(KEYS))}")
+    repeated = sorted({key for key in hold if hold.count(key) > 1})
+    if repeated:
+        raise ScenarioError(f"{where}: keys held twice: {', '.join(repeated)}")
+    return Segment(tuple(hold), _whole(fields, "frames", where))
+
+
+def _inputs(listed, where):
+    if listed is None:
+        return ()
+    if not isinstance(listed, list) or not listed:
+        raise ScenarioError(f"{where}: inputs must list at least one segment")
+    return tuple(_segment(value, f"{where}, input {i}") for i, value in enumerate(listed))
+
+
+def _clip(value, where):
+    if value is None:
+        return None
+    fields = _object(value, CLIP_KEYS, f"{where}, clip")
+    return Clip(_whole(fields, "from_frame", f"{where}, clip"),
+                _whole(fields, "frames", f"{where}, clip", most=MAX_CLIP_FRAMES))
 
 
 def parse(name, data, where="scenario"):
     """The scenario called `name` from its decoded JSON `data`."""
-    fields = _object(data, SCENARIO_KEYS, where)
+    fields = _object(data, SCENARIO_KEYS, where, OPTIONAL_KEYS)
     title = fields["title"]
     if not isinstance(title, str) or not title.strip():
         raise ScenarioError(f"{where}: title must be a non-empty string")
@@ -75,7 +136,8 @@ def parse(name, data, where="scenario"):
     repeated = sorted({n for n in names if names.count(n) > 1})
     if repeated:
         raise ScenarioError(f"{where}: still names repeat: {', '.join(repeated)}")
-    return Scenario(_kebab(name, where), title, stills)
+    return Scenario(_kebab(name, where), title, stills, _inputs(fields.get("inputs"), where),
+                    _clip(fields.get("clip"), where))
 
 
 def load(path):
@@ -93,10 +155,36 @@ def still_file(scenario, still, prefix):
     return f"{prefix}{scenario.name}-{still.name}.png"
 
 
+def clip_file(scenario, prefix):
+    """The file name a scenario's clip is saved as."""
+    return f"{prefix}{scenario.name}.webm"
+
+
+def clip_frames_dir(scenario, out_dir, prefix):
+    """The folder the spike saves a scenario's clip frames in."""
+    return Path(out_dir) / f"{prefix}{scenario.name}-clip"
+
+
+def _holds(scenario):
+    """`--hold` arguments: segments back to back from frame 1, empty ones skipped."""
+    arguments, first = [], 1
+    for segment in scenario.inputs:
+        last = first + segment.frames - 1
+        if segment.hold:
+            arguments += ["--hold", f"{first}:{last}:{','.join(segment.hold)}"]
+        first = last + 1
+    return arguments
+
+
 def spike_arguments(scenario, out_dir, prefix):
-    """The spike's arguments to take the scenario's stills into `out_dir`."""
+    """The spike's arguments to play the scenario and save its stills and clip frames."""
     arguments = []
     for still in scenario.stills:
         path = Path(out_dir) / still_file(scenario, still, prefix)
         arguments += ["--still", f"{still.after_frames}:{path}"]
+    arguments += _holds(scenario)
+    if scenario.clip is not None:
+        first = scenario.clip.from_frame
+        last = first + scenario.clip.frames - 1
+        arguments += ["--clip", f"{first}:{last}:{clip_frames_dir(scenario, out_dir, prefix)}"]
     return arguments

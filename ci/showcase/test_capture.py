@@ -2,7 +2,8 @@
 
 The spike is replaced by a small script that logs its arguments and writes the stills and
 clip frames it is asked for, unless its paths name `broken` (it exits non-zero), `missing`
-(it writes nothing) or `slow` (it hangs past the timeout). ffmpeg is replaced by one that
+(it writes no stills), `frameless` (it writes no clip frames) or `slow` (it hangs past the
+timeout). ffmpeg is replaced by one that
 writes its output, unless the frames' folder names `unencodable`.
 
 Run: python3 -m unittest discover -s ci/showcase -p 'test_*.py'
@@ -36,7 +37,7 @@ for p in paths:
     if "missing" not in p:
         Path(p).write_bytes(b"png")
 for first, last, folder in clips:
-    if "missing" not in folder:
+    if "frameless" not in folder:
         Path(folder).mkdir(parents=True, exist_ok=True)
         for i in range(int(last) - int(first) + 1):
             (Path(folder) / f"frame{{i:06d}}.png").write_bytes(b"png")
@@ -141,13 +142,13 @@ class CaptureTest(unittest.TestCase):
         self.assertIn("--clip", spike_args)
 
     def test_a_missing_or_unencoded_clip_fails_its_scenario(self):
-        self.clip_scenario("missing")
+        self.clip_scenario("frameless")
         self.clip_scenario("unencodable")
         self.clip_scenario("works")
         report = self.run_capture()
         by_name = {made["name"]: made for made in report["scenarios"]}
         self.assertEqual(by_name["works"]["status"], "captured")
-        for name, word in (("missing", "frame"), ("unencodable", "ffmpeg")):
+        for name, word in (("frameless", "frame"), ("unencodable", "ffmpeg")):
             self.assertEqual(by_name[name]["status"], "failed", name)
             self.assertIn(word, by_name[name]["reason"], name)
             self.assertIsNone(by_name[name]["clip"], name)

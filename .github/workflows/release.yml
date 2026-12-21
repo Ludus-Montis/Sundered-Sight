@@ -183,9 +183,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Spec 0005: stills of the spike at each scenario's moments, from the Linux build above.
-  # A PR's go to the showcase-prs pre-release and its comment; a release's are uploaded as an
-  # artifact, which publish attaches. A fork's PR can't write, so it isn't captured.
+  # Spec 0005: stills of the spike at each scenario's moments, from the Linux build above,
+  # and spec 0006: a scenario's clip, encoded by ffmpeg (Decision 0079-2). A PR's go to the
+  # showcase-prs pre-release and its comment; a release's are uploaded as an artifact, which
+  # publish attaches. A fork's PR can't write, so it isn't captured.
   showcase:
     needs: [plan, build]
     if: >-
@@ -209,14 +210,15 @@ jobs:
       STILLS_URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/showcase-prs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install a virtual display and a software renderer
+      - name: Install a virtual display, a software renderer and ffmpeg
         id: apt
         continue-on-error: true
         timeout-minutes: 10
-        # Xvfb, Mesa's lavapipe (Vulkan on the CPU) and the libraries the game loads.
+        # Xvfb, Mesa's lavapipe (Vulkan on the CPU), the libraries the game loads, and ffmpeg
+        # to encode clips.
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends xvfb xauth mesa-vulkan-drivers \
+          sudo apt-get install -yq --no-install-recommends xvfb xauth mesa-vulkan-drivers ffmpeg \
             libvulkan1 libx11-xcb1 libxcursor1 libxrandr2 libxi6 libxkbcommon-x11-0 \
             libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev > /dev/null
       - name: Fetch the Linux build
@@ -254,6 +256,7 @@ jobs:
           name: showcase-${{ needs.plan.outputs.version }}
           path: |
             shots/*.png
+            shots/*.webm
             shots/showcase.json
           if-no-files-found: ignore
           retention-days: 14
