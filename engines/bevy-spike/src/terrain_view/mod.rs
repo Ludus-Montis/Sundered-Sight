@@ -8,7 +8,7 @@ mod room;
 mod tiles;
 
 pub use colour::{Rgb, Shading, tile_colour};
-pub use room::{Room, dungeon_room};
+pub use room::dungeon_room;
 pub use tiles::{ColumnGrid, Tile, top_tiles};
 
 // How large each tile appears on screen.
