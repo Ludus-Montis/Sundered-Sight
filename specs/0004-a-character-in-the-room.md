@@ -233,6 +233,24 @@ to come as its own step):
 - **Clip (step 2):** it walks east across the floor, climbs the lower and upper steps, then walks
   north into the wall and stops there.
 
+## Movement seams (owner, 2026-12-21)
+So that stances (#74) and a physics engine (#51) slot in without rework:
+1. **One swap point.** `World::step` only goes through the entities in id order and calls
+   one movement function for each. Everything kinematic sits behind that call; a
+   physics-backed movement model replaces its inside, and `World`, intents and these tests
+   stay (except refusing drops, which changes with falling, #50).
+2. **Footing takes the body's current extent.** Where a body can stand is asked with its
+   extent right now (height and step height), not by reading `Physique` fields. Stances
+   change the extent; a physics engine grows it into a capsule.
+3. **Nothing kinematic is public.** Footing, the extent and the movement model stay
+   private to `world`.
+
+Spawning and movement share one footing rule: the highest surface within step height,
+with headroom for the body's height. So spawning under a ceiling too low for the body
+fails too (owner, 2026-12-21). Headroom is asked of the terrain
+(`Terrain::is_clear`), which alone knows how finely to sample. These map onto a kinematic
+character controller's terms (autostep, snap to ground, capsule against the ceiling).
+
 ## Implementation notes (not requirements)
 How the tests are met is the owner's choice. A route that fits:
 - Each step, in ascending `EntityId` order: work out the horizontal target from the
