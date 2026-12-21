@@ -231,7 +231,7 @@ fn a_seam_between_fills_samples_as_solid() {
     assert_eq!(sample(&grid, 1.0, 1.0, 2.5), Some(Material::Soil));
 }
 
-// surfaces_at: interpolate the four columns around x, y; a surface is each step up from
+// Column::surfaces: interpolate the four columns around x, y; a surface is each step up from
 // solid to open air, highest first.
 
 #[test]
@@ -244,7 +244,7 @@ fn a_top_at_the_edge_of_the_world_is_reported_there() {
         Material::Rock,
     );
 
-    let surfaces = grid.surfaces_at(coordinate(0.0), coordinate(0.0));
+    let surfaces = grid.column(coordinate(0.0), coordinate(0.0)).surfaces();
 
     assert_eq!(
         surfaces,
@@ -255,15 +255,11 @@ fn a_top_at_the_edge_of_the_world_is_reported_there() {
     );
 }
 
-// is_clear: open air above `above`, up to and including `up_to`, in the column at 1, 1.
+// Column::is_clear: open air above `above`, up to and including `up_to`, in the column at 1, 1.
 
 fn is_clear(grid: &Grid, above: f64, up_to: f64) -> bool {
-    grid.is_clear(
-        coordinate(1.0),
-        coordinate(1.0),
-        coordinate(above),
-        coordinate(up_to),
-    )
+    grid.column(coordinate(1.0), coordinate(1.0))
+        .is_clear(coordinate(above), coordinate(up_to))
 }
 
 #[test]

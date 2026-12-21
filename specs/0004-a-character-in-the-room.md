@@ -247,8 +247,9 @@ So that stances (#74) and a physics engine (#51) slot in without rework:
 
 Spawning and movement share one footing rule: the highest surface within step height,
 with headroom for the body's height. So spawning under a ceiling too low for the body
-fails too (owner, 2026-12-21). Headroom is asked of the terrain
-(`Terrain::is_clear`), which alone knows how finely to sample. These map onto a kinematic
+fails too (owner, 2026-12-21). Footing asks the terrain for one column
+(`Terrain::column`) and reads both the surfaces and the headroom (`Column::is_clear`)
+from it, so the terrain there is read once (owner, 2026-12-21). These map onto a kinematic
 character controller's terms (autostep, snap to ground, capsule against the ceiling).
 
 **Creatures, not characters (owner, 2026-12-21).** The world keeps creatures and spawns

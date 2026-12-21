@@ -1,8 +1,10 @@
 mod box_distance;
+mod column;
 mod grid_index;
 mod grid_spacing;
 
 use box_distance::box_signed_distance;
+pub use column::Column;
 pub(super) use grid_index::GridIndex;
 use grid_index::axis_metres;
 pub use grid_spacing::GridSpacing;
@@ -107,72 +109,9 @@ impl Grid {
         self.nearest_solid(GridIndex::new(bx, by, bz), &CORNERS, (tx, ty, tz))
     }
 
-    /// Every upward-facing surface in the vertical column through `x`, `y`, highest first.
-    /// Interpolates the four grid columns around `x`, `y`; a surface is wherever the
-    /// density rises from solid (zero or below) at one grid height to open air at the next.
-    /// The elevation is where the density crosses zero between them, and the material is
-    /// that of the nearest solid grid point at the lower height.
-    pub(super) fn surfaces_at(&self, x: WorldCoordinate, y: WorldCoordinate) -> Vec<Surface> {
-        let (bx, tx) = self.locate(x);
-        let (by, ty) = self.locate(y);
-        self.stored_heights(bx, by)
-            .iter()
-            .rev()
-            .filter_map(|&z| {
-                let rise = Self::crossing(
-                    self.column_density(bx, by, (tx, ty), z),
-                    self.column_density(bx, by, (tx, ty), z + 1),
-                )?;
-                let metres = axis_metres(z, self.spacing) + rise * self.spacing.metres();
-                // Always in range for terrain inside the world: even a top on the limit
-                // interpolates to the limit, never past it.
-                let elevation = WorldCoordinate::from_metres(metres).ok()?;
-                let base = GridIndex::new(bx, by, z);
-                let material = self.nearest_solid(base, &COLUMNS, (tx, ty, 0.0))?;
-                Some(Surface {
-                    elevation,
-                    material,
-                })
-            })
-            .collect()
-    }
-
-    /// Whether the column through `x`, `y` is open air above `above`, up to and including
-    /// `up_to`. An empty range is clear.
-    ///
-    /// Exact, not sampled: along one column the interpolated density is a straight line
-    /// between each pair of grid heights, and a straight line is lowest at an end. So the
-    /// range holds solid only where the density is zero or below at a grid height inside it,
-    /// or at `up_to`. Grid heights with no stored sample are open air, so only stored ones
-    /// are checked. `above` itself is left out: ground ending exactly there (density zero)
-    /// doesn't block, so footing needs no made-up "a little above". It expects `above` on a
-    /// surface or in open air; solid just above an `above` that lies inside solid, within
-    /// the same grid cell, isn't seen.
-    ///
-    /// Cost: building the column's stored heights reads every sample in its four grid
-    /// columns, linear in the terrain's height there; then one density per stored height in
-    /// the range.
-    pub(super) fn is_clear(
-        &self,
-        x: WorldCoordinate,
-        y: WorldCoordinate,
-        above: WorldCoordinate,
-        up_to: WorldCoordinate,
-    ) -> bool {
-        if above >= up_to {
-            return true;
-        }
-        let (bx, tx) = self.locate(x);
-        let (by, ty) = self.locate(y);
-        let density = |z| self.column_density(bx, by, (tx, ty), z);
-        let (low, _) = self.locate(above);
-        let (high, t_high) = self.locate(up_to);
-        let open_at_top = Self::lerp(density(high), density(high + 1), t_high) > 0.0;
-        open_at_top
-            && self
-                .stored_heights(bx, by)
-                .range(low + 1..=high)
-                .all(|&z| density(z) > 0.0)
+    /// The terrain in the vertical column through `x`, `y`.
+    pub(super) fn column(&self, x: WorldCoordinate, y: WorldCoordinate) -> Column<'_> {
+        Column::new(self, x, y)
     }
 
     /// The grid index at or below `coordinate`, and how far `coordinate` is across the
