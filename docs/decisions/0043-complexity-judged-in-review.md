@@ -3,7 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-12-19
 
-> Superseded in part by Decision NNNN: the rule holds for every headless crate, not only `game-sim`.
+> Superseded in part by Decision 0080: the rule holds for every headless crate, not only `game-sim`.
 
 ## Decision
 The Claude review in CI (Decision 0007) gains a `complexity` criterion. For code the PR

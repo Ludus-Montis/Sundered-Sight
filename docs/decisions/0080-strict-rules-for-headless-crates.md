@@ -1,4 +1,4 @@
-# Decision NNNN: Every headless crate keeps the simulation's rules
+# Decision 0080: Every headless crate keeps the simulation's rules
 
 - **Status:** accepted
 - **Date:** 2026-12-21

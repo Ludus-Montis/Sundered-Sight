@@ -33,7 +33,7 @@ depends on `game-sim`, even for one step.
 
 | Step | What the player sees | New pieces | Removes |
 |---|---|---|---|
-| **3a.0 This spec** | — | This spec; Decision NNNN (strict rules for headless crates) | — |
+| **3a.0 This spec** | — | This spec; Decision 0080 (strict rules for headless crates) | — |
 | **3a.1 Quantities** | The same game | `crates/quantities`: `game-sim`'s `spatial`, `time` and `Speed`, and the tests that cover them | `game_sim::{spatial, time, motion}` |
 | **3a.2 Sight of creatures** | The same game | `crates/observation` (`Observation`, its subject, tracking handles, perceived positions); a sight sense in `game-sim` that reports every creature in the room | — |
 | **3a.3 The session drives the character** | The same walk, drawn from `updates()`; the keys send commands and the spike calls `advance(elapsed)` | `crates/perception`, `crates/api` (`Session`, commands, updates, ids), `crates/play` (one player's session); a CI test of the crate boundaries | The spike's `Sim` resource and its reads of `World` |
@@ -46,7 +46,7 @@ game still runs, which shows nothing broke.
 
 ## Settled
 1. **The step order** above (owner, 2026-12-21).
-2. **Strict rules for every headless crate** (owner, 2026-12-21; Decision NNNN):
+2. **Strict rules for every headless crate** (owner, 2026-12-21; Decision 0080):
    `quantities`, `observation`, `game-sim`, `perception`, `api` and `play` share
    `game-sim`'s lints, size limits, mutation testing, complexity review, pre-commit tests
    and cloud-session builds. `bevy-client` and `game` keep the spike's looser rules. Each
