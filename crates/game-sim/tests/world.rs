@@ -1,9 +1,9 @@
 //! Spec 0004 R1 and R5–R8: a character in the room (`specs/0004-a-character-in-the-room.md`).
 //!
 //! Written before the implementation. Every terrain here has a soil floor with its top at
-//! 0 m, spanning x and y from -10 m to 10 m, with a grid spacing of 0.5 m. The character
+//! 0 m, spanning x and y from -10 m to 10 m, with a grid spacing of 0.5 m. The creature
 //! starts at the origin and walks along +x, where each test puts its feature from x = 2 m.
-//! The character is 1.8 m tall, steps up to 0.5 m, and walks at 1.5 m/s: 0.05 m a tick.
+//! The creature is 1.8 m tall, steps up to 0.5 m, and walks at 1.5 m/s: 0.05 m a tick.
 //! Positions are compared within `TOLERANCE`, except in the determinism test.
 #![expect(
     clippy::expect_used,
@@ -19,7 +19,7 @@ use game_sim::world::{EntityId, Physique, SpawnError, World, WorldError};
 
 const TOLERANCE: f64 = 1e-9;
 const SPACING: f64 = 0.5;
-/// How far the character walks in one tick: 1.5 m/s for 1/30 s.
+/// How far the creature walks in one tick: 1.5 m/s for 1/30 s.
 const TICK_TRAVEL: f64 = 0.05;
 /// Where each test's feature (step, wall, ledge, ceiling) begins.
 const FEATURE_X: f64 = 2.0;
@@ -85,19 +85,19 @@ fn floor_with_block(end_x: f64, bottom: f64, top: f64) -> Terrain {
     terrain
 }
 
-/// A world on `terrain`, with one character spawned at the origin.
-fn world_with_character(terrain: Terrain) -> (World, EntityId) {
+/// A world on `terrain`, with one creature spawned at the origin.
+fn world_with_creature(terrain: Terrain) -> (World, EntityId) {
     let mut world = World::new(terrain);
-    let character = world
-        .spawn_character(at(0.0, 0.0, 0.0), physique())
+    let creature = world
+        .spawn_creature(at(0.0, 0.0, 0.0), physique())
         .expect("the origin has ground");
-    (world, character)
+    (world, creature)
 }
 
-fn walk(world: &mut World, character: EntityId, towards: Direction, steps: u32) {
+fn walk(world: &mut World, creature: EntityId, towards: Direction, steps: u32) {
     world
-        .set_intent(character, Intent::Move(towards))
-        .expect("the character exists");
+        .set_intent(creature, Intent::Move(towards))
+        .expect("the creature exists");
     run(world, steps);
 }
 
@@ -107,8 +107,8 @@ fn run(world: &mut World, steps: u32) {
     }
 }
 
-fn position(world: &World, character: EntityId) -> (f64, f64, f64) {
-    let feet = world.position_of(character).expect("the character exists");
+fn position(world: &World, creature: EntityId) -> (f64, f64, f64) {
+    let feet = world.position_of(creature).expect("the creature exists");
     (feet.x.metres(), feet.y.metres(), feet.z.metres())
 }
 
@@ -119,10 +119,10 @@ fn assert_near(actual: (f64, f64, f64), expected: (f64, f64, f64)) {
     assert!(close, "expected about {expected:?}, got {actual:?}");
 }
 
-/// Asserts the character stopped on the floor just short of `FEATURE_X`: no further back
+/// Asserts the creature stopped on the floor just short of `FEATURE_X`: no further back
 /// than one tick's travel plus one grid spacing, where the feature's edge rounds off.
-fn assert_stopped_at_the_feature(world: &World, character: EntityId) {
-    let (x, y, z) = position(world, character);
+fn assert_stopped_at_the_feature(world: &World, creature: EntityId) {
+    let (x, y, z) = position(world, creature);
     let nearest = FEATURE_X - TICK_TRAVEL - SPACING;
 
     assert!(
@@ -152,48 +152,48 @@ fn each_step_advances_the_world_by_one_tick() {
     assert_eq!(world.now(), SimTime::START + SimDuration::from_ticks(3));
 }
 
-// R5: A character spawns standing on the ground.
+// R5: A creature spawns standing on the ground.
 
 #[test]
-fn a_character_spawned_just_above_the_floor_stands_on_it() {
+fn a_creature_spawned_just_above_the_floor_stands_on_it() {
     let mut world = World::new(floor());
 
-    let character = world
-        .spawn_character(at(1.0, -2.0, 0.3), physique())
+    let creature = world
+        .spawn_creature(at(1.0, -2.0, 0.3), physique())
         .expect("the floor is within reach");
 
-    assert_near(position(&world, character), (1.0, -2.0, 0.0));
+    assert_near(position(&world, creature), (1.0, -2.0, 0.0));
 }
 
 #[test]
-fn a_character_cannot_spawn_without_ground_within_reach() {
+fn a_creature_cannot_spawn_without_ground_within_reach() {
     let mut world = World::new(floor());
 
-    let too_high = world.spawn_character(at(0.0, 0.0, 2.0), physique());
-    let over_nothing = world.spawn_character(at(50.0, 50.0, 0.0), physique());
+    let too_high = world.spawn_creature(at(0.0, 0.0, 2.0), physique());
+    let over_nothing = world.spawn_creature(at(50.0, 50.0, 0.0), physique());
 
     assert_eq!(too_high, Err(SpawnError::NoGround));
     assert_eq!(over_nothing, Err(SpawnError::NoGround));
 }
 
 #[test]
-fn each_character_gets_its_own_id() {
+fn each_creature_gets_its_own_id() {
     let mut world = World::new(floor());
 
-    let first = world.spawn_character(at(0.0, 0.0, 0.0), physique());
-    let second = world.spawn_character(at(1.0, 0.0, 0.0), physique());
+    let first = world.spawn_creature(at(0.0, 0.0, 0.0), physique());
+    let second = world.spawn_creature(at(1.0, 0.0, 0.0), physique());
 
     assert_ne!(first, second);
 }
 
-/// An id from a world with two characters is unknown to a world built the same way with
+/// An id from a world with two creatures is unknown to a world built the same way with
 /// one: ids are deterministic, so the one world's only id is the other's first.
 fn unknown_id_and_world() -> (EntityId, World) {
-    let (mut other, _) = world_with_character(floor());
+    let (mut other, _) = world_with_creature(floor());
     let unknown = other
-        .spawn_character(at(1.0, 0.0, 0.0), physique())
+        .spawn_creature(at(1.0, 0.0, 0.0), physique())
         .expect("the floor is within reach");
-    let (world, _) = world_with_character(floor());
+    let (world, _) = world_with_creature(floor());
     (unknown, world)
 }
 
@@ -213,89 +213,89 @@ fn an_unknown_id_cannot_be_given_an_intent() {
     assert_eq!(result, Err(WorldError::UnknownEntity));
 }
 
-// R6: A walking character moves at its speed, and keeps walking until told otherwise.
+// R6: A walking creature moves at its speed, and keeps walking until told otherwise.
 
 #[test]
-fn a_walking_character_moves_at_its_walking_speed() {
-    let (mut world, character) = world_with_character(floor());
+fn a_walking_creature_moves_at_its_walking_speed() {
+    let (mut world, creature) = world_with_creature(floor());
 
-    walk(&mut world, character, east(), 30);
+    walk(&mut world, creature, east(), 30);
 
-    assert_near(position(&world, character), (1.5, 0.0, 0.0));
+    assert_near(position(&world, creature), (1.5, 0.0, 0.0));
 }
 
 #[test]
-fn a_character_stands_still_until_told_to_walk() {
-    let (mut world, character) = world_with_character(floor());
+fn a_creature_stands_still_until_told_to_walk() {
+    let (mut world, creature) = world_with_creature(floor());
 
     run(&mut world, 30);
 
-    assert_near(position(&world, character), (0.0, 0.0, 0.0));
+    assert_near(position(&world, creature), (0.0, 0.0, 0.0));
 }
 
 #[test]
 fn an_intent_lasts_until_it_is_replaced() {
-    let (mut world, character) = world_with_character(floor());
+    let (mut world, creature) = world_with_creature(floor());
 
-    walk(&mut world, character, east(), 10);
+    walk(&mut world, creature, east(), 10);
     world
-        .set_intent(character, Intent::Stand)
-        .expect("the character exists");
+        .set_intent(creature, Intent::Stand)
+        .expect("the creature exists");
     run(&mut world, 10);
 
-    assert_near(position(&world, character), (0.5, 0.0, 0.0));
+    assert_near(position(&world, creature), (0.5, 0.0, 0.0));
 }
 
 #[test]
-fn only_the_horizontal_part_of_a_direction_moves_a_character() {
-    let (mut world, character) = world_with_character(floor());
+fn only_the_horizontal_part_of_a_direction_moves_a_creature() {
+    let (mut world, creature) = world_with_creature(floor());
 
-    walk(&mut world, character, direction(0.6, 0.0, 0.8), 30);
+    walk(&mut world, creature, direction(0.6, 0.0, 0.8), 30);
 
-    assert_near(position(&world, character), (1.5, 0.0, 0.0));
+    assert_near(position(&world, creature), (1.5, 0.0, 0.0));
 }
 
 #[test]
 fn walking_straight_up_goes_nowhere() {
-    let (mut world, character) = world_with_character(floor());
+    let (mut world, creature) = world_with_creature(floor());
 
-    walk(&mut world, character, direction(0.0, 0.0, 1.0), 30);
+    walk(&mut world, creature, direction(0.0, 0.0, 1.0), 30);
 
-    assert_near(position(&world, character), (0.0, 0.0, 0.0));
+    assert_near(position(&world, creature), (0.0, 0.0, 0.0));
 }
 
-// R7: The character follows the ground, within its step height and headroom.
+// R7: The creature follows the ground, within its step height and headroom.
 
 #[test]
-fn a_character_walks_up_a_low_step_and_stands_on_it() {
-    let (mut world, character) = world_with_character(floor_with_block(6.0, -1.0, 0.25));
+fn a_creature_walks_up_a_low_step_and_stands_on_it() {
+    let (mut world, creature) = world_with_creature(floor_with_block(6.0, -1.0, 0.25));
 
-    walk(&mut world, character, east(), 80);
+    walk(&mut world, creature, east(), 80);
 
-    assert_near(position(&world, character), (4.0, 0.0, 0.25));
-}
-
-#[test]
-fn a_character_walks_back_down_a_low_step() {
-    let (mut world, character) = world_with_character(floor_with_block(6.0, -1.0, 0.25));
-
-    walk(&mut world, character, east(), 80);
-    walk(&mut world, character, direction(-1.0, 0.0, 0.0), 80);
-
-    assert_near(position(&world, character), (0.0, 0.0, 0.0));
+    assert_near(position(&world, creature), (4.0, 0.0, 0.25));
 }
 
 #[test]
-fn a_wall_higher_than_a_step_stops_a_character() {
-    let (mut world, character) = world_with_character(floor_with_block(3.0, 0.0, 1.0));
+fn a_creature_walks_back_down_a_low_step() {
+    let (mut world, creature) = world_with_creature(floor_with_block(6.0, -1.0, 0.25));
 
-    walk(&mut world, character, east(), 100);
+    walk(&mut world, creature, east(), 80);
+    walk(&mut world, creature, direction(-1.0, 0.0, 0.0), 80);
 
-    assert_stopped_at_the_feature(&world, character);
+    assert_near(position(&world, creature), (0.0, 0.0, 0.0));
 }
 
 #[test]
-fn a_character_never_walks_off_a_drop_deeper_than_a_step() {
+fn a_wall_higher_than_a_step_stops_a_creature() {
+    let (mut world, creature) = world_with_creature(floor_with_block(3.0, 0.0, 1.0));
+
+    walk(&mut world, creature, east(), 100);
+
+    assert_stopped_at_the_feature(&world, creature);
+}
+
+#[test]
+fn a_creature_never_walks_off_a_drop_deeper_than_a_step() {
     let mut terrain = empty_terrain();
     fill(
         &mut terrain,
@@ -309,39 +309,39 @@ fn a_character_never_walks_off_a_drop_deeper_than_a_step() {
         (10.0, 10.0, -1.0),
         Material::Soil,
     );
-    let (mut world, character) = world_with_character(terrain);
+    let (mut world, creature) = world_with_creature(terrain);
 
-    walk(&mut world, character, east(), 100);
+    walk(&mut world, creature, east(), 100);
 
-    assert_stopped_at_the_feature(&world, character);
+    assert_stopped_at_the_feature(&world, creature);
 }
 
 #[test]
-fn a_ceiling_lower_than_a_character_stops_it() {
-    let (mut world, character) = world_with_character(floor_with_block(6.0, 1.5, 2.5));
+fn a_ceiling_lower_than_a_creature_stops_it() {
+    let (mut world, creature) = world_with_creature(floor_with_block(6.0, 1.5, 2.5));
 
-    walk(&mut world, character, east(), 100);
+    walk(&mut world, creature, east(), 100);
 
-    assert_stopped_at_the_feature(&world, character);
+    assert_stopped_at_the_feature(&world, creature);
 }
 
 #[test]
-fn a_character_walks_under_a_ceiling_higher_than_itself() {
-    let (mut world, character) = world_with_character(floor_with_block(6.0, 2.5, 3.5));
+fn a_creature_walks_under_a_ceiling_higher_than_itself() {
+    let (mut world, creature) = world_with_creature(floor_with_block(6.0, 2.5, 3.5));
 
-    walk(&mut world, character, east(), 80);
+    walk(&mut world, creature, east(), 80);
 
-    assert_near(position(&world, character), (4.0, 0.0, 0.0));
+    assert_near(position(&world, creature), (4.0, 0.0, 0.0));
 }
 
 #[test]
-fn under_an_overhang_out_of_reach_a_character_stays_on_the_floor() {
+fn under_an_overhang_out_of_reach_a_creature_stays_on_the_floor() {
     // The overhang's top, at 2.25 m, is a surface in the same column as the floor.
-    let (mut world, character) = world_with_character(floor_with_block(6.0, 2.0, 2.25));
+    let (mut world, creature) = world_with_creature(floor_with_block(6.0, 2.0, 2.25));
 
-    walk(&mut world, character, east(), 80);
+    walk(&mut world, creature, east(), 80);
 
-    let (_, _, z) = position(&world, character);
+    let (_, _, z) = position(&world, creature);
     assert!(
         z.abs() <= TOLERANCE,
         "expected to stay on the floor, at {z} m"
@@ -350,7 +350,7 @@ fn under_an_overhang_out_of_reach_a_character_stays_on_the_floor() {
 
 // R8: The simulation is deterministic.
 
-/// The floor with a low step and a wall, and one character walking a fixed route of
+/// The floor with a low step and a wall, and one creature walking a fixed route of
 /// three legs over 300 steps.
 fn walk_the_route() -> (World, EntityId) {
     let mut terrain = floor_with_block(6.0, -1.0, 0.25);
@@ -360,21 +360,21 @@ fn walk_the_route() -> (World, EntityId) {
         (4.0, 5.0, 2.0),
         Material::Rock,
     );
-    let (mut world, character) = world_with_character(terrain);
-    walk(&mut world, character, direction(1.0, 1.0, 0.0), 100);
-    walk(&mut world, character, direction(-1.0, 0.5, 0.0), 100);
-    walk(&mut world, character, direction(0.3, -1.0, 0.0), 100);
-    (world, character)
+    let (mut world, creature) = world_with_creature(terrain);
+    walk(&mut world, creature, direction(1.0, 1.0, 0.0), 100);
+    walk(&mut world, creature, direction(-1.0, 0.5, 0.0), 100);
+    walk(&mut world, creature, direction(0.3, -1.0, 0.0), 100);
+    (world, creature)
 }
 
 #[test]
 fn the_same_intents_give_the_same_positions() {
-    let (first, first_character) = walk_the_route();
-    let (second, second_character) = walk_the_route();
+    let (first, first_creature) = walk_the_route();
+    let (second, second_creature) = walk_the_route();
 
     assert_eq!(first.now(), second.now());
     assert_eq!(
-        first.position_of(first_character),
-        second.position_of(second_character)
+        first.position_of(first_creature),
+        second.position_of(second_creature)
     );
 }

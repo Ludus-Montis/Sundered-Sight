@@ -3,35 +3,33 @@
 //! This is the swap point from spec 0004's movement seams: `World::step` calls only
 //! [`next_position`], so a physics-backed model can replace what's inside this file.
 
-use super::{Character, Intent, SimDuration, Terrain, WorldPosition, world_footing};
+use super::{Creature, Intent, SimDuration, Terrain, WorldPosition, world_footing};
 use crate::spatial::{Direction, WorldDisplacement};
 
-/// Where `character` stands after one tick of its intent: one tick's travel along the
+/// Where `creature` stands after one tick of its intent: one tick's travel along the
 /// horizontal part of its heading, if its body fits there; otherwise where it already is.
-pub(super) fn next_position(terrain: &Terrain, character: &Character) -> WorldPosition {
-    match character.intent {
-        Intent::Stand => character.position,
-        Intent::Move(direction) => {
-            moved(terrain, character, direction).unwrap_or(character.position)
-        }
+pub(super) fn next_position(terrain: &Terrain, creature: &Creature) -> WorldPosition {
+    match creature.intent {
+        Intent::Stand => creature.position,
+        Intent::Move(direction) => moved(terrain, creature, direction).unwrap_or(creature.position),
     }
 }
 
-/// Where one tick's move along `direction` takes `character`, or `None` if it can't go:
+/// Where one tick's move along `direction` takes `creature`, or `None` if it can't go:
 /// the heading has no horizontal part, the step would leave the world, or the body doesn't
 /// fit at the target (no ground within reach, or no headroom).
-fn moved(terrain: &Terrain, character: &Character, direction: Direction) -> Option<WorldPosition> {
+fn moved(terrain: &Terrain, creature: &Creature, direction: Direction) -> Option<WorldPosition> {
     // Only the horizontal part moves a body that walks; rescaled, it walks at full speed.
     let heading = Direction::from_components(direction.x(), direction.y(), 0.0).ok()?;
-    let travel = character
+    let travel = creature
         .physique
         .walking_speed
         .distance_in(SimDuration::from_ticks(1));
-    let target = character
+    let target = creature
         .position
         .displaced_by(WorldDisplacement::along(heading, travel))
         .ok()?;
-    world_footing::fit_at(terrain, target, character.physique.extent())
+    world_footing::fit_at(terrain, target, creature.physique.extent())
 }
 
 #[cfg(test)]

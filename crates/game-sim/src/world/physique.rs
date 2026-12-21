@@ -1,6 +1,6 @@
 use super::{BodyExtent, Speed, WorldDistance};
 
-/// A character's body, as movement uses it.
+/// A creature's body, as movement uses it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Physique {
     /// Its standing height, from its feet to the top of its head.

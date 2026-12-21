@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 mod body_extent;
-mod character;
+mod creature;
 mod entity_id;
 mod movement;
 mod physique;
@@ -18,7 +18,7 @@ use super::terrain::Terrain;
 use super::time::{SimDuration, SimTime};
 
 use body_extent::BodyExtent;
-use character::Character;
+use creature::Creature;
 pub use entity_id::EntityId;
 pub use physique::Physique;
 pub use spawn_error::SpawnError;
@@ -28,7 +28,7 @@ pub use world_error::WorldError;
 pub struct World {
     terrain: Terrain,
     now: SimTime,
-    characters: BTreeMap<EntityId, Character>,
+    creatures: BTreeMap<EntityId, Creature>,
     next_id: u64,
 }
 
@@ -38,7 +38,7 @@ impl World {
         Self {
             terrain,
             now: SimTime::START,
-            characters: BTreeMap::new(),
+            creatures: BTreeMap::new(),
             next_id: 0,
         }
     }
@@ -48,27 +48,25 @@ impl World {
         self.now
     }
 
-    /// Advances one tick: every character acts on its intent, in id order, then the clock moves on.
+    /// Advances one tick: every creature acts on its intent, in id order, then the clock moves on.
     pub fn step(&mut self) {
         let World {
-            terrain,
-            characters,
-            ..
+            terrain, creatures, ..
         } = self;
-        for character in characters.values_mut() {
-            character.position = movement::next_position(terrain, character);
+        for creature in creatures.values_mut() {
+            creature.position = movement::next_position(terrain, creature);
         }
 
         self.now = self.now + SimDuration::from_ticks(1);
     }
 
-    /// Returns the position of the character with `id`, if it exists.
+    /// Returns the position of the creature with `id`, if it exists.
     pub fn position_of(&self, id: EntityId) -> Option<WorldPosition> {
-        self.characters.get(&id).map(|character| character.position)
+        self.creatures.get(&id).map(|creature| creature.position)
     }
 
-    /// Spawns a character standing on the highest terrain surface at `at`'s X/Y that is
-    /// within the character's step height of `at`, above or below it.
+    /// Spawns a creature standing on the highest terrain surface at `at`'s X/Y that is
+    /// within the creature's step height of `at`, above or below it.
     ///
     /// # Errors
     ///
@@ -77,7 +75,7 @@ impl World {
     /// - [`SpawnError::NoIdsLeft`] if the world has handed out every
     ///   [`EntityId`] it can: `u64::MAX` of them, as the last value is never handed
     ///   out (a known limit, far beyond any expected number of spawns).
-    pub fn spawn_character(
+    pub fn spawn_creature(
         &mut self,
         at: WorldPosition,
         physique: Physique,
@@ -85,31 +83,31 @@ impl World {
         let standing = world_footing::fit_at(&self.terrain, at, physique.extent())
             .ok_or(SpawnError::NoGround)?;
 
-        let character_id = self.allocate_id().ok_or(SpawnError::NoIdsLeft)?;
-        self.characters.insert(
-            character_id,
-            Character {
+        let creature_id = self.allocate_id().ok_or(SpawnError::NoIdsLeft)?;
+        self.creatures.insert(
+            creature_id,
+            Creature {
                 position: standing,
                 physique,
                 intent: Intent::Stand,
             },
         );
 
-        Ok(character_id)
+        Ok(creature_id)
     }
 
-    /// Gives the character with `id` a new intent, replacing its current one. It takes
+    /// Gives the creature with `id` a new intent, replacing its current one. It takes
     /// effect from the next [`step`](Self::step).
     ///
     /// # Errors
     ///
-    /// - [`WorldError::UnknownEntity`] if no character has `id`.
+    /// - [`WorldError::UnknownEntity`] if no creature has `id`.
     pub fn set_intent(&mut self, id: EntityId, intent: Intent) -> Result<(), WorldError> {
-        let character = self
-            .characters
+        let creature = self
+            .creatures
             .get_mut(&id)
             .ok_or(WorldError::UnknownEntity)?;
-        character.intent = intent;
+        creature.intent = intent;
         Ok(())
     }
 

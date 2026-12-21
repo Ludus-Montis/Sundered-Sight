@@ -3,7 +3,7 @@ use crate::intent::Intent;
 use crate::motion::Speed;
 use crate::spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 use crate::terrain::{Material, Terrain};
-use crate::world::{Character, Physique};
+use crate::world::{Creature, Physique};
 
 const LIMIT: f64 = WorldCoordinate::LIMIT_METRES;
 
@@ -24,8 +24,8 @@ fn heading(x: f64, y: f64, z: f64) -> Direction {
 }
 
 /// A 1.8 m body that steps 0.5 m and walks at 1.5 m/s: 0.05 m a tick at 30 ticks a second.
-fn walker(position: WorldPosition, intent: Intent) -> Character {
-    Character {
+fn walker(position: WorldPosition, intent: Intent) -> Creature {
+    Creature {
         position,
         physique: Physique {
             height: distance(1.8),
@@ -47,32 +47,32 @@ fn floor() -> Terrain {
 
 #[test]
 fn standing_stays_put() {
-    let character = walker(at(1.0, 2.0, 0.0), Intent::Stand);
+    let creature = walker(at(1.0, 2.0, 0.0), Intent::Stand);
 
-    assert_eq!(next_position(&floor(), &character), at(1.0, 2.0, 0.0));
+    assert_eq!(next_position(&floor(), &creature), at(1.0, 2.0, 0.0));
 }
 
 #[test]
 fn a_heading_straight_up_stays_put() {
-    let character = walker(at(1.0, 2.0, 0.0), Intent::Move(heading(0.0, 0.0, 1.0)));
+    let creature = walker(at(1.0, 2.0, 0.0), Intent::Move(heading(0.0, 0.0, 1.0)));
 
-    assert_eq!(next_position(&floor(), &character), at(1.0, 2.0, 0.0));
+    assert_eq!(next_position(&floor(), &creature), at(1.0, 2.0, 0.0));
 }
 
 #[test]
 fn a_move_past_the_edge_of_the_world_stays_put() {
     // No terrain is needed: the step fails before any ground is looked for.
     let edge = at(LIMIT, 0.0, 0.0);
-    let character = walker(edge, Intent::Move(heading(1.0, 0.0, 0.0)));
+    let creature = walker(edge, Intent::Move(heading(1.0, 0.0, 0.0)));
 
-    assert_eq!(next_position(&floor(), &character), edge);
+    assert_eq!(next_position(&floor(), &creature), edge);
 }
 
 #[test]
 fn one_tick_of_moving_east_goes_one_tick_of_travel() {
-    let character = walker(at(0.0, 0.0, 0.0), Intent::Move(heading(1.0, 0.0, 0.0)));
+    let creature = walker(at(0.0, 0.0, 0.0), Intent::Move(heading(1.0, 0.0, 0.0)));
 
-    let next = next_position(&floor(), &character);
+    let next = next_position(&floor(), &creature);
 
     assert!((next.x.metres() - 0.05).abs() <= 1e-9, "moved to {next:?}");
     assert_eq!((next.y.metres(), next.z.metres()), (0.0, 0.0));

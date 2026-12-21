@@ -1,5 +1,5 @@
 ---
-status: red (step 1 green; step 2's tests and the spike wiring await implementation)
+status: green (steps 1 and 2; the owner ran the walk on 2026-12-21)
 ---
 
 # Spec 0004: A character in the room
@@ -28,7 +28,7 @@ The second is stacked on the first and merged after it.
 | **2. The character walks** | #37, stacked on #16 | R2 (displacement), R3 (direction), R6–R8 (walking, the ground, determinism), and setting an unknown id's intent | The character drawn on the room's floor, the forest clearing removed; WASD walks it; the world steps 30 times a second |
 
 So step 1 adds `game_sim::time`, `motion::Speed`, and `World` with `new`, `now`, `step`
-(which only advances the clock), `spawn_character` and `position_of`, plus `Physique`,
+(which only advances the clock), `spawn_creature` and `position_of`, plus `Physique`,
 `EntityId` and `SpawnError`. Step 2 adds `WorldDisplacement`, `Direction`, `Intent`,
 `set_intent`, `WorldError` and the movement rule inside `step`.
 
@@ -73,7 +73,7 @@ So step 1 adds `game_sim::time`, `motion::Speed`, and `World` with `new`, `now`,
 | `World::now(&self) -> SimTime` | The current tick |
 | `World::step(&mut self)` | Advances exactly one tick, applying every entity's intent |
 | `Physique` | `Copy`, `Debug`; `pub height`, `pub step_height: WorldDistance`, `pub walking_speed: Speed` |
-| `World::spawn_character(&mut self, WorldPosition, Physique) -> Result<EntityId, SpawnError>` | `SpawnError` and `WorldError` are `Debug`, `PartialEq`; `SpawnError::NoGround` |
+| `World::spawn_creature(&mut self, WorldPosition, Physique) -> Result<EntityId, SpawnError>` | `SpawnError` and `WorldError` are `Debug`, `PartialEq`; `SpawnError::NoGround` |
 | `World::position_of(&self, EntityId) -> Option<WorldPosition>` | Its feet; `None` for an unknown id |
 | `World::set_intent(&mut self, EntityId, Intent) -> Result<(), WorldError>` | `WorldError::UnknownEntity` |
 | `EntityId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque |
@@ -250,6 +250,10 @@ with headroom for the body's height. So spawning under a ceiling too low for the
 fails too (owner, 2026-12-21). Headroom is asked of the terrain
 (`Terrain::is_clear`), which alone knows how finely to sample. These map onto a kinematic
 character controller's terms (autostep, snap to ground, capsule against the ceiling).
+
+**Creatures, not characters (owner, 2026-12-21).** The world keeps creatures and spawns
+them with `spawn_creature`. The player's character is a creature like any other, whose
+driver is the player (Decision 0021-2, #76); "character" stays the word for that one.
 
 ## Implementation notes (not requirements)
 How the tests are met is the owner's choice. A route that fits:

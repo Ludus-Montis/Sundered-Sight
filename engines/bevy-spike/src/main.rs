@@ -67,7 +67,7 @@ fn setup_room(mut commands: Commands) {
 
     let mut world = World::new(room.terrain);
     let player = world
-        .spawn_character(player::spawn_point(), player::physique())
+        .spawn_creature(player::spawn_point(), player::physique())
         .expect("the spawn point is on the room's open floor");
 
     commands.spawn((
