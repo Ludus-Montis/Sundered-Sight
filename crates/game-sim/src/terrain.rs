@@ -63,4 +63,18 @@ impl Terrain {
     pub fn surfaces_at(&self, x: WorldCoordinate, y: WorldCoordinate) -> Vec<Surface> {
         self.grid.surfaces_at(x, y)
     }
+
+    /// Whether the column at `x`, `y` is empty above `above`, up to and including `up_to`.
+    ///
+    /// `above` itself is left out, so ground that ends exactly there doesn't block. An empty
+    /// range (`above` at or over `up_to`) is clear.
+    pub fn is_clear(
+        &self,
+        x: WorldCoordinate,
+        y: WorldCoordinate,
+        above: WorldCoordinate,
+        up_to: WorldCoordinate,
+    ) -> bool {
+        self.grid.is_clear(x, y, above, up_to)
+    }
 }

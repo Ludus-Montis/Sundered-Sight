@@ -8,6 +8,7 @@ use grid_index::axis_metres;
 pub use grid_spacing::GridSpacing;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 
 use super::{
     Material, Point, Sample, Surface, TerrainError, WorldBounds, WorldCoordinate, WorldDistance,
@@ -135,6 +136,30 @@ impl Grid {
                 })
             })
             .collect()
+    }
+
+    /// Whether the column through `x`, `y` samples as open air from half a spacing above
+    /// `above` up to and including `up_to`: one sample every half spacing, then `up_to`
+    /// itself. `above` is never sampled: ground at exactly zero density reads as solid, so
+    /// leaving it out lets footing need no made-up "a little above". An empty range is clear.
+    ///
+    /// /// Costs one sample per half spacing of the range: linear in its length, which footing
+    /// keeps to one body's height.
+    pub(super) fn is_clear(
+        &self,
+        x: WorldCoordinate,
+        y: WorldCoordinate,
+        above: WorldCoordinate,
+        up_to: WorldCoordinate,
+    ) -> bool {
+        if above >= up_to {
+            return true;
+        }
+        let step = self.spacing.metres() / 2.0;
+        iter::successors(above.offset_by(step).ok(), |z| z.offset_by(step).ok())
+            .take_while(|&z| z < up_to)
+            .chain(iter::once(up_to))
+            .all(|z| self.sample(WorldPosition::new(x, y, z)).is_none())
     }
 
     /// The grid index at or below `coordinate`, and how far `coordinate` is across the

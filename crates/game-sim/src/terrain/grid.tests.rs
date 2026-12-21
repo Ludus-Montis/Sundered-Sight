@@ -254,3 +254,40 @@ fn a_top_at_the_edge_of_the_world_is_reported_there() {
         }]
     );
 }
+
+// is_clear: open air above `above`, up to and including `up_to`, in the column at 1, 1.
+
+fn is_clear(grid: &Grid, above: f64, up_to: f64) -> bool {
+    grid.is_clear(
+        coordinate(1.0),
+        coordinate(1.0),
+        coordinate(above),
+        coordinate(up_to),
+    )
+}
+
+#[test]
+fn the_column_above_a_floor_is_clear() {
+    // The floor's top face at 2 m reads solid at zero; leaving `above` out skips it.
+    let mut grid = one_metre_grid();
+    grid.fill(two_metre_box(), Material::Rock);
+
+    assert!(is_clear(&grid, 2.0, 3.8));
+}
+
+#[test]
+fn a_slab_overhead_blocks_the_column() {
+    let mut grid = one_metre_grid();
+    grid.fill(region((0.0, 0.0, 3.0), (2.0, 2.0, 4.0)), Material::Rock);
+
+    assert!(!is_clear(&grid, 1.0, 3.5));
+}
+
+#[test]
+fn an_empty_range_is_clear_even_inside_rock() {
+    let mut grid = one_metre_grid();
+    grid.fill(two_metre_box(), Material::Rock);
+
+    assert!(is_clear(&grid, 1.0, 1.0), "equal ends");
+    assert!(is_clear(&grid, 1.5, 1.0), "inverted");
+}
