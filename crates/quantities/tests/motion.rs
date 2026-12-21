@@ -1,19 +1,19 @@
 //! Spec 0004 R2–R4: the vocabulary of motion (`specs/0004-a-character-in-the-room.md`).
 //!
 //! Written before the implementation. Displacements and directions live in
-//! `game_sim::spatial`, speed in `game_sim::motion`. Values that pass through a square root
+//! `quantities::spatial`, speed in `quantities::motion`. Values that pass through a square root
 //! or a division are compared within `TOLERANCE`; the rest are exact.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use game_sim::motion::{Speed, SpeedError};
-use game_sim::spatial::{
+use quantities::motion::{Speed, SpeedError};
+use quantities::spatial::{
     CoordinateError, Direction, DirectionError, DisplacementError, WorldCoordinate,
     WorldDisplacement, WorldDistance, WorldPosition,
 };
-use game_sim::time::SimDuration;
+use quantities::time::SimDuration;
 
 const LIMIT: f64 = WorldCoordinate::LIMIT_METRES;
 const TOLERANCE: f64 = 1e-9;

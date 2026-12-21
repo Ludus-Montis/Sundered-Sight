@@ -1,4 +1,5 @@
 //! Spec 0001: continuous spatial primitives (`specs/0001-spatial-primitives.md`).
+//! Also spec 0006 (3a.1) R2: raising an elevation (`specs/0006-the-split.md`).
 //!
 //! Written before the implementation. Sections follow the spec's requirements (R1–R5).
 //! Every expected value is exactly representable in f64 (halves, quarters, whole numbers,
@@ -12,7 +13,7 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use game_sim::spatial::{
+use quantities::spatial::{
     BoundsError, CoordinateError, DistanceError, WorldBounds, WorldCoordinate, WorldDistance,
     WorldPosition,
 };
@@ -286,4 +287,42 @@ fn bounds_report_their_corners() {
 
     assert_eq!(region.min(), at(-1.5, 0.0, 2.25));
     assert_eq!(region.max(), at(4.0, 8.5, 3.0));
+}
+
+// R2 (spec 0006, 3a.1): An elevation is raised by a distance, never past the world limit.
+
+#[test]
+fn raising_a_coordinate_adds_the_distance() {
+    assert_eq!(
+        coordinate(1.25).raised_by(distance(0.5)),
+        Ok(coordinate(1.75))
+    );
+    assert_eq!(
+        coordinate(-1.5).raised_by(distance(2.25)),
+        Ok(coordinate(0.75))
+    );
+}
+
+#[test]
+fn raising_by_zero_changes_nothing() {
+    assert_eq!(
+        coordinate(-3.5).raised_by(distance(0.0)),
+        Ok(coordinate(-3.5))
+    );
+}
+
+#[test]
+fn raising_onto_the_world_limit_is_allowed() {
+    assert_eq!(
+        coordinate(LIMIT - 1.0).raised_by(distance(1.0)),
+        Ok(coordinate(LIMIT))
+    );
+}
+
+#[test]
+fn raising_past_the_world_limit_fails() {
+    assert_eq!(
+        coordinate(LIMIT - 1.0).raised_by(distance(2.0)),
+        Err(CoordinateError::OutOfRange)
+    );
 }
