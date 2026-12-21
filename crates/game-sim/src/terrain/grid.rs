@@ -8,7 +8,6 @@ use grid_index::axis_metres;
 pub use grid_spacing::GridSpacing;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::iter;
 
 use super::{
     Material, Point, Sample, Surface, TerrainError, WorldBounds, WorldCoordinate, WorldDistance,
@@ -138,13 +137,21 @@ impl Grid {
             .collect()
     }
 
-    /// Whether the column through `x`, `y` samples as open air from half a spacing above
-    /// `above` up to and including `up_to`: one sample every half spacing, then `up_to`
-    /// itself. `above` is never sampled: ground at exactly zero density reads as solid, so
-    /// leaving it out lets footing need no made-up "a little above". An empty range is clear.
+    /// Whether the column through `x`, `y` is open air above `above`, up to and including
+    /// `up_to`. An empty range is clear.
     ///
-    /// /// Costs one sample per half spacing of the range: linear in its length, which footing
-    /// keeps to one body's height.
+    /// Exact, not sampled: along one column the interpolated density is a straight line
+    /// between each pair of grid heights, and a straight line is lowest at an end. So the
+    /// range holds solid only where the density is zero or below at a grid height inside it,
+    /// or at `up_to`. Grid heights with no stored sample are open air, so only stored ones
+    /// are checked. `above` itself is left out: ground ending exactly there (density zero)
+    /// doesn't block, so footing needs no made-up "a little above". It expects `above` on a
+    /// surface or in open air; solid just above an `above` that lies inside solid, within
+    /// the same grid cell, isn't seen.
+    ///
+    /// Cost: building the column's stored heights reads every sample in its four grid
+    /// columns, linear in the terrain's height there; then one density per stored height in
+    /// the range.
     pub(super) fn is_clear(
         &self,
         x: WorldCoordinate,
@@ -155,11 +162,17 @@ impl Grid {
         if above >= up_to {
             return true;
         }
-        let step = self.spacing.metres() / 2.0;
-        iter::successors(above.offset_by(step).ok(), |z| z.offset_by(step).ok())
-            .take_while(|&z| z < up_to)
-            .chain(iter::once(up_to))
-            .all(|z| self.sample(WorldPosition::new(x, y, z)).is_none())
+        let (bx, tx) = self.locate(x);
+        let (by, ty) = self.locate(y);
+        let density = |z| self.column_density(bx, by, (tx, ty), z);
+        let (low, _) = self.locate(above);
+        let (high, t_high) = self.locate(up_to);
+        let open_at_top = Self::lerp(density(high), density(high + 1), t_high) > 0.0;
+        open_at_top
+            && self
+                .stored_heights(bx, by)
+                .range(low + 1..=high)
+                .all(|&z| density(z) > 0.0)
     }
 
     /// The grid index at or below `coordinate`, and how far `coordinate` is across the
