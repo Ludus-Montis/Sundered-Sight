@@ -83,6 +83,30 @@ class CommitMessagesAreCheckedWhenCommitting(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("imperative", found[0])
 
+    def test_a_heredoc_on_stdin_is_checked(self):
+        command = "git commit -F - <<'EOF'\ndocs: number the Decision\nEOF"
+
+        self.assertNotEqual(problems(command, []), [])
+
+    def test_a_heredoc_for_another_command_is_not_the_message(self):
+        command = "git commit -m 'chore: tidy' && cat <<'EOF'\ndocs: number it\nEOF"
+
+        self.assertEqual(problems(command, []), [])
+
+    def test_commit_mentioned_in_quoted_text_is_not_a_commit(self):
+        for command in ["python3 - <<'EOF'\n# runs `git commit -m` here\nprint(1)\nEOF",
+                        "python3 - <<'EOF'\nc = \"git commit -F - <<'X'\\nwip\\nX\"\nEOF"]:
+            with self.subTest(command=command):
+                self.assertEqual(problems(command, []), [])
+
+    def test_a_commit_after_cd_takes_its_heredoc(self):
+        command = "cd repo && git commit -q -F - <<'EOF'\nwip: half done\nEOF"
+
+        self.assertNotEqual(problems(command, []), [])
+
+    def test_an_unreadable_substitution_is_left_to_the_push_check(self):
+        self.assertEqual(problems('git commit -m "$(git log -1 --format=%B)"', []), [])
+
     def test_a_message_file_is_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "msg"
