@@ -15,6 +15,7 @@ spec.loader.exec_module(guard)
 GOOD = "chore: tidy the hooks\n\nBody line.\n"
 BAD_TYPE = "wip: half done\n"
 TOO_LONG = "chore: " + "a" * 80 + "\n"
+NUMBER = "docs: number the Decision after PR #80\n"
 
 
 def problems(command, messages, committed=None):
@@ -28,7 +29,7 @@ def problems(command, messages, committed=None):
 
 class OnlyPushesAreChecked(unittest.TestCase):
     def test_commands_other_than_push_pass_even_with_bad_commits(self):
-        for command in ["git status", "git commit -m 'wip: x'", "echo git push", "git log"]:
+        for command in ["git status", "git commit -m 'chore: x'", "echo git push", "git log"]:
             with self.subTest(command=command):
                 self.assertEqual(problems(command, [BAD_TYPE]), [])
 
@@ -46,6 +47,54 @@ class WithoutCommitted(unittest.TestCase):
         self.assertEqual(len(found), 2)
         self.assertIn("sha1", found[0])
         self.assertIn("sha2", found[1])
+
+    def test_a_subject_committed_calls_non_imperative_is_blocked(self):
+        found = problems("git push", [NUMBER])
+
+        self.assertEqual(len(found), 1)
+        self.assertIn("imperative", found[0])
+
+
+class CommitMessagesAreCheckedWhenCommitting(unittest.TestCase):
+    """A bad message is caught before it is committed, so nothing pushed needs rewording."""
+
+    def test_a_bad_message_given_with_m_is_blocked(self):
+        for command in ["git commit -m 'docs: number the Decision after PR #80'",
+                        "git add -A && git commit -am 'docs: number the Decision'",
+                        "git commit --message='docs: number the Decision'",
+                        "git -C . commit -q -m 'wip: half done' -m 'Body.'"]:
+            with self.subTest(command=command):
+                self.assertNotEqual(problems(command, []), [])
+
+    def test_a_good_message_passes(self):
+        for command in ["git commit -m 'docs: give the Decision its number' -m 'Body.'",
+                        "git commit --amend --no-edit", "git commit"]:
+            with self.subTest(command=command):
+                self.assertEqual(problems(command, []), [])
+
+    def test_a_heredoc_message_is_checked(self):
+        command = (
+            "git commit -m \"$(cat <<'EOF'\n"
+            "docs: number the Decision after PR #80\n\nBody line.\nEOF\n)\""
+        )
+
+        found = problems(command, [])
+
+        self.assertEqual(len(found), 1)
+        self.assertIn("imperative", found[0])
+
+    def test_a_message_file_is_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "msg"
+            path.write_text(NUMBER)
+
+            self.assertNotEqual(problems(f"git commit -F {path}", []), [])
+            self.assertNotEqual(problems(f"git commit --file={path}", []), [])
+
+    def test_committed_decides_when_installed(self):
+        found = problems("git commit -m 'feat: x'", [], committed=lambda m: "said no")
+
+        self.assertEqual(found, ["commit message: said no"])
 
 
 class WithCommitted(unittest.TestCase):
