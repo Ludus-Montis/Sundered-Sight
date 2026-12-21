@@ -1,0 +1,19 @@
+use super::{BodyExtent, Terrain, WorldPosition};
+
+/// Where a body with `extent` can stand near `near`: on the highest surface at its X/Y
+/// within its step height, up or down, with room for its height above it.
+pub(super) fn fit_at(
+    terrain: &Terrain,
+    near: WorldPosition,
+    extent: BodyExtent,
+) -> Option<WorldPosition> {
+    let standing = terrain
+        .surfaces_at(near.x, near.y)
+        .into_iter()
+        .map(|surface| WorldPosition::new(near.x, near.y, surface.elevation))
+        .find(|&standing| near.distance_to(standing) <= extent.step_height)?;
+    let head = standing.z.offset_by(extent.height.metres()).ok()?;
+    terrain
+        .is_clear(near.x, near.y, standing.z, head)
+        .then_some(standing)
+}

@@ -2,11 +2,13 @@
 
 use std::collections::BTreeMap;
 
+mod body_extent;
 mod character;
 mod entity_id;
 mod physique;
 mod spawn_error;
 mod world_error;
+mod world_footing;
 
 use super::intent::Intent;
 use super::motion::Speed;
@@ -14,6 +16,7 @@ use super::spatial::{WorldDistance, WorldPosition};
 use super::terrain::Terrain;
 use super::time::{SimDuration, SimTime};
 
+use body_extent::BodyExtent;
 use character::Character;
 pub use entity_id::EntityId;
 pub use physique::Physique;
@@ -69,24 +72,20 @@ impl World {
         at: WorldPosition,
         physique: Physique,
     ) -> Result<EntityId, SpawnError> {
-        let surfaces = self.terrain.surfaces_at(at.x, at.y);
-        for surface in surfaces {
-            let standing = WorldPosition::new(at.x, at.y, surface.elevation);
-            if at.distance_to(standing) <= physique.step_height {
-                let character_id = self.allocate_id().ok_or(SpawnError::NoIdsLeft)?;
-                self.characters.insert(
-                    character_id,
-                    Character {
-                        position: standing,
-                        physique,
-                        intent: Intent::Stand,
-                    },
-                );
-                return Ok(character_id);
-            }
-        }
+        let standing = world_footing::fit_at(&self.terrain, at, physique.extent())
+            .ok_or(SpawnError::NoGround)?;
 
-        Err(SpawnError::NoGround)
+        let character_id = self.allocate_id().ok_or(SpawnError::NoIdsLeft)?;
+        self.characters.insert(
+            character_id,
+            Character {
+                position: standing,
+                physique,
+                intent: Intent::Stand,
+            },
+        );
+
+        Ok(character_id)
     }
 
     /// Gives the character with `id` a new intent, replacing its current one. It takes
