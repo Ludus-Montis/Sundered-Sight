@@ -22,23 +22,27 @@ code. Each step, the owner says who writes the tests and who writes the implemen
   `#[cfg(test)] #[path = "x.tests.rs"] mod tests;`.
 - **Playable slices over infrastructure.** Every few steps should end in something the
   owner can run and see. Don't build what the next slice doesn't need.
-- **The simulation is engine-independent.** `crates/game-sim` never depends on Bevy, Fyrox
-  or any frontend. Frontends will get observations through an API layer, never truth.
+- **The simulation is engine-independent.** The headless crates (`game-sim` now, and
+  those Decision 0020-1 adds: `quantities`, `observation`, `perception`, `api`, `play`)
+  never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
+  API layer, never truth. The rules below that name the headless crates hold for each from
+  the PR that creates it (Decision NNNN).
 - **Space:** entities have continuous X/Y/Z positions; terrain is discretised and
   volumetric behind a simulation-owned `Terrain` interface (private storage, no voxel
   indices leak). Grid cells are not entity positions. Physical elevation is not a
   conceptual plane.
-- **Simulation code doesn't panic and stays deterministic.** `game-sim` denies
-  `unwrap`/`expect`/`panic`/indexing/`HashMap`/`float_cmp` outside tests (its
+- **Simulation code doesn't panic and stays deterministic.** The headless crates deny
+  `unwrap`/`expect`/`panic`/indexing/`HashMap`/`float_cmp` outside tests (their
   `Cargo.toml`, `clippy.toml`). Return a `Result` or make bad states unrepresentable; a
   justified exception uses `#[expect(lint, reason = "…")]`.
-- **Size:** in `game-sim`, at most 40 lines per function and 300 per source file (test
-  files exempt); `clippy.toml` and `ci/size_check.py` check them (Decision 0006).
+- **Size:** in the headless crates, at most 40 lines per function and 300 per source file
+  (test files exempt); `clippy.toml` and `ci/size_check.py` check them (Decisions 0006,
+  NNNN).
 - **DRY and SOLID.** Each rule lives in one place; each function, type and module does one
   thing its name says. A Claude review in CI judges them when a PR is ready for review
   (Decision 0007): one comment and an advisory `ai-review:` label.
-- **Cost is stated.** In `game-sim`, code that costs more than linear time or space in an
-  input that can grow says why in a comment; the Claude review fails it otherwise
+- **Cost is stated.** In the headless crates, code that costs more than linear time or
+  space in an input that can grow says why in a comment; the Claude review fails it otherwise
   (Decision 0043).
 - **Units are types.** Distances, durations and so on are newtypes, not bare floats with a
   unit in the name.
@@ -72,15 +76,15 @@ Automated, so nobody runs them by hand to stay honest:
   Rust jobs use the lean `ci` profile and save their cache even when they fail. A new
   workspace member needs an entry in `AREAS`; a test fails until it has one.
 - **Mutation testing** (`.github/workflows/mutants.yml`, Decision 0008): on a ready PR
-  that changes `game-sim` sources, `cargo-mutants` mutates the changed code and lists each
-  mutant no test caught in one sticky comment. Advisory: answer each with a test or a note
-  that it is equivalent.
-- **pre-commit** (`pre-commit install`): fmt, clippy, game-sim tests, typos, taplo,
-  conventional commit messages.
+  that changes a headless crate's sources, `cargo-mutants` mutates the changed code and
+  lists each mutant no test caught in one sticky comment. Advisory: answer each with a test
+  or a note that it is equivalent.
+- **pre-commit** (`pre-commit install`): fmt, clippy, the headless crates' tests, typos,
+  taplo, conventional commit messages.
 - **Claude hooks** (`.claude/settings.json`): rustfmt after each edit; fmt + clippy on
   changed crates before an agent stops.
-- **Cloud sessions compile only `game-sim`** (`guard_session_builds.py` blocks the rest).
-  Bevy, Fyrox and whole-workspace builds belong to CI and the owner's machine.
+- **Cloud sessions compile only the headless crates** (`guard_session_builds.py` blocks
+  the rest). Bevy, Fyrox and whole-workspace builds belong to CI and the owner's machine.
 - **New hooks may not apply at once.** A session that edits `.claude/settings.json` can
   pick its new hooks up later rather than straight away: run a new hook by hand until
   you've seen it fire.

@@ -3,6 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-12-18
 
+> Superseded in part by Decision NNNN: the rule holds for every headless crate, not only `game-sim`.
+
 ## Decision
 When a PR that changes `crates/game-sim/src` is ready for review, and on each later push
 while it stays ready, CI runs `cargo-mutants` on the changed code only (`--in-diff`). It

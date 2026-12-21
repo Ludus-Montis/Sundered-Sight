@@ -3,6 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-12-18
 
+> Superseded in part by Decision NNNN: the rule holds for every headless crate, not only `game-sim`.
+
 ## Decision
 In `crates/game-sim`, a function has at most 40 lines and a source file at most 300. Test
 files (`tests/`, `*.tests.rs`) are exempt from the file limit. Machines enforce both; the
