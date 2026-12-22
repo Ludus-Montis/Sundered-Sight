@@ -79,9 +79,10 @@ one new method. The game plays as before.
 - **Who writes what:** the agent writes the tests, the empty `quantities` crate and its
   tooling (Decision 0080); the owner moves the code and its unit tests.
 - **Raising an elevation:** footing raises a position by the body's height with a new
-  `WorldCoordinate::raised_by(WorldDistance)`, replacing `offset_by`, which was private to
-  `game-sim`. A `WorldDistance` is never negative, so it can only go up.
-  `lowered_by(WorldDistance)` joins it when something first lowers an elevation (falling
+  `WorldCoordinate::raise_by(WorldDistance)`, replacing `offset_by`, which was private to
+  `game-sim`. A `WorldDistance` is never negative, so it can only go up. The name is
+  imperative, as the owner prefers (2026-12-22), though it returns a new coordinate.
+  `lower_by(WorldDistance)` joins it when something first lowers an elevation (falling
   #50, spawning by dropping #57, digging in Step E), so no elevation is ever offset by a
   bare signed number.
 - `Point` stays in `game-sim`: it is the terrain's internal maths, not a shared unit.
@@ -92,7 +93,7 @@ one new method. The game plays as before.
 | `quantities::spatial` | Everything `game_sim::spatial` exports today: `WorldCoordinate`, `WorldDistance`, `WorldPosition`, `WorldBounds`, `WorldDisplacement`, `Direction` and their errors (spec 0001, spec 0004 R2–R3) |
 | `quantities::time` | `TICKS_PER_SECOND`, `SimDuration`, `SimTime` (spec 0004 R1) |
 | `quantities::motion` | `Speed`, `SpeedError` (spec 0004 R4) |
-| `WorldCoordinate::raised_by(self, WorldDistance) -> Result<WorldCoordinate, CoordinateError>` | That much higher; `OutOfRange` past the world limit |
+| `WorldCoordinate::raise_by(self, WorldDistance) -> Result<WorldCoordinate, CoordinateError>` | That much higher; `OutOfRange` past the world limit |
 
 `game-sim` no longer has `spatial`, `time` or `motion` modules; its own types (`World`,
 `Terrain`, `Intent`, …) take the `quantities` types.
