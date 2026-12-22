@@ -12,10 +12,9 @@ mod world_error;
 mod world_footing;
 
 use super::intent::Intent;
-use super::motion::Speed;
-use super::spatial::{WorldDistance, WorldPosition};
 use super::terrain::Terrain;
-use super::time::{SimDuration, SimTime};
+use crate::spatial::WorldPosition;
+use crate::time::{SimDuration, SimTime};
 
 use body_extent::BodyExtent;
 use creature::Creature;

@@ -1,5 +1,5 @@
-use super::{Point, WorldBounds, WorldCoordinate, box_signed_distance};
-use crate::spatial::WorldPosition;
+use super::box_signed_distance;
+use crate::spatial::{Point, WorldBounds, WorldCoordinate, WorldPosition};
 
 fn coordinate(metres: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(metres).expect("test value is a valid coordinate")

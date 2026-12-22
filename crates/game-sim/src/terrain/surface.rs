@@ -1,5 +1,5 @@
 use super::Material;
-use super::WorldCoordinate;
+use crate::spatial::WorldCoordinate;
 
 /// A surface in the game world.
 #[derive(Debug, Clone, Copy, PartialEq)]

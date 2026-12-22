@@ -1,4 +1,6 @@
-use super::{BodyExtent, Speed, WorldDistance};
+use super::BodyExtent;
+use crate::motion::Speed;
+use crate::spatial::WorldDistance;
 
 /// A creature's body, as movement uses it.
 #[derive(Debug, Clone, Copy, PartialEq)]

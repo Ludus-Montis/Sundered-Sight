@@ -1,8 +1,8 @@
 //! Spec 0003 R3: the room holds a floor, walls and steps, in soil and rock.
 use super::*;
 use crate::terrain_view::{Tile, top_tiles};
-use game_sim::spatial::WorldCoordinate;
 use game_sim::terrain::{Material, Surface};
+use quantities::spatial::WorldCoordinate;
 
 fn top_at(tiles: &[Tile], column: u32, row: u32) -> Option<Surface> {
     tiles

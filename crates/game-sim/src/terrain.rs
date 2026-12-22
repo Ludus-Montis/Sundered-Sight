@@ -18,7 +18,7 @@ pub use material::Material;
 pub use surface::Surface;
 pub use terrain_error::TerrainError;
 
-use super::spatial::{Point, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
+use crate::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 
 /// The world's terrain, sampled at a regular spacing.
 pub struct Terrain {

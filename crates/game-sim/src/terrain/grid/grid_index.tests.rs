@@ -3,8 +3,8 @@
     reason = "expected values are exactly representable and the arithmetic is exact"
 )]
 
-use super::{GridIndex, GridSpacing, Point, axis_metres};
-use crate::spatial::WorldDistance;
+use super::{GridIndex, GridSpacing, axis_metres};
+use crate::spatial::{Point, WorldDistance};
 
 fn spacing(metres: f64) -> GridSpacing {
     let distance = WorldDistance::from_metres(metres).expect("test value is a valid distance");

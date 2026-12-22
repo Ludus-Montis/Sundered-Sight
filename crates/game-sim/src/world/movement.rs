@@ -3,8 +3,9 @@
 //! This is the swap point from spec 0004's movement seams: `World::step` calls only
 //! [`next_position`], so a physics-backed model can replace what's inside this file.
 
-use super::{Creature, Intent, SimDuration, Terrain, WorldPosition, world_footing};
-use crate::spatial::{Direction, WorldDisplacement};
+use super::{Creature, Intent, Terrain, world_footing};
+use crate::spatial::{Direction, WorldDisplacement, WorldPosition};
+use crate::time::SimDuration;
 
 /// Where `creature` stands after one tick of its intent: one tick's travel along the
 /// horizontal part of its heading, if its body fits there; otherwise where it already is.

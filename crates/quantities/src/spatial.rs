@@ -18,7 +18,7 @@ pub use direction::Direction;
 pub use direction_error::DirectionError;
 pub use displacement_error::DisplacementError;
 pub use distance_error::DistanceError;
-pub(crate) use point::Point;
+pub use point::Point;
 pub use world_bounds::WorldBounds;
 pub use world_coordinate::WorldCoordinate;
 pub use world_displacement::WorldDisplacement;

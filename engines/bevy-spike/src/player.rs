@@ -5,9 +5,9 @@
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
 use game_sim::intent::Intent;
-use game_sim::motion::Speed;
-use game_sim::spatial::{Direction, WorldCoordinate, WorldDistance, WorldPosition};
 use game_sim::world::Physique;
+use quantities::motion::Speed;
+use quantities::spatial::{Direction, WorldCoordinate, WorldDistance, WorldPosition};
 
 /// Where the character is spawned: on the room's open floor, west of the steps.
 pub fn spawn_point() -> WorldPosition {

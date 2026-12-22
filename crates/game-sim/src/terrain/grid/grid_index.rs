@@ -1,4 +1,5 @@
-use super::{GridSpacing, Point};
+use super::GridSpacing;
+use crate::spatial::Point;
 
 /// One point of the terrain grid, by its whole-number position along each axis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

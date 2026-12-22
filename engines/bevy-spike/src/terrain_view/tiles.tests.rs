@@ -3,8 +3,8 @@
 //! Terrain spacing is 0.25 m and fill edges sit on whole metres, so every column centre
 //! checked is at least 0.5 m from a fill's side, clear of the rounding at its edges.
 use super::*;
-use game_sim::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 use game_sim::terrain::{Material, Surface, Terrain};
+use quantities::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 
 fn metres(value: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(value).expect("test value is a valid coordinate")

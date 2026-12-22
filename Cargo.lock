@@ -449,6 +449,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "game-sim",
+ "quantities",
 ]
 
 [[package]]
@@ -2810,6 +2811,9 @@ dependencies = [
 [[package]]
 name = "game-sim"
 version = "0.1.0"
+dependencies = [
+ "quantities",
+]
 
 [[package]]
 name = "gethostname"

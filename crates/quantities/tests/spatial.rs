@@ -294,11 +294,11 @@ fn bounds_report_their_corners() {
 #[test]
 fn raising_a_coordinate_adds_the_distance() {
     assert_eq!(
-        coordinate(1.25).raised_by(distance(0.5)),
+        coordinate(1.25).raise_by(distance(0.5)),
         Ok(coordinate(1.75))
     );
     assert_eq!(
-        coordinate(-1.5).raised_by(distance(2.25)),
+        coordinate(-1.5).raise_by(distance(2.25)),
         Ok(coordinate(0.75))
     );
 }
@@ -306,7 +306,7 @@ fn raising_a_coordinate_adds_the_distance() {
 #[test]
 fn raising_by_zero_changes_nothing() {
     assert_eq!(
-        coordinate(-3.5).raised_by(distance(0.0)),
+        coordinate(-3.5).raise_by(distance(0.0)),
         Ok(coordinate(-3.5))
     );
 }
@@ -314,7 +314,7 @@ fn raising_by_zero_changes_nothing() {
 #[test]
 fn raising_onto_the_world_limit_is_allowed() {
     assert_eq!(
-        coordinate(LIMIT - 1.0).raised_by(distance(1.0)),
+        coordinate(LIMIT - 1.0).raise_by(distance(1.0)),
         Ok(coordinate(LIMIT))
     );
 }
@@ -322,7 +322,7 @@ fn raising_onto_the_world_limit_is_allowed() {
 #[test]
 fn raising_past_the_world_limit_fails() {
     assert_eq!(
-        coordinate(LIMIT - 1.0).raised_by(distance(2.0)),
+        coordinate(LIMIT - 1.0).raise_by(distance(2.0)),
         Err(CoordinateError::OutOfRange)
     );
 }

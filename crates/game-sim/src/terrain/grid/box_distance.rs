@@ -1,4 +1,4 @@
-use super::{Point, WorldBounds, WorldCoordinate};
+use crate::spatial::{Point, WorldBounds, WorldCoordinate};
 
 /// How far `point` is from the surface of `region`: negative inside (the distance to
 /// the nearest face), zero on a face, positive outside (the distance to the nearest

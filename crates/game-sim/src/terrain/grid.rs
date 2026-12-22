@@ -11,10 +11,8 @@ pub use grid_spacing::GridSpacing;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{
-    Material, Point, Sample, Surface, TerrainError, WorldBounds, WorldCoordinate, WorldDistance,
-    WorldPosition,
-};
+use super::{Material, Sample, Surface, TerrainError};
+use crate::spatial::{WorldBounds, WorldCoordinate, WorldPosition};
 
 /// The eight corners of a grid cube, as steps from its lowest corner.
 const CORNERS: [(i32, i32, i32); 8] = [
