@@ -177,7 +177,20 @@ Like Abhelm's showcase, which the owner asked to follow (Decision 0079-2).
   valid, from spec 0005]
 - Reports and the site carry `"clip"` on every scenario, `null` without one, so two of
   spec 0005's tests that compare a scenario whole now expect it.
-- That the clip shows spec 0004's moment is checked by watching it on this spec's PR.
+- Replayed frame by frame as a capture plays it (the plan holds the keys, the player's
+  mapping makes the intent, the room's world steps from the second frame), the walk does
+  what the table above says, so a change to the script, the room, the key mapping or the
+  movement rule that breaks a leg fails in CI (`engines/bevy-spike/src/capture.tests.rs`;
+  the owner asked for it, 2026-12-22):
+  - Standing, A and D together, and the final stand don't move it.
+    [`the_rooms_walk_stands_until_told_and_opposite_keys_cancel`]
+  - Each diagonal moves equally on both axes at 0.05 m a tick, then stops dead against its
+    wall for at least 15 frames, no further from the face than spec 0004 R7 allows.
+    [`the_rooms_walk_goes_diagonally_and_stops_at_walls_without_sliding`]
+  - It stands on 0, 0.25 and 0 m over the soil bed; 0, 0.5 and 1 m up the steps to the south
+    wall; 1, 0.5 and 0 m back down; and reaches the east wall.
+    [`the_rooms_walk_goes_up_and_down_the_bed_and_both_steps`]
+- That the clip shows it is checked by watching it on this spec's PR.
 
 ## Out of scope
 - Replays of a recorded play session, mouse input, and inputs other than the movement keys.

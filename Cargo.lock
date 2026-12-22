@@ -450,6 +450,7 @@ dependencies = [
  "bevy",
  "game-sim",
  "quantities",
+ "serde_json",
 ]
 
 [[package]]
