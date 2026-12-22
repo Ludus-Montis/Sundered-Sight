@@ -75,7 +75,7 @@ fn truth(world: &World, id: EntityId) -> WorldPosition {
 }
 
 fn handle(observation: &Observation) -> TrackingHandle {
-    let Subject::Thing(handle) = observation.subject;
+    let Subject::Presence(handle) = observation.subject;
     handle
 }
 
