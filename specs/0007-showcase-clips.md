@@ -1,5 +1,5 @@
 ---
-status: draft
+status: green
 ---
 
 # Spec 0007: Showcase clips
@@ -238,3 +238,8 @@ Like Abhelm's showcase, which the owner asked to follow (Decision 0079-2).
 ## Done when
 A PR that changes the game shows the walk's clip linked from its comment, the site plays
 it, CI is green, and this spec's status is `green`.
+
+Met on 2026-12-22: PR #79's comment links the clip and its CI is green; after it merged,
+`main`'s capture put the clip on `showcase-main` and the site rebuilt. The agent's session
+couldn't reach the live site, so it rebuilt the page from the same release data with
+`tools/site/build.py` and played the clip in Chromium (20 s, 1280×720).
