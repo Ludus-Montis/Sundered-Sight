@@ -148,21 +148,41 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 5. **Tracking handles:** each observer numbers the creatures it sees by first sighting,
    and a creature keeps its handle while it exists. In 3a nothing leaves view, so the rule
    that a creature lost from view gets a new handle comes with slice 4 (#84).
-6. **A `Sense` trait now,** so no caller is written for sight alone. Its signature may
+6. **Where a sense places what it reports is an enum,** `PerceivedPosition`, told apart
+   by what is reported, not by which sense reports it: `At` (where, within a precision;
+   sight, a primary sense), later `Toward` (a rough bearing; sound, a secondary sense) and
+   `Unplaced` (nothing about where; smell at rest, or a tertiary sense such as feeling that
+   something evil is near). Only `At` is built now; the others arrive with the first sense
+   that reports them. Intensity is a feature. "It was last seen around here" is a belief in
+   perception, not an observation.
+7. **What is perceived is a presence, a place or an occurrence.** `Subject::Presence` is
+   something present that can be followed over time: a creature, an object, a shadow, or
+   something only felt. It never says what it is; whether it is a creature, an object or
+   someone known is perception's reading, through recognition (Decision 0023-2). `Place`
+   (a part of space: terrain in 3a.4, a touched surface in 3b.2) and `Occurrence`
+   (something that happens once, such as a window smashing; Decision 0021-1) arrive with
+   the first sense that reports them.
+8. **When, not "ago":** an observation records the tick it was made on (`when`), so `at`
+   only ever means a place. How long ago is derived as now − when by whoever needs it
+   (perception, to age beliefs), with `SimTime::since` added when first used. Fading
+   happens in four places: signs weather in the world (`game-sim`), signals weaken on the
+   way to a sense, memory fades in perception, and the client shows fewer features, never
+   a blurred or faded picture (Decision 0023-1).
+9. **A `Sense` trait now,** so no caller is written for sight alone. Its signature may
    change in 3b.2 if touch needs a target.
-7. **An unknown observer is an error:** `perceive` fails with `WorldError::UnknownEntity`.
+10. **An unknown observer is an error:** `perceive` fails with `WorldError::UnknownEntity`.
 
 ### Public API the tests assume
 
 #### `observation`
 | Item | Shape |
 |---|---|
-| `Observation` | `Clone`, `Debug`, `PartialEq`; public fields `observer: ObserverId`, `sense: SenseKind`, `at: SimTime`, `subject: Subject`, `position: PerceivedPosition`, `features: Vec<Feature>` |
+| `Observation` | `Clone`, `Debug`, `PartialEq`; public fields `observer: ObserverId`, `sense: SenseKind`, `when: SimTime`, `subject: Subject`, `position: PerceivedPosition`, `features: Vec<Feature>` |
 | `ObserverId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque, made by the simulation |
 | `SenseKind` | `Copy`, `Debug`, `Eq`; `Sight` |
-| `Subject` | `Copy`, `Debug`, `Eq`; `Thing(TrackingHandle)` (terrain adds `Place` in 3a.4) |
+| `Subject` | `Copy`, `Debug`, `Eq`; `Presence(TrackingHandle)` (terrain adds `Place` in 3a.4) |
 | `TrackingHandle` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque; a later first sighting is greater |
-| `PerceivedPosition` | `Copy`, `Debug`, `PartialEq`; public fields `at: WorldPosition`, `precision: WorldDistance` (how far off it may be) |
+| `PerceivedPosition` | `Copy`, `Debug`, `PartialEq`; one form so far, `At { at: WorldPosition, precision: WorldDistance }`: where, and how far off it may be |
 | `Feature` | `Clone`, `Debug`, `PartialEq`; no values yet (hardness arrives in 3b) |
 
 #### `game_sim`

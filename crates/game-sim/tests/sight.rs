@@ -17,7 +17,7 @@ use game_sim::{
     terrain::{Material, Terrain},
     world::{EntityId, Physique, World, WorldError},
 };
-use observation::{Observation, ObserverId, SenseKind, Subject, TrackingHandle};
+use observation::{Observation, ObserverId, PerceivedPosition, SenseKind, Subject, TrackingHandle};
 use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
@@ -75,13 +75,19 @@ fn truth(world: &World, id: EntityId) -> WorldPosition {
 }
 
 fn handle(observation: &Observation) -> TrackingHandle {
-    let Subject::Thing(handle) = observation.subject;
+    let Subject::Presence(handle) = observation.subject;
     handle
+}
+
+/// Where sight placed what it saw, and how far off that may be.
+fn placed(observation: &Observation) -> (WorldPosition, WorldDistance) {
+    let PerceivedPosition::At { at, precision } = observation.position;
+    (at, precision)
 }
 
 /// The one observation of whatever stands at `position`.
 fn seen_at(observations: &[Observation], position: WorldPosition) -> &Observation {
-    let mut found = observations.iter().filter(|o| o.position.at == position);
+    let mut found = observations.iter().filter(|o| placed(o).0 == position);
     let observation = found.next().expect("something is seen there");
     assert!(found.next().is_none(), "only one thing is seen there");
     observation
@@ -158,7 +164,7 @@ fn an_observation_says_who_saw_it_by_which_sense_and_when() {
         for observation in &seen {
             assert_eq!(observation.observer, ObserverId::from(observer));
             assert_eq!(observation.sense, SenseKind::Sight);
-            assert_eq!(observation.at, world.now());
+            assert_eq!(observation.when, world.now());
         }
     }
 }
@@ -170,7 +176,7 @@ fn sight_is_exact_and_reports_no_features() {
     spawn(&mut world, 4.0, -1.5);
 
     for observation in look(&mut Sight::new(observer), &world) {
-        assert_eq!(observation.position.precision, distance(0.0));
+        assert_eq!(placed(&observation).1, distance(0.0));
         assert!(observation.features.is_empty());
     }
 }
