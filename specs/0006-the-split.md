@@ -35,7 +35,7 @@ depends on `game-sim`, even for one step.
 |---|---|---|---|
 | **3a.0 This spec** | — | This spec; Decision 0080 (strict rules for headless crates) | — |
 | **3a.1 Quantities** | The same game | `crates/quantities`: `game-sim`'s `spatial`, `time` and `Speed`, and the tests that cover them | `game_sim::{spatial, time, motion}` |
-| **3a.2 Sight of creatures** | The same game | `crates/observation` (`Observation`, its subject, tracking handles, perceived positions); a sight sense in `game-sim` that reports every creature in the room | — |
+| **3a.2 Sight of creatures** | The same game | `crates/observation` (`Observation`, its subject, tracking handles, perceived positions); `crates/senses` (Decision 0086), whose sight reports every creature in the room | — |
 | **3a.3 The session drives the character** | The same walk, drawn from `updates()`; the keys send commands and the spike calls `advance(elapsed)` | `crates/perception`, `crates/api` (`Session`, commands, updates, ids), `crates/play` (one player's session); a CI test of the crate boundaries | The spike's `Sim` resource and its reads of `World` |
 | **3a.4 Terrain from updates** | The same tiles, drawn from terrain-region updates | Sight of terrain as a sampled volume per region; regions in perception and in updates; the client finds each region's top surface | Spec 0003's adapter (`terrain_view/`) |
 | **3a.5 Client and game** | The same game, run with `cargo run -p game` | `bevy-client` (a library behind `api`) and `game` (the binary that builds the session); release, build-key, packaging, CI and showcase tooling follow the new binary | `engines/bevy-spike` |
@@ -125,20 +125,22 @@ The tests of `quantities` and `game-sim` pass, clippy is clean, CI's `bevy` job 
 (the spike imports from `quantities`), and the game plays as before.
 
 ## 3a.2 Sight of creatures
-The character gets eyes. A new `observation` crate holds what a sense reports, and
-`game-sim` gains senses, starting with sight, which reports every creature in the room.
+The character gets eyes. A new `observation` crate holds what a sense reports, and a new
+`senses` crate holds the senses, starting with sight, which reports every creature in the
+room. `game-sim` only reports its state (Decision 0086).
 Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 
 ### Settled at its start (owner, 2026-12-22)
 1. **Who writes what:** as in 3a.1. The agent writes the tests, the empty `observation`
-   crate and its tooling; the owner writes the code.
-2. **Senses live in `game-sim`, and the caller decides when they run.** Each observer has
-   its own `Sight`, which reads the world without changing it. `World` gains nothing
-   public. From 3a.3, `play` runs each tick: `world.step()`, then each sense's
-   `perceive(&world)` for the character, then hands the observations to perception. It
-   builds updates from perception's beliefs when the client asks. Senses run once per
-   tick, never per frame, so beliefs don't depend on frame rate. Perception never calls a
-   sense: it can't depend on `game-sim` (Decision 0020-1).
+   and `senses` crates and their tooling; the owner writes the code.
+2. **Senses live in their own crate, and the caller decides when they run** (owner,
+   2026-12-22; Decision 0086). `game-sim` is the physical world and reports its state,
+   read-only; it owns no senses and no minds. Each observer has its own `Sight`, which
+   reads the world without changing it. From 3a.3, `play` runs each tick: `world.step()`,
+   then each sense's `perceive(&world)` for the character, then hands the observations to
+   perception. It builds updates from perception's beliefs when the client asks. Senses
+   run once per tick, never per frame, so beliefs don't depend on frame rate. Perception
+   never calls a sense: it can depend on neither `game-sim` nor `senses`.
 3. **The character sees itself:** sight reports every creature in the room, the observer
    included. Vision cones, peripheral detail, and whether a body sense or touch keeps track
    of one's own body once sight is limited, are #84 (slice 4). First and third person views
@@ -185,15 +187,21 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 | `PerceivedPosition` | `Copy`, `Debug`, `PartialEq`; one form so far, `At { at: WorldPosition, precision: WorldDistance }`: where, and how far off it may be |
 | `Feature` | `Clone`, `Debug`, `PartialEq`; no values yet (hardness arrives in 3b) |
 
-#### `game_sim`
+#### `senses`
 | Item | Shape |
 |---|---|
-| `senses::Sense` | Trait: `perceive(&mut self, &World) -> Result<Vec<Observation>, WorldError>` |
-| `senses::Sight::new(EntityId) -> Sight` | One observer's eyes; implements `Sense` |
-| `ObserverId::from(EntityId)` | The observer an entity is when it perceives |
+| `Sense` | Trait: `perceive(&mut self, &World) -> Result<Vec<Observation>, WorldError>` |
+| `Sight::new(EntityId) -> Sight` | One observer's eyes; implements `Sense` |
+| `observer_of(EntityId) -> ObserverId` | The observer an entity is when it perceives |
+
+#### `game_sim` (additions)
+| Item | Shape |
+|---|---|
+| `World::creatures(&self)` | Every creature as `(EntityId, WorldPosition)`, in id order; read-only state for senses |
+| `EntityId::number(self) -> u64` | The id's number, for crates that name an entity in their own terms, such as an observer id |
 
 ### Requirements and acceptance criteria
-In `crates/game-sim/tests/sight.rs`. A test tells creatures apart by where they stand,
+In `crates/senses/tests/sight.rs`. A test tells creatures apart by where they stand,
 never by their ids, as perception must. Test names in brackets.
 
 #### R1: Sight reports every creature in the room, the observer included, where it stands
@@ -227,7 +235,7 @@ never by their ids, as perception must. Test names in brackets.
   [`an_unknown_creature_cannot_see`]
 
 ### Done when
-`cargo test -p game-sim` and `cargo test -p observation` pass, clippy is clean, sight's
+The tests of `observation`, `senses` and `game-sim` pass, clippy is clean, sight's
 whole-room rule is marked `THROWAWAY until 4`, and the game plays as before.
 
 ## Throwaway, by step

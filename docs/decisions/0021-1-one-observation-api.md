@@ -4,6 +4,8 @@
 - **Date:** 2026-12-19
 - **Supersedes:** none (extends Decision 0018-2 and the `observation` crate of 0020-1)
 
+> Superseded in part by Decision 0086: the senses are implemented in a `senses` crate, not in `game-sim`.
+
 ## Decision
 All perception, by every sense and for every entity (the player's character and NPCs
 alike), goes through one path:
