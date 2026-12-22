@@ -1,4 +1,4 @@
-use super::CoordinateError;
+use super::{CoordinateError, WorldDistance};
 use crate::numeric::positive_zero;
 
 /// A place on one world axis, in metres.
@@ -39,6 +39,15 @@ impl WorldCoordinate {
     /// Return the coordinate in metres.
     pub fn metres(self) -> f64 {
         self.metres
+    }
+
+    /// This coordinate raised by `distance`. A distance is never negative, so the result is
+    /// never lower.
+    ///
+    /// # Errors
+    /// - [`CoordinateError::OutOfRange`] if the result is past [`Self::LIMIT_METRES`].
+    pub fn raise_by(self, distance: WorldDistance) -> Result<WorldCoordinate, CoordinateError> {
+        self.offset_by(distance.metres())
     }
 
     pub(crate) fn offset_by(self, metres: f64) -> Result<Self, CoordinateError> {

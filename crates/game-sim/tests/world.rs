@@ -10,12 +10,16 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use game_sim::intent::Intent;
-use game_sim::motion::Speed;
-use game_sim::spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
-use game_sim::terrain::{Material, Terrain};
-use game_sim::time::{SimDuration, SimTime};
-use game_sim::world::{EntityId, Physique, SpawnError, World, WorldError};
+use game_sim::{
+    intent::Intent,
+    terrain::{Material, Terrain},
+    world::{EntityId, Physique, SpawnError, World, WorldError},
+};
+use quantities::{
+    motion::Speed,
+    spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
+    time::{SimDuration, SimTime},
+};
 
 const TOLERANCE: f64 = 1e-9;
 const SPACING: f64 = 0.5;

@@ -1,5 +1,5 @@
 //! What an entity is trying to do: the instruction the world carries out each step.
-use super::spatial::Direction;
+use crate::spatial::Direction;
 
 /// What a creature is trying to do, applied every step until it is replaced.
 ///

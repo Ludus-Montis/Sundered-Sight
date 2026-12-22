@@ -62,6 +62,10 @@ class LongFiles(unittest.TestCase):
         self.write("crates/game-sim/README.md", LIMIT + 1)
         self.assertEqual(self.long_files(), [])
 
+    def test_every_headless_crate_is_checked(self):
+        self.write("crates/quantities/src/lib.rs", LIMIT + 1)
+        self.assertEqual(self.long_files(), [("crates/quantities/src/lib.rs", LIMIT + 1)])
+
     def test_other_crates_are_not_checked(self):
         self.write("engines/bevy-spike/src/main.rs", LIMIT + 1)
         self.assertEqual(self.long_files(), [])

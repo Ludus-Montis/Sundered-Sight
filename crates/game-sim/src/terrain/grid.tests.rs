@@ -1,8 +1,5 @@
-use super::{
-    Grid, GridIndex, GridSpacing, Material, Sample, Surface, WorldBounds, WorldCoordinate,
-    WorldDistance,
-};
-use crate::spatial::WorldPosition;
+use super::{Grid, GridIndex, GridSpacing, Material, Sample, Surface};
+use crate::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 
 fn index_of(coordinate: f64, spacing: f64) -> i64 {
     let coordinate =

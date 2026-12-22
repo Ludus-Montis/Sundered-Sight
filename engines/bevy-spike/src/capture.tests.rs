@@ -1,6 +1,7 @@
 //! Spec 0005 R2: the spike saves a still at each requested frame, then quits.
-use super::*;
 use std::path::PathBuf;
+
+use super::*;
 
 fn args(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| (*word).to_owned()).collect()

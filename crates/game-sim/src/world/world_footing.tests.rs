@@ -1,7 +1,8 @@
-use super::fit_at;
-use crate::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
-use crate::terrain::{Material, Terrain};
-use crate::world::BodyExtent;
+use super::{BodyExtent, Terrain, fit_at};
+use crate::{
+    spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
+    terrain::Material,
+};
 
 fn coordinate(metres: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(metres).expect("test value is a valid coordinate")

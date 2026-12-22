@@ -1,4 +1,5 @@
-use super::{Intent, Physique, WorldPosition};
+use super::{Intent, Physique};
+use crate::spatial::WorldPosition;
 
 /// One creature as the world keeps it.
 pub(super) struct Creature {

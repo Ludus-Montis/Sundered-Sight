@@ -1,7 +1,5 @@
 //! The simulated game world and its entities.
 
-use std::collections::BTreeMap;
-
 mod body_extent;
 mod creature;
 mod entity_id;
@@ -11,18 +9,20 @@ mod spawn_error;
 mod world_error;
 mod world_footing;
 
-use super::intent::Intent;
-use super::motion::Speed;
-use super::spatial::{WorldDistance, WorldPosition};
-use super::terrain::Terrain;
-use super::time::{SimDuration, SimTime};
+use std::collections::BTreeMap;
 
-use body_extent::BodyExtent;
-use creature::Creature;
 pub use entity_id::EntityId;
 pub use physique::Physique;
 pub use spawn_error::SpawnError;
 pub use world_error::WorldError;
+
+use super::{intent::Intent, terrain::Terrain};
+use crate::{
+    spatial::WorldPosition,
+    time::{SimDuration, SimTime},
+};
+use body_extent::BodyExtent;
+use creature::Creature;
 
 /// The simulated world: its terrain, its clock and the entities in it.
 pub struct World {

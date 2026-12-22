@@ -1,7 +1,5 @@
 //! Executor with your game connected to it as a plugin.
-use fyrox::core::log::Log;
-use fyrox::engine::executor::Executor;
-use fyrox::event_loop::EventLoop;
+use fyrox::{core::log::Log, engine::executor::Executor, event_loop::EventLoop};
 
 fn main() {
     Log::set_file_name("fyrox_spike.log");

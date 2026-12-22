@@ -1,5 +1,5 @@
-use game_sim::spatial::WorldCoordinate;
 use game_sim::terrain::{Material, Surface};
+use quantities::spatial::WorldCoordinate;
 
 /// A colour in sRGB, each channel from 0 to 1.
 #[derive(Debug, Clone, Copy, PartialEq)]

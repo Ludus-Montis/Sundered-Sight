@@ -3,7 +3,7 @@
 //! Written before the implementation. The world's clock (a new world's time, one tick per
 //! step) is tested in `world.rs`; this file covers the time types themselves.
 
-use game_sim::time::{SimDuration, SimTime, TICKS_PER_SECOND};
+use quantities::time::{SimDuration, SimTime, TICKS_PER_SECOND};
 
 fn ticks(count: u64) -> SimDuration {
     SimDuration::from_ticks(count)

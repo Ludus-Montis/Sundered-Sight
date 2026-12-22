@@ -1,5 +1,5 @@
-use game_sim::spatial::{WorldCoordinate, WorldDistance};
 use game_sim::terrain::{Surface, Terrain};
+use quantities::spatial::{WorldCoordinate, WorldDistance};
 
 /// A rectangle of square columns to sample, laid out from its corner along +X and +Y.
 #[derive(Debug, Clone, Copy, PartialEq)]

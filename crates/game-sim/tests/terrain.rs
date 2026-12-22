@@ -10,8 +10,8 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use game_sim::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 use game_sim::terrain::{Material, Surface, Terrain, TerrainError};
+use quantities::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 
 fn metres(value: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(value).expect("test value is a valid coordinate")

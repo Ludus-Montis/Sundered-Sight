@@ -21,7 +21,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # One entry per root workspace member (ci/test_changed_areas.py checks they match).
-AREAS = {"sim": "crates/game-sim", "bevy": "engines/bevy-spike"}
+AREAS = {
+    "sim": "crates/game-sim",
+    "quantities": "crates/quantities",
+    "bevy": "engines/bevy-spike",
+}
 
 # Inputs every build reads. A folder ends with "/".
 SHARED = (

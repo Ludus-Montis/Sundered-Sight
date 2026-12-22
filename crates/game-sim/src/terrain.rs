@@ -6,19 +6,20 @@
 
 mod grid;
 mod material;
+mod point;
 mod sample;
 mod surface;
 mod terrain_error;
-
-use grid::{Grid, GridSpacing};
-use sample::Sample;
 
 pub use grid::Column;
 pub use material::Material;
 pub use surface::Surface;
 pub use terrain_error::TerrainError;
 
-use super::spatial::{Point, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
+use crate::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
+
+use grid::{Grid, GridSpacing};
+use sample::Sample;
 
 /// The world's terrain, sampled at a regular spacing.
 pub struct Terrain {

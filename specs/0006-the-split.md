@@ -57,7 +57,6 @@ Each with the agent's current recommendation, for the owner to accept or change 
 
 | Step | Choice | Recommendation |
 |---|---|---|
-| 3a.1 | A public stand-in for `WorldCoordinate::offset_by`, which footing uses but which is private to the crate that moves | `WorldCoordinate::raised_by(WorldDistance)`; `Point` stays in `game-sim`'s terrain |
 | 3a.2 | How often sight runs | Creatures every tick; terrain only when it changes (once, in 3a). Never per frame, which would tie beliefs to frame rate |
 | 3a.3 | The command's name: `Walk` (Decision 0020-2) or `Move` (the means-neutral intent of spec 0004) | `Command::Move(Direction)` and `Stand`; `Touch` waits for 3b.2. Needs a Decision superseding that line of 0020-2 |
 | 3a.3 | How `advance(elapsed)` becomes ticks | Accumulate real time (`std::time::Duration`), step one tick per 1/30 s, carry the remainder, and cap one call at about 0.25 s |
@@ -71,6 +70,59 @@ Each with the agent's current recommendation, for the owner to accept or change 
 | 3a.5 | What the client depends on | `api` and `quantities` |
 | 3a.5 | Who builds the room and the character | `game`, the composition root, which then also depends on `game-sim` |
 | 3a.6 | Smoothing between ticks | None, as in the spike today |
+
+## 3a.1 Quantities
+`game-sim`'s units and spatial types move into `crates/quantities`, unchanged except for
+one new method. The game plays as before.
+
+### Settled at its start (owner, 2026-12-21)
+- **Who writes what:** the agent writes the tests, the empty `quantities` crate and its
+  tooling (Decision 0080); the owner moves the code and its unit tests.
+- **Raising an elevation:** footing raises a position by the body's height with a new
+  `WorldCoordinate::raise_by(WorldDistance)`, replacing `offset_by`, which was private to
+  `game-sim`. A `WorldDistance` is never negative, so it can only go up. The name is
+  imperative, as the owner prefers (2026-12-22), though it returns a new coordinate.
+  `lower_by(WorldDistance)` joins it when something first lowers an elevation (falling
+  #50, spawning by dropping #57, digging in Step E), so no elevation is ever offset by a
+  bare signed number.
+- `Point` stays in `game-sim`: it is the terrain's internal maths, not a shared unit.
+
+### Public API the tests assume
+| Item | Shape |
+|---|---|
+| `quantities::spatial` | Everything `game_sim::spatial` exports today: `WorldCoordinate`, `WorldDistance`, `WorldPosition`, `WorldBounds`, `WorldDisplacement`, `Direction` and their errors (spec 0001, spec 0004 R2–R3) |
+| `quantities::time` | `TICKS_PER_SECOND`, `SimDuration`, `SimTime` (spec 0004 R1) |
+| `quantities::motion` | `Speed`, `SpeedError` (spec 0004 R4) |
+| `WorldCoordinate::raise_by(self, WorldDistance) -> Result<WorldCoordinate, CoordinateError>` | That much higher; `OutOfRange` past the world limit |
+
+`game-sim` no longer has `spatial`, `time` or `motion` modules; its own types (`World`,
+`Terrain`, `Intent`, …) take the `quantities` types.
+
+### Requirements and acceptance criteria
+Test names in brackets.
+
+#### R1: The units keep their behaviour in `quantities`
+`quantities/tests/spatial.rs`, `time.rs` and `motion.rs` are `game-sim`'s tests for specs
+0001 and 0004 R1–R4, moved unchanged except for their imports.
+
+#### R2: An elevation can be raised by a distance (`quantities/tests/spatial.rs`)
+- Raising by a distance adds it, in negative space too: 1.25 m raised by 0.5 m is 1.75 m;
+  -1.5 m raised by 2.25 m is 0.75 m. [`raising_a_coordinate_adds_the_distance`]
+- Raising by zero leaves it where it was. [`raising_by_zero_changes_nothing`]
+- Raising onto the world limit is allowed; past it fails with `OutOfRange`.
+  [`raising_onto_the_world_limit_is_allowed`, `raising_past_the_world_limit_fails`]
+
+#### R3: The simulation uses the shared units
+`game-sim`'s `tests/world.rs` and `tests/terrain.rs` pass unchanged except for importing
+the units from `quantities`.
+
+#### R4: `quantities` follows the headless crates' rules (Decision 0080)
+It is a CI area with its own job, a crate cloud sessions may compile, and it is covered by
+the size check, mutation testing and pre-commit's tests. The tooling's own tests say so.
+
+### Done when
+The tests of `quantities` and `game-sim` pass, clippy is clean, CI's `bevy` job passes
+(the spike imports from `quantities`), and the game plays as before.
 
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
