@@ -148,9 +148,16 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 5. **Tracking handles:** each observer numbers the creatures it sees by first sighting,
    and a creature keeps its handle while it exists. In 3a nothing leaves view, so the rule
    that a creature lost from view gets a new handle comes with slice 4 (#84).
-6. **A `Sense` trait now,** so no caller is written for sight alone. Its signature may
+6. **Where a sense places what it reports is an enum,** `PerceivedPosition`, told apart
+   by what is reported, not by which sense reports it: `At` (where, within a precision;
+   sight, a primary sense), later `Toward` (a rough bearing; sound, a secondary sense) and
+   `Unplaced` (nothing about where; smell at rest, or a tertiary sense such as feeling that
+   something evil is near). Only `At` is built now; the others arrive with the first sense
+   that reports them. Intensity is a feature. "It was last seen around here" is a belief in
+   perception, not an observation.
+7. **A `Sense` trait now,** so no caller is written for sight alone. Its signature may
    change in 3b.2 if touch needs a target.
-7. **An unknown observer is an error:** `perceive` fails with `WorldError::UnknownEntity`.
+8. **An unknown observer is an error:** `perceive` fails with `WorldError::UnknownEntity`.
 
 ### Public API the tests assume
 
@@ -162,7 +169,7 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 | `SenseKind` | `Copy`, `Debug`, `Eq`; `Sight` |
 | `Subject` | `Copy`, `Debug`, `Eq`; `Thing(TrackingHandle)` (terrain adds `Place` in 3a.4) |
 | `TrackingHandle` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque; a later first sighting is greater |
-| `PerceivedPosition` | `Copy`, `Debug`, `PartialEq`; public fields `at: WorldPosition`, `precision: WorldDistance` (how far off it may be) |
+| `PerceivedPosition` | `Copy`, `Debug`, `PartialEq`; one form so far, `At { at: WorldPosition, precision: WorldDistance }`: where, and how far off it may be |
 | `Feature` | `Clone`, `Debug`, `PartialEq`; no values yet (hardness arrives in 3b) |
 
 #### `game_sim`
