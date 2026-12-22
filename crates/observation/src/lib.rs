@@ -13,9 +13,10 @@ mod sense_kind;
 mod subject;
 mod tracking_handle;
 
-use feature::Feature;
-use observer_id::ObserverId;
-use perceived_position::PerceivedPosition;
-use sense_kind::SenseKind;
-use subject::Subject;
-use tracking_handle::TrackingHandle;
+pub use feature::Feature;
+pub use observation::Observation;
+pub use observer_id::ObserverId;
+pub use perceived_position::PerceivedPosition;
+pub use sense_kind::SenseKind;
+pub use subject::Subject;
+pub use tracking_handle::TrackingHandle;

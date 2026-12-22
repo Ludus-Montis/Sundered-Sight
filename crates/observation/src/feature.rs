@@ -3,7 +3,7 @@
 ///
 /// No sense reports features yet; the first, hardness, arrives in 3b.
 #[expect(
-    clippy::empty_enum,
+    clippy::empty_enums,
     reason = "the first feature, hardness, arrives in 3b"
 )]
 #[derive(Clone, Debug, PartialEq)]

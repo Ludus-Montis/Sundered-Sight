@@ -1,6 +1,6 @@
 /// The sense an observation came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum SenseKind {
+pub enum SenseKind {
     /// Seeing.
     Sight,
 }
