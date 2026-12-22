@@ -32,6 +32,9 @@ class OwnFiles(unittest.TestCase):
             {"sim", "bevy"},
         )
 
+    def test_a_quantities_change_needs_quantities(self):
+        self.assertIn("quantities", areas("crates/quantities/src/lib.rs"))
+
     def test_a_similar_prefix_is_not_the_area(self):
         self.assertEqual(areas("crates/game-sim-extra/src/lib.rs"), set())
 
@@ -41,7 +44,7 @@ class SharedInputs(unittest.TestCase):
         for path in ["Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml",
                      ".cargo/config.toml", ".github/workflows/ci.yml"]:
             with self.subTest(path=path):
-                self.assertEqual(areas(path), {"sim", "bevy"})
+                self.assertEqual(areas(path), {"sim", "quantities", "bevy"})
 
 
 class NoRustBuild(unittest.TestCase):

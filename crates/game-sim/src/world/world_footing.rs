@@ -1,4 +1,5 @@
-use super::{BodyExtent, Terrain, WorldPosition};
+use super::{BodyExtent, Terrain};
+use crate::spatial::WorldPosition;
 
 /// Where a body with `extent` fits near `near`: on the highest surface at its X/Y within its
 /// step height, up or down, with room for its height above it. `None` if it fits nowhere there.
@@ -17,7 +18,7 @@ pub(super) fn fit_at(
         .into_iter()
         .map(|surface| WorldPosition::new(near.x, near.y, surface.elevation))
         .find(|&standing| near.distance_to(standing) <= extent.step_height)?;
-    let head = standing.z.offset_by(extent.height.metres()).ok()?;
+    let head = standing.z.raise_by(extent.height).ok()?;
     column.is_clear(standing.z, head).then_some(standing)
 }
 

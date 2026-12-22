@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
-use super::{COLUMNS, Grid, GridIndex, Surface, WorldCoordinate, axis_metres};
+use super::{COLUMNS, Grid, GridIndex, Surface, axis_metres};
+use crate::spatial::WorldCoordinate;
 
 /// The terrain in one vertical column, through a point's X and Y: its surfaces, and
 /// whether a stretch of it is open air.

@@ -4,9 +4,7 @@
 //! directly; they will receive observations through a separate API layer.
 
 pub mod intent;
-pub mod motion;
-mod numeric;
-pub mod spatial;
 pub mod terrain;
-pub mod time;
 pub mod world;
+
+use quantities::{motion, spatial, time};

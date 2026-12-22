@@ -34,16 +34,16 @@ repos:
         types_or: [rust, toml]
         pass_filenames: false
       - id: size-check
-        name: Size check (game-sim files)
+        name: Size check (headless crates)
         entry: python3 ci/size_check.py
         language: system
-        files: ^crates/game-sim/.*\.rs$
+        files: ^crates/(game-sim|quantities)/.*\.rs$
         pass_filenames: false
       - id: test-sim
-        name: Tests (game-sim)
-        entry: cargo test -p game-sim --locked
+        name: Tests (headless crates)
+        entry: cargo test -p game-sim -p quantities --locked
         language: system
-        files: ^crates/game-sim/
+        files: ^crates/(game-sim|quantities)/
         types_or: [rust, toml]
         pass_filenames: false
 

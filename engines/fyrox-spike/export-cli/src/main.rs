@@ -3,9 +3,7 @@
 //! Typical usage: `cargo run --package export-cli -- --target-platform pc`
 //!             or `cargo run --package export-cli -- --help` for the docs.
 
-use fyrox::core::log::Log;
-use fyrox::engine::executor::Executor;
-use fyrox::event_loop::EventLoop;
+use fyrox::{core::log::Log, engine::executor::Executor, event_loop::EventLoop};
 use fyrox_build_tools::export::cli_export;
 use fyrox_spike::Game;
 

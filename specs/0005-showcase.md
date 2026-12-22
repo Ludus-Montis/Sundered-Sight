@@ -151,7 +151,7 @@ Added 2026-12-20, by the owner: a version shows its notes with or without stills
 
 ## Out of scope
 - Timed inputs, clips and replays: when slice 2's walking lands. Timed inputs and clips
-  are spec 0006.
+  are spec 0007.
 - Abhelm's binary store, milestones, behaviour checks and truth sidecar.
 - Captures on Windows; comparing stills between versions.
 

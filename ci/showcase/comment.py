@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The PR's one showcase comment (specs 0005 and 0006), found by its marker and edited in
+"""The PR's one showcase comment (specs 0005 and 0007), found by its marker and edited in
 place: the commit, then each scenario's title, stills and a link to its clip, or the reason
 it failed, then the run. A comment made through the API can't embed a video, so the clip is
 a link. A capture that failed as a whole says so; the PR's checks don't change (advisory).

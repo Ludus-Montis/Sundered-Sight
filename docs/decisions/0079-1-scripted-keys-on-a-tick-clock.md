@@ -8,7 +8,7 @@
 1. **Held keys.** A showcase scenario scripts input as segments in order, each holding
    some of the spike's movement keys (`w`, `a`, `s`, `d`, `up`, `down`, `left`, `right`)
    for a number of frames. The spike presses them where a player's keys arrive, so they
-   reach the character through the same key-to-intent mapping (spec 0006).
+   reach the character through the same key-to-intent mapping (spec 0007).
 2. **One tick a frame while capturing.** When the spike is given any capture argument,
    its clock advances exactly one fixed step per frame, whatever the frame took to render.
    A frame number is then a tick number, for inputs, stills and the clip alike. A played

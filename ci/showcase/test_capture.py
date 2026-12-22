@@ -1,4 +1,4 @@
-"""Spec 0005 R3 and spec 0006 R6: capturing runs every scenario and reports what it made.
+"""Spec 0005 R3 and spec 0007 R6: capturing runs every scenario and reports what it made.
 
 The spike is replaced by a small script that logs its arguments and writes the stills and
 clip frames it is asked for, unless its paths name `broken` (it exits non-zero), `missing`
@@ -123,7 +123,7 @@ class CaptureTest(unittest.TestCase):
         self.assertEqual(report["scenarios"][0]["name"], "broken")
 
 
-    # --- Spec 0006 R6: clips ---
+    # --- Spec 0007 R6: clips ---
 
     def clip_scenario(self, name, frames=3):
         data = {"title": f"Title of {name}", "stills": [{"name": "still", "after_frames": 1}],

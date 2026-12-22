@@ -1,4 +1,4 @@
-"""Spec 0005 R4 and spec 0006 R7: the PR comment shows the stills and links the clips, or
+"""Spec 0005 R4 and spec 0007 R7: the PR comment shows the stills and links the clips, or
 says the capture failed.
 
 Run: python3 -m unittest discover -s ci/showcase -p 'test_*.py'

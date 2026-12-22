@@ -1,6 +1,6 @@
 use super::*;
-use game_sim::spatial::WorldDistance;
 use game_sim::terrain::{Material, Surface};
+use quantities::spatial::WorldDistance;
 
 fn grid() -> ColumnGrid {
     ColumnGrid {

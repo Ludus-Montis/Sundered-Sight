@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fails when a game-sim source file is over the line limit (Decision 0006).
+"""Fails when a headless crate's source file is over the line limit (Decisions 0006, 0080).
 
 Usage: size_check.py [root]   (root defaults to the repository)
 
@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # The most lines a source file may have.
 LINE_LIMIT = 300
-# The crate the limit applies to.
-CRATE = "crates/game-sim"
+# The crates the limit applies to: the headless ones (Decision 0080).
+CRATES = ("crates/game-sim", "crates/quantities")
 
 
 def is_test_file(relative):
@@ -23,16 +23,16 @@ def is_test_file(relative):
 
 
 def long_files(root):
-    """Every non-test `.rs` file in the crate over the limit, as (path, lines), in path order."""
-    crate = Path(root) / CRATE
+    """Every non-test `.rs` file in the crates over the limit, as (path, lines), in path order."""
     found = []
-    for path in sorted(crate.rglob("*.rs")):
-        if is_test_file(path.relative_to(crate)):
-            continue
-        lines = len(path.read_text().splitlines())
-        if lines > LINE_LIMIT:
-            found.append((path.relative_to(root).as_posix(), lines))
-    return found
+    for crate in (Path(root) / folder for folder in CRATES):
+        for path in sorted(crate.rglob("*.rs")):
+            if is_test_file(path.relative_to(crate)):
+                continue
+            lines = len(path.read_text().splitlines())
+            if lines > LINE_LIMIT:
+                found.append((path.relative_to(root).as_posix(), lines))
+    return sorted(found)
 
 
 def main(argv):

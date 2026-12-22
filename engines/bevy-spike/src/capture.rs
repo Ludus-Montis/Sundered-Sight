@@ -1,15 +1,18 @@
-//! Showcase capture (specs 0005 and 0006). `--still <frames>:<path>` saves a screenshot of
+//! Showcase capture (specs 0005 and 0007). `--still <frames>:<path>` saves a screenshot of
 //! the window once that many frames have run; `--hold <first>:<last>:<keys>` holds keys
 //! over those frames; `--clip <first>:<last>:<dir>` saves every frame in that range as
 //! `<dir>/frame000000.png`, `frame000001.png`, …. The spike quits once every screenshot is
 //! saved. With any of them, each frame after the first runs exactly one tick (Decision
 //! 0079-1), so a capture is the same however slowly it renders. Without them the spike runs
 //! as before. CI runs it on a software renderer.
-use bevy::input::InputSystems;
-use bevy::prelude::*;
-use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
-use bevy::time::TimeUpdateStrategy;
 use std::path::PathBuf;
+
+use bevy::{
+    input::InputSystems,
+    prelude::*,
+    render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk},
+    time::TimeUpdateStrategy,
+};
 
 /// One screenshot to save: after how many frames, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]

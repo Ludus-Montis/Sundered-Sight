@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture every showcase scenario with the spike (specs 0005 and 0006).
+"""Capture every showcase scenario with the spike (specs 0005 and 0007).
 
 Usage: capture.py <spike> <scenarios-dir> <out-dir> <prefix> [<ffmpeg>]
   e.g. capture.py game/bevy-spike scenarios shots pr19-abc1234-

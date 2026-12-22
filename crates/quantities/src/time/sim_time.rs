@@ -1,5 +1,6 @@
-use super::sim_duration::SimDuration;
 use std::ops::Add;
+
+use super::sim_duration::SimDuration;
 
 /// A point in simulation time.
 ///

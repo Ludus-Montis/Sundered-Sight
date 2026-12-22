@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keeps one set of showcase stills and clips on a pre-release (specs 0005 and 0006): uploads
+# Keeps one set of showcase stills and clips on a pre-release (specs 0005 and 0007): uploads
 # `<dir>/<prefix>*.png` and `<dir>/<prefix>*.webm`, then deletes that pre-release's other
 # `<prefix>*` assets, the older captures of the same PR (`pr<N>-`) or of main (`showcase-`).
 # A clip's frames are in a folder under <dir>, so they are never uploaded. Makes the

@@ -1,4 +1,4 @@
-"""A scenario's clip (spec 0006, Decision 0079-2): the spike's frames as a VP9 WebM.
+"""A scenario's clip (spec 0007, Decision 0079-2): the spike's frames as a VP9 WebM.
 
 Like Abhelm's showcase: ffmpeg encodes `<frames-dir>/frame%06d.png` at 30 frames a second
 (one a tick, so the clip plays in real time) with `-crf 36`; a clip over 5 MiB is encoded

@@ -1,7 +1,7 @@
 //! Where things are drawn: the room's columns and continuous world X/Y, in pixels.
 use crate::terrain_view::{ColumnGrid, TILE_SIZE, Tile};
 use bevy::math::Vec2;
-use game_sim::spatial::{WorldCoordinate, WorldPosition};
+use quantities::spatial::{WorldCoordinate, WorldPosition};
 
 /// Where the room is centred on screen.
 const ROOM_CENTRE: Vec2 = Vec2::ZERO;

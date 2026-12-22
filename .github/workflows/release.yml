@@ -184,7 +184,7 @@ jobs:
           retention-days: 14
 
   # Spec 0005: stills of the spike at each scenario's moments, from the Linux build above,
-  # and spec 0006: a scenario's clip, encoded by ffmpeg (Decision 0079-2). A PR's go to the
+  # and spec 0007: a scenario's clip, encoded by ffmpeg (Decision 0079-2). A PR's go to the
   # showcase-prs pre-release and its comment; a release's are uploaded as an artifact, which
   # publish attaches. A fork's PR can't write, so it isn't captured.
   showcase:

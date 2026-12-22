@@ -1,4 +1,5 @@
-use super::{TerrainError, WorldDistance};
+use super::TerrainError;
+use crate::spatial::WorldDistance;
 
 /// The distance between neighbouring samples of the terrain grid, the same along every axis.
 ///

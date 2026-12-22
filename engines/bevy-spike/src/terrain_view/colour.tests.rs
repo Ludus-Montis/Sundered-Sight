@@ -1,7 +1,7 @@
 //! Spec 0003 R2: a tile's colour is set by its material, and its shade by its elevation.
 use super::*;
-use game_sim::spatial::WorldCoordinate;
 use game_sim::terrain::{Material, Surface};
+use quantities::spatial::WorldCoordinate;
 
 fn metres(value: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(value).expect("test value is a valid coordinate")

@@ -3,10 +3,12 @@
     reason = "every surface here lies on a grid point, so elevations are exact"
 )]
 
-use super::{EntityId, Physique, SpawnError, World};
-use crate::motion::Speed;
-use crate::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
-use crate::terrain::{Material, Terrain};
+use super::{EntityId, Physique, SpawnError, Terrain, World};
+use crate::{
+    motion::Speed,
+    spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
+    terrain::Material,
+};
 
 fn coordinate(metres: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(metres).expect("test value is a valid coordinate")

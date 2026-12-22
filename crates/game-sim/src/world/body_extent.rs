@@ -1,4 +1,4 @@
-use super::WorldDistance;
+use crate::spatial::WorldDistance;
 
 /// The volume movement uses to decide whether a body fits and can stand: its height and how
 /// high it steps, in its current stance. Hit volumes and silhouettes are separate views of the

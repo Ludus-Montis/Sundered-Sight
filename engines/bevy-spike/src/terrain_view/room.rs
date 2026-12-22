@@ -1,6 +1,6 @@
 use super::{ColumnGrid, Shading};
-use game_sim::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 use game_sim::terrain::{Material, Terrain};
+use quantities::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 
 /// A small dungeon room: its terrain, the columns to draw, and how to shade them.
 pub struct Room {

@@ -19,7 +19,7 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
 The intent of slices 2 and 3 together (agreed 2026-12-19): a character in the world who can
 move, touch, and discern something new about a terrain they didn't know. Each step is one
 PR ending in something to see. Slice 3's two parts (Decision 0020-1) are 3a, the split,
-and 3b, the soft stone, which comes in three steps.
+which comes in six steps (spec 0006), and 3b, the soft stone, which comes in three.
 
 | Step | What the player sees | New pieces |
 |---|---|---|
@@ -35,7 +35,7 @@ reports appearance only, so rock and the soft material look the same (Decision 0
 
 ## Open, to settle in each slice's spec
 - **Showcase (1½):** stills first (spec 0005); timed inputs and a clip of slice 2's walk
-  (spec 0004's showcase moments) are spec 0006.
+  (spec 0004's showcase moments) are spec 0007.
 - **Slice 2:** settled in spec 0004, with Decisions 0016-1 (simulation time) and
   0016-2 (entities and movement that follows the ground).
 - **Slice 3:** what touching teaches and how abilities shape it are settled (Decisions

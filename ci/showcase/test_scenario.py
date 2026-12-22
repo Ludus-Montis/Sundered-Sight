@@ -1,4 +1,4 @@
-"""Spec 0005 R1 and spec 0006 R1: a scenario file, its inputs and clip, read or refused.
+"""Spec 0005 R1 and spec 0007 R1: a scenario file, its inputs and clip, read or refused.
 
 Run: python3 -m unittest discover -s ci/showcase -p 'test_*.py'
 """
@@ -86,7 +86,7 @@ class ScenarioTest(unittest.TestCase):
             scenario.load(path)
 
 
-    # --- Spec 0006 R1: inputs and a clip ---
+    # --- Spec 0007 R1: inputs and a clip ---
 
     def test_inputs_are_read_as_segments_in_order(self):
         data = {**VALID, "inputs": [{"hold": [], "frames": 30},

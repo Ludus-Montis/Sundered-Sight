@@ -1,4 +1,4 @@
-"""Spec 0006 R5: a clip's frames become a VP9 WebM, like Abhelm's showcase.
+"""Spec 0007 R5: a clip's frames become a VP9 WebM, like Abhelm's showcase.
 
 ffmpeg is replaced by a small script that logs its arguments, one line a call, and writes
 its output file: 6 MiB when the frames' folder names `big` and the call has `-crf`, else a

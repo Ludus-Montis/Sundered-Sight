@@ -77,5 +77,38 @@ class Subject(unittest.TestCase):
         self.assert_problem(at_limit + "a")
 
 
+class ImperativeSubject(unittest.TestCase):
+    """`committed` rejects a summary whose first word its `imperative` crate calls
+    non-imperative; sessions without `committed` must catch the known cases too."""
+
+    def problems(self, subject):
+        return commit_rules.subject_problems(subject, RULES)
+
+    def test_number_is_rejected_as_committed_does(self):
+        found = self.problems("docs: number the strict-rules Decision after PR #80")
+
+        self.assertEqual(len(found), 1)
+        self.assertIn("imperative", found[0])
+        self.assertIn("`number`", found[0])
+
+    def test_the_problem_suggests_a_rewording(self):
+        found = self.problems("docs: number the Decision after PR #80")
+
+        self.assertIn("its number", found[0])
+
+    def test_other_words_committed_rejects_are_caught(self):
+        for subject in ["feat: new terrain storage", "refactor(sim): helper for bounds",
+                        "chore(hooks)!: setup the guard"]:
+            with self.subTest(subject=subject):
+                self.assertTrue(any("imperative" in p for p in self.problems(subject)))
+
+    def test_imperative_rewordings_pass(self):
+        self.assertEqual(self.problems("docs: give the strict-rules Decision its number"), [])
+        self.assertEqual(self.problems("docs: rename the Decision after PR #80"), [])
+
+    def test_the_word_must_be_first_in_the_summary(self):
+        self.assertEqual(self.problems("docs: give the Decision a new number"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

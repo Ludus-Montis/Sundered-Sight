@@ -2,7 +2,7 @@
 status: draft
 ---
 
-# Spec 0006: Showcase clips
+# Spec 0007: Showcase clips
 
 A step on the showcase (spec 0005, roadmap step 1½). A scenario can now hold keys on given
 ticks and record a clip, and the showcase shows the clip wherever it shows stills. The
@@ -190,7 +190,8 @@ Like Abhelm's showcase, which the owner asked to follow (Decision 0079-2).
 - **Format:** as Abhelm did: VP9 WebM through ffmpeg, 30 frames a second, re-encoded under
   5 MiB (Decision 0079-2).
 - **Where:** everywhere stills go, kept by the stills' rules (Decision 0079-2).
-- **A new spec**, 0006, rather than reopening spec 0005.
+- **A new spec**, rather than reopening spec 0005. Drafted as 0006; renumbered 0007 when spec
+  0006 (the split, PR #80) merged first (2026-12-22).
 
 ## Interfaces the tests assume
 | Where | Item | Shape |

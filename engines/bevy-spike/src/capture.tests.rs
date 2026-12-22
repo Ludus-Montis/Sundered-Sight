@@ -1,9 +1,10 @@
-//! Spec 0005 R2 (stills) and spec 0006 R2–R4 (one tick a frame, held keys, clip frames).
-use super::*;
-use bevy::input::InputPlugin;
-use bevy::time::TimeUpdateStrategy;
-use game_sim::intent::Intent;
+//! Spec 0005 R2 (stills) and spec 0007 R2–R4 (one tick a frame, held keys, clip frames).
 use std::path::PathBuf;
+
+use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
+use game_sim::intent::Intent;
+
+use super::*;
 
 fn args(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| (*word).to_owned()).collect()
@@ -123,7 +124,7 @@ fn a_plan_without_stills_is_never_done() {
     assert!(!plan.is_done());
 }
 
-// --- Spec 0006 R2: when capturing, each frame runs exactly one tick ---
+// --- Spec 0007 R2: when capturing, each frame runs exactly one tick ---
 
 #[derive(Resource, Default)]
 struct TicksRun(u32);
@@ -179,7 +180,7 @@ fn the_clock_is_left_alone_when_playing() {
     ));
 }
 
-// --- Spec 0006 R3: the spike holds the scripted keys on their frames ---
+// --- Spec 0007 R3: the spike holds the scripted keys on their frames ---
 
 #[test]
 fn holds_are_read_from_the_arguments() {
@@ -271,7 +272,7 @@ fn a_held_key_steers_like_a_pressed_one() {
     assert_eq!((direction.x(), direction.y()), (1.0, 0.0));
 }
 
-// --- Spec 0006 R4: the spike saves every frame of the clip ---
+// --- Spec 0007 R4: the spike saves every frame of the clip ---
 
 #[test]
 fn a_clip_is_read_from_the_arguments() {

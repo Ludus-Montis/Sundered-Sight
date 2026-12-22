@@ -4,8 +4,8 @@ mod screen;
 mod terrain_view;
 
 use bevy::prelude::*;
-use game_sim::time::TICKS_PER_SECOND;
 use game_sim::world::{EntityId, World};
+use quantities::time::TICKS_PER_SECOND;
 use terrain_view::{ColumnGrid, Rgb, TILE_GAP, TILE_SIZE, dungeon_room, tile_colour, top_tiles};
 
 fn main() {

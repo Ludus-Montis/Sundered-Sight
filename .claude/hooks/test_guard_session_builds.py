@@ -34,6 +34,13 @@ class CloudSession(unittest.TestCase):
         self.assert_allowed("cargo clippy --package game-sim --all-targets -- -D warnings")
         self.assert_allowed("cargo check -p=game-sim")
 
+    def test_every_headless_crate_may_be_built(self):
+        self.assert_allowed("cargo test -p quantities")
+        self.assert_allowed("cargo clippy -p game-sim -p quantities --all-targets -- -D warnings")
+
+    def test_a_frontend_is_blocked_beside_a_headless_crate(self):
+        self.assert_blocked("cargo test -p quantities -p bevy-spike")
+
     def test_unscoped_builds_are_blocked(self):
         self.assert_blocked("cargo test")
         self.assert_blocked("cargo build")

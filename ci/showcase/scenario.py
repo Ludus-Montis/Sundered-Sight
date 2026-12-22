@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A showcase scenario (specs 0005 and 0006): `scenarios/<name>.json`, read or refused with
+"""A showcase scenario (specs 0005 and 0007): `scenarios/<name>.json`, read or refused with
 the reason.
 
     {"title": "The room from spec 0003", "stills": [{"name": "room", "after_frames": 30}],

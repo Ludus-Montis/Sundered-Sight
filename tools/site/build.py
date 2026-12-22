@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The showcase site (spec 0005 R6, spec 0006 R8): one static page listing the game's
+"""The showcase site (spec 0005 R6, spec 0007 R8): one static page listing the game's
 versions, newest first, each with its stills and clips.
 
 Usage: build.py <releases.json> <showcase-dir> <out-dir>

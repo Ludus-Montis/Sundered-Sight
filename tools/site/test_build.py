@@ -1,4 +1,4 @@
-"""Spec 0005 R6–R8 and spec 0006 R8: the Pages site lists versions newest first, each with
+"""Spec 0005 R6–R8 and spec 0007 R8: the Pages site lists versions newest first, each with
 its stills and clips.
 
 Run: python3 -m unittest discover -s tools/site -p 'test_*.py'
@@ -181,7 +181,7 @@ class PageTest(unittest.TestCase):
 
 
 class ClipTest(unittest.TestCase):
-    """Spec 0006 R8: the site plays a scenario's clip."""
+    """Spec 0007 R8: the site plays a scenario's clip."""
 
     @staticmethod
     def with_clip(clip_file):

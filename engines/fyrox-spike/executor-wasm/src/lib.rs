@@ -1,10 +1,11 @@
 //! Executor with your game connected to it as a plugin.
 #![cfg(target_arch = "wasm32")]
 
-use fyrox::core::wasm_bindgen::{self, prelude::*};
-use fyrox::engine::executor::Executor;
-use fyrox::event_loop::EventLoop;
-
+use fyrox::{
+    core::wasm_bindgen::{self, prelude::*},
+    engine::executor::Executor,
+    event_loop::EventLoop,
+};
 use fyrox_spike::Game;
 
 #[wasm_bindgen]
