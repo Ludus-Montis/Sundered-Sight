@@ -7,6 +7,7 @@ description = "Evidence from the senses: what sight or touch reports, never the 
 publish = false
 
 [dependencies]
+quantities = { path = "../quantities" }
 
 # A headless crate: game-sim's rules (Decision 0080). No panics, deterministic.
 # Tests are exempt from the panic lints through clippy.toml.

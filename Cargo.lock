@@ -4261,6 +4261,9 @@ dependencies = [
 [[package]]
 name = "observation"
 version = "0.1.0"
+dependencies = [
+ "quantities",
+]
 
 [[package]]
 name = "offset-allocator"
