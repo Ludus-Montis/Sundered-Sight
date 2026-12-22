@@ -164,7 +164,7 @@ fn an_observation_says_who_saw_it_by_which_sense_and_when() {
         for observation in &seen {
             assert_eq!(observation.observer, ObserverId::from(observer));
             assert_eq!(observation.sense, SenseKind::Sight);
-            assert_eq!(observation.at, world.now());
+            assert_eq!(observation.when, world.now());
         }
     }
 }
