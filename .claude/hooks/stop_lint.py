@@ -28,7 +28,7 @@ TIMEOUT = 600
 OTHER_WORKSPACES = ("engines/fyrox-spike/",)
 # In a cloud session only these crates are compiled (guard_session_builds.py); CI covers
 # the rest.
-SESSION_CRATES = {"game-sim", "quantities"}  # the headless crates (Decision 0080)
+SESSION_CRATES = {"game-sim", "observation", "quantities"}  # the headless crates (Decision 0080)
 
 
 def git(args, cwd):

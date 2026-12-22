@@ -62,6 +62,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 |---|---|
 | `crates/game-sim` | Headless simulation: world truth and rules |
 | `crates/quantities` | Units and spatial types shared by the headless crates (Decision 0020-1) |
+| `crates/observation` | Evidence from the senses, between `game-sim` and perception (Decisions 0020-1, 0021-1) |
 | `engines/bevy-spike` | Bevy presentation spike (root workspace member) |
 | `engines/fyrox-spike` | Fyrox spike: its **own** workspace, use `--manifest-path` |
 | `specs/` | One per slice or feature: requirements, acceptance criteria, open questions |
