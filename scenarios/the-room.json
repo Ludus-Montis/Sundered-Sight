@@ -2,13 +2,21 @@
   "title": "A character in the room (spec 0004)",
   "stills": [
     { "name": "room", "after_frames": 30 },
-    { "name": "at-the-wall", "after_frames": 300 }
+    { "name": "at-the-west-wall", "after_frames": 130 },
+    { "name": "at-the-north-wall", "after_frames": 240 },
+    { "name": "on-the-upper-step", "after_frames": 500 },
+    { "name": "at-the-end", "after_frames": 600 }
   ],
   "inputs": [
     { "hold": [], "frames": 30 },
-    { "hold": ["d"], "frames": 100 },
-    { "hold": ["s"], "frames": 20 },
-    { "hold": ["w"], "frames": 140 }
+    { "hold": ["a", "d"], "frames": 30 },
+    { "hold": ["w", "a"], "frames": 70 },
+    { "hold": ["w", "d"], "frames": 110 },
+    { "hold": ["s"], "frames": 10 },
+    { "hold": ["d"], "frames": 120 },
+    { "hold": ["s"], "frames": 130 },
+    { "hold": ["a"], "frames": 70 },
+    { "hold": [], "frames": 30 }
   ],
-  "clip": { "from_frame": 1, "frames": 300 }
+  "clip": { "from_frame": 1, "frames": 600 }
 }

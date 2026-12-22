@@ -35,15 +35,23 @@ refused:
   "title": "A character in the room (spec 0004)",
   "stills": [
     { "name": "room", "after_frames": 30 },
-    { "name": "at-the-wall", "after_frames": 300 }
+    { "name": "at-the-west-wall", "after_frames": 130 },
+    { "name": "at-the-north-wall", "after_frames": 240 },
+    { "name": "on-the-upper-step", "after_frames": 500 },
+    { "name": "at-the-end", "after_frames": 600 }
   ],
   "inputs": [
     { "hold": [], "frames": 30 },
-    { "hold": ["d"], "frames": 100 },
-    { "hold": ["s"], "frames": 20 },
-    { "hold": ["w"], "frames": 140 }
+    { "hold": ["a", "d"], "frames": 30 },
+    { "hold": ["w", "a"], "frames": 70 },
+    { "hold": ["w", "d"], "frames": 110 },
+    { "hold": ["s"], "frames": 10 },
+    { "hold": ["d"], "frames": 120 },
+    { "hold": ["s"], "frames": 130 },
+    { "hold": ["a"], "frames": 70 },
+    { "hold": [], "frames": 30 }
   ],
-  "clip": { "from_frame": 1, "frames": 300 }
+  "clip": { "from_frame": 1, "frames": 600 }
 }
 ```
 
@@ -61,11 +69,23 @@ refused:
 - **`clip`:** the frames `from_frame` (at least 1) to `from_frame + frames - 1`, at most 600
   frames (20 s). One clip per scenario, saved as `<prefix><scenario>.webm`.
 
-The script above walks the character at 0.05 m a tick from its spawn point at (2.5, 2.5).
-D for 100 ticks takes it east to x = 7.5, up onto the lower step at x = 6. S for 20 ticks
-takes it south to y = 1.5, up onto the upper step. W for 140 ticks takes it north, down
-both steps and into the north wall at y = 7, where it stands for its last second. The counts
-are checked when the first clip is captured, and tuned if the clip shows otherwise.
+The script above plays out spec 0004's acceptance criteria, as the owner play-tested them
+(2026-12-22), from the spawn point at (2.5, 2.5) at 0.05 m a tick:
+
+| Frames | Held | What it shows | Spec 0004 |
+|---|---|---|---|
+| 1–30 | nothing | It stands still until told to walk | R6 |
+| 31–60 | A and D | Opposite keys cancel: it stays put | the spike's keys |
+| 61–130 | W and A | A diagonal at full speed, then into the west wall at an angle at x ≈ 1, where it stops rather than sliding | R6, R7, known limits |
+| 131–240 | W and D | A diagonal up onto the soil bed (0.25 m) and down off it, then into the north wall at an angle | R7 |
+| 241–250 | S | A step back from the wall | R6 |
+| 251–370 | D | East along the room, into the east wall at x ≈ 9 | R6, R7 |
+| 371–500 | S | South up the lower (0.5 m) and upper (1 m) steps, into the south wall | R7 |
+| 501–570 | A | West down both steps to the floor | R7 |
+| 571–600 | nothing | It stands, its last intent replaced | R6 |
+
+The agent replayed the script against `game-sim` with the room's fills before pushing it.
+Stills are taken standing, at the west and north walls, on the upper step and at the end.
 
 ## Requirements and acceptance criteria
 Python under `ci/showcase/` and `tools/site/`, tested with `unittest` in CI's tooling step;
@@ -153,8 +173,7 @@ Like Abhelm's showcase, which the owner asked to follow (Decision 0079-2).
 - The clip's frames are never uploaded.
 
 ### R10: The room's scenario records the walk
-- `scenarios/the-room.json` holds the inputs and clip above, and a second still,
-  `at-the-wall`. [`test_scenario.py`: the check that every scenario in the repository is
+- `scenarios/the-room.json` holds the inputs, stills and clip above. [`test_scenario.py`: the check that every scenario in the repository is
   valid, from spec 0005]
 - Reports and the site carry `"clip"` on every scenario, `null` without one, so two of
   spec 0005's tests that compare a scenario whole now expect it.
