@@ -234,6 +234,12 @@ never by their ids, as perception must. Test names in brackets.
 - Sight for an id that isn't a creature in this world fails with `UnknownEntity`.
   [`an_unknown_creature_cannot_see`]
 
+#### R6: The world reports its creatures (`crates/game-sim/tests/world.rs`)
+- `World::creatures` lists every creature with where it stands, in id order.
+  [`the_world_reports_every_creature_where_it_stands_in_id_order`]
+- An empty world lists none. [`an_empty_world_reports_no_creatures`]
+- Each creature's id has its own number. [`each_creature_has_its_own_number`]
+
 ### Done when
 The tests of `observation`, `senses` and `game-sim` pass, clippy is clean, sight's
 whole-room rule is marked `THROWAWAY until 4`, and the game plays as before.
