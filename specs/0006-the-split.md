@@ -155,9 +155,16 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
    something evil is near). Only `At` is built now; the others arrive with the first sense
    that reports them. Intensity is a feature. "It was last seen around here" is a belief in
    perception, not an observation.
-7. **A `Sense` trait now,** so no caller is written for sight alone. Its signature may
+7. **What is perceived is a presence, a place or an occurrence.** `Subject::Presence` is
+   something present that can be followed over time: a creature, an object, a shadow, or
+   something only felt. It never says what it is; whether it is a creature, an object or
+   someone known is perception's reading, through recognition (Decision 0023-2). `Place`
+   (a part of space: terrain in 3a.4, a touched surface in 3b.2) and `Occurrence`
+   (something that happens once, such as a window smashing; Decision 0021-1) arrive with
+   the first sense that reports them.
+8. **A `Sense` trait now,** so no caller is written for sight alone. Its signature may
    change in 3b.2 if touch needs a target.
-8. **An unknown observer is an error:** `perceive` fails with `WorldError::UnknownEntity`.
+9. **An unknown observer is an error:** `perceive` fails with `WorldError::UnknownEntity`.
 
 ### Public API the tests assume
 
@@ -167,7 +174,7 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 | `Observation` | `Clone`, `Debug`, `PartialEq`; public fields `observer: ObserverId`, `sense: SenseKind`, `at: SimTime`, `subject: Subject`, `position: PerceivedPosition`, `features: Vec<Feature>` |
 | `ObserverId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque, made by the simulation |
 | `SenseKind` | `Copy`, `Debug`, `Eq`; `Sight` |
-| `Subject` | `Copy`, `Debug`, `Eq`; `Thing(TrackingHandle)` (terrain adds `Place` in 3a.4) |
+| `Subject` | `Copy`, `Debug`, `Eq`; `Presence(TrackingHandle)` (terrain adds `Place` in 3a.4) |
 | `TrackingHandle` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque; a later first sighting is greater |
 | `PerceivedPosition` | `Copy`, `Debug`, `PartialEq`; one form so far, `At { at: WorldPosition, precision: WorldDistance }`: where, and how far off it may be |
 | `Feature` | `Clone`, `Debug`, `PartialEq`; no values yet (hardness arrives in 3b) |
