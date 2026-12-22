@@ -25,6 +25,7 @@ AREAS = {
     "sim": "crates/game-sim",
     "quantities": "crates/quantities",
     "observation": "crates/observation",
+    "senses": "crates/senses",
     "bevy": "engines/bevy-spike",
 }
 

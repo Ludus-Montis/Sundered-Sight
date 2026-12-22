@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # The most lines a source file may have.
 LINE_LIMIT = 300
 # The crates the limit applies to: the headless ones (Decision 0080).
-CRATES = ("crates/game-sim", "crates/observation", "crates/quantities")
+CRATES = ("crates/game-sim", "crates/observation", "crates/quantities", "crates/senses")
 
 
 def is_test_file(relative):

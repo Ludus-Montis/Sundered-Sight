@@ -16,6 +16,7 @@ on:
       - crates/game-sim/src/**
       - crates/quantities/src/**
       - crates/observation/src/**
+      - crates/senses/src/**
       - .cargo/mutants.toml
       - .github/workflows/mutants.yml
   workflow_dispatch:
@@ -73,6 +74,7 @@ jobs:
           # Exit 2 (missed) and 3 (timed out) are advisory; the report reads every code.
           set +e
           cargo mutants --package game-sim --package quantities --package observation \
+            --package senses \
             --no-shuffle "${in_diff[@]}"
           echo "code=$?" >> "$GITHUB_OUTPUT"
       - name: Report

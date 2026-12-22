@@ -20,8 +20,8 @@ def areas(*paths, root=ROOT):
 
 
 class OwnFiles(unittest.TestCase):
-    def test_a_sim_change_also_needs_the_bevy_spike_that_uses_it(self):
-        self.assertEqual(areas("crates/game-sim/src/lib.rs"), {"sim", "bevy"})
+    def test_a_sim_change_also_needs_the_crates_that_use_it(self):
+        self.assertEqual(areas("crates/game-sim/src/lib.rs"), {"sim", "senses", "bevy"})
 
     def test_a_bevy_change_needs_only_bevy(self):
         self.assertEqual(areas("engines/bevy-spike/src/main.rs"), {"bevy"})
@@ -29,7 +29,7 @@ class OwnFiles(unittest.TestCase):
     def test_both_changed_needs_both(self):
         self.assertEqual(
             areas("crates/game-sim/tests/spatial.rs", "engines/bevy-spike/Cargo.toml"),
-            {"sim", "bevy"},
+            {"sim", "senses", "bevy"},
         )
 
     def test_a_quantities_change_needs_quantities(self):
@@ -47,7 +47,7 @@ class SharedInputs(unittest.TestCase):
         for path in ["Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml",
                      ".cargo/config.toml", ".github/workflows/ci.yml"]:
             with self.subTest(path=path):
-                self.assertEqual(areas(path), {"sim", "quantities", "observation", "bevy"})
+                self.assertEqual(areas(path), {"sim", "quantities", "observation", "senses", "bevy"})
 
 
 class NoRustBuild(unittest.TestCase):

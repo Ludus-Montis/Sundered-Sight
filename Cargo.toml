@@ -3,6 +3,7 @@ members = [
   "crates/game-sim",
   "crates/observation",
   "crates/quantities",
+  "crates/senses",
   "engines/bevy-spike",
 ]
 # The Fyrox spike is its own workspace (engines/fyrox-spike/Cargo.toml); build it with

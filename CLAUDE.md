@@ -24,8 +24,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
   owner can run and see. Don't build what the next slice doesn't need.
 - **The simulation is engine-independent.** The headless crates (`game-sim` now, and
   those Decisions 0020-1 and 0086 add: `quantities`, `observation`, `senses`, `perception`,
-  `api`, `play`)
-  never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
+  `api`, `play`) never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
   API layer, never truth. The rules below that name the headless crates hold for each from
   the PR that creates it (Decision 0080).
 - **Space:** entities have continuous X/Y/Z positions; terrain is discretised and
@@ -76,9 +75,10 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 Automated, so nobody runs them by hand to stay honest:
 - **CI** (`.github/workflows/ci.yml`): fmt, workflow lint and tooling tests always; clippy
   `-D warnings` and tests per area, only for areas a PR touches (`ci/changed_areas.py`:
-  a docs-only PR builds no Rust; a sim change also builds the Bevy spike, which uses it).
-  Rust jobs use the lean `ci` profile and save their cache even when they fail. A new
-  workspace member needs an entry in `AREAS`; a test fails until it has one.
+  a docs-only PR builds no Rust; a sim change also builds the crates that use it, `senses`
+  and the Bevy spike). Rust jobs use the lean `ci` profile and save their cache even when
+  they fail. A new workspace member needs an entry in `AREAS`; a test fails until it has
+  one.
 - **Mutation testing** (`.github/workflows/mutants.yml`, Decision 0008): on a ready PR
   that changes a headless crate's sources, `cargo-mutants` mutates the changed code and
   lists each mutant no test caught in one sticky comment. Advisory: answer each with a test
