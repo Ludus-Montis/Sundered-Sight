@@ -57,7 +57,6 @@ Each with the agent's current recommendation, for the owner to accept or change 
 
 | Step | Choice | Recommendation |
 |---|---|---|
-| 3a.2 | How often sight runs | Creatures every tick; terrain only when it changes (once, in 3a). Never per frame, which would tie beliefs to frame rate |
 | 3a.3 | The command's name: `Walk` (Decision 0020-2) or `Move` (the means-neutral intent of spec 0004) | `Command::Move(Direction)` and `Stand`; `Touch` waits for 3b.2. Needs a Decision superseding that line of 0020-2 |
 | 3a.3 | How `advance(elapsed)` becomes ticks | Accumulate real time (`std::time::Duration`), step one tick per 1/30 s, carry the remainder, and cap one call at about 0.25 s |
 | 3a.3 | What perception believes | The latest observation of each handle, replacing the last |
@@ -65,6 +64,7 @@ Each with the agent's current recommendation, for the owner to accept or change 
 | 3a.4 | What a terrain region is before chunks (#78) | Fixed 4 m × 4 m columns of the world, with an id from their index |
 | 3a.4 | What a region's sampled volume holds | A signed distance per sample, plus appearance, so tops land between samples and full meshing (#58) can use it unchanged |
 | 3a.4 | How terrain fits the one observation path (Decision 0021-1) | An observation whose subject is a place, carrying the volume |
+| 3a.4 | How often terrain is seen | Only when it changes (once, in 3a), not every tick |
 | 3a.4 | Colours before appearance (3b.1) | A temporary mapping from material to appearance in sight |
 | 3a.5 | Where `bevy-client` and `game` live | `frontends/`; not a root `game/`, which the showcase job unzips into |
 | 3a.5 | What the client depends on | `api` and `quantities` |
@@ -123,6 +123,92 @@ the size check, mutation testing and pre-commit's tests. The tooling's own tests
 ### Done when
 The tests of `quantities` and `game-sim` pass, clippy is clean, CI's `bevy` job passes
 (the spike imports from `quantities`), and the game plays as before.
+
+## 3a.2 Sight of creatures
+The character gets eyes. A new `observation` crate holds what a sense reports, and
+`game-sim` gains senses, starting with sight, which reports every creature in the room.
+Nothing changes on screen: 3a.3 is where the client starts drawing from it.
+
+### Settled at its start (owner, 2026-12-22)
+1. **Who writes what:** as in 3a.1. The agent writes the tests, the empty `observation`
+   crate and its tooling; the owner writes the code.
+2. **Senses live in `game-sim`, and the caller decides when they run.** Each observer has
+   its own `Sight`, which reads the world without changing it. `World` gains nothing
+   public. From 3a.3, `play` runs each tick: `world.step()`, then each sense's
+   `perceive(&world)` for the character, then hands the observations to perception. It
+   builds updates from perception's beliefs when the client asks. Senses run once per
+   tick, never per frame, so beliefs don't depend on frame rate. Perception never calls a
+   sense: it can't depend on `game-sim` (Decision 0020-1).
+3. **The character sees itself:** sight reports every creature in the room, the observer
+   included. Vision cones, peripheral detail, and whether a body sense or touch keeps track
+   of one's own body once sight is limited, are #84 (slice 4). First and third person views
+   are #85.
+4. **The full observation now** (Decision 0021-1): observer, sense, when, subject,
+   perceived position with its precision, and features. Features stay empty until 3b.
+5. **Tracking handles:** each observer numbers the creatures it sees by first sighting,
+   and a creature keeps its handle while it exists. In 3a nothing leaves view, so the rule
+   that a creature lost from view gets a new handle comes with slice 4 (#84).
+6. **A `Sense` trait now,** so no caller is written for sight alone. Its signature may
+   change in 3b.2 if touch needs a target.
+7. **An unknown observer is an error:** `perceive` fails with `WorldError::UnknownEntity`.
+
+### Public API the tests assume
+
+#### `observation`
+| Item | Shape |
+|---|---|
+| `Observation` | `Clone`, `Debug`, `PartialEq`; public fields `observer: ObserverId`, `sense: SenseKind`, `at: SimTime`, `subject: Subject`, `position: PerceivedPosition`, `features: Vec<Feature>` |
+| `ObserverId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque, made by the simulation |
+| `SenseKind` | `Copy`, `Debug`, `Eq`; `Sight` |
+| `Subject` | `Copy`, `Debug`, `Eq`; `Thing(TrackingHandle)` (terrain adds `Place` in 3a.4) |
+| `TrackingHandle` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque; a later first sighting is greater |
+| `PerceivedPosition` | `Copy`, `Debug`, `PartialEq`; public fields `at: WorldPosition`, `precision: WorldDistance` (how far off it may be) |
+| `Feature` | `Clone`, `Debug`, `PartialEq`; no values yet (hardness arrives in 3b) |
+
+#### `game_sim`
+| Item | Shape |
+|---|---|
+| `senses::Sense` | Trait: `perceive(&mut self, &World) -> Result<Vec<Observation>, WorldError>` |
+| `senses::Sight::new(EntityId) -> Sight` | One observer's eyes; implements `Sense` |
+| `ObserverId::from(EntityId)` | The observer an entity is when it perceives |
+
+### Requirements and acceptance criteria
+In `crates/game-sim/tests/sight.rs`. A test tells creatures apart by where they stand,
+never by their ids, as perception must. Test names in brackets.
+
+#### R1: Sight reports every creature in the room, the observer included, where it stands
+- A creature alone sees itself, exactly where it stands.
+  [`a_creature_sees_itself_where_it_stands`]
+- With three creatures, each one's sight reports all three, at their positions.
+  [`a_creature_sees_every_creature_in_the_room`]
+- After walking, a creature is seen where it now stands.
+  [`a_creature_is_seen_where_it_has_walked_to`]
+
+#### R2: An observation says who saw, by which sense, when, and how precisely
+- Its observer is the looker, its sense is sight, and it was made at the world's current
+  tick, also after steps. [`an_observation_says_who_saw_it_by_which_sense_and_when`]
+- Sight is exact for now, and reports no features: precision zero, features empty.
+  [`sight_is_exact_and_reports_no_features`]
+
+#### R3: A creature keeps one handle for each observer while it exists
+- The same creature has the same handle at every look, while it walks.
+  [`a_creature_keeps_its_handle_from_look_to_look`]
+- Different creatures have different handles. [`each_creature_has_its_own_handle`]
+- A creature first seen later has a greater handle.
+  [`a_creature_first_seen_later_has_a_greater_handle`]
+- Observations come in handle order. [`observations_come_in_handle_order`]
+
+#### R4: Sight is deterministic
+- Two worlds built and stepped the same way give identical observations.
+  [`the_same_world_gives_the_same_observations`]
+
+#### R5: Only a creature can see
+- Sight for an id that isn't a creature in this world fails with `UnknownEntity`.
+  [`an_unknown_creature_cannot_see`]
+
+### Done when
+`cargo test -p game-sim` and `cargo test -p observation` pass, clippy is clean, sight's
+whole-room rule is marked `THROWAWAY until 4`, and the game plays as before.
 
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
