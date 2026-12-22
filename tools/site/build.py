@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The showcase site (spec 0005 R6): one static page listing the game's versions, newest
-first, each with its stills.
+"""The showcase site (spec 0005 R6, spec 0007 R8): one static page listing the game's
+versions, newest first, each with its stills and clips.
 
 Usage: build.py <releases.json> <showcase-dir> <out-dir>
   releases.json   the repository's releases, as `GET /repos/{owner}/{repo}/releases` gives
@@ -47,18 +47,21 @@ h2 { margin-top: 2rem; border-bottom: 1px solid var(--line); }
 .stills figure { margin: 0; }
 .stills img { width: 100%; height: auto; border: 1px solid var(--line); }
 .stills figcaption { font-size: 0.85rem; color: var(--muted); }
+.clip video { width: 100%; max-width: 64rem; height: auto; border: 1px solid var(--line); }
 """
 
 
 def _scenarios(release, report):
-    """The captured scenarios of `report` whose stills `release` has, with their URLs."""
+    """The captured scenarios of `report` whose stills `release` has, with their URLs, and
+    their clip's URL when the release has it (else None)."""
     urls = {asset["name"]: asset["browser_download_url"] for asset in release["assets"]}
     shown = []
     for made in (report or {}).get("scenarios", []):
         stills = [{"name": still["name"], "url": urls[still["file"]]}
                   for still in made.get("stills", []) if still["file"] in urls]
         if made.get("status") == "captured" and stills:
-            shown.append({"title": made["title"], "stills": stills})
+            shown.append({"title": made["title"], "stills": stills,
+                          "clip": urls.get(made.get("clip") or "")})
     return shown
 
 
@@ -98,10 +101,19 @@ def latest(releases, showcases):
     }
 
 
+def _clip(scenario):
+    """The scenario's clip, played in the page with its first still as the poster."""
+    clip, poster = escape(scenario["clip"]), escape(scenario["stills"][0]["url"])
+    return (f'<div class="clip"><video controls preload="none" poster="{poster}" '
+            f'src="{clip}"></video><p><a href="{clip}">Download the clip</a></p></div>')
+
+
 def _scenario_stills(scenarios):
     lines = []
     for scenario in scenarios:
         lines.append(f"<h3>{escape(scenario['title'])}</h3>")
+        if scenario.get("clip"):
+            lines.append(_clip(scenario))
         figures = "".join(
             f'<figure><a href="{escape(still["url"])}"><img src="{escape(still["url"])}" '
             f'alt="{escape(still["name"])}" loading="lazy"></a>'
@@ -145,9 +157,9 @@ def page(listed, capture=None):
 <body>
 <main>
 <h1>Sundered-Sight</h1>
-<p>The game as it is on main, then each version, newest first, with stills of the playable
-spike taken in CI (<a href="{SPEC}">spec 0005</a>). Downloads are on each version's release
-page.</p>
+<p>The game as it is on main, then each version, newest first, with stills and clips of
+the playable spike taken in CI (<a href="{SPEC}">spec 0005</a>). Downloads are on each
+version's release page.</p>
 {body}
 </main>
 </body>

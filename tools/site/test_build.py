@@ -1,4 +1,5 @@
-"""Spec 0005 R6: the Pages site lists versions newest first, each with its stills.
+"""Spec 0005 R6–R8 and spec 0007 R8: the Pages site lists versions newest first, each with
+its stills and clips.
 
 Run: python3 -m unittest discover -s tools/site -p 'test_*.py'
 """
@@ -69,7 +70,8 @@ class VersionsTest(unittest.TestCase):
         self.assertEqual(listed["date"], "2026-12-18")
         self.assertEqual(listed["url"], "https://github.com/o/r/releases/tag/v0.5.0")
         self.assertEqual(listed["scenarios"], [{"title": "The room", "stills": [
-            {"name": "room", "url": f"{DOWNLOAD}/v0.5.0/showcase-the-room-room.png"}]}])
+            {"name": "room", "url": f"{DOWNLOAD}/v0.5.0/showcase-the-room-room.png"}],
+            "clip": None}])
 
     def test_stills_missing_from_the_release_and_failed_scenarios_are_left_out(self):
         report = showcase(("Kept", ["showcase-a-x.png", "showcase-a-gone.png"]))
@@ -117,7 +119,8 @@ class LatestTest(unittest.TestCase):
         self.assertEqual(latest["date"], "2026-12-20")
         self.assertEqual(latest["url"], "https://github.com/o/r/releases/tag/showcase-main")
         self.assertEqual(latest["scenarios"], [{"title": "The room", "stills": [
-            {"name": "room", "url": f"{DOWNLOAD}/showcase-main/showcase-a-room.png"}]}])
+            {"name": "room", "url": f"{DOWNLOAD}/showcase-main/showcase-a-room.png"}],
+            "clip": None}])
 
     def test_without_a_main_capture_there_is_no_latest(self):
         self.assertIsNone(build.latest([release("v0.4.0")], {}))
@@ -175,6 +178,43 @@ class PageTest(unittest.TestCase):
             html = (root / "site" / "index.html").read_text(encoding="utf-8")
             self.assertIn(f"{DOWNLOAD}/v0.5.0/showcase-a-room.png", html)
             self.assertIn(f"{DOWNLOAD}/showcase-main/showcase-a-room.png", html)
+
+
+class ClipTest(unittest.TestCase):
+    """Spec 0007 R8: the site plays a scenario's clip."""
+
+    @staticmethod
+    def with_clip(clip_file):
+        report = showcase(("Walk", ["showcase-s0-start.png", "showcase-s0-end.png"]))
+        report["scenarios"][0]["clip"] = clip_file
+        return report
+
+    def test_a_clip_plays_on_the_site(self):
+        assets = ("showcase-s0-start.png", "showcase-s0-end.png", "showcase-s0.webm")
+        releases = [release("v0.5.0", *assets), main_capture()]
+        releases[1]["assets"] = release("showcase-main", *assets)["assets"]
+        report = self.with_clip("showcase-s0.webm")
+        showcases = {"v0.5.0": report, "showcase-main": report}
+        listed = build.versions(releases, showcases)
+        capture = build.latest(releases, showcases)
+        for tag, scenarios in (("v0.5.0", listed[0]["scenarios"]),
+                               ("showcase-main", capture["scenarios"])):
+            self.assertEqual(scenarios[0]["clip"], f"{DOWNLOAD}/{tag}/showcase-s0.webm")
+        html = build.page(listed, capture)
+        for tag in ("v0.5.0", "showcase-main"):
+            clip = f"{DOWNLOAD}/{tag}/showcase-s0.webm"
+            poster = f"{DOWNLOAD}/{tag}/showcase-s0-start.png"
+            self.assertIn(f'<video controls preload="none" poster="{poster}" src="{clip}">',
+                          html)
+            self.assertIn(f'<a href="{clip}"', html)
+
+    def test_a_clip_missing_from_the_release_is_left_out(self):
+        releases = [release("v0.5.0", "showcase-s0-start.png", "showcase-s0-end.png")]
+        listed = build.versions(releases, {"v0.5.0": self.with_clip("showcase-s0.webm")})
+        self.assertIsNone(listed[0]["scenarios"][0]["clip"])
+        html = build.page(listed)
+        self.assertNotIn("<video", html)
+        self.assertIn(f'src="{DOWNLOAD}/v0.5.0/showcase-s0-start.png"', html)
 
 
 if __name__ == "__main__":

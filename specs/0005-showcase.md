@@ -150,7 +150,8 @@ Added 2026-12-20, by the owner: a version shows its notes with or without stills
 - It comes before the versions. [`test_the_latest_main_capture_comes_before_the_versions`]
 
 ## Out of scope
-- Timed inputs, clips and replays: when slice 2's walking lands.
+- Timed inputs, clips and replays: when slice 2's walking lands. Timed inputs and clips
+  are spec 0007.
 - Abhelm's binary store, milestones, behaviour checks and truth sidecar.
 - Captures on Windows; comparing stills between versions.
 

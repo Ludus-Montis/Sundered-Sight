@@ -11,7 +11,7 @@ use terrain_view::{ColumnGrid, Rgb, TILE_GAP, TILE_SIZE, dungeon_room, tile_colo
 fn main() {
     App::new()
         .add_plugins(DefaultPlugins)
-        .add_plugins(capture::CapturePlugin)
+        .add_plugins(capture::CapturePlugin::from_args(std::env::args().skip(1)))
         .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND as f64))
         .add_systems(Startup, (setup_camera, setup_room))
         .add_systems(FixedUpdate, step_world)
