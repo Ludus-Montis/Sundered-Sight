@@ -8,12 +8,14 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use quantities::motion::{Speed, SpeedError};
-use quantities::spatial::{
-    CoordinateError, Direction, DirectionError, DisplacementError, WorldCoordinate,
-    WorldDisplacement, WorldDistance, WorldPosition,
+use quantities::{
+    motion::{Speed, SpeedError},
+    spatial::{
+        CoordinateError, Direction, DirectionError, DisplacementError, WorldCoordinate,
+        WorldDisplacement, WorldDistance, WorldPosition,
+    },
+    time::SimDuration,
 };
-use quantities::time::SimDuration;
 
 const LIMIT: f64 = WorldCoordinate::LIMIT_METRES;
 const TOLERANCE: f64 = 1e-9;

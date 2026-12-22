@@ -3,7 +3,7 @@
 /// It may lie beyond the world limit (terrain grid points one spacing past a fill do).
 /// Anything in the world is a [`WorldPosition`](super::WorldPosition).
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Point {
+pub(crate) struct Point {
     /// The point's x-coordinate.
     pub x: f64,
     /// The point's y-coordinate.

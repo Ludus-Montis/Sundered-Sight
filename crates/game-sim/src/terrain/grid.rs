@@ -3,16 +3,16 @@ mod column;
 mod grid_index;
 mod grid_spacing;
 
-use box_distance::box_signed_distance;
-pub use column::Column;
-pub(super) use grid_index::GridIndex;
-use grid_index::axis_metres;
-pub use grid_spacing::GridSpacing;
-
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Material, Sample, Surface, TerrainError};
+pub use column::Column;
+pub(super) use grid_index::GridIndex;
+pub use grid_spacing::GridSpacing;
+
+use super::{Material, Sample, Surface, TerrainError, point::Point};
 use crate::spatial::{WorldBounds, WorldCoordinate, WorldPosition};
+use box_distance::box_signed_distance;
+use grid_index::axis_metres;
 
 /// The eight corners of a grid cube, as steps from its lowest corner.
 const CORNERS: [(i32, i32, i32); 8] = [

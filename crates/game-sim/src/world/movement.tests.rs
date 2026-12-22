@@ -1,8 +1,10 @@
 use super::{Creature, Intent, Terrain, next_position};
-use crate::motion::Speed;
-use crate::spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
-use crate::terrain::Material;
-use crate::world::Physique;
+use crate::{
+    motion::Speed,
+    spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
+    terrain::Material,
+    world::Physique,
+};
 
 const LIMIT: f64 = WorldCoordinate::LIMIT_METRES;
 

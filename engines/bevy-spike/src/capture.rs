@@ -1,9 +1,12 @@
 //! Showcase capture (spec 0005): `--still <frames>:<path>` saves a screenshot of the
 //! window once that many frames have run; the spike quits once every still is saved.
 //! Without `--still` the spike runs as before. CI runs it on a software renderer.
-use bevy::prelude::*;
-use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 use std::path::PathBuf;
+
+use bevy::{
+    prelude::*,
+    render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk},
+};
 
 /// One screenshot to save: after how many frames, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]

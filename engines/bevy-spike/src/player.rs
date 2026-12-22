@@ -2,12 +2,12 @@
 //!
 //! THROWAWAY until 3a: the spawn point and body move to `game`, which builds the session,
 //! and the keys map to an `api` command rather than a simulation `Intent` (Decision 0020-1).
-use bevy::input::ButtonInput;
-use bevy::input::keyboard::KeyCode;
-use game_sim::intent::Intent;
-use game_sim::world::Physique;
-use quantities::motion::Speed;
-use quantities::spatial::{Direction, WorldCoordinate, WorldDistance, WorldPosition};
+use bevy::input::{ButtonInput, keyboard::KeyCode};
+use game_sim::{intent::Intent, world::Physique};
+use quantities::{
+    motion::Speed,
+    spatial::{Direction, WorldCoordinate, WorldDistance, WorldPosition},
+};
 
 /// Where the character is spawned: on the room's open floor, west of the steps.
 pub fn spawn_point() -> WorldPosition {

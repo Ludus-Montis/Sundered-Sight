@@ -1,5 +1,8 @@
 //! Editor with your game connected to it as a plugin.
-use fyroxed_base::{Editor, StartupData, fyrox::core::log::Log, fyrox::event_loop::EventLoop};
+use fyroxed_base::{
+    Editor, StartupData,
+    fyrox::{core::log::Log, event_loop::EventLoop},
+};
 
 fn main() {
     Log::set_file_name("fyrox_spike.log");

@@ -1,17 +1,15 @@
 //! Game project.
+// Re-export the engine.
+pub use fyrox;
+
 #[allow(unused_imports)]
 use fyrox::graph::prelude::*;
 use fyrox::{
-    core::pool::Handle,
-    core::reflect::prelude::*,
-    core::visitor::prelude::*,
+    core::{pool::Handle, reflect::prelude::*, visitor::prelude::*},
     event::Event,
     gui::{UserInterface, message::UiMessage},
     plugin::{Plugin, PluginContext, PluginRegistrationContext, error::GameResult},
 };
-
-// Re-export the engine.
-pub use fyrox;
 
 #[derive(Default, Visit, Reflect, Debug)]
 #[reflect(non_cloneable)]
