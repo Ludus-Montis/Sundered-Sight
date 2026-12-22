@@ -232,6 +232,10 @@ to come as its own step):
 - **Still (step 2):** the character standing on the room's floor.
 - **Clip (step 2):** it walks east across the floor, climbs the lower and upper steps, then walks
   north into the wall and stops there.
+- **The clip plays out this spec's criteria (owner, 2026-12-22):** after play-testing the
+  slice, the owner asked the clip to show what the spec drives: standing until told, opposite
+  keys cancelling, diagonals, walls stopping it head-on and at an angle (no sliding), and
+  walking up and down the soil bed and both steps. Spec 0007 scripts it.
 
 ## Movement seams (owner, 2026-12-21)
 So that stances (#74) and a physics engine (#51) slot in without rework:

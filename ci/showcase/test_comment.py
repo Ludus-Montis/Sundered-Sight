@@ -1,4 +1,5 @@
-"""Spec 0005 R4: the PR comment shows the stills, or says the capture failed.
+"""Spec 0005 R4 and spec 0007 R7: the PR comment shows the stills and links the clips, or
+says the capture failed.
 
 Run: python3 -m unittest discover -s ci/showcase -p 'test_*.py'
 """
@@ -48,6 +49,22 @@ class CommentTest(unittest.TestCase):
         self.assertIn(RUN, whole)
         self.assertIn("checks", whole)
 
+
+    def test_a_clip_is_linked_in_the_comment(self):
+        report = {"scenarios": [
+            {"name": "the-room", "title": "The room", "status": "captured",
+             "stills": [{"name": "room", "file": "pr3-abc1234-the-room-room.png"}],
+             "clip": "pr3-abc1234-the-room.webm"},
+            {"name": "still-life", "title": "Still life", "status": "captured",
+             "stills": [{"name": "bowl", "file": "pr3-abc1234-still-life-bowl.png"}],
+             "clip": None},
+        ]}
+        text = comment.body(report, SHA, BASE, RUN)
+        self.assertEqual(text.count("clip]("), 1)
+        link = f"[▶ clip]({BASE}/pr3-abc1234-the-room.webm)"
+        self.assertIn(link, text)
+        self.assertLess(text.index("pr3-abc1234-the-room-room.png"), text.index(link))
+        self.assertLess(text.index(link), text.index("Still life"))
 
 if __name__ == "__main__":
     unittest.main()

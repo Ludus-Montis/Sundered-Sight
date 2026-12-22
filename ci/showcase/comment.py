@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The PR's one showcase comment (spec 0005), found by its marker and edited in place: the
-commit, then each scenario's title and stills, or the reason it failed, then the run. A
-capture that failed as a whole says so; the PR's checks don't change (advisory).
+"""The PR's one showcase comment (specs 0005 and 0007), found by its marker and edited in
+place: the commit, then each scenario's title, stills and a link to its clip, or the reason
+it failed, then the run. A comment made through the API can't embed a video, so the clip is
+a link. A capture that failed as a whole says so; the PR's checks don't change (advisory).
 
 Usage:
   comment.py body <captures.json> <sha> <stills-url> <run-url>
@@ -22,7 +23,10 @@ def _scenario(made, stills_url):
         return [heading, "", f"Not captured: {made.get('reason', 'no reason given')}.", ""]
     images = " ".join(f"![{still['name']}]({stills_url}/{still['file']})"
                       for still in made["stills"])
-    return [heading, "", images, ""]
+    lines = [heading, "", images, ""]
+    if made.get("clip"):
+        lines += [f"[▶ clip]({stills_url}/{made['clip']})", ""]
+    return lines
 
 
 def body(report, sha, stills_url, run_url):

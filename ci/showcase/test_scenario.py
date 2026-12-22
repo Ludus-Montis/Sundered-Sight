@@ -1,4 +1,4 @@
-"""Spec 0005 R1: a scenario file is read, or refused with the reason.
+"""Spec 0005 R1 and spec 0007 R1: a scenario file, its inputs and clip, read or refused.
 
 Run: python3 -m unittest discover -s ci/showcase -p 'test_*.py'
 """
@@ -85,6 +85,78 @@ class ScenarioTest(unittest.TestCase):
         for path in found:
             scenario.load(path)
 
+
+    # --- Spec 0007 R1: inputs and a clip ---
+
+    def test_inputs_are_read_as_segments_in_order(self):
+        data = {**VALID, "inputs": [{"hold": [], "frames": 30},
+                                    {"hold": ["d", "up"], "frames": 100}]}
+        read = scenario.load(write(self.folder, "walk", data))
+        self.assertEqual([(i.hold, i.frames) for i in read.inputs],
+                         [((), 30), (("d", "up"), 100)])
+
+    def test_a_bad_input_segment_is_refused(self):
+        def inputs(*segments):
+            return {**VALID, "inputs": list(segments)}
+        self.refused(inputs({"hold": ["q"], "frames": 3}), "q")
+        self.refused(inputs({"hold": ["d", "d"], "frames": 3}), "d")
+        self.refused(inputs({"hold": "d", "frames": 3}), "hold")
+        self.refused(inputs({"frames": 3}), "hold")
+        self.refused(inputs({"hold": ["d"]}), "frames")
+        self.refused(inputs({"hold": ["d"], "frames": 0}), "frames")
+        self.refused(inputs({"hold": ["d"], "frames": 2.5}), "frames")
+        self.refused(inputs({"hold": ["d"], "frames": True}), "frames")
+        self.refused(inputs({"hold": ["d"], "frames": 3, "speed": 2}), "speed")
+        self.refused({**VALID, "inputs": {"hold": ["d"], "frames": 3}}, "inputs")
+
+    def test_a_clip_is_read(self):
+        data = {**VALID, "clip": {"from_frame": 1, "frames": 300}}
+        read = scenario.load(write(self.folder, "walk", data))
+        self.assertEqual((read.clip.from_frame, read.clip.frames), (1, 300))
+
+    def test_a_bad_clip_is_refused(self):
+        def clip(**fields):
+            return {**VALID, "clip": fields}
+        self.refused(clip(frames=10), "from_frame")
+        self.refused(clip(from_frame=1), "frames")
+        self.refused(clip(from_frame=0, frames=10), "from_frame")
+        self.refused(clip(from_frame=1.5, frames=10), "from_frame")
+        self.refused(clip(from_frame=1, frames=0), "frames")
+        self.refused(clip(from_frame=1, frames=601), "frames")
+        self.refused(clip(from_frame=1, frames=True), "frames")
+        self.refused(clip(from_frame=1, frames=10, name="walk"), "name")
+        self.refused({**VALID, "clip": [1, 10]}, "clip")
+
+    def test_a_scenario_without_inputs_or_clip_is_read_as_before(self):
+        read = scenario.load(write(self.folder, "room", VALID))
+        self.assertEqual(read.inputs, ())
+        self.assertIsNone(read.clip)
+        self.assertEqual(scenario.spike_arguments(read, Path("shots"), "p-"),
+                         ["--still", f"30:{Path('shots') / 'p-room-room.png'}"])
+
+    def test_inputs_become_hold_arguments(self):
+        data = {**VALID, "inputs": [{"hold": [], "frames": 30},
+                                    {"hold": ["d"], "frames": 100},
+                                    {"hold": ["s", "left"], "frames": 20},
+                                    {"hold": [], "frames": 5},
+                                    {"hold": ["w"], "frames": 1}]}
+        read = scenario.load(write(self.folder, "walk", data))
+        self.assertEqual(scenario.spike_arguments(read, Path("shots"), "p-")[2:], [
+            "--hold", "31:130:d",
+            "--hold", "131:150:s,left",
+            "--hold", "156:156:w",
+        ])
+
+    def test_a_clip_becomes_a_clip_argument(self):
+        data = {**VALID, "clip": {"from_frame": 11, "frames": 300}}
+        read = scenario.load(write(self.folder, "walk", data))
+        out = Path("shots")
+        self.assertEqual(scenario.spike_arguments(read, out, "pr7-abc1234-")[2:], [
+            "--clip", f"11:310:{out / 'pr7-abc1234-walk-clip'}",
+        ])
+        self.assertEqual(scenario.clip_frames_dir(read, out, "pr7-abc1234-"),
+                         out / "pr7-abc1234-walk-clip")
+        self.assertEqual(scenario.clip_file(read, "pr7-abc1234-"), "pr7-abc1234-walk.webm")
 
 if __name__ == "__main__":
     unittest.main()
