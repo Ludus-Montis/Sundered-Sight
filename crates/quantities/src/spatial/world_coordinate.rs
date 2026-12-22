@@ -41,11 +41,11 @@ impl WorldCoordinate {
         self.metres
     }
 
-    /// Raise this coordinate by a world distance.
+    /// This coordinate raised by `distance`. A distance is never negative, so the result is
+    /// never lower.
     ///
     /// # Errors
-    /// Returns [`CoordinateError`] if the resulting coordinate is not finite or is outside
-    /// [`Self::LIMIT_METRES`].
+    /// - [`CoordinateError::OutOfRange`] if the result is past [`Self::LIMIT_METRES`].
     pub fn raise_by(self, distance: WorldDistance) -> Result<WorldCoordinate, CoordinateError> {
         self.offset_by(distance.metres())
     }
