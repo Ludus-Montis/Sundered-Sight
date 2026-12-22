@@ -13,15 +13,15 @@ use std::collections::BTreeSet;
 
 use game_sim::{
     intent::Intent,
-    senses::{Sense, Sight},
     terrain::{Material, Terrain},
     world::{EntityId, Physique, World, WorldError},
 };
-use observation::{Observation, ObserverId, PerceivedPosition, SenseKind, Subject, TrackingHandle};
+use observation::{Observation, PerceivedPosition, SenseKind, Subject, TrackingHandle};
 use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
+use senses::{Sense, Sight, observer_of};
 
 fn coordinate(metres: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(metres).expect("test value is a coordinate")
@@ -162,7 +162,7 @@ fn an_observation_says_who_saw_it_by_which_sense_and_when() {
 
         assert_eq!(seen.len(), 2);
         for observation in &seen {
-            assert_eq!(observation.observer, ObserverId::from(observer));
+            assert_eq!(observation.observer, observer_of(observer));
             assert_eq!(observation.sense, SenseKind::Sight);
             assert_eq!(observation.when, world.now());
         }
