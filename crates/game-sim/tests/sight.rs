@@ -17,7 +17,7 @@ use game_sim::{
     terrain::{Material, Terrain},
     world::{EntityId, Physique, World, WorldError},
 };
-use observation::{Observation, ObserverId, SenseKind, Subject, TrackingHandle};
+use observation::{Observation, ObserverId, PerceivedPosition, SenseKind, Subject, TrackingHandle};
 use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
@@ -79,9 +79,15 @@ fn handle(observation: &Observation) -> TrackingHandle {
     handle
 }
 
+/// Where sight placed what it saw, and how far off that may be.
+fn placed(observation: &Observation) -> (WorldPosition, WorldDistance) {
+    let PerceivedPosition::At { at, precision } = observation.position;
+    (at, precision)
+}
+
 /// The one observation of whatever stands at `position`.
 fn seen_at(observations: &[Observation], position: WorldPosition) -> &Observation {
-    let mut found = observations.iter().filter(|o| o.position.at == position);
+    let mut found = observations.iter().filter(|o| placed(o).0 == position);
     let observation = found.next().expect("something is seen there");
     assert!(found.next().is_none(), "only one thing is seen there");
     observation
@@ -170,7 +176,7 @@ fn sight_is_exact_and_reports_no_features() {
     spawn(&mut world, 4.0, -1.5);
 
     for observation in look(&mut Sight::new(observer), &world) {
-        assert_eq!(observation.position.precision, distance(0.0));
+        assert_eq!(placed(&observation).1, distance(0.0));
         assert!(observation.features.is_empty());
     }
 }
