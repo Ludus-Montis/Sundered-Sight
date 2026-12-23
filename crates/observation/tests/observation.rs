@@ -10,7 +10,8 @@
 )]
 
 use observation::{
-    Feature, Observation, ObserverId, PerceivedPosition, PresenceNumber, SenseKind, Subject,
+    Feature, Noticed, Observation, ObserverId, PerceivedPosition, PresenceNumber, SenseKind,
+    Subject,
 };
 use quantities::{
     spatial::{WorldCoordinate, WorldDistance, WorldPosition},
@@ -28,12 +29,14 @@ fn sighting() -> Observation {
         observer: ObserverId::new(7),
         sense: SenseKind::Sight,
         when: SimTime::START + SimDuration::from_ticks(12),
-        subject: Subject::Presence(PresenceNumber::new(3)),
-        position: PerceivedPosition::At {
-            at: at(1.5, -2.0, 0.25),
-            precision: WorldDistance::ZERO,
+        noticed: Noticed {
+            subject: Subject::Presence(PresenceNumber::new(3)),
+            position: PerceivedPosition::At {
+                at: at(1.5, -2.0, 0.25),
+                precision: WorldDistance::ZERO,
+            },
+            features: Vec::new(),
         },
-        features: Vec::new(),
     }
 }
 
@@ -48,18 +51,18 @@ fn an_observation_reads_back_what_was_reported() {
         SimTime::START + SimDuration::from_ticks(12)
     );
     assert_eq!(
-        observation.subject,
+        observation.noticed.subject,
         Subject::Presence(PresenceNumber::new(3))
     );
     assert_eq!(
-        observation.position,
+        observation.noticed.position,
         PerceivedPosition::At {
             at: at(1.5, -2.0, 0.25),
             precision: WorldDistance::ZERO,
         }
     );
     let no_features: &[Feature] = &[];
-    assert_eq!(observation.features, no_features);
+    assert_eq!(observation.noticed.features, no_features);
 }
 
 #[test]
@@ -69,9 +72,12 @@ fn observations_are_equal_by_every_part() {
         ..sighting()
     };
     let elsewhere = Observation {
-        position: PerceivedPosition::At {
-            at: at(1.5, -2.0, 0.5),
-            precision: WorldDistance::ZERO,
+        noticed: Noticed {
+            position: PerceivedPosition::At {
+                at: at(1.5, -2.0, 0.5),
+                precision: WorldDistance::ZERO,
+            },
+            ..sighting().noticed
         },
         ..sighting()
     };
