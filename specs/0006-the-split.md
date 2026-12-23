@@ -174,7 +174,11 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
    happens in four places: signs weather in the world (`game-sim`), signals weaken on the
    way to a sense, memory fades in perception, and the client shows fewer features, never
    a blurred or faded picture (Decision 0023-1).
-9. **A `Sense` trait now,** so no caller is written for sight alone. Its signature may
+9. **A `Sense` trait now, written as a template** (owner, 2026-12-23), so no caller is
+   written for sight alone and no sense repeats what all senses share. Each sense gives its
+   `kind`, its `observer`, and what it makes out (`notice`, a list of `Noticed`: subject,
+   position, features). The trait's own `perceive` is written once: it checks the observer
+   exists, then stamps who, which sense and when onto each thing noticed. The signature may
    change in 3b.2 if touch needs a target.
 10. **An unknown observer is an error:** `perceive` fails with `WorldError::UnknownEntity`.
 
@@ -194,7 +198,8 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 #### `senses`
 | Item | Shape |
 |---|---|
-| `Sense` | Trait: `perceive(&mut self, &World) -> Result<Vec<Observation>, WorldError>` |
+| `Sense` | Trait. Each sense gives `kind(&self) -> SenseKind`, `observer(&self) -> EntityId` and `notice(&mut self, &World) -> Vec<Noticed>`; the trait gives `perceive(&mut self, &World) -> Result<Vec<Observation>, WorldError>` |
+| `Noticed` | `Clone`, `Debug`, `PartialEq`; public fields `subject: Subject`, `position: PerceivedPosition`, `features: Vec<Feature>`: the part of an observation that is the sense's own |
 | `Sight::new(EntityId) -> Sight` | One observer's eyes; implements `Sense` |
 | `observer_of(EntityId) -> ObserverId` | The observer an entity is when it perceives |
 
