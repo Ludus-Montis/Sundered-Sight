@@ -4,10 +4,14 @@
 //! `game-sim` is the physical world and only reports its state; a sense decides what an
 //! observer makes of it. Nothing here changes the world.
 
+mod noticed;
+mod observer;
 mod sense;
 mod sight;
 mod tracker;
 
+pub use noticed::Noticed;
+pub use observer::observer_of;
 pub use sense::Sense;
 pub use sight::Sight;
-use tracker::Tracker;
+pub use tracker::Tracker;

@@ -1,9 +1,8 @@
-use std::collections::BTreeMap;
+use super::{Noticed, Sense, Tracker};
 
-use super::Sense;
-
-use game_sim::world::{EntityId, World, WorldError};
-use observation::{Observation, PresenceNumber};
+use game_sim::world::{EntityId, World};
+use observation::{PerceivedPosition, SenseKind, Subject};
+use quantities::spatial::WorldDistance;
 
 /// One observer's eyes: it reports every creature in the room, the observer included,
 /// where it stands (spec 0006, 3a.2).
@@ -13,10 +12,9 @@ use observation::{Observation, PresenceNumber};
 pub struct Sight {
     /// Whose eyes these are.
     pub observer: EntityId,
-    /// The presence number this observer gave each creature it has seen.
-    pub numbers: BTreeMap<EntityId, PresenceNumber>,
-    /// The next presence number
-    pub next: u64,
+    /// How sight tells apart the creatures they have seen: each one's presence number,
+    /// given by first sighting.
+    pub tracker: Tracker,
 }
 
 impl Sight {
@@ -24,12 +22,32 @@ impl Sight {
     pub fn new(observer: EntityId) -> Self {
         Self {
             observer,
-            numbers: BTreeMap::new(),
-            next: 0,
+            tracker: Tracker::new(),
         }
     }
 }
 
 impl Sense for Sight {
-    pub fn perceive(&mut self, world: &World) -> Result<Vec<Observation>, WorldError> {}
+    fn kind(&self) -> SenseKind {
+        SenseKind::Sight
+    }
+
+    fn observer(&self) -> EntityId {
+        self.observer
+    }
+
+    // THROWAWAY until 4: …   and the cost note, as before
+    fn notice(&mut self, world: &World) -> Vec<Noticed> {
+        world
+            .creatures()
+            .map(|(entity, at)| Noticed {
+                subject: Subject::Presence(self.tracker.number_for(entity)),
+                position: PerceivedPosition::At {
+                    at,
+                    precision: WorldDistance::ZERO,
+                },
+                features: Vec::new(),
+            })
+            .collect()
+    }
 }
