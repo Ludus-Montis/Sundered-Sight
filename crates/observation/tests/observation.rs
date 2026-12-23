@@ -71,15 +71,14 @@ fn observations_are_equal_by_every_part() {
         when: SimTime::START + SimDuration::from_ticks(13),
         ..sighting()
     };
-    let noticed_elsewhere = Noticed {
-        position: PerceivedPosition::At {
-            at: at(1.5, -2.0, 0.5),
-            precision: WorldDistance::ZERO,
-        },
-        ..sighting().noticed
-    };
     let elsewhere = Observation {
-        noticed: noticed_elsewhere,
+        noticed: Noticed {
+            position: PerceivedPosition::At {
+                at: at(1.5, -2.0, 0.5),
+                precision: WorldDistance::ZERO,
+            },
+            ..sighting().noticed
+        },
         ..sighting()
     };
 
