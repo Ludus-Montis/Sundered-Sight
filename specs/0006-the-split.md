@@ -187,7 +187,8 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 #### `observation`
 | Item | Shape |
 |---|---|
-| `Observation` | `Clone`, `Debug`, `PartialEq`; public fields `observer: ObserverId`, `sense: SenseKind`, `when: SimTime`, `subject: Subject`, `position: PerceivedPosition`, `features: Vec<Feature>` |
+| `Observation` | `Clone`, `Debug`, `PartialEq`; public fields `observer: ObserverId`, `sense: SenseKind`, `when: SimTime` (stamped by `Sense::perceive`) and `noticed: Noticed` (the sense's own part) |
+| `Noticed` | `Clone`, `Debug`, `PartialEq`; public fields `subject: Subject`, `position: PerceivedPosition`, `features: Vec<Feature>`: what a sense made out of one thing |
 | `ObserverId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque, made by the simulation |
 | `SenseKind` | `Copy`, `Debug`, `Eq`; `Sight` |
 | `Subject` | `Copy`, `Debug`, `Eq`; `Presence(PresenceNumber)` (terrain adds `Place` in 3a.4) |
@@ -198,8 +199,7 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 #### `senses`
 | Item | Shape |
 |---|---|
-| `Sense` | Trait. Each sense gives `kind(&self) -> SenseKind`, `observer(&self) -> EntityId` and `notice(&mut self, &World) -> Vec<Noticed>`; the trait gives `perceive(&mut self, &World) -> Result<Vec<Observation>, WorldError>` |
-| `Noticed` | `Clone`, `Debug`, `PartialEq`; public fields `subject: Subject`, `position: PerceivedPosition`, `features: Vec<Feature>`: the part of an observation that is the sense's own |
+| `Sense` | Trait. Each sense gives `kind(&self) -> SenseKind`, `observer(&self) -> EntityId` and `notice(&mut self, &World) -> Vec<Noticed>` (`observation::Noticed`); the trait gives `perceive(&mut self, &World) -> Result<Vec<Observation>, WorldError>` |
 | `Sight::new(EntityId) -> Sight` | One observer's eyes; implements `Sense` |
 | `observer_of(EntityId) -> ObserverId` | The observer an entity is when it perceives |
 
