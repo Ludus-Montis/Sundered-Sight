@@ -21,7 +21,7 @@ def areas(*paths, root=ROOT):
 
 class OwnFiles(unittest.TestCase):
     def test_a_sim_change_also_needs_the_crates_that_use_it(self):
-        self.assertEqual(areas("crates/game-sim/src/lib.rs"), {"sim", "senses", "bevy"})
+        self.assertEqual(areas("crates/game-sim/src/lib.rs"), {"sim", "senses", "play", "bevy"})
 
     def test_a_bevy_change_needs_only_bevy(self):
         self.assertEqual(areas("engines/bevy-spike/src/main.rs"), {"bevy"})
@@ -29,7 +29,7 @@ class OwnFiles(unittest.TestCase):
     def test_both_changed_needs_both(self):
         self.assertEqual(
             areas("crates/game-sim/tests/spatial.rs", "engines/bevy-spike/Cargo.toml"),
-            {"sim", "senses", "bevy"},
+            {"sim", "senses", "play", "bevy"},
         )
 
     def test_a_quantities_change_needs_quantities(self):
@@ -37,6 +37,9 @@ class OwnFiles(unittest.TestCase):
 
     def test_an_observation_change_needs_observation(self):
         self.assertIn("observation", areas("crates/observation/src/lib.rs"))
+
+    def test_a_view_change_needs_everything_that_shows_the_view(self):
+        self.assertEqual(areas("crates/view/src/lib.rs"), {"view", "perception", "api", "play"})
 
     def test_a_similar_prefix_is_not_the_area(self):
         self.assertEqual(areas("crates/game-sim-extra/src/lib.rs"), set())
@@ -47,7 +50,8 @@ class SharedInputs(unittest.TestCase):
         for path in ["Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml",
                      ".cargo/config.toml", ".github/workflows/ci.yml"]:
             with self.subTest(path=path):
-                self.assertEqual(areas(path), {"sim", "quantities", "observation", "senses", "bevy"})
+                self.assertEqual(areas(path), {"sim", "quantities", "observation", "senses", "view", "perception", "api", "play",
+                                        "bevy"})
 
 
 class NoRustBuild(unittest.TestCase):

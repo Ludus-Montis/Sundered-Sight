@@ -16,7 +16,9 @@ import re
 import shlex
 import sys
 
-SESSION_CRATES = {"game-sim", "observation", "quantities", "senses"}  # the headless crates (Decision 0080)
+SESSION_CRATES = {
+    "api", "game-sim", "observation", "perception", "play", "quantities", "senses", "view",
+}  # the headless crates (Decision 0080)
 COMPILING = {"build", "b", "check", "c", "clippy", "test", "t", "run", "r", "bench",
              "doc", "d", "nextest", "rustc", "llvm-cov", "mutants", "install"}
 WIDENING = {"--workspace", "--all", "--manifest-path"}

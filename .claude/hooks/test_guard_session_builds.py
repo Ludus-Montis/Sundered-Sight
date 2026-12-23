@@ -38,6 +38,7 @@ class CloudSession(unittest.TestCase):
         self.assert_allowed("cargo test -p quantities")
         self.assert_allowed("cargo test -p observation")
         self.assert_allowed("cargo test -p senses")
+        self.assert_allowed("cargo test -p view -p perception -p api -p play")
         self.assert_allowed("cargo clippy -p game-sim -p quantities --all-targets -- -D warnings")
 
     def test_a_frontend_is_blocked_beside_a_headless_crate(self):

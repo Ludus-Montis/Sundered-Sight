@@ -26,6 +26,10 @@ AREAS = {
     "quantities": "crates/quantities",
     "observation": "crates/observation",
     "senses": "crates/senses",
+    "view": "crates/view",
+    "perception": "crates/perception",
+    "api": "crates/api",
+    "play": "crates/play",
     "bevy": "engines/bevy-spike",
 }
 

@@ -74,6 +74,13 @@ class LongFiles(unittest.TestCase):
         self.write("crates/senses/src/lib.rs", LIMIT + 1)
         self.assertEqual(self.long_files(), [("crates/senses/src/lib.rs", LIMIT + 1)])
 
+    def test_the_session_crates_are_checked(self):
+        for crate in ["view", "perception", "api", "play"]:
+            with self.subTest(crate=crate):
+                path = f"crates/{crate}/src/lib.rs"
+                self.write(path, LIMIT + 1)
+                self.assertIn((path, LIMIT + 1), self.long_files())
+
     def test_other_crates_are_not_checked(self):
         self.write("engines/bevy-spike/src/main.rs", LIMIT + 1)
         self.assertEqual(self.long_files(), [])
