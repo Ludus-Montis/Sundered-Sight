@@ -1,13 +1,14 @@
-/// An observer's own name for something it perceives, meaningful only to that observer.
+/// An observer's own number for a presence it follows, meaningful only to that observer and
+/// that sense: never the presence's true identity (Decisions 0021-1, 0086-2).
 ///
-/// Each observer numbers what it sees by first sighting, so one seen later has a greater
-/// handle, and two observers may give the same thing different handles.
+/// Each sense numbers what it notices by first notice, so a presence noticed later has a
+/// greater number, and two observers may give the same thing different numbers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct TrackingHandle(u64);
+pub struct PresenceNumber(u64);
 
-impl TrackingHandle {
-    /// The handle numbered `id`.
-    pub fn new(id: u64) -> Self {
-        Self(id)
+impl PresenceNumber {
+    /// Presence number `number`.
+    pub fn new(number: u64) -> Self {
+        Self(number)
     }
 }

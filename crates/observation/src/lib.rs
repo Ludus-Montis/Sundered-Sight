@@ -3,20 +3,20 @@
 //!
 //! The simulation produces observations and perception consumes them, with no dependency
 //! between the two. An observation carries cues, never interpretations, and never a true
-//! identity: its subject is a tracking handle that means something only to its observer.
+//! identity: its subject is a presence number that means something only to its observer.
 
 mod feature;
 mod observation;
 mod observer_id;
 mod perceived_position;
+mod presence_number;
 mod sense_kind;
 mod subject;
-mod tracking_handle;
 
 pub use feature::Feature;
 pub use observation::Observation;
 pub use observer_id::ObserverId;
 pub use perceived_position::PerceivedPosition;
+pub use presence_number::PresenceNumber;
 pub use sense_kind::SenseKind;
 pub use subject::Subject;
-pub use tracking_handle::TrackingHandle;

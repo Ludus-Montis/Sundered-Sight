@@ -10,7 +10,7 @@
 )]
 
 use observation::{
-    Feature, Observation, ObserverId, PerceivedPosition, SenseKind, Subject, TrackingHandle,
+    Feature, Observation, ObserverId, PerceivedPosition, PresenceNumber, SenseKind, Subject,
 };
 use quantities::{
     spatial::{WorldCoordinate, WorldDistance, WorldPosition},
@@ -28,7 +28,7 @@ fn sighting() -> Observation {
         observer: ObserverId::new(7),
         sense: SenseKind::Sight,
         when: SimTime::START + SimDuration::from_ticks(12),
-        subject: Subject::Presence(TrackingHandle::new(3)),
+        subject: Subject::Presence(PresenceNumber::new(3)),
         position: PerceivedPosition::At {
             at: at(1.5, -2.0, 0.25),
             precision: WorldDistance::ZERO,
@@ -49,7 +49,7 @@ fn an_observation_reads_back_what_was_reported() {
     );
     assert_eq!(
         observation.subject,
-        Subject::Presence(TrackingHandle::new(3))
+        Subject::Presence(PresenceNumber::new(3))
     );
     assert_eq!(
         observation.position,
@@ -82,9 +82,9 @@ fn observations_are_equal_by_every_part() {
 }
 
 #[test]
-fn a_handle_first_given_later_is_greater() {
-    assert!(TrackingHandle::new(4) > TrackingHandle::new(3));
-    assert_eq!(TrackingHandle::new(3), TrackingHandle::new(3));
+fn a_presence_number_first_given_later_is_greater() {
+    assert!(PresenceNumber::new(4) > PresenceNumber::new(3));
+    assert_eq!(PresenceNumber::new(3), PresenceNumber::new(3));
 }
 
 #[test]

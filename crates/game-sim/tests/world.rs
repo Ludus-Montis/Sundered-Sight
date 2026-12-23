@@ -384,7 +384,7 @@ fn the_same_intents_give_the_same_positions() {
     );
 }
 
-// R6 (spec 0006, 3a.2): The world reports its creatures, for the senses (Decision 0086).
+// R6 (spec 0006, 3a.2): The world reports its creatures, for the senses (Decision 0086-1).
 
 #[test]
 fn the_world_reports_every_creature_where_it_stands_in_id_order() {

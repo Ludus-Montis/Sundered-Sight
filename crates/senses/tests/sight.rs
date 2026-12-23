@@ -16,7 +16,7 @@ use game_sim::{
     terrain::{Material, Terrain},
     world::{EntityId, Physique, World, WorldError},
 };
-use observation::{Observation, PerceivedPosition, SenseKind, Subject, TrackingHandle};
+use observation::{Observation, PerceivedPosition, PresenceNumber, SenseKind, Subject};
 use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
@@ -74,9 +74,9 @@ fn truth(world: &World, id: EntityId) -> WorldPosition {
     world.position_of(id).expect("the creature exists")
 }
 
-fn handle(observation: &Observation) -> TrackingHandle {
-    let Subject::Presence(handle) = observation.subject;
-    handle
+fn number(observation: &Observation) -> PresenceNumber {
+    let Subject::Presence(number) = observation.subject;
+    number
 }
 
 /// Where sight placed what it saw, and how far off that may be.
@@ -181,46 +181,46 @@ fn sight_is_exact_and_reports_no_features() {
     }
 }
 
-// R3: A creature keeps one handle for each observer while it exists.
+// R3: A creature keeps one presence number for each observer while it exists.
 
 #[test]
-fn a_creature_keeps_its_handle_from_look_to_look() {
+fn a_creature_keeps_its_number_from_look_to_look() {
     let mut world = floor_world();
     let observer = spawn(&mut world, 0.0, 0.0);
     let walker = spawn(&mut world, 3.0, 0.0);
     walk(&mut world, walker, 0.0, 1.0);
     let mut sight = Sight::new(observer);
     let first = look(&mut sight, &world);
-    let observer_handle = handle(seen_at(&first, truth(&world, observer)));
-    let walker_handle = handle(seen_at(&first, truth(&world, walker)));
+    let observer_number = number(seen_at(&first, truth(&world, observer)));
+    let walker_number = number(seen_at(&first, truth(&world, walker)));
 
     for _ in 0..20 {
         world.step();
         let seen = look(&mut sight, &world);
 
         assert_eq!(
-            handle(seen_at(&seen, truth(&world, observer))),
-            observer_handle
+            number(seen_at(&seen, truth(&world, observer))),
+            observer_number
         );
-        assert_eq!(handle(seen_at(&seen, truth(&world, walker))), walker_handle);
+        assert_eq!(number(seen_at(&seen, truth(&world, walker))), walker_number);
     }
 }
 
 #[test]
-fn each_creature_has_its_own_handle() {
+fn each_creature_has_its_own_presence_number() {
     let mut world = floor_world();
     let observer = spawn(&mut world, 0.0, 0.0);
     spawn(&mut world, 2.0, 0.0);
     spawn(&mut world, -2.0, 1.0);
 
     let seen = look(&mut Sight::new(observer), &world);
-    let handles: BTreeSet<TrackingHandle> = seen.iter().map(handle).collect();
+    let numbers: BTreeSet<PresenceNumber> = seen.iter().map(number).collect();
 
-    assert_eq!(handles.len(), 3);
+    assert_eq!(numbers.len(), 3);
 }
 
 #[test]
-fn a_creature_first_seen_later_has_a_greater_handle() {
+fn a_creature_first_seen_later_has_a_greater_number() {
     let mut world = floor_world();
     let observer = spawn(&mut world, 0.0, 0.0);
     let mut sight = Sight::new(observer);
@@ -229,13 +229,13 @@ fn a_creature_first_seen_later_has_a_greater_handle() {
 
     let seen = look(&mut sight, &world);
 
-    let observer_handle = handle(seen_at(&seen, truth(&world, observer)));
-    let newcomer_handle = handle(seen_at(&seen, truth(&world, newcomer)));
-    assert!(newcomer_handle > observer_handle);
+    let observer_number = number(seen_at(&seen, truth(&world, observer)));
+    let newcomer_number = number(seen_at(&seen, truth(&world, newcomer)));
+    assert!(newcomer_number > observer_number);
 }
 
 #[test]
-fn observations_come_in_handle_order() {
+fn observations_come_in_number_order() {
     let mut world = floor_world();
     let observer = spawn(&mut world, 0.0, 0.0);
     let mut sight = Sight::new(observer);
@@ -246,10 +246,10 @@ fn observations_come_in_handle_order() {
     spawn(&mut world, 1.0, -3.0);
 
     let seen = look(&mut sight, &world);
-    let handles: Vec<TrackingHandle> = seen.iter().map(handle).collect();
+    let numbers: Vec<PresenceNumber> = seen.iter().map(number).collect();
 
-    assert_eq!(handles.len(), 4);
-    assert!(handles.windows(2).all(|pair| pair[0] < pair[1]));
+    assert_eq!(numbers.len(), 4);
+    assert!(numbers.windows(2).all(|pair| pair[0] < pair[1]));
 }
 
 // R4: Sight is deterministic.

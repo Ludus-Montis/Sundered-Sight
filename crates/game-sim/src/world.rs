@@ -96,7 +96,7 @@ impl World {
         Ok(creature_id)
     }
 
-    /// Every creature, with where it stands, in id order: read-only state for the senses (Decision 0086).
+    /// Every creature, with where it stands, in id order: read-only state for the senses (Decision 0086-1).
     pub fn creatures(&self) -> impl Iterator<Item = (EntityId, WorldPosition)> + '_ {
         self.creatures
             .iter()
