@@ -4,6 +4,8 @@
 - **Date:** 2026-12-18
 - **Supersedes:** none
 
+> Superseded in part by Decision NNNN-1: the intents are `Stop` and `Move(Direction)`.
+
 ## Decision
 1. **Entities.** `World` owns the terrain, the clock and its entities. An entity is an
    opaque `EntityId`; its records sit in a `BTreeMap` that never leaves `World`. Callers
