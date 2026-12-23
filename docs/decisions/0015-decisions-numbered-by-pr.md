@@ -6,7 +6,7 @@
 ## Decision
 A new Decision file is named `NNNN-slug.md`, where `NNNN` is the number of the PR that
 adds it, zero-padded to four digits; a PR that adds several numbers them in parts,
-`0095-1-slug.md`, `0095-2-slug.md`, with each slug starting with a letter. Open the PR as a
+`NNNN-1-slug.md`, `NNNN-2-slug.md`, with each slug starting with a letter. Open the PR as a
 draft first to learn the number.
 Decisions 0001–0008 keep their numbers, except the duplicate route Decision, merged as a
 second 0006, which becomes 0009: issue #9 holds that number, so no PR can take it.
