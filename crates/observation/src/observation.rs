@@ -1,4 +1,4 @@
-use super::{Feature, ObserverId, PerceivedPosition, SenseKind, Subject};
+use super::{Noticed, ObserverId, SenseKind};
 
 use quantities::time::SimTime;
 
@@ -15,31 +15,18 @@ pub struct Observation {
     /// When it was perceived, in simulation time.
     pub when: SimTime,
     /// What was perceived, as this observer knows it.
-    pub subject: Subject,
-    /// Where the subject seemed to be.
-    pub position: PerceivedPosition,
-    /// The cues sensed about the subject.
-    pub features: Vec<Feature>,
+    pub noticed: Noticed,
 }
 
 impl Observation {
     /// What `sense` reported to `observer` at `when`: `subject` seemed to be at `position`,
     /// with the cues in `features`.
-    pub fn new(
-        observer: ObserverId,
-        sense: SenseKind,
-        when: SimTime,
-        subject: Subject,
-        position: PerceivedPosition,
-        features: Vec<Feature>,
-    ) -> Self {
+    pub fn new(observer: ObserverId, sense: SenseKind, when: SimTime, noticed: Noticed) -> Self {
         Self {
             observer,
             sense,
             when,
-            subject,
-            position,
-            features,
+            noticed,
         }
     }
 }

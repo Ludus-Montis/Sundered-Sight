@@ -1,7 +1,7 @@
-use super::{Noticed, Sense, Tracker};
+use super::{Sense, Tracker};
 
 use game_sim::world::{EntityId, World};
-use observation::{PerceivedPosition, SenseKind, Subject};
+use observation::{Noticed, PerceivedPosition, SenseKind, Subject};
 use quantities::spatial::WorldDistance;
 
 /// One observer's eyes: it reports every creature in the room, the observer included,

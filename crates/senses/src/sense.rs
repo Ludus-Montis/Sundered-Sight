@@ -1,7 +1,7 @@
 use game_sim::world::{EntityId, World, WorldError};
-use observation::{Observation, SenseKind};
+use observation::{Noticed, Observation, SenseKind};
 
-use super::{Noticed, observer_of};
+use super::observer_of;
 
 /// One creature's way of perceiving: reads the world's state and reports what that observer
 /// makes of it, as observations (Decision 0021-1).
@@ -29,13 +29,11 @@ pub trait Sense {
         Ok(self
             .notice(world)
             .into_iter()
-            .map(|n| Observation {
+            .map(|noticed| Observation {
                 observer,
                 sense,
                 when,
-                subject: n.subject,
-                position: n.position,
-                features: n.features,
+                noticed,
             })
             .collect())
     }

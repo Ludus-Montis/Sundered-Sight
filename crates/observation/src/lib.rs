@@ -6,6 +6,7 @@
 //! identity: its subject is a presence number that means something only to its observer.
 
 mod feature;
+mod noticed;
 mod observation;
 mod observer_id;
 mod perceived_position;
@@ -14,6 +15,7 @@ mod sense_kind;
 mod subject;
 
 pub use feature::Feature;
+pub use noticed::Noticed;
 pub use observation::Observation;
 pub use observer_id::ObserverId;
 pub use perceived_position::PerceivedPosition;
