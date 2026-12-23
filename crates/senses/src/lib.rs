@@ -3,3 +3,11 @@
 //!
 //! `game-sim` is the physical world and only reports its state; a sense decides what an
 //! observer makes of it. Nothing here changes the world.
+
+mod handles;
+mod sense;
+mod sight;
+
+use handles::Handles;
+pub use sense::Sense;
+pub use sight::Sight;
