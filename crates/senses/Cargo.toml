@@ -6,7 +6,7 @@ rust-version.workspace = true
 description = "The senses: read the simulation's state and make observations of it."
 publish = false
 
-# Decision 0086: senses read game-sim's state from outside it.
+# Decision 0086-1: senses read game-sim's state from outside it.
 [dependencies]
 game-sim = { path = "../game-sim" }
 observation = { path = "../observation" }

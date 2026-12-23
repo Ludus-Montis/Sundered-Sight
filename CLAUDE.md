@@ -23,7 +23,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 - **Playable slices over infrastructure.** Every few steps should end in something the
   owner can run and see. Don't build what the next slice doesn't need.
 - **The simulation is engine-independent.** The headless crates (`game-sim` now, and
-  those Decisions 0020-1 and 0086 add: `quantities`, `observation`, `senses`, `perception`,
+  those Decisions 0020-1 and 0086-1 add: `quantities`, `observation`, `senses`, `perception`,
   `api`, `play`) never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
   API layer, never truth. The rules below that name the headless crates hold for each from
   the PR that creates it (Decision 0080).
@@ -63,7 +63,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 | `crates/game-sim` | Headless simulation: world truth and rules |
 | `crates/quantities` | Units and spatial types shared by the headless crates (Decision 0020-1) |
 | `crates/observation` | Evidence from the senses, between `game-sim` and perception (Decisions 0020-1, 0021-1) |
-| `crates/senses` | The senses: read `game-sim`'s state and make observations (Decision 0086) |
+| `crates/senses` | The senses: read `game-sim`'s state and make observations (Decision 0086-1) |
 | `engines/bevy-spike` | Bevy presentation spike (root workspace member) |
 | `engines/fyrox-spike` | Fyrox spike: its **own** workspace, use `--manifest-path` |
 | `specs/` | One per slice or feature: requirements, acceptance criteria, open questions |

@@ -35,7 +35,7 @@ depends on `game-sim`, even for one step.
 |---|---|---|---|
 | **3a.0 This spec** | — | This spec; Decision 0080 (strict rules for headless crates) | — |
 | **3a.1 Quantities** | The same game | `crates/quantities`: `game-sim`'s `spatial`, `time` and `Speed`, and the tests that cover them | `game_sim::{spatial, time, motion}` |
-| **3a.2 Sight of creatures** | The same game | `crates/observation` (`Observation`, its subject, tracking handles, perceived positions); `crates/senses` (Decision 0086), whose sight reports every creature in the room | — |
+| **3a.2 Sight of creatures** | The same game | `crates/observation` (`Observation`, its subject, presence numbers, perceived positions); `crates/senses` (Decision 0086-1), whose sight reports every creature in the room | — |
 | **3a.3 The session drives the character** | The same walk, drawn from `updates()`; the keys send commands and the spike calls `advance(elapsed)` | `crates/perception`, `crates/api` (`Session`, commands, updates, ids), `crates/play` (one player's session); a CI test of the crate boundaries | The spike's `Sim` resource and its reads of `World` |
 | **3a.4 Terrain from updates** | The same tiles, drawn from terrain-region updates | Sight of terrain as a sampled volume per region; regions in perception and in updates; the client finds each region's top surface | Spec 0003's adapter (`terrain_view/`) |
 | **3a.5 Client and game** | The same game, run with `cargo run -p game` | `bevy-client` (a library behind `api`) and `game` (the binary that builds the session); release, build-key, packaging, CI and showcase tooling follow the new binary | `engines/bevy-spike` |
@@ -59,7 +59,7 @@ Each with the agent's current recommendation, for the owner to accept or change 
 |---|---|---|
 | 3a.3 | The command's name: `Walk` (Decision 0020-2) or `Move` (the means-neutral intent of spec 0004) | `Command::Move(Direction)` and `Stand`; `Touch` waits for 3b.2. Needs a Decision superseding that line of 0020-2 |
 | 3a.3 | How `advance(elapsed)` becomes ticks | Accumulate real time (`std::time::Duration`), step one tick per 1/30 s, carry the remainder, and cap one call at about 0.25 s |
-| 3a.3 | What perception believes | The latest observation of each handle, replacing the last |
+| 3a.3 | What perception believes | The latest observation of each presence (by sense and presence number), replacing the last |
 | 3a.3 | How Bevy holds the session | `trait Session: Send + Sync`, kept in a resource |
 | 3a.4 | What a terrain region is before chunks (#78) | Fixed 4 m × 4 m columns of the world, with an id from their index |
 | 3a.4 | What a region's sampled volume holds | A signed distance per sample, plus appearance, so tops land between samples and full meshing (#58) can use it unchanged |
@@ -127,14 +127,14 @@ The tests of `quantities` and `game-sim` pass, clippy is clean, CI's `bevy` job 
 ## 3a.2 Sight of creatures
 The character gets eyes. A new `observation` crate holds what a sense reports, and a new
 `senses` crate holds the senses, starting with sight, which reports every creature in the
-room. `game-sim` only reports its state (Decision 0086).
+room. `game-sim` only reports its state (Decision 0086-1).
 Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 
 ### Settled at its start (owner, 2026-12-22)
 1. **Who writes what:** as in 3a.1. The agent writes the tests, the empty `observation`
    and `senses` crates and their tooling; the owner writes the code.
 2. **Senses live in their own crate, and the caller decides when they run** (owner,
-   2026-12-22; Decision 0086). `game-sim` is the physical world and reports its state,
+   2026-12-22; Decision 0086-1). `game-sim` is the physical world and reports its state,
    read-only; it owns no senses and no minds. Each observer has its own `Sight`, which
    reads the world without changing it. From 3a.3, `play` runs each tick: `world.step()`,
    then each sense's `perceive(&world)` for the character, then hands the observations to
@@ -147,9 +147,13 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
    are #85.
 4. **The full observation now** (Decision 0021-1): observer, sense, when, subject,
    perceived position with its precision, and features. Features stay empty until 3b.
-5. **Tracking handles:** each observer numbers the creatures it sees by first sighting,
-   and a creature keeps its handle while it exists. In 3a nothing leaves view, so the rule
-   that a creature lost from view gets a new handle comes with slice 4 (#84).
+5. **Presence numbers** (Decision 0086-2, which renames 0021-1's tracking handles): each
+   sense of each observer numbers the presences it notices by first notice, in its own
+   `Tracker`, and a creature keeps its number while it exists. Sight's presence #0 and
+   hearing's presence #0 are unrelated: binding them is perception's work, from evidence
+   over time, so the simulation never tells an observer that a sound is a figure it sees.
+   In 3a nothing leaves view, so the rule that a creature lost from view gets a new number
+   comes with slice 4 (#84).
 6. **Where a sense places what it reports is an enum,** `PerceivedPosition`, told apart
    by what is reported, not by which sense reports it: `At` (where, within a precision;
    sight, a primary sense), later `Toward` (a rough bearing; sound, a secondary sense) and
@@ -182,8 +186,8 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 | `Observation` | `Clone`, `Debug`, `PartialEq`; public fields `observer: ObserverId`, `sense: SenseKind`, `when: SimTime`, `subject: Subject`, `position: PerceivedPosition`, `features: Vec<Feature>` |
 | `ObserverId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque, made by the simulation |
 | `SenseKind` | `Copy`, `Debug`, `Eq`; `Sight` |
-| `Subject` | `Copy`, `Debug`, `Eq`; `Presence(TrackingHandle)` (terrain adds `Place` in 3a.4) |
-| `TrackingHandle` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque; a later first sighting is greater |
+| `Subject` | `Copy`, `Debug`, `Eq`; `Presence(PresenceNumber)` (terrain adds `Place` in 3a.4) |
+| `PresenceNumber` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque, `new(u64)`; a later first notice is greater |
 | `PerceivedPosition` | `Copy`, `Debug`, `PartialEq`; one form so far, `At { at: WorldPosition, precision: WorldDistance }`: where, and how far off it may be |
 | `Feature` | `Clone`, `Debug`, `PartialEq`; no values yet (hardness arrives in 3b) |
 
@@ -218,13 +222,13 @@ never by their ids, as perception must. Test names in brackets.
 - Sight is exact for now, and reports no features: precision zero, features empty.
   [`sight_is_exact_and_reports_no_features`]
 
-#### R3: A creature keeps one handle for each observer while it exists
-- The same creature has the same handle at every look, while it walks.
-  [`a_creature_keeps_its_handle_from_look_to_look`]
-- Different creatures have different handles. [`each_creature_has_its_own_handle`]
-- A creature first seen later has a greater handle.
-  [`a_creature_first_seen_later_has_a_greater_handle`]
-- Observations come in handle order. [`observations_come_in_handle_order`]
+#### R3: A creature keeps one presence number for each observer while it exists
+- The same creature has the same number at every look, while it walks.
+  [`a_creature_keeps_its_number_from_look_to_look`]
+- Different creatures have different numbers. [`each_creature_has_its_own_presence_number`]
+- A creature first seen later has a greater number.
+  [`a_creature_first_seen_later_has_a_greater_number`]
+- Observations come in number order. [`observations_come_in_number_order`]
 
 #### R4: Sight is deterministic
 - Two worlds built and stepped the same way give identical observations.

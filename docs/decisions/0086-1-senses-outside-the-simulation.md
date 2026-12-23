@@ -1,4 +1,4 @@
-# Decision 0086: The simulation is the physical world; senses and minds sit outside it
+# Decision 0086-1: The simulation is the physical world; senses and minds sit outside it
 
 - **Status:** accepted
 - **Date:** 2026-12-22

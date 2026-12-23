@@ -4,7 +4,7 @@
 - **Date:** 2026-12-19
 - **Supersedes:** none
 
-> Superseded in part by Decision 0086: minds run outside `game-sim` (from `play`, or a `minds` crate), not inside it.
+> Superseded in part by Decision 0086-1: minds run outside `game-sim` (from `play`, or a `minds` crate), not inside it.
 
 ## Decision
 1. **Every entity has its own mind.** It chooses its own intents from its own beliefs,
