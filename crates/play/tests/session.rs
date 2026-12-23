@@ -1,0 +1,324 @@
+//! Spec 0006, 3a.3 R1–R5: the session drives the character (`specs/0006-the-split.md`).
+//!
+//! Written before the implementation. Every world here is a flat soil floor with its top at
+//! 0 m. The character stands at the origin and walks at 1.5 m/s: 0.05 m a tick, 30 ticks a
+//! second. Positions are read from the updates, never from the world, and compared within
+//! `TOLERANCE`. Shown positions are blended between the last two ticks, so they trail the
+//! newest tick: the tests compare how far the character is shown to move between two
+//! moments, not where it is.
+#![expect(
+    clippy::expect_used,
+    reason = "test helpers fail the test on invalid fixtures"
+)]
+
+use std::{collections::BTreeSet, time::Duration};
+
+use api::{Command, Session, Update};
+use game_sim::{
+    terrain::{Material, Terrain},
+    world::{EntityId, Physique, World, WorldError},
+};
+use play::{MAX_ADVANCE, PlaySession};
+use quantities::{
+    motion::Speed,
+    spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
+};
+use view::{Belief, BeliefId};
+
+const TOLERANCE: f64 = 1e-9;
+const SECOND: Duration = Duration::from_secs(1);
+
+fn coordinate(metres: f64) -> WorldCoordinate {
+    WorldCoordinate::from_metres(metres).expect("test value is a coordinate")
+}
+
+fn at(x: f64, y: f64) -> WorldPosition {
+    WorldPosition::new(coordinate(x), coordinate(y), coordinate(0.0))
+}
+
+fn distance(metres: f64) -> WorldDistance {
+    WorldDistance::from_metres(metres).expect("test value is a distance")
+}
+
+fn physique() -> Physique {
+    Physique {
+        height: distance(1.8),
+        step_height: distance(0.5),
+        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+    }
+}
+
+/// A world with a soil floor from -10 m to 10 m on x and y, its top at 0 m.
+fn floor_world() -> World {
+    let mut terrain = Terrain::new(distance(0.5)).expect("test spacing is valid");
+    let region = WorldBounds::new(
+        WorldPosition::new(coordinate(-10.0), coordinate(-10.0), coordinate(-1.0)),
+        at(10.0, 10.0),
+    )
+    .expect("test bounds are ordered");
+    terrain.fill(region, Material::Soil);
+    World::new(terrain)
+}
+
+fn spawn(world: &mut World, x: f64, y: f64) -> EntityId {
+    world
+        .spawn_creature(at(x, y), physique())
+        .expect("the floor is within reach")
+}
+
+/// A session driving a character at the origin, alone on the floor.
+fn session() -> PlaySession {
+    let mut world = floor_world();
+    let character = spawn(&mut world, 0.0, 0.0);
+    PlaySession::new(world, character).expect("the character is a creature")
+}
+
+fn east() -> Command {
+    Command::Move(Direction::from_components(1.0, 0.0, 0.0).expect("test value is a direction"))
+}
+
+/// The belief each update carries; removals carry none.
+fn beliefs(updates: &[Update]) -> Vec<Belief> {
+    updates
+        .iter()
+        .filter_map(|update| match update {
+            Update::Add(belief) | Update::Change(belief) => Some(*belief),
+            Update::Remove(_) => None,
+        })
+        .collect()
+}
+
+/// Where the session shows the only thing the character believes in, now.
+fn shown(session: &mut PlaySession) -> (f64, f64) {
+    let believed = beliefs(&session.updates());
+    assert_eq!(
+        believed.len(),
+        1,
+        "the character believes in one thing: itself"
+    );
+    (believed[0].at.x.metres(), believed[0].at.y.metres())
+}
+
+fn assert_moved(from: (f64, f64), to: (f64, f64), by: (f64, f64)) {
+    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+    assert!(
+        (dx - by.0).abs() < TOLERANCE && (dy - by.1).abs() < TOLERANCE,
+        "moved by ({dx}, {dy}), expected ({}, {})",
+        by.0,
+        by.1
+    );
+}
+
+// R1: Real time becomes whole ticks.
+
+#[test]
+fn each_second_of_play_is_thirty_ticks() {
+    let mut session = session();
+    session.command(east());
+    session.advance(SECOND);
+    let before = shown(&mut session);
+
+    session.advance(SECOND);
+
+    assert_moved(before, shown(&mut session), (1.5, 0.0));
+}
+
+#[test]
+fn time_left_over_is_carried_to_the_next_call() {
+    let mut in_steps = session();
+    let mut at_once = session();
+    in_steps.command(east());
+    at_once.command(east());
+
+    for _ in 0..4 {
+        in_steps.advance(Duration::from_millis(10));
+    }
+    at_once.advance(Duration::from_millis(40));
+
+    assert_eq!(in_steps.updates(), at_once.updates());
+}
+
+#[test]
+fn nothing_moves_without_advancing() {
+    let mut session = session();
+    session.command(east());
+    session.advance(SECOND);
+    let before = shown(&mut session);
+
+    session.command(east());
+
+    assert_moved(before, shown(&mut session), (0.0, 0.0));
+}
+
+#[test]
+fn a_long_stall_advances_no_more_than_the_cap() {
+    let mut stalled = session();
+    let mut capped = session();
+    stalled.command(east());
+    capped.command(east());
+
+    stalled.advance(3 * SECOND);
+    capped.advance(MAX_ADVANCE);
+
+    assert_eq!(stalled.updates(), capped.updates());
+}
+
+// R2: Commands steer the character.
+
+#[test]
+fn move_moves_the_character_that_way() {
+    let mut session = session();
+    session.command(east());
+    session.advance(SECOND);
+    let before = shown(&mut session);
+
+    session.advance(SECOND);
+
+    let after = shown(&mut session);
+    assert!(after.0 > before.0, "it moved east");
+    assert_moved(before, after, (1.5, 0.0));
+}
+
+#[test]
+fn stop_stops_the_character() {
+    let mut session = session();
+    session.command(east());
+    session.advance(SECOND);
+    session.command(Command::Stop);
+    session.advance(SECOND);
+    let stopped = shown(&mut session);
+
+    session.advance(SECOND);
+
+    assert_moved(stopped, shown(&mut session), (0.0, 0.0));
+}
+
+// R3: Updates tell the frontend what to do.
+
+#[test]
+fn the_first_updates_add_the_character_where_it_stands() {
+    let mut world = floor_world();
+    let character = spawn(&mut world, 1.5, -2.0);
+    let stands = world.position_of(character).expect("the character exists");
+    let mut session = PlaySession::new(world, character).expect("the character is a creature");
+
+    let updates = session.updates();
+
+    assert_eq!(updates.len(), 1);
+    let Update::Add(belief) = updates[0] else {
+        panic!("expected the character to be added, got {:?}", updates[0]);
+    };
+    assert_eq!(belief.at, stands);
+    assert_eq!(belief.precision, WorldDistance::ZERO);
+}
+
+#[test]
+fn later_updates_change_the_same_belief() {
+    let mut session = session();
+    session.command(east());
+    let Update::Add(first) = session.updates()[0] else {
+        panic!("the first update adds the character");
+    };
+
+    for _ in 0..3 {
+        session.advance(SECOND);
+        let updates = session.updates();
+
+        assert_eq!(updates.len(), 1);
+        let Update::Change(belief) = updates[0] else {
+            panic!("expected a change, got {:?}", updates[0]);
+        };
+        assert_eq!(belief.id, first.id);
+    }
+}
+
+#[test]
+fn every_creature_in_the_room_is_reported() {
+    let mut world = floor_world();
+    let character = spawn(&mut world, 0.0, 0.0);
+    let other = spawn(&mut world, 3.0, 1.0);
+    let stands = |id| world.position_of(id).expect("the creature exists");
+    let expected = [stands(character), stands(other)];
+    let mut session = PlaySession::new(world, character).expect("the character is a creature");
+
+    let updates = session.updates();
+
+    assert!(
+        updates
+            .iter()
+            .all(|update| matches!(update, Update::Add(_)))
+    );
+    let added = beliefs(&updates);
+    assert_eq!(added.len(), 2);
+    for position in expected {
+        assert_eq!(
+            added.iter().filter(|belief| belief.at == position).count(),
+            1
+        );
+    }
+    let ids: BTreeSet<BeliefId> = added.iter().map(|belief| belief.id).collect();
+    assert_eq!(ids.len(), 2);
+}
+
+// R4: Positions are blended between ticks.
+
+#[test]
+fn positions_are_blended_between_ticks() {
+    let mut session = session();
+    session.command(east());
+    session.advance(SECOND);
+    let on_a_tick = shown(&mut session);
+
+    // 50 ms is one and a half ticks: one whole tick (0.05 m) and half a tick's blend (0.025 m).
+    session.advance(Duration::from_millis(50));
+
+    assert_moved(on_a_tick, shown(&mut session), (0.075, 0.0));
+}
+
+// R5: A session is deterministic, thread-safe, and only for a creature.
+
+/// A walk east, then north, then a stop, in uneven frames; returns every update.
+fn a_played_walk() -> Vec<Vec<Update>> {
+    let mut session = session();
+    let north = Command::Move(
+        Direction::from_components(0.0, 1.0, 0.0).expect("test value is a direction"),
+    );
+    let mut played = vec![session.updates()];
+    for (frame, command) in [(7, east()), (23, north), (16, Command::Stop)] {
+        session.command(command);
+        for _ in 0..20 {
+            session.advance(Duration::from_millis(frame));
+            played.push(session.updates());
+        }
+    }
+    played
+}
+
+#[test]
+fn the_same_play_gives_the_same_updates() {
+    assert_eq!(a_played_walk(), a_played_walk());
+}
+
+#[test]
+fn a_play_session_is_a_thread_safe_session() {
+    fn thread_safe<T: Send + Sync + ?Sized>(_: &T) {}
+
+    let held: Box<dyn Session> = Box::new(session());
+
+    thread_safe(&*held);
+}
+
+#[test]
+fn a_session_needs_a_creature_to_drive() {
+    // Ids are deterministic, so the second creature of another world is unknown here.
+    let mut world = floor_world();
+    spawn(&mut world, 0.0, 0.0);
+    let mut other = floor_world();
+    spawn(&mut other, 0.0, 0.0);
+    let stranger = spawn(&mut other, 1.0, 0.0);
+
+    assert_eq!(
+        PlaySession::new(world, stranger).err(),
+        Some(WorldError::UnknownEntity)
+    );
+}

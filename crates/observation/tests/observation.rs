@@ -98,3 +98,11 @@ fn observers_are_told_apart_by_their_ids() {
     assert_eq!(ObserverId::new(7), ObserverId::new(7));
     assert_ne!(ObserverId::new(7), ObserverId::new(8));
 }
+
+#[test]
+fn sense_kinds_are_ordered_so_they_can_key_a_map() {
+    // Spec 0006, 3a.3: perception keys what it follows by sense and presence number.
+    let kinds: std::collections::BTreeSet<SenseKind> = [SenseKind::Sight].into_iter().collect();
+
+    assert_eq!(kinds.len(), 1);
+}
