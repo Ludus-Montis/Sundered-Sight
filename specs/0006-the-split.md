@@ -35,7 +35,7 @@ depends on `game-sim`, even for one step.
 |---|---|---|---|
 | **3a.0 This spec** | — | This spec; Decision 0080 (strict rules for headless crates) | — |
 | **3a.1 Quantities** | The same game | `crates/quantities`: `game-sim`'s `spatial`, `time` and `Speed`, and the tests that cover them | `game_sim::{spatial, time, motion}` |
-| **3a.2 Sight of creatures** | The same game | `crates/observation` (`Observation`, its subject, tracking handles, perceived positions); a sight sense in `game-sim` that reports every creature in the room | — |
+| **3a.2 Sight of creatures** | The same game | `crates/observation` (`Observation`, its subject, presence numbers, perceived positions); `crates/senses` (Decision 0086-1), whose sight reports every creature in the room | — |
 | **3a.3 The session drives the character** | The same walk, drawn from `updates()`; the keys send commands and the spike calls `advance(elapsed)` | `crates/perception`, `crates/api` (`Session`, commands, updates, ids), `crates/play` (one player's session); a CI test of the crate boundaries | The spike's `Sim` resource and its reads of `World` |
 | **3a.4 Terrain from updates** | The same tiles, drawn from terrain-region updates | Sight of terrain as a sampled volume per region; regions in perception and in updates; the client finds each region's top surface | Spec 0003's adapter (`terrain_view/`) |
 | **3a.5 Client and game** | The same game, run with `cargo run -p game` | `bevy-client` (a library behind `api`) and `game` (the binary that builds the session); release, build-key, packaging, CI and showcase tooling follow the new binary | `engines/bevy-spike` |
@@ -57,14 +57,14 @@ Each with the agent's current recommendation, for the owner to accept or change 
 
 | Step | Choice | Recommendation |
 |---|---|---|
-| 3a.2 | How often sight runs | Creatures every tick; terrain only when it changes (once, in 3a). Never per frame, which would tie beliefs to frame rate |
 | 3a.3 | The command's name: `Walk` (Decision 0020-2) or `Move` (the means-neutral intent of spec 0004) | `Command::Move(Direction)` and `Stand`; `Touch` waits for 3b.2. Needs a Decision superseding that line of 0020-2 |
 | 3a.3 | How `advance(elapsed)` becomes ticks | Accumulate real time (`std::time::Duration`), step one tick per 1/30 s, carry the remainder, and cap one call at about 0.25 s |
-| 3a.3 | What perception believes | The latest observation of each handle, replacing the last |
+| 3a.3 | What perception believes | The latest observation of each presence (by sense and presence number), replacing the last |
 | 3a.3 | How Bevy holds the session | `trait Session: Send + Sync`, kept in a resource |
 | 3a.4 | What a terrain region is before chunks (#78) | Fixed 4 m × 4 m columns of the world, with an id from their index |
 | 3a.4 | What a region's sampled volume holds | A signed distance per sample, plus appearance, so tops land between samples and full meshing (#58) can use it unchanged |
 | 3a.4 | How terrain fits the one observation path (Decision 0021-1) | An observation whose subject is a place, carrying the volume |
+| 3a.4 | How often terrain is seen | Only when it changes (once, in 3a), not every tick |
 | 3a.4 | Colours before appearance (3b.1) | A temporary mapping from material to appearance in sight |
 | 3a.5 | Where `bevy-client` and `game` live | `frontends/`; not a root `game/`, which the showcase job unzips into |
 | 3a.5 | What the client depends on | `api` and `quantities` |
@@ -123,6 +123,135 @@ the size check, mutation testing and pre-commit's tests. The tooling's own tests
 ### Done when
 The tests of `quantities` and `game-sim` pass, clippy is clean, CI's `bevy` job passes
 (the spike imports from `quantities`), and the game plays as before.
+
+## 3a.2 Sight of creatures
+The character gets eyes. A new `observation` crate holds what a sense reports, and a new
+`senses` crate holds the senses, starting with sight, which reports every creature in the
+room. `game-sim` only reports its state (Decision 0086-1).
+Nothing changes on screen: 3a.3 is where the client starts drawing from it.
+
+### Settled at its start (owner, 2026-12-22)
+1. **Who writes what:** as in 3a.1. The agent writes the tests, the empty `observation`
+   and `senses` crates and their tooling; the owner writes the code.
+2. **Senses live in their own crate, and the caller decides when they run** (owner,
+   2026-12-22; Decision 0086-1). `game-sim` is the physical world and reports its state,
+   read-only; it owns no senses and no minds. Each observer has its own `Sight`, which
+   reads the world without changing it. From 3a.3, `play` runs each tick: `world.step()`,
+   then each sense's `perceive(&world)` for the character, then hands the observations to
+   perception. It builds updates from perception's beliefs when the client asks. Senses
+   run once per tick, never per frame, so beliefs don't depend on frame rate. Perception
+   never calls a sense: it can depend on neither `game-sim` nor `senses`.
+3. **The character sees itself:** sight reports every creature in the room, the observer
+   included. Vision cones, peripheral detail, and whether a body sense or touch keeps track
+   of one's own body once sight is limited, are #84 (slice 4). First and third person views
+   are #85.
+4. **The full observation now** (Decision 0021-1): observer, sense, when, subject,
+   perceived position with its precision, and features. Features stay empty until 3b.
+5. **Presence numbers** (Decision 0086-2, which renames 0021-1's tracking handles): each
+   sense of each observer numbers the presences it notices by first notice, in its own
+   `Tracker`, and a creature keeps its number while it exists. Sight's presence #0 and
+   hearing's presence #0 are unrelated: binding them is perception's work, from evidence
+   over time, so the simulation never tells an observer that a sound is a figure it sees.
+   In 3a nothing leaves view, so the rule that a creature lost from view gets a new number
+   comes with slice 4 (#84).
+6. **Where a sense places what it reports is an enum,** `PerceivedPosition`, told apart
+   by what is reported, not by which sense reports it: `At` (where, within a precision;
+   sight, a primary sense), later `Toward` (a rough bearing; sound, a secondary sense) and
+   `Unplaced` (nothing about where; smell at rest, or a tertiary sense such as feeling that
+   something evil is near). Only `At` is built now; the others arrive with the first sense
+   that reports them. Intensity is a feature. "It was last seen around here" is a belief in
+   perception, not an observation.
+7. **What is perceived is a presence, a place or an occurrence.** `Subject::Presence` is
+   something present that can be followed over time: a creature, an object, a shadow, or
+   something only felt. It never says what it is; whether it is a creature, an object or
+   someone known is perception's reading, through recognition (Decision 0023-2). `Place`
+   (a part of space: terrain in 3a.4, a touched surface in 3b.2) and `Occurrence`
+   (something that happens once, such as a window smashing; Decision 0021-1) arrive with
+   the first sense that reports them.
+8. **When, not "ago":** an observation records the tick it was made on (`when`), so `at`
+   only ever means a place. How long ago is derived as now − when by whoever needs it
+   (perception, to age beliefs), with `SimTime::since` added when first used. Fading
+   happens in four places: signs weather in the world (`game-sim`), signals weaken on the
+   way to a sense, memory fades in perception, and the client shows fewer features, never
+   a blurred or faded picture (Decision 0023-1).
+9. **A `Sense` trait now, written as a template** (owner, 2026-12-23), so no caller is
+   written for sight alone and no sense repeats what all senses share. Each sense gives its
+   `kind`, its `observer`, and what it makes out (`notice`, a list of `Noticed`: subject,
+   position, features). The trait's own `perceive` is written once: it checks the observer
+   exists, then stamps who, which sense and when onto each thing noticed. The signature may
+   change in 3b.2 if touch needs a target.
+10. **An unknown observer is an error:** `perceive` fails with `WorldError::UnknownEntity`.
+
+### Public API the tests assume
+
+#### `observation`
+| Item | Shape |
+|---|---|
+| `Observation` | `Clone`, `Debug`, `PartialEq`; public fields `observer: ObserverId`, `sense: SenseKind`, `when: SimTime` (stamped by `Sense::perceive`) and `noticed: Noticed` (the sense's own part) |
+| `Noticed` | `Clone`, `Debug`, `PartialEq`; public fields `subject: Subject`, `position: PerceivedPosition`, `features: Vec<Feature>`: what a sense made out of one thing |
+| `ObserverId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque, made by the simulation |
+| `SenseKind` | `Copy`, `Debug`, `Eq`; `Sight` |
+| `Subject` | `Copy`, `Debug`, `Eq`; `Presence(PresenceNumber)` (terrain adds `Place` in 3a.4) |
+| `PresenceNumber` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque, `new(u64)`; a later first notice is greater |
+| `PerceivedPosition` | `Copy`, `Debug`, `PartialEq`; one form so far, `At { at: WorldPosition, precision: WorldDistance }`: where, and how far off it may be |
+| `Feature` | `Clone`, `Debug`, `PartialEq`; no values yet (hardness arrives in 3b) |
+
+#### `senses`
+| Item | Shape |
+|---|---|
+| `Sense` | Trait. Each sense gives `kind(&self) -> SenseKind`, `observer(&self) -> EntityId` and `notice(&mut self, &World) -> Vec<Noticed>` (`observation::Noticed`); the trait gives `perceive(&mut self, &World) -> Result<Vec<Observation>, WorldError>` |
+| `Sight::new(EntityId) -> Sight` | One observer's eyes; implements `Sense` |
+| `observer_of(EntityId) -> ObserverId` | The observer an entity is when it perceives |
+
+#### `game_sim` (additions)
+| Item | Shape |
+|---|---|
+| `World::creatures(&self)` | Every creature as `(EntityId, WorldPosition)`, in id order; read-only state for senses |
+| `EntityId::number(self) -> u64` | The id's number, for crates that name an entity in their own terms, such as an observer id |
+
+### Requirements and acceptance criteria
+In `crates/senses/tests/sight.rs`. A test tells creatures apart by where they stand,
+never by their ids, as perception must. Test names in brackets.
+
+#### R1: Sight reports every creature in the room, the observer included, where it stands
+- A creature alone sees itself, exactly where it stands.
+  [`a_creature_sees_itself_where_it_stands`]
+- With three creatures, each one's sight reports all three, at their positions.
+  [`a_creature_sees_every_creature_in_the_room`]
+- After walking, a creature is seen where it now stands.
+  [`a_creature_is_seen_where_it_has_walked_to`]
+
+#### R2: An observation says who saw, by which sense, when, and how precisely
+- Its observer is the looker, its sense is sight, and it was made at the world's current
+  tick, also after steps. [`an_observation_says_who_saw_it_by_which_sense_and_when`]
+- Sight is exact for now, and reports no features: precision zero, features empty.
+  [`sight_is_exact_and_reports_no_features`]
+
+#### R3: A creature keeps one presence number for each observer while it exists
+- The same creature has the same number at every look, while it walks.
+  [`a_creature_keeps_its_number_from_look_to_look`]
+- Different creatures have different numbers. [`each_creature_has_its_own_presence_number`]
+- A creature first seen later has a greater number.
+  [`a_creature_first_seen_later_has_a_greater_number`]
+- Observations come in number order. [`observations_come_in_number_order`]
+
+#### R4: Sight is deterministic
+- Two worlds built and stepped the same way give identical observations.
+  [`the_same_world_gives_the_same_observations`]
+
+#### R5: Only a creature can see
+- Sight for an id that isn't a creature in this world fails with `UnknownEntity`.
+  [`an_unknown_creature_cannot_see`]
+
+#### R6: The world reports its creatures (`crates/game-sim/tests/world.rs`)
+- `World::creatures` lists every creature with where it stands, in id order.
+  [`the_world_reports_every_creature_where_it_stands_in_id_order`]
+- An empty world lists none. [`an_empty_world_reports_no_creatures`]
+- Each creature's id has its own number. [`each_creature_has_its_own_number`]
+
+### Done when
+The tests of `observation`, `senses` and `game-sim` pass, clippy is clean, sight's
+whole-room rule is marked `THROWAWAY until 4`, and the game plays as before.
 
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):

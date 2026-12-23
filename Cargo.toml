@@ -1,5 +1,11 @@
 [workspace]
-members = ["crates/game-sim", "crates/quantities", "engines/bevy-spike"]
+members = [
+  "crates/game-sim",
+  "crates/observation",
+  "crates/quantities",
+  "crates/senses",
+  "engines/bevy-spike",
+]
 # The Fyrox spike is its own workspace (engines/fyrox-spike/Cargo.toml); build it with
 # --manifest-path. Keeping it out stops root commands from building the Fyrox stack.
 exclude = ["engines/fyrox-spike"]

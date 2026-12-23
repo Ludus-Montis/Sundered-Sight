@@ -4,6 +4,8 @@
 - **Date:** 2026-12-18
 - **Supersedes:** none (refines Decision 0001's layout as the handover's §4 crates arrive)
 
+> Superseded in part by Decision 0086-1: senses are their own crate, outside `game-sim`, which only reports its state.
+
 ## Decision
 Slice 3a splits the code into these crates. Each boundary is enforced by what a crate
 depends on: Rust code can't name a crate it reaches only indirectly.

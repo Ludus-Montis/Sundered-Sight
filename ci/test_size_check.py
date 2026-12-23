@@ -66,6 +66,14 @@ class LongFiles(unittest.TestCase):
         self.write("crates/quantities/src/lib.rs", LIMIT + 1)
         self.assertEqual(self.long_files(), [("crates/quantities/src/lib.rs", LIMIT + 1)])
 
+    def test_observation_is_checked(self):
+        self.write("crates/observation/src/lib.rs", LIMIT + 1)
+        self.assertEqual(self.long_files(), [("crates/observation/src/lib.rs", LIMIT + 1)])
+
+    def test_senses_is_checked(self):
+        self.write("crates/senses/src/lib.rs", LIMIT + 1)
+        self.assertEqual(self.long_files(), [("crates/senses/src/lib.rs", LIMIT + 1)])
+
     def test_other_crates_are_not_checked(self):
         self.write("engines/bevy-spike/src/main.rs", LIMIT + 1)
         self.assertEqual(self.long_files(), [])

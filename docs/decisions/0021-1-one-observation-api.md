@@ -4,6 +4,9 @@
 - **Date:** 2026-12-19
 - **Supersedes:** none (extends Decision 0018-2 and the `observation` crate of 0020-1)
 
+> Superseded in part by Decision 0086-1: the senses are implemented in a `senses` crate, not in `game-sim`.
+> Superseded in part by Decision 0086-2: a tracking handle is a presence number, kept per observer and per sense.
+
 ## Decision
 All perception, by every sense and for every entity (the player's character and NPCs
 alike), goes through one path:

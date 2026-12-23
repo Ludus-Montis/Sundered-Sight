@@ -1,0 +1,293 @@
+//! Spec 0006, 3a.2: sight of creatures (`specs/0006-the-split.md`).
+//!
+//! Written before the implementation. Every world here is a flat soil floor with its top at
+//! 0 m. Tests tell creatures apart by where they stand, never by their ids, as perception
+//! must; where a creature stands is read from `World::position_of`, the truth sight reports
+//! exactly until slice 4.
+#![expect(
+    clippy::expect_used,
+    reason = "test helpers fail the test on invalid fixtures"
+)]
+
+use std::collections::BTreeSet;
+
+use game_sim::{
+    intent::Intent,
+    terrain::{Material, Terrain},
+    world::{EntityId, Physique, World, WorldError},
+};
+use observation::{Observation, PerceivedPosition, PresenceNumber, SenseKind, Subject};
+use quantities::{
+    motion::Speed,
+    spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
+};
+use senses::{Sense, Sight, observer_of};
+
+fn coordinate(metres: f64) -> WorldCoordinate {
+    WorldCoordinate::from_metres(metres).expect("test value is a coordinate")
+}
+
+fn at(x: f64, y: f64, z: f64) -> WorldPosition {
+    WorldPosition::new(coordinate(x), coordinate(y), coordinate(z))
+}
+
+fn distance(metres: f64) -> WorldDistance {
+    WorldDistance::from_metres(metres).expect("test value is a distance")
+}
+
+fn physique() -> Physique {
+    Physique {
+        height: distance(1.8),
+        step_height: distance(0.5),
+        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+    }
+}
+
+/// A world with a soil floor from -10 m to 10 m on x and y, its top at 0 m.
+fn floor_world() -> World {
+    let mut terrain = Terrain::new(distance(0.5)).expect("test spacing is valid");
+    let region = WorldBounds::new(at(-10.0, -10.0, -1.0), at(10.0, 10.0, 0.0))
+        .expect("test bounds are ordered");
+    terrain.fill(region, Material::Soil);
+    World::new(terrain)
+}
+
+/// Spawns a creature standing on the floor at `x`, `y`.
+fn spawn(world: &mut World, x: f64, y: f64) -> EntityId {
+    world
+        .spawn_creature(at(x, y, 0.0), physique())
+        .expect("the floor is within reach")
+}
+
+fn walk(world: &mut World, id: EntityId, x: f64, y: f64) {
+    let way = Direction::from_components(x, y, 0.0).expect("test value is a direction");
+    world
+        .set_intent(id, Intent::Move(way))
+        .expect("the creature exists");
+}
+
+fn look(sight: &mut Sight, world: &World) -> Vec<Observation> {
+    sight.perceive(world).expect("the observer exists")
+}
+
+fn truth(world: &World, id: EntityId) -> WorldPosition {
+    world.position_of(id).expect("the creature exists")
+}
+
+fn number(observation: &Observation) -> PresenceNumber {
+    let Subject::Presence(number) = observation.noticed.subject;
+    number
+}
+
+/// Where sight placed what it saw, and how far off that may be.
+fn placed(observation: &Observation) -> (WorldPosition, WorldDistance) {
+    let PerceivedPosition::At { at, precision } = observation.noticed.position;
+    (at, precision)
+}
+
+/// The one observation of whatever stands at `position`.
+fn seen_at(observations: &[Observation], position: WorldPosition) -> &Observation {
+    let mut found = observations.iter().filter(|o| placed(o).0 == position);
+    let observation = found.next().expect("something is seen there");
+    assert!(found.next().is_none(), "only one thing is seen there");
+    observation
+}
+
+// R1: Sight reports every creature in the room, the observer included, where it stands.
+
+#[test]
+fn a_creature_sees_itself_where_it_stands() {
+    let mut world = floor_world();
+    let creature = spawn(&mut world, 1.0, 2.0);
+
+    let seen = look(&mut Sight::new(creature), &world);
+
+    assert_eq!(seen.len(), 1);
+    seen_at(&seen, truth(&world, creature));
+}
+
+#[test]
+fn a_creature_sees_every_creature_in_the_room() {
+    let mut world = floor_world();
+    let creatures = [
+        spawn(&mut world, -3.0, 0.0),
+        spawn(&mut world, 0.0, 0.0),
+        spawn(&mut world, 3.0, 2.0),
+    ];
+
+    for observer in creatures {
+        let seen = look(&mut Sight::new(observer), &world);
+
+        assert_eq!(seen.len(), 3);
+        for creature in creatures {
+            seen_at(&seen, truth(&world, creature));
+        }
+    }
+}
+
+#[test]
+fn a_creature_is_seen_where_it_has_walked_to() {
+    let mut world = floor_world();
+    let observer = spawn(&mut world, 0.0, 0.0);
+    let walker = spawn(&mut world, 3.0, 0.0);
+    walk(&mut world, walker, 1.0, 0.0);
+    for _ in 0..10 {
+        world.step();
+    }
+
+    let seen = look(&mut Sight::new(observer), &world);
+
+    assert_ne!(
+        truth(&world, walker),
+        at(3.0, 0.0, 0.0),
+        "the walker has moved"
+    );
+    seen_at(&seen, truth(&world, walker));
+}
+
+// R2: An observation says who saw, by which sense, when, and how precisely.
+
+#[test]
+fn an_observation_says_who_saw_it_by_which_sense_and_when() {
+    let mut world = floor_world();
+    spawn(&mut world, -2.0, 0.0);
+    let observer = spawn(&mut world, 2.0, 0.0);
+    let mut sight = Sight::new(observer);
+
+    for _ in 0..3 {
+        for _ in 0..5 {
+            world.step();
+        }
+        let seen = look(&mut sight, &world);
+
+        assert_eq!(seen.len(), 2);
+        for observation in &seen {
+            assert_eq!(observation.observer, observer_of(observer));
+            assert_eq!(observation.sense, SenseKind::Sight);
+            assert_eq!(observation.when, world.now());
+        }
+    }
+}
+
+#[test]
+fn sight_is_exact_and_reports_no_features() {
+    let mut world = floor_world();
+    let observer = spawn(&mut world, 0.0, 0.0);
+    spawn(&mut world, 4.0, -1.5);
+
+    for observation in look(&mut Sight::new(observer), &world) {
+        assert_eq!(placed(&observation).1, distance(0.0));
+        assert!(observation.noticed.features.is_empty());
+    }
+}
+
+// R3: A creature keeps one presence number for each observer while it exists.
+
+#[test]
+fn a_creature_keeps_its_number_from_look_to_look() {
+    let mut world = floor_world();
+    let observer = spawn(&mut world, 0.0, 0.0);
+    let walker = spawn(&mut world, 3.0, 0.0);
+    walk(&mut world, walker, 0.0, 1.0);
+    let mut sight = Sight::new(observer);
+    let first = look(&mut sight, &world);
+    let observer_number = number(seen_at(&first, truth(&world, observer)));
+    let walker_number = number(seen_at(&first, truth(&world, walker)));
+
+    for _ in 0..20 {
+        world.step();
+        let seen = look(&mut sight, &world);
+
+        assert_eq!(
+            number(seen_at(&seen, truth(&world, observer))),
+            observer_number
+        );
+        assert_eq!(number(seen_at(&seen, truth(&world, walker))), walker_number);
+    }
+}
+
+#[test]
+fn each_creature_has_its_own_presence_number() {
+    let mut world = floor_world();
+    let observer = spawn(&mut world, 0.0, 0.0);
+    spawn(&mut world, 2.0, 0.0);
+    spawn(&mut world, -2.0, 1.0);
+
+    let seen = look(&mut Sight::new(observer), &world);
+    let numbers: BTreeSet<PresenceNumber> = seen.iter().map(number).collect();
+
+    assert_eq!(numbers.len(), 3);
+}
+
+#[test]
+fn a_creature_first_seen_later_has_a_greater_number() {
+    let mut world = floor_world();
+    let observer = spawn(&mut world, 0.0, 0.0);
+    let mut sight = Sight::new(observer);
+    look(&mut sight, &world);
+    let newcomer = spawn(&mut world, -4.0, 0.0);
+
+    let seen = look(&mut sight, &world);
+
+    let observer_number = number(seen_at(&seen, truth(&world, observer)));
+    let newcomer_number = number(seen_at(&seen, truth(&world, newcomer)));
+    assert!(newcomer_number > observer_number);
+}
+
+#[test]
+fn observations_come_in_number_order() {
+    let mut world = floor_world();
+    let observer = spawn(&mut world, 0.0, 0.0);
+    let mut sight = Sight::new(observer);
+    look(&mut sight, &world);
+    spawn(&mut world, 5.0, 5.0);
+    spawn(&mut world, -5.0, -5.0);
+    look(&mut sight, &world);
+    spawn(&mut world, 1.0, -3.0);
+
+    let seen = look(&mut sight, &world);
+    let numbers: Vec<PresenceNumber> = seen.iter().map(number).collect();
+
+    assert_eq!(numbers.len(), 4);
+    assert!(numbers.windows(2).all(|pair| pair[0] < pair[1]));
+}
+
+// R4: Sight is deterministic.
+
+/// Three creatures, one walking, looked at by the first after each of 30 steps; returns every look.
+fn a_watched_walk() -> Vec<Vec<Observation>> {
+    let mut world = floor_world();
+    let observer = spawn(&mut world, 0.0, 0.0);
+    let walker = spawn(&mut world, 2.0, 2.0);
+    spawn(&mut world, -3.0, 1.0);
+    walk(&mut world, walker, 1.0, -1.0);
+    let mut sight = Sight::new(observer);
+    (0..30)
+        .map(|_| {
+            world.step();
+            look(&mut sight, &world)
+        })
+        .collect()
+}
+
+#[test]
+fn the_same_world_gives_the_same_observations() {
+    assert_eq!(a_watched_walk(), a_watched_walk());
+}
+
+// R5: Only a creature can see.
+
+#[test]
+fn an_unknown_creature_cannot_see() {
+    let mut world = floor_world();
+    spawn(&mut world, 0.0, 0.0);
+    // Ids are deterministic, so the second creature of another world is unknown here.
+    let mut other = floor_world();
+    spawn(&mut other, 0.0, 0.0);
+    let stranger = spawn(&mut other, 1.0, 0.0);
+
+    assert_eq!(
+        Sight::new(stranger).perceive(&world),
+        Err(WorldError::UnknownEntity)
+    );
+}

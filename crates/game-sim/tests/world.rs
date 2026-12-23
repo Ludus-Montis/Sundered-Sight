@@ -1,4 +1,5 @@
 //! Spec 0004 R1 and R5–R8: a character in the room (`specs/0004-a-character-in-the-room.md`).
+//! Also spec 0006 (3a.2) R6: the world reports its creatures, for the senses.
 //!
 //! Written before the implementation. Every terrain here has a soil floor with its top at
 //! 0 m, spanning x and y from -10 m to 10 m, with a grid spacing of 0.5 m. The creature
@@ -381,4 +382,39 @@ fn the_same_intents_give_the_same_positions() {
         first.position_of(first_creature),
         second.position_of(second_creature)
     );
+}
+
+// R6 (spec 0006, 3a.2): The world reports its creatures, for the senses (Decision 0086-1).
+
+#[test]
+fn the_world_reports_every_creature_where_it_stands_in_id_order() {
+    let (mut world, first) = world_with_creature(floor());
+    let second = world
+        .spawn_creature(at(2.0, 1.0, 0.0), physique())
+        .expect("the floor is within reach");
+    let stand = |creature| world.position_of(creature).expect("the creature exists");
+
+    let reported: Vec<(EntityId, WorldPosition)> = world.creatures().collect();
+
+    assert!(first < second);
+    assert_eq!(
+        reported,
+        vec![(first, stand(first)), (second, stand(second))]
+    );
+}
+
+#[test]
+fn an_empty_world_reports_no_creatures() {
+    assert_eq!(World::new(floor()).creatures().count(), 0);
+}
+
+#[test]
+fn each_creature_has_its_own_number() {
+    let (mut world, first) = world_with_creature(floor());
+    let second = world
+        .spawn_creature(at(2.0, 1.0, 0.0), physique())
+        .expect("the floor is within reach");
+
+    assert_eq!(first.number(), first.number());
+    assert_ne!(first.number(), second.number());
 }
