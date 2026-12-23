@@ -19,8 +19,7 @@ pub struct Observation {
 }
 
 impl Observation {
-    /// What `sense` reported to `observer` at `when`: `subject` seemed to be at `position`,
-    /// with the cues in `features`.
+    /// What `sense` reported to `observer` at `when`: what it `noticed`.
     pub fn new(observer: ObserverId, sense: SenseKind, when: SimTime, noticed: Noticed) -> Self {
         Self {
             observer,

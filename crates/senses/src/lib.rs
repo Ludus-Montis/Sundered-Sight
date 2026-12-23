@@ -12,4 +12,4 @@ mod tracker;
 pub use observer::observer_of;
 pub use sense::Sense;
 pub use sight::Sight;
-pub use tracker::Tracker;
+use tracker::Tracker;

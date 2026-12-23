@@ -11,10 +11,10 @@ use quantities::spatial::WorldDistance;
 /// sighting, so each keeps one presence number for this observer while it exists.
 pub struct Sight {
     /// Whose eyes these are.
-    pub observer: EntityId,
+    observer: EntityId,
     /// How sight tells apart the creatures they have seen: each one's presence number,
     /// given by first sighting.
-    pub tracker: Tracker,
+    tracker: Tracker,
 }
 
 impl Sight {
@@ -36,7 +36,12 @@ impl Sense for Sight {
         self.observer
     }
 
-    // THROWAWAY until 4: …   and the cost note, as before
+    // THROWAWAY until 4: sight sees every creature in the world, exactly; slice 4 makes out
+    // by apparent size within a vision cone (Decision 0023-1, #84).
+    //
+    // Cost: O(n log n) time in n creatures (a presence-number lookup each), O(n) space for
+    // what is noticed. Creatures come in id order, which is also presence-number order until
+    // slice 4 renews numbers, so no sort is needed (spec 0006, 3a.2 R3).
     fn notice(&mut self, world: &World) -> Vec<Noticed> {
         world
             .creatures()

@@ -1,7 +1,7 @@
 /// The one who perceives: whose observation it is.
 ///
-/// Opaque: the simulation makes one for each entity that perceives, and nothing outside
-/// it can tell which entity it stands for.
+/// Opaque: the senses make one for each entity that perceives (`senses::observer_of`), and
+/// nothing that only reads observations can tell which entity it stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ObserverId(u64);
 
