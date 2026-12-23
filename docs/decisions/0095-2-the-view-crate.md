@@ -1,4 +1,4 @@
-# Decision NNNN-2: The character's view is shared data in a `view` crate
+# Decision 0095-2: The character's view is shared data in a `view` crate
 
 - **Status:** accepted
 - **Date:** 2026-12-23

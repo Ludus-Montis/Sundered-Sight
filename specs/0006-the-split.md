@@ -258,7 +258,7 @@ same, now smoothed between ticks.
 1. **Who writes what:** as in 3a.1. The agent writes the acceptance tests, the empty
    `view`, `perception`, `api` and `play` crates with their tooling, and the crate-boundary
    check; the owner writes the code, the spike's changes included.
-2. **Commands are `Move(Direction)` and `Stop`, and so are intents** (Decision NNNN-1).
+2. **Commands are `Move(Direction)` and `Stop`, and so are intents** (Decision 0095-1).
    `Move` says which way, not how; the body decides whether that is walking (spec 0004).
    `Intent::Stand` becomes `Intent::Stop`, so that "stand" is free for the posture (#74).
    A posture will be a separate, lasting choice beside the movement intent, so a creature
@@ -272,11 +272,11 @@ same, now smoothed between ticks.
    believes in its own `BeliefId`, and keeps a map from sense and presence number to it, so
    binding senses later (a sound to a seen figure) changes nothing outside perception. A
    newer observation (by `when`) replaces an older one. Nothing is forgotten in 3a.
-5. **The character's view is shared data, in a `view` crate** (Decision NNNN-2):
+5. **The character's view is shared data, in a `view` crate** (Decision 0095-2):
    `Belief { id, at, precision }`. Perception produces it and `api`'s updates carry it;
    `view` depends only on `quantities`, so neither side depends on the other.
 6. **Updates tell the frontend what to do, and frontends hold no game state** (Decision
-   NNNN-3). `updates()` returns `Update::Add`, `Change` or `Remove`. `play` remembers which
+   0095-3). `updates()` returns `Update::Add`, `Change` or `Remove`. `play` remembers which
    beliefs it has sent, and blends each belief's position between its last two ticks by how
    far real time has run towards the next, so every frontend draws smooth motion as given.
    A frontend keeps only its own map from `BeliefId` to what it drew. The blend is

@@ -4,7 +4,7 @@
 - **Date:** 2026-12-18
 - **Supersedes:** none
 
-> Superseded in part by Decision NNNN-3: `play` blends positions between ticks, not the frontend.
+> Superseded in part by Decision 0095-3: `play` blends positions between ticks, not the frontend.
 
 ## Decision
 The simulation's clock counts whole ticks, 30 to a second: `SimTime` is a point on it and

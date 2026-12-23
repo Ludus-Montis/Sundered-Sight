@@ -1,4 +1,4 @@
-# Decision NNNN-1: The player's commands and creatures' intents are `Move` and `Stop`
+# Decision 0095-1: The player's commands and creatures' intents are `Move` and `Stop`
 
 - **Status:** accepted
 - **Date:** 2026-12-23

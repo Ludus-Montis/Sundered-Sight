@@ -1,4 +1,4 @@
-# Decision NNNN-3: The session tells frontends what to draw; frontends hold no game state
+# Decision 0095-3: The session tells frontends what to draw; frontends hold no game state
 
 - **Status:** accepted
 - **Date:** 2026-12-23

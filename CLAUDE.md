@@ -23,7 +23,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 - **Playable slices over infrastructure.** Every few steps should end in something the
   owner can run and see. Don't build what the next slice doesn't need.
 - **The simulation is engine-independent.** The headless crates (`game-sim` now, and
-  those Decisions 0020-1, 0086-1 and NNNN-2 add: `quantities`, `observation`, `senses`,
+  those Decisions 0020-1, 0086-1 and 0095-2 add: `quantities`, `observation`, `senses`,
   `view`, `perception`, `api`, `play`) never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
   API layer, never truth. The rules below that name the headless crates hold for each from
   the PR that creates it (Decision 0080).
