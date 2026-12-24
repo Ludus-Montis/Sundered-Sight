@@ -90,7 +90,7 @@ fn beliefs(updates: &[Update]) -> Vec<Belief> {
 
 /// Where a belief places its thing, and how precisely.
 fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
-    let BeliefLocation::At { at, precision } = belief.location;
+    let BeliefLocation::At { at, precision } = belief.at;
     (at, precision)
 }
 

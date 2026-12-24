@@ -330,7 +330,7 @@ same, now smoothed between ticks.
 | Item | Shape |
 |---|---|
 | `BeliefId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; `new(u64)`; stable while its belief is held |
-| `Belief` | `Copy`, `Debug`, `PartialEq`; public fields `id: BeliefId`, `location: BeliefLocation` |
+| `Belief` | `Copy`, `Debug`, `PartialEq`; public fields `id: BeliefId`, `at: BeliefLocation` |
 | `BeliefLocation` | `Copy`, `Debug`, `PartialEq`; one form so far, `At { at: WorldPosition, precision: WorldDistance }` |
 
 #### `quantities` (additions)

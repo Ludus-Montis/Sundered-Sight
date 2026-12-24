@@ -43,7 +43,7 @@ fn seen(number: u64, x: f64, y: f64, tick: u64) -> Observation {
 
 /// Where a belief places its thing, and how precisely.
 fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
-    let BeliefLocation::At { at, precision } = belief.location;
+    let BeliefLocation::At { at, precision } = belief.at;
     (at, precision)
 }
 
