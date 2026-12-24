@@ -304,10 +304,10 @@ same, now smoothed between ticks.
    | `play` | every headless crate above |
    | `bevy-spike` | `quantities`, `game-sim`, `view`, `api`, `play` (until 3a.5: then `bevy-client` may use only `quantities`, `view` and `api`) |
 10. **More, settled during the step (owner, 2026-12-24):**
-    - **Blending is a spatial operation:** `WorldPosition::toward(other, Fraction)` in
-      `quantities`, where `Fraction` is a proportion from 0 to 1 (units are types). It can't
-      fail: a point between two positions in the world is in the world. `play`'s clock gives
-      its progress towards the next tick as a `Fraction`.
+    - **Blending is a spatial operation:** `WorldPosition::toward(other, Progress)` in
+      `quantities`, where `Progress` is how far along, from 0 to 1 (units are types; the
+      owner's name). It can't fail: a point between two positions in the world is in the
+      world. `play`'s clock gives its progress towards the next tick as a `Progress`.
     - **A belief's location is an enum,** `BeliefLocation` (owner's name), with one form now, `At { at,
       precision }`. Like `PerceivedPosition`, it gains `Toward` (a bearing), `Within` (an
       area inferred over time, such as a smell narrowed down) and `Unplaced` with the senses
@@ -336,9 +336,9 @@ same, now smoothed between ticks.
 #### `quantities` (additions)
 | Item | Shape |
 |---|---|
-| `fraction::Fraction` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`; a proportion from 0 to 1 inclusive. `new(f64) -> Result<Fraction, FractionError>`, `value(self) -> f64`, `ZERO`, `ONE` |
-| `fraction::FractionError` | `Debug`, `PartialEq`; `NotFinite`, `OutOfRange` |
-| `WorldPosition::toward(self, other: WorldPosition, by: Fraction) -> WorldPosition` | `by` of the way from `self` to `other`: itself at `ZERO`, `other` at `ONE` |
+| `progress::Progress` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`; how far along, from 0 to 1 inclusive. `new(f64) -> Result<Progress, ProgressError>`, `value(self) -> f64`, `NONE`, `COMPLETE` |
+| `progress::ProgressError` | `Debug`, `PartialEq`; `NotFinite`, `OutOfRange` |
+| `WorldPosition::toward(self, other: WorldPosition, by: Progress) -> WorldPosition` | `by` of the way from `self` to `other`: itself at `NONE`, `other` at `COMPLETE` |
 
 #### `perception`
 | Item | Shape |
@@ -422,11 +422,11 @@ is a second sense.
 - An allowed dependency passes; a dependency not on the list fails, naming both crates; an
   unlisted crate fails. This repository's manifests obey the list.
 
-#### R8: A fraction of the way between two positions (`quantities/tests/fraction.rs`, `spatial.rs`)
-- A fraction is a proportion from 0 to 1 inclusive; outside that, or not finite, it is
-  refused. [`a_fraction_is_from_zero_to_one`, `a_fraction_outside_zero_to_one_is_refused`]
-- `toward` gives the start at `ZERO`, the end at `ONE`, and the point that far between,
-  in negative space too. [`toward_goes_that_fraction_of_the_way`,
+#### R8: Progress from one position toward another (`quantities/tests/progress.rs`, `spatial.rs`)
+- Progress is from 0 to 1 inclusive; outside that, or not finite, it is refused.
+  [`progress_is_from_zero_to_one`, `progress_outside_zero_to_one_is_refused`]
+- `toward` gives the start at `NONE`, the end at `COMPLETE`, and the point that far along,
+  in negative space too. [`toward_goes_that_far_along_the_way`,
   `toward_at_zero_and_one_gives_the_ends`]
 
 ### Done when
