@@ -89,7 +89,7 @@ impl World {
             Creature {
                 position: standing,
                 physique,
-                intent: Intent::Stand,
+                intent: Intent::Stop,
             },
         );
 

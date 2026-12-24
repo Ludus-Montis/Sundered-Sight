@@ -42,7 +42,7 @@ pub fn intent_from(keys: &ButtonInput<KeyCode>) -> Intent {
         [KeyCode::KeyW, KeyCode::ArrowUp],
         [KeyCode::KeyS, KeyCode::ArrowDown],
     );
-    Direction::from_components(east, north, 0.0).map_or(Intent::Stand, Intent::Move)
+    Direction::from_components(east, north, 0.0).map_or(Intent::Stop, Intent::Move)
 }
 
 #[cfg(test)]

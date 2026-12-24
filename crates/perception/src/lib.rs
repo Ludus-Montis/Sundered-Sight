@@ -3,3 +3,9 @@
 //!
 //! Perception never sees the truth: it depends on neither `game-sim` nor `senses`, so it can
 //! only believe what the senses report. Its outward view is `view::Belief`.
+
+mod perception;
+mod sensed_presence;
+
+pub use perception::Perception;
+use sensed_presence::SensedPresence;

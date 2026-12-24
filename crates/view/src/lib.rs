@@ -3,3 +3,9 @@
 //!
 //! Perception produces it and the API's updates carry it. It depends only on `quantities`,
 //! so the two sides share types without depending on each other.
+
+mod belief;
+mod belief_id;
+
+pub use belief::Belief;
+pub use belief_id::BeliefId;
