@@ -23,7 +23,7 @@ use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
-use view::{Belief, BeliefId};
+use view::{Belief, BeliefId, BelievedPlace};
 
 const TOLERANCE: f64 = 1e-9;
 const SECOND: Duration = Duration::from_secs(1);
@@ -88,6 +88,12 @@ fn beliefs(updates: &[Update]) -> Vec<Belief> {
         .collect()
 }
 
+/// Where a belief places its thing, and how precisely.
+fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
+    let BelievedPlace::At { at, precision } = belief.place;
+    (at, precision)
+}
+
 /// Where the session shows the only thing the character believes in, now.
 fn shown(session: &mut PlaySession) -> (f64, f64) {
     let believed = beliefs(&session.updates());
@@ -96,7 +102,8 @@ fn shown(session: &mut PlaySession) -> (f64, f64) {
         1,
         "the character believes in one thing: itself"
     );
-    (believed[0].at.x.metres(), believed[0].at.y.metres())
+    let (at, _) = placed(&believed[0]);
+    (at.x.metres(), at.y.metres())
 }
 
 fn assert_moved(from: (f64, f64), to: (f64, f64), by: (f64, f64)) {
@@ -208,8 +215,7 @@ fn the_first_updates_add_the_character_where_it_stands() {
     let Update::Add(belief) = updates[0] else {
         panic!("expected the character to be added, got {:?}", updates[0]);
     };
-    assert_eq!(belief.at, stands);
-    assert_eq!(belief.precision, WorldDistance::ZERO);
+    assert_eq!(placed(&belief), (stands, WorldDistance::ZERO));
 }
 
 #[test]
@@ -252,7 +258,10 @@ fn every_creature_in_the_room_is_reported() {
     assert_eq!(added.len(), 2);
     for position in expected {
         assert_eq!(
-            added.iter().filter(|belief| belief.at == position).count(),
+            added
+                .iter()
+                .filter(|belief| placed(belief).0 == position)
+                .count(),
             1
         );
     }

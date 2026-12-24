@@ -16,7 +16,7 @@ use quantities::{
     spatial::{WorldCoordinate, WorldDistance, WorldPosition},
     time::{SimDuration, SimTime},
 };
-use view::{Belief, BeliefId};
+use view::{Belief, BeliefId, BelievedPlace};
 
 fn at(x: f64, y: f64) -> WorldPosition {
     let coordinate =
@@ -41,6 +41,12 @@ fn seen(number: u64, x: f64, y: f64, tick: u64) -> Observation {
     }
 }
 
+/// Where a belief places its thing, and how precisely.
+fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
+    let BelievedPlace::At { at, precision } = belief.place;
+    (at, precision)
+}
+
 fn beliefs(perception: &Perception) -> Vec<Belief> {
     perception.beliefs().collect()
 }
@@ -53,8 +59,7 @@ fn a_new_presence_forms_a_belief_where_it_was_seen() {
 
     let held = beliefs(&perception);
     assert_eq!(held.len(), 1);
-    assert_eq!(held[0].at, at(1.5, -2.0));
-    assert_eq!(held[0].precision, WorldDistance::ZERO);
+    assert_eq!(placed(&held[0]), (at(1.5, -2.0), WorldDistance::ZERO));
 }
 
 #[test]
@@ -68,7 +73,7 @@ fn a_later_observation_moves_the_same_belief() {
     let held = beliefs(&perception);
     assert_eq!(held.len(), 1);
     assert_eq!(held[0].id, first);
-    assert_eq!(held[0].at, at(2.0, -2.0));
+    assert_eq!(placed(&held[0]).0, at(2.0, -2.0));
 }
 
 #[test]
@@ -78,7 +83,7 @@ fn an_older_observation_does_not_replace_a_newer_one() {
 
     perception.observe(seen(0, 1.5, -2.0, 4));
 
-    assert_eq!(beliefs(&perception)[0].at, at(2.0, -2.0));
+    assert_eq!(placed(&beliefs(&perception)[0]).0, at(2.0, -2.0));
 }
 
 #[test]
@@ -91,11 +96,11 @@ fn each_presence_is_its_own_belief_in_the_order_formed() {
 
     assert_eq!(held.len(), 2);
     assert_eq!(
-        held[0].at,
+        placed(&held[0]).0,
         at(1.0, 1.0),
         "the belief formed first comes first"
     );
-    assert_eq!(held[1].at, at(-3.0, 0.5));
+    assert_eq!(placed(&held[1]).0, at(-3.0, 0.5));
     let ids: Vec<BeliefId> = held.iter().map(|belief| belief.id).collect();
     assert!(ids[0] < ids[1]);
 }

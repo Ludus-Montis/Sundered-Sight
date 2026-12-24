@@ -1,5 +1,6 @@
 //! Spec 0001: continuous spatial primitives (`specs/0001-spatial-primitives.md`).
-//! Also spec 0006 (3a.1) R2: raising an elevation (`specs/0006-the-split.md`).
+//! Also spec 0006: (3a.1) R2, raising an elevation; (3a.3) R8, a fraction of the way between
+//! two positions (`specs/0006-the-split.md`).
 //!
 //! Written before the implementation. Sections follow the spec's requirements (R1–R5).
 //! Every expected value is exactly representable in f64 (halves, quarters, whole numbers,
@@ -13,6 +14,7 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use quantities::fraction::Fraction;
 use quantities::spatial::{
     BoundsError, CoordinateError, DistanceError, WorldBounds, WorldCoordinate, WorldDistance,
     WorldPosition,
@@ -325,4 +327,30 @@ fn raising_past_the_world_limit_fails() {
         coordinate(LIMIT - 1.0).raise_by(distance(2.0)),
         Err(CoordinateError::OutOfRange)
     );
+}
+
+// R8 (spec 0006, 3a.3): A position a fraction of the way towards another.
+
+fn fraction(value: f64) -> Fraction {
+    Fraction::new(value).expect("test value is a fraction")
+}
+
+#[test]
+fn toward_goes_that_fraction_of_the_way() {
+    assert_eq!(
+        at(1.0, 2.0, 0.0).toward(at(3.0, -2.0, 1.0), fraction(0.25)),
+        at(1.5, 1.0, 0.25)
+    );
+    assert_eq!(
+        at(-4.0, -1.0, -2.0).toward(at(-2.0, -3.0, -2.0), fraction(0.5)),
+        at(-3.0, -2.0, -2.0)
+    );
+}
+
+#[test]
+fn toward_at_zero_and_one_gives_the_ends() {
+    let (from, to) = (at(1.0, 2.0, 0.5), at(-3.0, 4.0, 2.5));
+
+    assert_eq!(from.toward(to, Fraction::ZERO), from);
+    assert_eq!(from.toward(to, Fraction::ONE), to);
 }
