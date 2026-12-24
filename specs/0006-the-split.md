@@ -308,7 +308,7 @@ same, now smoothed between ticks.
       `quantities`, where `Fraction` is a proportion from 0 to 1 (units are types). It can't
       fail: a point between two positions in the world is in the world. `play`'s clock gives
       its progress towards the next tick as a `Fraction`.
-    - **A belief's place is an enum,** `BelievedPlace`, with one form now, `At { at,
+    - **A belief's location is an enum,** `BeliefLocation` (owner's name), with one form now, `At { at,
       precision }`. Like `PerceivedPosition`, it gains `Toward` (a bearing), `Within` (an
       area inferred over time, such as a smell narrowed down) and `Unplaced` with the senses
       that need them (#92). What the character makes of a belief ("a bad smell", "like a
@@ -316,6 +316,10 @@ same, now smoothed between ticks.
       with 3b's knowledge.
     - **Perception keys presences by a named `SensedPresence { sense, number }`,** private to
       it: an index into the beliefs, many presences to one belief once senses bind.
+    - **Perception's own record of each belief is a `BeliefRecord`** (owner's name), private to
+      it: where the thing is believed to be and when that was last observed, and later its
+      candidate kinds, impressions and sources. It makes the outward `view::Belief` on
+      request, so nothing of perception's working state reaches a frontend.
     - **`Stop` is what the mind wants, not what the body can do.** The body comes to rest as
       its abilities allow: at once for a walker now, slowing with momentum (#50), gliding,
       circling or landing for a flier that can't hover (#57).
@@ -326,8 +330,8 @@ same, now smoothed between ticks.
 | Item | Shape |
 |---|---|
 | `BeliefId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; `new(u64)`; stable while its belief is held |
-| `Belief` | `Copy`, `Debug`, `PartialEq`; public fields `id: BeliefId`, `place: BelievedPlace` |
-| `BelievedPlace` | `Copy`, `Debug`, `PartialEq`; one form so far, `At { at: WorldPosition, precision: WorldDistance }` |
+| `Belief` | `Copy`, `Debug`, `PartialEq`; public fields `id: BeliefId`, `at: BeliefLocation` |
+| `BeliefLocation` | `Copy`, `Debug`, `PartialEq`; one form so far, `At { at: WorldPosition, precision: WorldDistance }` |
 
 #### `quantities` (additions)
 | Item | Shape |
