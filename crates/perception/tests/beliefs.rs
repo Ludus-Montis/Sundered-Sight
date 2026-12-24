@@ -43,7 +43,7 @@ fn seen(number: u64, x: f64, y: f64, tick: u64) -> Observation {
 
 /// Where a belief places its thing, and how precisely.
 fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
-    let BeliefLocation::At { at, precision } = belief.at;
+    let BeliefLocation::At { at, precision } = belief.location;
     (at, precision)
 }
 
@@ -55,7 +55,7 @@ fn beliefs(perception: &Perception) -> Vec<Belief> {
 fn a_new_presence_forms_a_belief_where_it_was_seen() {
     let mut perception = Perception::new();
 
-    perception.observe(seen(0, 1.5, -2.0, 1));
+    perception.observe(&seen(0, 1.5, -2.0, 1));
 
     let held = beliefs(&perception);
     assert_eq!(held.len(), 1);
@@ -65,10 +65,10 @@ fn a_new_presence_forms_a_belief_where_it_was_seen() {
 #[test]
 fn a_later_observation_moves_the_same_belief() {
     let mut perception = Perception::new();
-    perception.observe(seen(0, 1.5, -2.0, 1));
+    perception.observe(&seen(0, 1.5, -2.0, 1));
     let first = beliefs(&perception)[0].id;
 
-    perception.observe(seen(0, 2.0, -2.0, 2));
+    perception.observe(&seen(0, 2.0, -2.0, 2));
 
     let held = beliefs(&perception);
     assert_eq!(held.len(), 1);
@@ -79,9 +79,9 @@ fn a_later_observation_moves_the_same_belief() {
 #[test]
 fn an_older_observation_does_not_replace_a_newer_one() {
     let mut perception = Perception::new();
-    perception.observe(seen(0, 2.0, -2.0, 5));
+    perception.observe(&seen(0, 2.0, -2.0, 5));
 
-    perception.observe(seen(0, 1.5, -2.0, 4));
+    perception.observe(&seen(0, 1.5, -2.0, 4));
 
     assert_eq!(placed(&beliefs(&perception)[0]).0, at(2.0, -2.0));
 }
@@ -89,8 +89,8 @@ fn an_older_observation_does_not_replace_a_newer_one() {
 #[test]
 fn each_presence_is_its_own_belief_in_the_order_formed() {
     let mut perception = Perception::new();
-    perception.observe(seen(5, 1.0, 1.0, 1));
-    perception.observe(seen(2, -3.0, 0.5, 1));
+    perception.observe(&seen(5, 1.0, 1.0, 1));
+    perception.observe(&seen(2, -3.0, 0.5, 1));
 
     let held = beliefs(&perception);
 

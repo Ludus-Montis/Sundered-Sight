@@ -330,7 +330,7 @@ same, now smoothed between ticks.
 | Item | Shape |
 |---|---|
 | `BeliefId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; `new(u64)`; stable while its belief is held |
-| `Belief` | `Copy`, `Debug`, `PartialEq`; public fields `id: BeliefId`, `at: BeliefLocation` |
+| `Belief` | `Copy`, `Debug`, `PartialEq`; public fields `id: BeliefId`, `location: BeliefLocation` |
 | `BeliefLocation` | `Copy`, `Debug`, `PartialEq`; one form so far, `At { at: WorldPosition, precision: WorldDistance }` |
 
 #### `quantities` (additions)
@@ -344,7 +344,7 @@ same, now smoothed between ticks.
 | Item | Shape |
 |---|---|
 | `Perception::new() -> Perception` | One character's beliefs, none yet |
-| `Perception::observe(&mut self, Observation)` | The one way in (Decision 0021-1) |
+| `Perception::observe(&mut self, &Observation)` | The one way in (Decision 0021-1) |
 | `Perception::beliefs(&self)` | Every belief, as `Belief`, in `BeliefId` order |
 
 `observation::SenseKind` gains `PartialOrd` and `Ord`, so perception can key a map by it.
