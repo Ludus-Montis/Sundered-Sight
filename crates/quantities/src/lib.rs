@@ -7,5 +7,6 @@
 
 pub mod motion;
 mod numeric;
+pub mod progress;
 pub mod spatial;
 pub mod time;

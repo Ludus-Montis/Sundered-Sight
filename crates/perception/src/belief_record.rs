@@ -15,7 +15,7 @@ impl BeliefRecord {
     /// A record from a first observation.
     pub(crate) fn from_observation(observation: &Observation) -> Self {
         Self {
-            location: location_of(observation.noticed.position),
+            location: Self::location_of(observation.noticed.position),
             when: observation.when,
         }
     }
@@ -34,12 +34,12 @@ impl BeliefRecord {
             location: self.location,
         }
     }
-}
 
-/// Where a sense placed something, as a belief: in 3a, exactly what the sense reported.
-/// Later, perception's own rules apply here: precision growing as a belief ages, several
-/// observations narrowing it, and areas no single observation reports (#92).
-fn location_of(position: PerceivedPosition) -> BeliefLocation {
-    let PerceivedPosition::At { at, precision } = position;
-    BeliefLocation::At { at, precision }
+    /// Where a sense placed something, as a belief: in 3a, exactly what the sense reported.
+    /// Later, perception's own rules apply here: precision growing as a belief ages, several
+    /// observations narrowing it, and areas no single observation reports (#92).
+    fn location_of(position: PerceivedPosition) -> BeliefLocation {
+        let PerceivedPosition::At { at, precision } = position;
+        BeliefLocation::At { at, precision }
+    }
 }
