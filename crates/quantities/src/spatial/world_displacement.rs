@@ -1,3 +1,5 @@
+use crate::progress::Progress;
+
 use super::{Direction, DisplacementError, WorldDistance};
 
 /// A signed offset in world space: how far to move along each axis, in metres.
@@ -56,5 +58,14 @@ impl WorldDisplacement {
         // product is finite and needs no check.
         let [x, y, z] = direction.parts().map(|v| v * distance.metres());
         Self { x, y, z }
+    }
+
+    /// This displacement, shortened to `by` of its length.
+    pub(crate) fn scaled(self, by: Progress) -> Self {
+        Self::new(
+            self.x * by.value(),
+            self.y * by.value(),
+            self.z * by.value(),
+        )
     }
 }
