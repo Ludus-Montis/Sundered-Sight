@@ -62,6 +62,7 @@ impl WorldDisplacement {
 
     /// This displacement, shortened to `by` of its length.
     pub(crate) fn scaled(self, by: Progress) -> Self {
+        // Finite parts times something from 0 to 1 stay finite, so no check is needed.
         Self::new(
             self.x * by.value(),
             self.y * by.value(),

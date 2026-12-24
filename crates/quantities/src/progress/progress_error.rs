@@ -1,5 +1,5 @@
 /// Why a number can't be a [`Progress`](super::Progress).
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProgressError {
     /// The number is NaN or infinite.
     NotFinite,
