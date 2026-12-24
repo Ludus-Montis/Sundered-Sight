@@ -303,6 +303,22 @@ same, now smoothed between ticks.
    | `api` | `quantities`, `view` |
    | `play` | every headless crate above |
    | `bevy-spike` | `quantities`, `game-sim`, `view`, `api`, `play` (until 3a.5: then `bevy-client` may use only `quantities`, `view` and `api`) |
+10. **More, settled during the step (owner, 2026-12-24):**
+    - **Blending is a spatial operation:** `WorldPosition::toward(other, Fraction)` in
+      `quantities`, where `Fraction` is a proportion from 0 to 1 (units are types). It can't
+      fail: a point between two positions in the world is in the world. `play`'s clock gives
+      its progress towards the next tick as a `Fraction`.
+    - **A belief's place is an enum,** `BelievedPlace`, with one form now, `At { at,
+      precision }`. Like `PerceivedPosition`, it gains `Toward` (a bearing), `Within` (an
+      area inferred over time, such as a smell narrowed down) and `Unplaced` with the senses
+      that need them (#92). What the character makes of a belief ("a bad smell", "like a
+      rat") is interpretation, which beliefs may carry and observations never do; it comes
+      with 3b's knowledge.
+    - **Perception keys presences by a named `SensedPresence { sense, number }`,** private to
+      it: an index into the beliefs, many presences to one belief once senses bind.
+    - **`Stop` is what the mind wants, not what the body can do.** The body comes to rest as
+      its abilities allow: at once for a walker now, slowing with momentum (#50), gliding,
+      circling or landing for a flier that can't hover (#57).
 
 ### Public API the tests assume
 
@@ -310,7 +326,15 @@ same, now smoothed between ticks.
 | Item | Shape |
 |---|---|
 | `BeliefId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; `new(u64)`; stable while its belief is held |
-| `Belief` | `Copy`, `Debug`, `PartialEq`; public fields `id: BeliefId`, `at: WorldPosition`, `precision: WorldDistance` |
+| `Belief` | `Copy`, `Debug`, `PartialEq`; public fields `id: BeliefId`, `place: BelievedPlace` |
+| `BelievedPlace` | `Copy`, `Debug`, `PartialEq`; one form so far, `At { at: WorldPosition, precision: WorldDistance }` |
+
+#### `quantities` (additions)
+| Item | Shape |
+|---|---|
+| `fraction::Fraction` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`; a proportion from 0 to 1 inclusive. `new(f64) -> Result<Fraction, FractionError>`, `value(self) -> f64`, `ZERO`, `ONE` |
+| `fraction::FractionError` | `Debug`, `PartialEq`; `NotFinite`, `OutOfRange` |
+| `WorldPosition::toward(self, other: WorldPosition, by: Fraction) -> WorldPosition` | `by` of the way from `self` to `other`: itself at `ZERO`, `other` at `ONE` |
 
 #### `perception`
 | Item | Shape |
@@ -393,6 +417,13 @@ is a second sense.
 #### R7: The crate boundaries hold (`ci/test_crate_boundaries.py`)
 - An allowed dependency passes; a dependency not on the list fails, naming both crates; an
   unlisted crate fails. This repository's manifests obey the list.
+
+#### R8: A fraction of the way between two positions (`quantities/tests/fraction.rs`, `spatial.rs`)
+- A fraction is a proportion from 0 to 1 inclusive; outside that, or not finite, it is
+  refused. [`a_fraction_is_from_zero_to_one`, `a_fraction_outside_zero_to_one_is_refused`]
+- `toward` gives the start at `ZERO`, the end at `ONE`, and the point that far between,
+  in negative space too. [`toward_goes_that_fraction_of_the_way`,
+  `toward_at_zero_and_one_gives_the_ends`]
 
 ### Done when
 The tests of every headless crate and the tooling pass, clippy is clean, the spike walks the
