@@ -5,5 +5,6 @@ use super::{BeliefId, BeliefLocation};
 pub struct Belief {
     /// Which belief this is: the same for as long as the character holds it.
     pub id: BeliefId,
+    /// Where the character believes the thing is, as precisely as it knows.
     pub location: BeliefLocation,
 }
