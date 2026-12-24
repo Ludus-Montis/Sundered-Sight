@@ -6,6 +6,8 @@
 
 mod belief;
 mod belief_id;
+mod belief_location;
 
 pub use belief::Belief;
 pub use belief_id::BeliefId;
+pub use belief_location::BeliefLocation;
