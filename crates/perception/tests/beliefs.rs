@@ -16,7 +16,7 @@ use quantities::{
     spatial::{WorldCoordinate, WorldDistance, WorldPosition},
     time::{SimDuration, SimTime},
 };
-use view::{Belief, BeliefId, BelievedPlace};
+use view::{Belief, BeliefId, BeliefLocation};
 
 fn at(x: f64, y: f64) -> WorldPosition {
     let coordinate =
@@ -43,7 +43,7 @@ fn seen(number: u64, x: f64, y: f64, tick: u64) -> Observation {
 
 /// Where a belief places its thing, and how precisely.
 fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
-    let BelievedPlace::At { at, precision } = belief.place;
+    let BeliefLocation::At { at, precision } = belief.location;
     (at, precision)
 }
 

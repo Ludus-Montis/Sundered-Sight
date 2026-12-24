@@ -23,7 +23,7 @@ use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
-use view::{Belief, BeliefId, BelievedPlace};
+use view::{Belief, BeliefId, BeliefLocation};
 
 const TOLERANCE: f64 = 1e-9;
 const SECOND: Duration = Duration::from_secs(1);
@@ -90,7 +90,7 @@ fn beliefs(updates: &[Update]) -> Vec<Belief> {
 
 /// Where a belief places its thing, and how precisely.
 fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
-    let BelievedPlace::At { at, precision } = belief.place;
+    let BeliefLocation::At { at, precision } = belief.location;
     (at, precision)
 }
 
