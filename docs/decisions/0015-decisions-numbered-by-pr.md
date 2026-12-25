@@ -3,6 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-12-18
 
+> Superseded by Decision 0098: specs and Decisions take the number of the issue that captures them, or their PR's when there is none.
+
 ## Decision
 A new Decision file is named `NNNN-slug.md`, where `NNNN` is the number of the PR that
 adds it, zero-padded to four digits; a PR that adds several numbers them in parts,
