@@ -1,5 +1,6 @@
-"""Tests for number_docs.py: a PR's placeholder Decisions take its number, and so do
-the references to them, but the convention's own examples keep their `NNNN`.
+"""Tests for number_docs.py: a PR's placeholder specs and Decisions take its issue's or its
+own number, and so do the references to them, but the convention's own examples keep
+their `NNNN`.
 
 Run: python3 -m unittest discover -s ci
 """
@@ -123,6 +124,55 @@ class WholeDecision(unittest.TestCase):
         repo.run("7")
         self.assertEqual(repo.read("docs/decisions/0007-the-route.md"), "# Decision 0007: The route\n")
         self.assertEqual(repo.read("CLAUDE.md"), CLAUDE + "See Decision 0007 for the route.\n")
+
+
+class Specs(unittest.TestCase):
+    def setUp(self):
+        self.repo = Repo({
+            "CLAUDE.md": CLAUDE,
+            "docs/decisions/0015-decisions-numbered-by-pr.md": CONVENTION,
+            "specs/0007-showcase-clips.md": "Before spec 0008. Spec NNNN-k-… is notation.\n",
+            "specs/NNNN-vision-cone.md": "# Spec NNNN: A vision cone\n",
+            "docs/decisions/NNNN-coarse-edges.md": (
+                "# Decision NNNN: Coarse edges\nFor spec NNNN, as in "
+                "[the spec](../../specs/NNNN-vision-cone.md).\n"
+            ),
+            "docs/roadmap.md": "Next: Spec NNNN and Decision NNNN, from issue #84.\n",
+        })
+        self.addCleanup(self.repo.close)
+
+    def test_a_placeholder_spec_takes_the_issue_number(self):
+        code, out = self.repo.run("84")
+        self.assertEqual(code, 0)
+        self.assertTrue(self.repo.exists("specs/0084-vision-cone.md"))
+        self.assertFalse(self.repo.exists("specs/NNNN-vision-cone.md"))
+        self.assertIn("specs/NNNN-vision-cone.md -> 0084-vision-cone.md", out)
+
+    def test_references_to_the_spec_and_decision_are_rewritten(self):
+        self.repo.run("84")
+        self.assertEqual(self.repo.read("specs/0084-vision-cone.md"), "# Spec 0084: A vision cone\n")
+        self.assertEqual(
+            self.repo.read("docs/decisions/0084-coarse-edges.md"),
+            "# Decision 0084: Coarse edges\nFor spec 0084, as in "
+            "[the spec](../../specs/0084-vision-cone.md).\n",
+        )
+        self.assertEqual(
+            self.repo.read("docs/roadmap.md"), "Next: Spec 0084 and Decision 0084, from issue #84.\n"
+        )
+
+    def test_notation_in_other_specs_is_left_alone(self):
+        self.repo.run("84")
+        self.assertEqual(
+            self.repo.read("specs/0007-showcase-clips.md"),
+            "Before spec 0008. Spec NNNN-k-… is notation.\n",
+        )
+
+    def test_a_spec_whose_number_is_taken_is_refused(self):
+        self.repo.write("specs/0084-vision-cone.md", "# Spec 0084: Taken\n")
+        code, out = self.repo.run("84")
+        self.assertEqual(code, 1)
+        self.assertIn("specs/0084-vision-cone.md", out)
+        self.assertTrue(self.repo.exists("docs/decisions/NNNN-coarse-edges.md"))
 
 
 class Refusals(unittest.TestCase):
