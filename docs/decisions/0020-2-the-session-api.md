@@ -4,6 +4,9 @@
 - **Date:** 2026-12-18
 - **Supersedes:** none
 
+> Superseded in part by Decision 0095-1: the command is `Move(Direction)`, with `Stop`; facing follows the last move.
+> Superseded in part by Decision 0095-3: updates are `Add`, `Change` and `Remove`; `play` blends positions, and `advance` accumulates real time with a cap.
+
 ## Decision
 A frontend talks to the game only through `api::Session`:
 - `command(Command)`: what the player tells their character. Slice 3 needs `Walk(Direction)`,

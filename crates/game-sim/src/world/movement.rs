@@ -13,7 +13,7 @@ use crate::{
 /// horizontal part of its heading, if its body fits there; otherwise where it already is.
 pub(super) fn next_position(terrain: &Terrain, creature: &Creature) -> WorldPosition {
     match creature.intent {
-        Intent::Stand => creature.position,
+        Intent::Stop => creature.position,
         Intent::Move(direction) => moved(terrain, creature, direction).unwrap_or(creature.position),
     }
 }

@@ -36,7 +36,7 @@ depends on `game-sim`, even for one step.
 | **3a.0 This spec** | — | This spec; Decision 0080 (strict rules for headless crates) | — |
 | **3a.1 Quantities** | The same game | `crates/quantities`: `game-sim`'s `spatial`, `time` and `Speed`, and the tests that cover them | `game_sim::{spatial, time, motion}` |
 | **3a.2 Sight of creatures** | The same game | `crates/observation` (`Observation`, its subject, presence numbers, perceived positions); `crates/senses` (Decision 0086-1), whose sight reports every creature in the room | — |
-| **3a.3 The session drives the character** | The same walk, drawn from `updates()`; the keys send commands and the spike calls `advance(elapsed)` | `crates/perception`, `crates/api` (`Session`, commands, updates, ids), `crates/play` (one player's session); a CI test of the crate boundaries | The spike's `Sim` resource and its reads of `World` |
+| **3a.3 The session drives the character** | The same walk, drawn from `updates()`; the keys send commands and the spike calls `advance(elapsed)` | `crates/view` (what the character's view holds), `crates/perception`, `crates/api` (`Session`, commands, updates), `crates/host` (one player's session); a CI check of the crate boundaries | The spike's `Sim` resource and its reads of `World` |
 | **3a.4 Terrain from updates** | The same tiles, drawn from terrain-region updates | Sight of terrain as a sampled volume per region; regions in perception and in updates; the client finds each region's top surface | Spec 0003's adapter (`terrain_view/`) |
 | **3a.5 Client and game** | The same game, run with `cargo run -p game` | `bevy-client` (a library behind `api`) and `game` (the binary that builds the session); release, build-key, packaging, CI and showcase tooling follow the new binary | `engines/bevy-spike` |
 | **3a.6 Isometric 3D** | The room in 3D under a fixed orthographic isometric camera: steps, walls and the raised bed show their shape; the character is a 3D marker | A heightfield mesh per region, a directional light, and the conversion from the world's Z-up axes to Bevy's | The 2D sprites and their screen maths |
@@ -47,7 +47,7 @@ game still runs, which shows nothing broke.
 ## Settled
 1. **The step order** above (owner, 2026-12-21).
 2. **Strict rules for every headless crate** (owner, 2026-12-21; Decision 0080):
-   `quantities`, `observation`, `game-sim`, `perception`, `api` and `play` share
+   `quantities`, `observation`, `game-sim`, `perception`, `api` and `host` share
    `game-sim`'s lints, size limits, mutation testing, complexity review, pre-commit tests
    and cloud-session builds. `bevy-client` and `game` keep the spike's looser rules. Each
    crate gets them in the PR that creates it.
@@ -57,10 +57,6 @@ Each with the agent's current recommendation, for the owner to accept or change 
 
 | Step | Choice | Recommendation |
 |---|---|---|
-| 3a.3 | The command's name: `Walk` (Decision 0020-2) or `Move` (the means-neutral intent of spec 0004) | `Command::Move(Direction)` and `Stand`; `Touch` waits for 3b.2. Needs a Decision superseding that line of 0020-2 |
-| 3a.3 | How `advance(elapsed)` becomes ticks | Accumulate real time (`std::time::Duration`), step one tick per 1/30 s, carry the remainder, and cap one call at about 0.25 s |
-| 3a.3 | What perception believes | The latest observation of each presence (by sense and presence number), replacing the last |
-| 3a.3 | How Bevy holds the session | `trait Session: Send + Sync`, kept in a resource |
 | 3a.4 | What a terrain region is before chunks (#78) | Fixed 4 m × 4 m columns of the world, with an id from their index |
 | 3a.4 | What a region's sampled volume holds | A signed distance per sample, plus appearance, so tops land between samples and full meshing (#58) can use it unchanged |
 | 3a.4 | How terrain fits the one observation path (Decision 0021-1) | An observation whose subject is a place, carrying the volume |
@@ -69,7 +65,6 @@ Each with the agent's current recommendation, for the owner to accept or change 
 | 3a.5 | Where `bevy-client` and `game` live | `frontends/`; not a root `game/`, which the showcase job unzips into |
 | 3a.5 | What the client depends on | `api` and `quantities` |
 | 3a.5 | Who builds the room and the character | `game`, the composition root, which then also depends on `game-sim` |
-| 3a.6 | Smoothing between ticks | None, as in the spike today |
 
 ## 3a.1 Quantities
 `game-sim`'s units and spatial types move into `crates/quantities`, unchanged except for
@@ -136,8 +131,8 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 2. **Senses live in their own crate, and the caller decides when they run** (owner,
    2026-12-22; Decision 0086-1). `game-sim` is the physical world and reports its state,
    read-only; it owns no senses and no minds. Each observer has its own `Sight`, which
-   reads the world without changing it. From 3a.3, `play` runs each tick: `world.step()`,
-   then each sense's `perceive(&world)` for the character, then hands the observations to
+   reads the world without changing it. From 3a.3, `host` runs each tick: `world.step()`,
+   then each sense's `observe(&world)` for the character, then hands the observations to
    perception. It builds updates from perception's beliefs when the client asks. Senses
    run once per tick, never per frame, so beliefs don't depend on frame rate. Perception
    never calls a sense: it can depend on neither `game-sim` nor `senses`.
@@ -177,17 +172,17 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 9. **A `Sense` trait now, written as a template** (owner, 2026-12-23), so no caller is
    written for sight alone and no sense repeats what all senses share. Each sense gives its
    `kind`, its `observer`, and what it makes out (`notice`, a list of `Noticed`: subject,
-   position, features). The trait's own `perceive` is written once: it checks the observer
+   position, features). The trait's own `observe` is written once: it checks the observer
    exists, then stamps who, which sense and when onto each thing noticed. The signature may
    change in 3b.2 if touch needs a target.
-10. **An unknown observer is an error:** `perceive` fails with `WorldError::UnknownEntity`.
+10. **An unknown observer is an error:** `observe` fails with `WorldError::UnknownEntity`.
 
 ### Public API the tests assume
 
 #### `observation`
 | Item | Shape |
 |---|---|
-| `Observation` | `Clone`, `Debug`, `PartialEq`; public fields `observer: ObserverId`, `sense: SenseKind`, `when: SimTime` (stamped by `Sense::perceive`) and `noticed: Noticed` (the sense's own part) |
+| `Observation` | `Clone`, `Debug`, `PartialEq`; public fields `observer: ObserverId`, `sense: SenseKind`, `when: SimTime` (stamped by `Sense::observe`) and `noticed: Noticed` (the sense's own part) |
 | `Noticed` | `Clone`, `Debug`, `PartialEq`; public fields `subject: Subject`, `position: PerceivedPosition`, `features: Vec<Feature>`: what a sense made out of one thing |
 | `ObserverId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque, made by the simulation |
 | `SenseKind` | `Copy`, `Debug`, `Eq`; `Sight` |
@@ -199,7 +194,7 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 #### `senses`
 | Item | Shape |
 |---|---|
-| `Sense` | Trait. Each sense gives `kind(&self) -> SenseKind`, `observer(&self) -> EntityId` and `notice(&mut self, &World) -> Vec<Noticed>` (`observation::Noticed`); the trait gives `perceive(&mut self, &World) -> Result<Vec<Observation>, WorldError>` |
+| `Sense` | Trait. Each sense gives `kind(&self) -> SenseKind`, `observer(&self) -> EntityId` and `notice(&mut self, &World) -> Vec<Noticed>` (`observation::Noticed`); the trait gives `observe(&mut self, &World) -> Result<Vec<Observation>, WorldError>`; `Send + Sync` |
 | `Sight::new(EntityId) -> Sight` | One observer's eyes; implements `Sense` |
 | `observer_of(EntityId) -> ObserverId` | The observer an entity is when it perceives |
 
@@ -253,11 +248,212 @@ never by their ids, as perception must. Test names in brackets.
 The tests of `observation`, `senses` and `game-sim` pass, clippy is clean, sight's
 whole-room rule is marked `THROWAWAY until 4`, and the game plays as before.
 
+## 3a.3 The session drives the character
+The spike stops reading the world. It sends the player's commands and the real time that
+has passed to an `api::Session`, and draws the character from the updates it gets back:
+keys → command → `host` → world → sight → perception → update → marker. The walk looks the
+same, now smoothed between ticks.
+
+### Settled at its start (owner, 2026-12-23)
+1. **Who writes what:** as in 3a.1. The agent writes the acceptance tests, the empty
+   `view`, `perception`, `api` and `host` crates with their tooling, and the crate-boundary
+   check; the owner writes the code, the spike's changes included.
+2. **Commands are `Move(Direction)` and `Stop`, and so are intents** (Decision 0095-1).
+   `Move` says which way, not how; the body decides whether that is walking (spec 0004).
+   `Intent::Stand` becomes `Intent::Stop`, so that "stand" is free for the posture (#74).
+   A posture will be a separate, lasting choice beside the movement intent, so a creature
+   can crouch and move at once.
+3. **Real time becomes ticks by accumulating it.** `advance(elapsed)` adds real time
+   (`std::time::Duration`, never `SimDuration`) to what is left over, steps one tick per
+   1/30 s, and keeps the remainder. One call adds at most `host::MAX_ADVANCE` (0.25 s); the
+   excess is dropped, so after a freeze the world resumes rather than lurching, and a
+   machine too slow to keep up runs in slow motion. Not calling `advance` is a pause.
+4. **Perception believes the latest observation of each presence.** It gives each thing it
+   believes in its own `BeliefId`, and keeps a map from sense and presence number to it, so
+   binding senses later (a sound to a seen figure) changes nothing outside perception. A
+   newer observation (by `when`) replaces an older one. Nothing is forgotten in 3a.
+5. **The character's view is shared data, in a `view` crate** (Decision 0095-2):
+   `Belief { id, at, precision }`. Perception produces it and `api`'s updates carry it;
+   `view` depends only on `quantities`, so neither side depends on the other.
+6. **Updates tell the frontend what to do, and frontends hold no game state** (Decision
+   0095-3). `updates()` returns `Update::Add`, `Change` or `Remove`. `host` remembers which
+   beliefs it has sent, and blends each belief's position between its last two ticks by how
+   far real time has run towards the next, so every frontend draws smooth motion as given.
+   A frontend keeps only its own map from `BeliefId` to what it drew. The blend is
+   presentation only and never feeds back.
+7. **`Session: Send + Sync`,** held by the client as a Bevy resource,
+   `#[derive(Resource)] struct Game(Box<dyn Session>)`. It doesn't limit threading:
+   systems that don't touch the session run in parallel as before, work inside a tick may
+   be split across threads if it is combined in a fixed order, and `host` may later step
+   the world on its own thread behind the same API.
+8. **The spike builds the session until 3a.5,** marked throwaway: the room as now, a
+   `World`, the character (as `player.rs` now), then `PlaySession`. Its floor tiles still
+   come from spec 0003's adapter until 3a.4.
+9. **The crate boundaries are an allow-list checked in CI** (`ci/crate_boundaries.py`):
+   each workspace crate lists the workspace crates it may depend on, and any other `path`
+   dependency, or an unlisted crate, fails.
+
+   | Crate | May depend on |
+   |---|---|
+   | `quantities` | — |
+   | `observation`, `view` | `quantities` |
+   | `game-sim` | `quantities` |
+   | `senses` | `quantities`, `observation`, `game-sim` |
+   | `perception` | `quantities`, `observation`, `view` |
+   | `api` | `quantities`, `view` |
+   | `host` | every headless crate above |
+   | `bevy-spike` | `quantities`, `game-sim`, `view`, `api`, `host` (until 3a.5: then `bevy-client` may use only `quantities`, `view` and `api`) |
+10. **More, settled during the step (owner, 2026-12-24):**
+    - **Blending is a spatial operation:** `WorldPosition::toward(other, Progress)` in
+      `quantities`, where `Progress` is how far along, from 0 to 1 (units are types; the
+      owner's name). It can't fail: a point between two positions in the world is in the
+      world. `host`'s clock gives its progress towards the next tick as a `Progress`.
+    - **A belief's location is an enum,** `BeliefLocation` (owner's name), with one form now, `At { at,
+      precision }`. Like `PerceivedPosition`, it gains `Toward` (a bearing), `Within` (an
+      area inferred over time, such as a smell narrowed down) and `Unplaced` with the senses
+      that need them (#92). What the character makes of a belief ("a bad smell", "like a
+      rat") is interpretation, which beliefs may carry and observations never do; it comes
+      with 3b's knowledge.
+    - **Perception keys presences by a named `SensedPresence { sense, number }`,** private to
+      it: an index into the beliefs, many presences to one belief once senses bind.
+    - **Perception's own record of each belief is a `BeliefRecord`** (owner's name), private to
+      it: where the thing is believed to be and when that was last observed, and later its
+      candidate kinds, impressions and sources. It makes the outward `view::Belief` on
+      request, so nothing of perception's working state reaches a frontend.
+    - **The crate is `host`** (owner, 2026-12-25; Decision 0095-4): it hosts the player's
+      session on the referee's side of the boundary, where "play" read as a player layer.
+    - **Names that read as one sequence** (owner, 2026-12-25): each tick, every sense
+      *observes* the world (`Sense::observe`, renamed from `perceive`), perception
+      *believes* what is observed (`Perception::believe`, renamed from `observe`), and
+      `host` *records* where each belief is (`Interpolator::record`). For the frontend,
+      `Interpolator::between(progress)` places each belief between its last two ticked
+      locations (a `KeyframePair`, owner's names), and `Shown::instruct` turns them into
+      `Add`, `Change` or `Remove`, by what the frontend has been shown.
+      `PlaySession::sense` is one tick's sensing.
+    - **The session holds the character's senses as a list,** `Vec<Box<dyn Sense>>`, run in
+      a fixed order each tick, so `host` isn't written for sight alone. In 3a the list is
+      sight; later it comes from the creature's body and abilities (Decision 0018-2, #57).
+      `Sense` is `Send + Sync`, so the session stays thread-safe.
+    - **`Stop` is what the mind wants, not what the body can do.** The body comes to rest as
+      its abilities allow: at once for a walker now, slowing with momentum (#50), gliding,
+      circling or landing for a flier that can't hover (#57).
+
+### Public API the tests assume
+
+#### `view`
+| Item | Shape |
+|---|---|
+| `BeliefId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; `new(u64)`; stable while its belief is held |
+| `Belief` | `Copy`, `Debug`, `PartialEq`; public fields `id: BeliefId`, `location: BeliefLocation` |
+| `BeliefLocation` | `Copy`, `Debug`, `PartialEq`; one form so far, `At { at: WorldPosition, precision: WorldDistance }` |
+
+#### `quantities` (additions)
+| Item | Shape |
+|---|---|
+| `progress::Progress` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`; how far along, from 0 to 1 inclusive. `new(f64) -> Result<Progress, ProgressError>`, `value(self) -> f64`, `NONE`, `COMPLETE` |
+| `progress::ProgressError` | `Debug`, `PartialEq`; `NotFinite`, `OutOfRange` |
+| `WorldPosition::toward(self, other: WorldPosition, by: Progress) -> WorldPosition` | `by` of the way from `self` to `other`: itself at `NONE`, `other` at `COMPLETE` |
+
+#### `perception`
+| Item | Shape |
+|---|---|
+| `Perception::new() -> Perception` | One character's beliefs, none yet |
+| `Perception::believe(&mut self, &Observation)` | The one way in (Decision 0021-1) |
+| `Perception::beliefs(&self)` | Every belief, as `Belief`, in `BeliefId` order |
+
+`observation::SenseKind` gains `PartialOrd` and `Ord`, so perception can key a map by it.
+
+#### `api`
+| Item | Shape |
+|---|---|
+| `Session` | Trait, `Send + Sync`: `command(&mut self, Command)`, `advance(&mut self, Duration)`, `updates(&mut self) -> Vec<Update>` |
+| `Command` | `Copy`, `Debug`, `PartialEq`; `Move(Direction)`, `Stop` |
+| `Update` | `Clone`, `Debug`, `PartialEq`; `Add(Belief)`, `Change(Belief)`, `Remove(BeliefId)` |
+
+#### `host`
+| Item | Shape |
+|---|---|
+| `PlaySession::new(World, EntityId) -> Result<PlaySession, WorldError>` | The player's session, driving that creature; `UnknownEntity` if it isn't one. It perceives once at the start, so the first updates show the world before any tick |
+| `PlaySession` implements `Session` | Each tick: the latest command's intent, `World::step`, sight, perception |
+| `MAX_ADVANCE: Duration` | 250 ms: the most one `advance` adds |
+
+#### `game_sim` (rename)
+`Intent::Stand` becomes `Intent::Stop`.
+
+### Requirements and acceptance criteria
+Test names in brackets. In `host/tests/session.rs` the character stands on a flat floor
+and walks at 1.5 m/s (0.05 m a tick); positions are read from the updates, never from the
+world, and compared within 1e-9 m.
+
+#### R1: Real time becomes whole ticks (`host/tests/session.rs`)
+- Each second of play moves a moving character 1.5 m: 30 ticks.
+  [`each_second_of_play_is_thirty_ticks`]
+- Time is carried between calls: four calls of 10 ms show the same as one of 40 ms.
+  [`time_left_over_is_carried_to_the_next_call`]
+- Without `advance`, nothing moves. [`nothing_moves_without_advancing`]
+- One long call shows the same as one of `MAX_ADVANCE`.
+  [`a_long_stall_advances_no_more_than_the_cap`]
+
+#### R2: Commands steer the character (`host/tests/session.rs`)
+- `Move` east moves it east and not north. [`move_moves_the_character_that_way`]
+- `Stop` stops it: once it has stopped, more time moves it no further.
+  [`stop_stops_the_character`]
+
+#### R3: Updates tell the frontend what to do (`host/tests/session.rs`)
+- The first updates add the character where it stands, exactly.
+  [`the_first_updates_add_the_character_where_it_stands`]
+- Later updates change that same belief and never add it again.
+  [`later_updates_change_the_same_belief`]
+- Every creature in the room is reported, each as its own belief.
+  [`every_creature_in_the_room_is_reported`]
+
+#### R4: Positions are blended between ticks (`host/tests/session.rs`)
+- Half a tick after a whole number of ticks, a moving character is shown half a tick's
+  travel (0.025 m) further on. [`positions_are_blended_between_ticks`]
+
+#### R5: A session is deterministic, thread-safe, and only for a creature
+- Two sessions given the same commands and the same real time give the same updates.
+  [`the_same_play_gives_the_same_updates`]
+- `PlaySession` can be held as `Box<dyn Session>`, so it is `Send + Sync` (compile-time).
+  [`a_play_session_is_a_thread_safe_session`]
+- A session for an id that isn't a creature fails with `UnknownEntity`.
+  [`a_session_needs_a_creature_to_drive`]
+
+#### R6: Perception believes what it sees (`perception/tests/beliefs.rs`)
+- An observation of a new presence forms a belief where it was seen.
+  [`a_new_presence_forms_a_belief_where_it_was_seen`]
+- A later observation of the same presence moves that belief, and adds none.
+  [`a_later_observation_moves_the_same_belief`]
+- An older observation doesn't replace a newer one.
+  [`an_older_observation_does_not_replace_a_newer_one`]
+- Two presences are two beliefs, listed in the order they were formed.
+  [`each_presence_is_its_own_belief_in_the_order_formed`]
+
+The same presence number from two different senses being two beliefs is tested when there
+is a second sense.
+
+#### R7: The crate boundaries hold (`ci/test_crate_boundaries.py`)
+- An allowed dependency passes; a dependency not on the list fails, naming both crates; an
+  unlisted crate fails. This repository's manifests obey the list.
+
+#### R8: Progress from one position toward another (`quantities/tests/progress.rs`, `spatial.rs`)
+- Progress is from 0 to 1 inclusive; outside that, or not finite, it is refused.
+  [`progress_is_from_zero_to_one`, `progress_outside_zero_to_one_is_refused`]
+- `toward` gives the start at `NONE`, the end at `COMPLETE`, and the point that far along,
+  in negative space too. [`toward_goes_that_far_along_the_way`,
+  `toward_at_zero_and_one_gives_the_ends`]
+
+### Done when
+The tests of every headless crate and the tooling pass, clippy is clean, the spike walks the
+character as before through the session (smoothly), and the throwaway markers above are in
+place.
+
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
 - **3a.2:** sight seeing everything in the room exactly, until slice 4 (Decision 0023-1).
 - **3a.3:** the spike's room and tiles keep their markers, now pointing at 3a.4 and 3a.5.
-  `play` resending the whole view, until Step E (Decision 0020-2, #78).
+  The spike building the world, the character and the session, until 3a.5. `host`
+  resending the whole view, until Step E (Decision 0020-2, #78).
 - **3a.4:** 2D sprites drawn from region tops, until 3a.6. Material standing in for
   appearance, until 3b.1. The room kept in the spike, until 3a.5.
 - **3a.6:** the top-surface mesher, until Step E (#58). A fixed-size character marker,

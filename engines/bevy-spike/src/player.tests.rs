@@ -13,7 +13,7 @@ fn held(keys: &[KeyCode]) -> ButtonInput<KeyCode> {
 /// The horizontal parts of the direction the keys move in, or `None` for standing.
 fn heading(keys: &[KeyCode]) -> Option<(f64, f64)> {
     match intent_from(&held(keys)) {
-        Intent::Stand => None,
+        Intent::Stop => None,
         Intent::Move(direction) => Some((direction.x(), direction.y())),
     }
 }

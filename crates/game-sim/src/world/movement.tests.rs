@@ -48,7 +48,7 @@ fn floor() -> Terrain {
 
 #[test]
 fn standing_stays_put() {
-    let creature = walker(at(1.0, 2.0, 0.0), Intent::Stand);
+    let creature = walker(at(1.0, 2.0, 0.0), Intent::Stop);
 
     assert_eq!(next_position(&floor(), &creature), at(1.0, 2.0, 0.0));
 }

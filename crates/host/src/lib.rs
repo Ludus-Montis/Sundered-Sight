@@ -1,0 +1,21 @@
+//! Hosts one player's session (Decision 0095-4): steps the world on real time, runs the
+//! character's senses, feeds its perception and tells the frontend what to draw (Decisions
+//! 0020-1, 0020-2, 0095-3).
+
+mod clock;
+mod interpolator;
+mod keyframe_pair;
+mod play_session;
+mod shown;
+
+use std::time::Duration;
+
+pub use play_session::PlaySession;
+
+use clock::Clock;
+use keyframe_pair::KeyframePair;
+use shown::Shown;
+
+/// The most real time one `advance` adds; the rest is dropped, so after a freeze the world
+/// resumes rather than lurching forward (Decision 0095-3).
+pub const MAX_ADVANCE: Duration = Duration::from_millis(250);

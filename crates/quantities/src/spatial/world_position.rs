@@ -1,4 +1,5 @@
 use super::{CoordinateError, WorldCoordinate, WorldDisplacement, WorldDistance};
+use crate::progress::Progress;
 
 /// A position in 3D world space.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -47,6 +48,16 @@ impl WorldPosition {
             other.y.metres() - self.y.metres(),
             other.z.metres() - self.z.metres(),
         )
+    }
+
+    /// `by` of the way from here to `other`: here at [`Progress::NONE`], `other` at
+    /// [`Progress::COMPLETE`].
+    #[must_use]
+    pub fn toward(self, other: Self, by: Progress) -> Self {
+        let part = self.displacement_to(other).scaled(by);
+        // Can't fail: a point between two positions in the world is in the world. Should
+        // rounding ever nudge it over the limit, the destination stands in.
+        self.displaced_by(part).unwrap_or(other)
     }
 }
 
