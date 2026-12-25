@@ -21,7 +21,10 @@ from collections import defaultdict
 from pathlib import Path
 
 FOLDER = "docs/decisions/"
-NAME = re.compile(r"^(\d{4})(?:-(\d+))?-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.md$")
+PART_AND_SLUG = r"(?:-(\d+))?-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.md$"
+NAME = re.compile(r"^(\d{4})" + PART_AND_SLUG)
+PLACEHOLDER = re.compile(r"^NNNN" + PART_AND_SLUG)
+"""A Decision written before its PR's number is known; `ci/number_decisions.py` numbers it."""
 
 
 def decision_names(paths):
