@@ -29,10 +29,10 @@ ALLOWED = {
     "senses": {"quantities", "observation", "game-sim"},
     "perception": {"quantities", "observation", "view"},
     "api": {"quantities", "view"},
-    "play": HEADLESS,
+    "host": HEADLESS,
     # THROWAWAY until 3a.5: bevy-client may use only quantities, view and api; game builds
     # the session.
-    "bevy-spike": {"quantities", "game-sim", "view", "api", "play"},
+    "bevy-spike": {"quantities", "game-sim", "view", "api", "host"},
 }
 
 TABLES = ("dependencies", "dev-dependencies", "build-dependencies")

@@ -17,7 +17,7 @@ import shlex
 import sys
 
 SESSION_CRATES = {
-    "api", "game-sim", "observation", "perception", "play", "quantities", "senses", "view",
+    "api", "game-sim", "observation", "perception", "host", "quantities", "senses", "view",
 }  # the headless crates (Decision 0080)
 COMPILING = {"build", "b", "check", "c", "clippy", "test", "t", "run", "r", "bench",
              "doc", "d", "nextest", "rustc", "llvm-cov", "mutants", "install"}

@@ -29,7 +29,7 @@ AREAS = {
     "view": "crates/view",
     "perception": "crates/perception",
     "api": "crates/api",
-    "play": "crates/play",
+    "host": "crates/host",
     "bevy": "engines/bevy-spike",
 }
 

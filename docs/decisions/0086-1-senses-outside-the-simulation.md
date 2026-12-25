@@ -4,6 +4,7 @@
 - **Date:** 2026-12-22
 - **Supersedes:** in part, Decisions 0020-1 (senses in `game-sim`), 0021-1 (`game-sim`
   implements the senses) and 0021-2 (`game-sim` may use perception for NPC minds)
+> Superseded in part by Decision 0095-4: the crate called `play` here is `host`.
 
 ## Decision
 `game-sim` holds the physical world: terrain, creatures, the clock and the rules that

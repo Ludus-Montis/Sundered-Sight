@@ -7,7 +7,7 @@ members = [
   "crates/view",
   "crates/perception",
   "crates/api",
-  "crates/play",
+  "crates/host",
   "engines/bevy-spike",
 ]
 # The Fyrox spike is its own workspace (engines/fyrox-spike/Cargo.toml); build it with

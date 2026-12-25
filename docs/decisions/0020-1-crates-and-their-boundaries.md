@@ -6,6 +6,7 @@
 
 > Superseded in part by Decision 0086-1: senses are their own crate, outside `game-sim`, which only reports its state.
 > Superseded in part by Decision 0095-2: a `view` crate holds the character's view; `perception` and `api` depend on it.
+> Superseded in part by Decision 0095-4: the crate called `play` here is `host`.
 
 ## Decision
 Slice 3a splits the code into these crates. Each boundary is enforced by what a crate

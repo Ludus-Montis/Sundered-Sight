@@ -30,7 +30,7 @@ jobs:
       view: ${{ steps.areas.outputs.view }}
       perception: ${{ steps.areas.outputs.perception }}
       api: ${{ steps.areas.outputs.api }}
-      play: ${{ steps.areas.outputs.play }}
+      host: ${{ steps.areas.outputs.host }}
       bevy: ${{ steps.areas.outputs.bevy }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -222,9 +222,9 @@ jobs:
           path: *cargo-cache
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
-  play:
+  host:
     needs: changes
-    if: needs.changes.outputs.play == 'true'
+    if: needs.changes.outputs.host == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -233,10 +233,10 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: *cargo-cache
-          key: play-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: play-${{ hashFiles('rust-toolchain.toml') }}-
-      - run: cargo clippy -p play --all-targets --profile ci --locked -- -D warnings
-      - run: cargo test -p play --profile ci --locked
+          key: host-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: host-${{ hashFiles('rust-toolchain.toml') }}-
+      - run: cargo clippy -p host --all-targets --profile ci --locked -- -D warnings
+      - run: cargo test -p host --profile ci --locked
       - if: always() && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

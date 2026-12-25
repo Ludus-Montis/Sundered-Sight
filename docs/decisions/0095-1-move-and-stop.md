@@ -8,7 +8,7 @@
 ## Decision
 - **The player's commands** (`api::Command`) are `Move(Direction)` and `Stop`.
 - **A creature's intents** (`game_sim::intent::Intent`) are `Move(Direction)` and `Stop`.
-  `play` turns each command into the matching intent for the character.
+  `host` turns each command into the matching intent for the character.
 - **Means-neutral.** `Move` says which way, not how; the body and its abilities decide
   whether that is walking, and later crawling, climbing or swimming (spec 0004; #57, #75,
   #88). The facing that touch will use (Decision 0020-2) is the way the creature last moved.

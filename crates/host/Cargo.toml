@@ -1,12 +1,12 @@
 [package]
-name = "play"
+name = "host"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
-description = "One player's session: steps the world, feeds perception and builds updates."
+description = "Hosts one player's session: steps the world, feeds perception and builds updates."
 publish = false
 
-# Decision 0020-1: play is the one crate that sees both the world and the view.
+# Decision 0020-1: host is the one crate that sees both the world and the view.
 [dependencies]
 api = { path = "../api" }
 game-sim = { path = "../game-sim" }

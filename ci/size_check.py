@@ -18,9 +18,9 @@ LINE_LIMIT = 300
 CRATES = (
     "crates/api",
     "crates/game-sim",
+    "crates/host",
     "crates/observation",
     "crates/perception",
-    "crates/play",
     "crates/quantities",
     "crates/senses",
     "crates/view",

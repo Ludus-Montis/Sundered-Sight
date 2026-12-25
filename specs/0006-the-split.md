@@ -36,7 +36,7 @@ depends on `game-sim`, even for one step.
 | **3a.0 This spec** | — | This spec; Decision 0080 (strict rules for headless crates) | — |
 | **3a.1 Quantities** | The same game | `crates/quantities`: `game-sim`'s `spatial`, `time` and `Speed`, and the tests that cover them | `game_sim::{spatial, time, motion}` |
 | **3a.2 Sight of creatures** | The same game | `crates/observation` (`Observation`, its subject, presence numbers, perceived positions); `crates/senses` (Decision 0086-1), whose sight reports every creature in the room | — |
-| **3a.3 The session drives the character** | The same walk, drawn from `updates()`; the keys send commands and the spike calls `advance(elapsed)` | `crates/view` (what the character's view holds), `crates/perception`, `crates/api` (`Session`, commands, updates), `crates/play` (one player's session); a CI check of the crate boundaries | The spike's `Sim` resource and its reads of `World` |
+| **3a.3 The session drives the character** | The same walk, drawn from `updates()`; the keys send commands and the spike calls `advance(elapsed)` | `crates/view` (what the character's view holds), `crates/perception`, `crates/api` (`Session`, commands, updates), `crates/host` (one player's session); a CI check of the crate boundaries | The spike's `Sim` resource and its reads of `World` |
 | **3a.4 Terrain from updates** | The same tiles, drawn from terrain-region updates | Sight of terrain as a sampled volume per region; regions in perception and in updates; the client finds each region's top surface | Spec 0003's adapter (`terrain_view/`) |
 | **3a.5 Client and game** | The same game, run with `cargo run -p game` | `bevy-client` (a library behind `api`) and `game` (the binary that builds the session); release, build-key, packaging, CI and showcase tooling follow the new binary | `engines/bevy-spike` |
 | **3a.6 Isometric 3D** | The room in 3D under a fixed orthographic isometric camera: steps, walls and the raised bed show their shape; the character is a 3D marker | A heightfield mesh per region, a directional light, and the conversion from the world's Z-up axes to Bevy's | The 2D sprites and their screen maths |
@@ -47,7 +47,7 @@ game still runs, which shows nothing broke.
 ## Settled
 1. **The step order** above (owner, 2026-12-21).
 2. **Strict rules for every headless crate** (owner, 2026-12-21; Decision 0080):
-   `quantities`, `observation`, `game-sim`, `perception`, `api` and `play` share
+   `quantities`, `observation`, `game-sim`, `perception`, `api` and `host` share
    `game-sim`'s lints, size limits, mutation testing, complexity review, pre-commit tests
    and cloud-session builds. `bevy-client` and `game` keep the spike's looser rules. Each
    crate gets them in the PR that creates it.
@@ -131,7 +131,7 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 2. **Senses live in their own crate, and the caller decides when they run** (owner,
    2026-12-22; Decision 0086-1). `game-sim` is the physical world and reports its state,
    read-only; it owns no senses and no minds. Each observer has its own `Sight`, which
-   reads the world without changing it. From 3a.3, `play` runs each tick: `world.step()`,
+   reads the world without changing it. From 3a.3, `host` runs each tick: `world.step()`,
    then each sense's `perceive(&world)` for the character, then hands the observations to
    perception. It builds updates from perception's beliefs when the client asks. Senses
    run once per tick, never per frame, so beliefs don't depend on frame rate. Perception
@@ -251,12 +251,12 @@ whole-room rule is marked `THROWAWAY until 4`, and the game plays as before.
 ## 3a.3 The session drives the character
 The spike stops reading the world. It sends the player's commands and the real time that
 has passed to an `api::Session`, and draws the character from the updates it gets back:
-keys → command → `play` → world → sight → perception → update → marker. The walk looks the
+keys → command → `host` → world → sight → perception → update → marker. The walk looks the
 same, now smoothed between ticks.
 
 ### Settled at its start (owner, 2026-12-23)
 1. **Who writes what:** as in 3a.1. The agent writes the acceptance tests, the empty
-   `view`, `perception`, `api` and `play` crates with their tooling, and the crate-boundary
+   `view`, `perception`, `api` and `host` crates with their tooling, and the crate-boundary
    check; the owner writes the code, the spike's changes included.
 2. **Commands are `Move(Direction)` and `Stop`, and so are intents** (Decision 0095-1).
    `Move` says which way, not how; the body decides whether that is walking (spec 0004).
@@ -265,7 +265,7 @@ same, now smoothed between ticks.
    can crouch and move at once.
 3. **Real time becomes ticks by accumulating it.** `advance(elapsed)` adds real time
    (`std::time::Duration`, never `SimDuration`) to what is left over, steps one tick per
-   1/30 s, and keeps the remainder. One call adds at most `play::MAX_ADVANCE` (0.25 s); the
+   1/30 s, and keeps the remainder. One call adds at most `host::MAX_ADVANCE` (0.25 s); the
    excess is dropped, so after a freeze the world resumes rather than lurching, and a
    machine too slow to keep up runs in slow motion. Not calling `advance` is a pause.
 4. **Perception believes the latest observation of each presence.** It gives each thing it
@@ -276,7 +276,7 @@ same, now smoothed between ticks.
    `Belief { id, at, precision }`. Perception produces it and `api`'s updates carry it;
    `view` depends only on `quantities`, so neither side depends on the other.
 6. **Updates tell the frontend what to do, and frontends hold no game state** (Decision
-   0095-3). `updates()` returns `Update::Add`, `Change` or `Remove`. `play` remembers which
+   0095-3). `updates()` returns `Update::Add`, `Change` or `Remove`. `host` remembers which
    beliefs it has sent, and blends each belief's position between its last two ticks by how
    far real time has run towards the next, so every frontend draws smooth motion as given.
    A frontend keeps only its own map from `BeliefId` to what it drew. The blend is
@@ -284,7 +284,7 @@ same, now smoothed between ticks.
 7. **`Session: Send + Sync`,** held by the client as a Bevy resource,
    `#[derive(Resource)] struct Game(Box<dyn Session>)`. It doesn't limit threading:
    systems that don't touch the session run in parallel as before, work inside a tick may
-   be split across threads if it is combined in a fixed order, and `play` may later step
+   be split across threads if it is combined in a fixed order, and `host` may later step
    the world on its own thread behind the same API.
 8. **The spike builds the session until 3a.5,** marked throwaway: the room as now, a
    `World`, the character (as `player.rs` now), then `PlaySession`. Its floor tiles still
@@ -301,13 +301,13 @@ same, now smoothed between ticks.
    | `senses` | `quantities`, `observation`, `game-sim` |
    | `perception` | `quantities`, `observation`, `view` |
    | `api` | `quantities`, `view` |
-   | `play` | every headless crate above |
-   | `bevy-spike` | `quantities`, `game-sim`, `view`, `api`, `play` (until 3a.5: then `bevy-client` may use only `quantities`, `view` and `api`) |
+   | `host` | every headless crate above |
+   | `bevy-spike` | `quantities`, `game-sim`, `view`, `api`, `host` (until 3a.5: then `bevy-client` may use only `quantities`, `view` and `api`) |
 10. **More, settled during the step (owner, 2026-12-24):**
     - **Blending is a spatial operation:** `WorldPosition::toward(other, Progress)` in
       `quantities`, where `Progress` is how far along, from 0 to 1 (units are types; the
       owner's name). It can't fail: a point between two positions in the world is in the
-      world. `play`'s clock gives its progress towards the next tick as a `Progress`.
+      world. `host`'s clock gives its progress towards the next tick as a `Progress`.
     - **A belief's location is an enum,** `BeliefLocation` (owner's name), with one form now, `At { at,
       precision }`. Like `PerceivedPosition`, it gains `Toward` (a bearing), `Within` (an
       area inferred over time, such as a smell narrowed down) and `Unplaced` with the senses
@@ -320,6 +320,8 @@ same, now smoothed between ticks.
       it: where the thing is believed to be and when that was last observed, and later its
       candidate kinds, impressions and sources. It makes the outward `view::Belief` on
       request, so nothing of perception's working state reaches a frontend.
+    - **The crate is `host`** (owner, 2026-12-25; Decision 0095-4): it hosts the player's
+      session on the referee's side of the boundary, where "play" read as a player layer.
     - **`Stop` is what the mind wants, not what the body can do.** The body comes to rest as
       its abilities allow: at once for a walker now, slowing with momentum (#50), gliding,
       circling or landing for a flier that can't hover (#57).
@@ -356,7 +358,7 @@ same, now smoothed between ticks.
 | `Command` | `Copy`, `Debug`, `PartialEq`; `Move(Direction)`, `Stop` |
 | `Update` | `Clone`, `Debug`, `PartialEq`; `Add(Belief)`, `Change(Belief)`, `Remove(BeliefId)` |
 
-#### `play`
+#### `host`
 | Item | Shape |
 |---|---|
 | `PlaySession::new(World, EntityId) -> Result<PlaySession, WorldError>` | The player's session, driving that creature; `UnknownEntity` if it isn't one. It perceives once at the start, so the first updates show the world before any tick |
@@ -367,11 +369,11 @@ same, now smoothed between ticks.
 `Intent::Stand` becomes `Intent::Stop`.
 
 ### Requirements and acceptance criteria
-Test names in brackets. In `play/tests/session.rs` the character stands on a flat floor
+Test names in brackets. In `host/tests/session.rs` the character stands on a flat floor
 and walks at 1.5 m/s (0.05 m a tick); positions are read from the updates, never from the
 world, and compared within 1e-9 m.
 
-#### R1: Real time becomes whole ticks (`play/tests/session.rs`)
+#### R1: Real time becomes whole ticks (`host/tests/session.rs`)
 - Each second of play moves a moving character 1.5 m: 30 ticks.
   [`each_second_of_play_is_thirty_ticks`]
 - Time is carried between calls: four calls of 10 ms show the same as one of 40 ms.
@@ -380,12 +382,12 @@ world, and compared within 1e-9 m.
 - One long call shows the same as one of `MAX_ADVANCE`.
   [`a_long_stall_advances_no_more_than_the_cap`]
 
-#### R2: Commands steer the character (`play/tests/session.rs`)
+#### R2: Commands steer the character (`host/tests/session.rs`)
 - `Move` east moves it east and not north. [`move_moves_the_character_that_way`]
 - `Stop` stops it: once it has stopped, more time moves it no further.
   [`stop_stops_the_character`]
 
-#### R3: Updates tell the frontend what to do (`play/tests/session.rs`)
+#### R3: Updates tell the frontend what to do (`host/tests/session.rs`)
 - The first updates add the character where it stands, exactly.
   [`the_first_updates_add_the_character_where_it_stands`]
 - Later updates change that same belief and never add it again.
@@ -393,7 +395,7 @@ world, and compared within 1e-9 m.
 - Every creature in the room is reported, each as its own belief.
   [`every_creature_in_the_room_is_reported`]
 
-#### R4: Positions are blended between ticks (`play/tests/session.rs`)
+#### R4: Positions are blended between ticks (`host/tests/session.rs`)
 - Half a tick after a whole number of ticks, a moving character is shown half a tick's
   travel (0.025 m) further on. [`positions_are_blended_between_ticks`]
 
@@ -438,7 +440,7 @@ place.
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
 - **3a.2:** sight seeing everything in the room exactly, until slice 4 (Decision 0023-1).
 - **3a.3:** the spike's room and tiles keep their markers, now pointing at 3a.4 and 3a.5.
-  The spike building the world, the character and the session, until 3a.5. `play`
+  The spike building the world, the character and the session, until 3a.5. `host`
   resending the whole view, until Step E (Decision 0020-2, #78).
 - **3a.4:** 2D sprites drawn from region tops, until 3a.6. Material standing in for
   appearance, until 3b.1. The room kept in the spike, until 3a.5.

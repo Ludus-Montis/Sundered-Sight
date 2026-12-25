@@ -75,7 +75,7 @@ class LongFiles(unittest.TestCase):
         self.assertEqual(self.long_files(), [("crates/senses/src/lib.rs", LIMIT + 1)])
 
     def test_the_session_crates_are_checked(self):
-        for crate in ["view", "perception", "api", "play"]:
+        for crate in ["view", "perception", "api", "host"]:
             with self.subTest(crate=crate):
                 path = f"crates/{crate}/src/lib.rs"
                 self.write(path, LIMIT + 1)

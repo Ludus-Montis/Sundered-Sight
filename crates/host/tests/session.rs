@@ -18,7 +18,7 @@ use game_sim::{
     terrain::{Material, Terrain},
     world::{EntityId, Physique, World, WorldError},
 };
-use play::{MAX_ADVANCE, PlaySession};
+use host::{MAX_ADVANCE, PlaySession};
 use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},

@@ -18,7 +18,7 @@ it in 3a.4.
 
 - **Perception produces `Belief`s as its outward view.** Its working state (how it keys
   presences, and later candidate sets and bindings) stays private to `perception`.
-- **`api`'s updates carry them,** and `play` passes them through without copying.
+- **`api`'s updates carry them,** and `host` passes them through without copying.
 - **No link between the sides.** `view` depends only on `quantities`; perception and the
   client share types, never a dependency on each other. The CI crate-boundary check (spec
   0006, 3a.3) holds this.
@@ -32,7 +32,7 @@ definition with no dependency between the two sides.
 ## Alternatives
 | Option | Reason rejected |
 |---|---|
-| Copies in `perception` and `api`, converted by `play` | Two definitions of one idea, doubling with each shared type |
+| Copies in `perception` and `api`, converted by `host` | Two definitions of one idea, doubling with each shared type |
 | `BeliefId` in `observation` | The client would reach the evidence crate: sense kinds, presence numbers |
 | Types in `api`, with `perception` depending on `api` | Perception would depend on the frontend contract |
 

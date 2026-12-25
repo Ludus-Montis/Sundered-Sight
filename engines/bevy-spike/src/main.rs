@@ -19,7 +19,7 @@ fn main() {
         .run();
 }
 
-// THROWAWAY until 3a: `game` builds the world and `play` holds it; the client gets an
+// THROWAWAY until 3a: `game` builds the world and `host` holds it; the client gets an
 // `api::Session` instead (Decision 0020-1).
 /// The simulated room, the character the keys steer, and the columns it is drawn on.
 #[derive(Resource)]
@@ -83,7 +83,7 @@ fn setup_room(mut commands: Commands) {
 }
 
 // THROWAWAY until 3a: the client sends commands and calls `session.advance(elapsed)`;
-// `play` turns real time into ticks (Decision 0020-2).
+// `host` turns real time into ticks (Decision 0020-2).
 // Every fixed tick, 30 a second: the held keys set the player's intent, then the world
 // steps. Both in one tick, so no key press misses a step.
 fn step_world(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<Sim>) {
