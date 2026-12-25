@@ -1,4 +1,4 @@
-"""Tests for decision_numbers.py: a new Decision is numbered after the PR that adds it, and
+"""Tests for doc_numbers.py: a new Decision is numbered after the PR that adds it, and
 no two Decisions share a number.
 
 Run: python3 -m unittest discover -s ci
@@ -12,16 +12,16 @@ import unittest
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
-    "decision_numbers", Path(__file__).with_name("decision_numbers.py")
+    "doc_numbers", Path(__file__).with_name("doc_numbers.py")
 )
-decision_numbers = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(decision_numbers)
+doc_numbers = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(doc_numbers)
 
 D = "docs/decisions/"
 
 
 def problems(added, existing, pr=14):
-    return decision_numbers.problems([D + a for a in added], [D + e for e in existing], pr)
+    return doc_numbers.problems([D + a for a in added], [D + e for e in existing], pr)
 
 
 class Rules(unittest.TestCase):
@@ -63,7 +63,7 @@ class Rules(unittest.TestCase):
         self.assertTrue(problems(["0014-2d-view.md"], ["0014-2d-view.md"]))
 
     def test_files_outside_the_decisions_folder_are_ignored(self):
-        found = decision_numbers.problems(["specs/0003-x.md"], [D + "0001-x.md"], 14)
+        found = doc_numbers.problems(["specs/0003-x.md"], [D + "0001-x.md"], 14)
         self.assertEqual(found, [])
 
 
@@ -104,7 +104,7 @@ class AgainstGit(unittest.TestCase):
         event.write_text(json.dumps(
             {"number": pr, "pull_request": {"base": {"sha": self.base}, "head": {"sha": head}}}
         ))
-        return decision_numbers.main([str(event)], self.root)
+        return doc_numbers.main([str(event)], self.root)
 
     def test_a_new_decision_named_after_the_pr_passes(self):
         self.write("0014-new.md")

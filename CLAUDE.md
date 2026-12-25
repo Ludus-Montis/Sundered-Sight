@@ -50,7 +50,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
   vs fixed point), lay out the options and a recommendation, and let the owner choose. A
   choice they make goes in `docs/decisions/`, named after its PR's number (`NNNN-k-…` for
   several in one PR): open the PR as a draft first to learn it (Decision 0015), then run
-  `ci/number_decisions.py <pr>`. Decisions are append-only: a change is a new
+  `ci/number_docs.py <pr>`. Decisions are append-only: a change is a new
   Decision that supersedes the old, which gets only a `> Superseded by …` line.
 - **No speculative features.** Planes, manifestation, fluids, collapse and so on wait until
   a slice needs them.

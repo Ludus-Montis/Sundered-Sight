@@ -3,7 +3,7 @@
 `NNNN-k-slug.md` in the Decisions folder to the PR's zero-padded number, and rewrite the
 references to them in `CLAUDE.md`, `docs/` and `specs/`.
 
-Usage: number_decisions.py <pr-number>   (from the repository root)
+Usage: number_docs.py <pr-number>   (from the repository root)
 
 Only references to the renamed files change: their file names, `Decision NNNN` when a whole
 placeholder was renamed, and `NNNN-k` for each renamed part k. The convention's own
@@ -16,7 +16,7 @@ import re
 import sys
 from pathlib import Path
 
-from decision_numbers import FOLDER, PLACEHOLDER
+from doc_numbers import FOLDER, PLACEHOLDER
 
 CONVENTION = "0015-*.md"
 
@@ -64,7 +64,7 @@ def rewrite(path, subs):
 def main(argv, root=None):
     root = Path.cwd() if root is None else Path(root)
     if len(argv) != 1 or not argv[0].isdigit() or not 0 < int(argv[0]) < 10000:
-        print("usage: number_decisions.py <pr-number>  (1 to 9999)")
+        print("usage: number_docs.py <pr-number>  (1 to 9999)")
         return 2
     number = f"{int(argv[0]):04d}"
     files = placeholders(root)

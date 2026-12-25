@@ -6,7 +6,7 @@ A Decision is `NNNN-slug.md`, or `NNNN-k-slug.md` when one PR adds several (k = 
 Its identity is `NNNN` or `NNNN-k`; a slug starts with a letter, so the part is never
 mistaken for the slug.
 
-Usage: decision_numbers.py <event.json>  (in CI, $GITHUB_EVENT_PATH of a pull_request event)
+Usage: doc_numbers.py <event.json>  (in CI, $GITHUB_EVENT_PATH of a pull_request event)
 
 PR numbers are unique, so two PRs open at once can't take the same number. Decisions from
 before this rule keep theirs. A rename isn't a new Decision, so it isn't held to the PR
@@ -24,7 +24,7 @@ FOLDER = "docs/decisions/"
 PART_AND_SLUG = r"(?:-(\d+))?-[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.md$"
 NAME = re.compile(r"^(\d{4})" + PART_AND_SLUG)
 PLACEHOLDER = re.compile(r"^NNNN" + PART_AND_SLUG)
-"""A Decision written before its PR's number is known; `ci/number_decisions.py` numbers it."""
+"""A Decision written before its PR's number is known; `ci/number_docs.py` numbers it."""
 
 
 def decision_names(paths):

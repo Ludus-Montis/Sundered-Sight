@@ -1,4 +1,4 @@
-"""Tests for number_decisions.py: a PR's placeholder Decisions take its number, and so do
+"""Tests for number_docs.py: a PR's placeholder Decisions take its number, and so do
 the references to them, but the convention's own examples keep their `NNNN`.
 
 Run: python3 -m unittest discover -s ci
@@ -12,10 +12,10 @@ import unittest
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
-    "number_decisions", Path(__file__).with_name("number_decisions.py")
+    "number_docs", Path(__file__).with_name("number_docs.py")
 )
-number_decisions = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(number_decisions)
+number_docs = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(number_docs)
 
 CONVENTION = """# Decision 0015: A Decision is numbered after the PR that adds it
 A new Decision file is named `NNNN-slug.md`, where `NNNN` is the number of the PR that
@@ -30,7 +30,7 @@ CLAUDE = """- A choice goes in `docs/decisions/`, named after its PR's number (`
 
 
 class Repo:
-    """A throwaway checkout with the files `number_decisions` reads and writes."""
+    """A throwaway checkout with the files `number_docs` reads and writes."""
 
     def __init__(self, files):
         self._dir = tempfile.TemporaryDirectory()
@@ -52,7 +52,7 @@ class Repo:
     def run(self, *argv):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = number_decisions.main(list(argv), root=self.root)
+            code = number_docs.main(list(argv), root=self.root)
         return code, out.getvalue()
 
     def close(self):
