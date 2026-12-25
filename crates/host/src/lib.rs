@@ -3,6 +3,8 @@
 //! 0020-1, 0020-2, 0095-3).
 
 mod clock;
+mod interpolator;
+mod keyframe_pair;
 mod play_session;
 mod shown;
 
@@ -11,6 +13,7 @@ use std::time::Duration;
 pub use play_session::PlaySession;
 
 use clock::Clock;
+use keyframe_pair::KeyframePair;
 use shown::Shown;
 
 /// The most real time one `advance` adds; the rest is dropped, so after a freeze the world
