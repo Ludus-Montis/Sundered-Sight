@@ -325,10 +325,11 @@ same, now smoothed between ticks.
     - **Names that read as one sequence** (owner, 2026-12-25): each tick, every sense
       *observes* the world (`Sense::observe`, renamed from `perceive`), perception
       *believes* what is observed (`Perception::believe`, renamed from `observe`), and
-      `host` *records* where each belief is (`Keyframes::record`). For the frontend,
-      `Keyframes::between(progress)` blends each belief between its last two ticked
-      locations, and `Shown::instruct` turns them into `Add`, `Change` or `Remove`, by what
-      the frontend has been shown. `PlaySession::sense` is one tick's sensing.
+      `host` *records* where each belief is (`Interpolator::record`). For the frontend,
+      `Interpolator::between(progress)` places each belief between its last two ticked
+      locations (a `KeyframePair`, owner's names), and `Shown::instruct` turns them into
+      `Add`, `Change` or `Remove`, by what the frontend has been shown.
+      `PlaySession::sense` is one tick's sensing.
     - **The session holds the character's senses as a list,** `Vec<Box<dyn Sense>>`, run in
       a fixed order each tick, so `host` isn't written for sight alone. In 3a the list is
       sight; later it comes from the creature's body and abilities (Decision 0018-2, #57).
