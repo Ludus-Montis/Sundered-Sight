@@ -24,12 +24,13 @@ impl Perception {
         Self::default()
     }
 
-    /// Takes in one observation, the one way perception learns anything (Decision 0021-1):
+    /// Believes what one observation says, the one way perception learns anything (Decision
+    /// 0021-1):
     /// it forms a belief about a presence not yet believed in, or revises the belief it has,
     /// unless that belief comes from a later observation.
     ///
     /// Cost: O(log n) in n beliefs, for two map lookups.
-    pub fn observe(&mut self, observation: &Observation) {
+    pub fn believe(&mut self, observation: &Observation) {
         let presence = SensedPresence::of(observation);
         match self.beliefs_by_presence.get(&presence) {
             Some(id) => {

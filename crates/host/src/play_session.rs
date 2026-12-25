@@ -30,8 +30,8 @@ impl PlaySession {
     }
 
     fn look(&mut self) -> Result<(), WorldError> {
-        sight.perceive(&self.world)?;
-        self.perception.observe(&observation);
+        sight.observe(&self.world)?;
+        self.perception.believe(&observation);
         self.shown.tick(self.perception.beliefs());
     }
 }

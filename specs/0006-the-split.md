@@ -132,7 +132,7 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
    2026-12-22; Decision 0086-1). `game-sim` is the physical world and reports its state,
    read-only; it owns no senses and no minds. Each observer has its own `Sight`, which
    reads the world without changing it. From 3a.3, `host` runs each tick: `world.step()`,
-   then each sense's `perceive(&world)` for the character, then hands the observations to
+   then each sense's `observe(&world)` for the character, then hands the observations to
    perception. It builds updates from perception's beliefs when the client asks. Senses
    run once per tick, never per frame, so beliefs don't depend on frame rate. Perception
    never calls a sense: it can depend on neither `game-sim` nor `senses`.
@@ -172,17 +172,17 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 9. **A `Sense` trait now, written as a template** (owner, 2026-12-23), so no caller is
    written for sight alone and no sense repeats what all senses share. Each sense gives its
    `kind`, its `observer`, and what it makes out (`notice`, a list of `Noticed`: subject,
-   position, features). The trait's own `perceive` is written once: it checks the observer
+   position, features). The trait's own `observe` is written once: it checks the observer
    exists, then stamps who, which sense and when onto each thing noticed. The signature may
    change in 3b.2 if touch needs a target.
-10. **An unknown observer is an error:** `perceive` fails with `WorldError::UnknownEntity`.
+10. **An unknown observer is an error:** `observe` fails with `WorldError::UnknownEntity`.
 
 ### Public API the tests assume
 
 #### `observation`
 | Item | Shape |
 |---|---|
-| `Observation` | `Clone`, `Debug`, `PartialEq`; public fields `observer: ObserverId`, `sense: SenseKind`, `when: SimTime` (stamped by `Sense::perceive`) and `noticed: Noticed` (the sense's own part) |
+| `Observation` | `Clone`, `Debug`, `PartialEq`; public fields `observer: ObserverId`, `sense: SenseKind`, `when: SimTime` (stamped by `Sense::observe`) and `noticed: Noticed` (the sense's own part) |
 | `Noticed` | `Clone`, `Debug`, `PartialEq`; public fields `subject: Subject`, `position: PerceivedPosition`, `features: Vec<Feature>`: what a sense made out of one thing |
 | `ObserverId` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; opaque, made by the simulation |
 | `SenseKind` | `Copy`, `Debug`, `Eq`; `Sight` |
@@ -194,7 +194,7 @@ Nothing changes on screen: 3a.3 is where the client starts drawing from it.
 #### `senses`
 | Item | Shape |
 |---|---|
-| `Sense` | Trait. Each sense gives `kind(&self) -> SenseKind`, `observer(&self) -> EntityId` and `notice(&mut self, &World) -> Vec<Noticed>` (`observation::Noticed`); the trait gives `perceive(&mut self, &World) -> Result<Vec<Observation>, WorldError>` |
+| `Sense` | Trait. Each sense gives `kind(&self) -> SenseKind`, `observer(&self) -> EntityId` and `notice(&mut self, &World) -> Vec<Noticed>` (`observation::Noticed`); the trait gives `observe(&mut self, &World) -> Result<Vec<Observation>, WorldError>`; `Send + Sync` |
 | `Sight::new(EntityId) -> Sight` | One observer's eyes; implements `Sense` |
 | `observer_of(EntityId) -> ObserverId` | The observer an entity is when it perceives |
 
@@ -322,6 +322,17 @@ same, now smoothed between ticks.
       request, so nothing of perception's working state reaches a frontend.
     - **The crate is `host`** (owner, 2026-12-25; Decision 0095-4): it hosts the player's
       session on the referee's side of the boundary, where "play" read as a player layer.
+    - **Names that read as one sequence** (owner, 2026-12-25): each tick, every sense
+      *observes* the world (`Sense::observe`, renamed from `perceive`), perception
+      *believes* what is observed (`Perception::believe`, renamed from `observe`), and
+      `host` *records* where each belief is (`Keyframes::record`). For the frontend,
+      `Keyframes::between(progress)` blends each belief between its last two ticked
+      locations, and `Shown::instruct` turns them into `Add`, `Change` or `Remove`, by what
+      the frontend has been shown. `PlaySession::sense` is one tick's sensing.
+    - **The session holds the character's senses as a list,** `Vec<Box<dyn Sense>>`, run in
+      a fixed order each tick, so `host` isn't written for sight alone. In 3a the list is
+      sight; later it comes from the creature's body and abilities (Decision 0018-2, #57).
+      `Sense` is `Send + Sync`, so the session stays thread-safe.
     - **`Stop` is what the mind wants, not what the body can do.** The body comes to rest as
       its abilities allow: at once for a walker now, slowing with momentum (#50), gliding,
       circling or landing for a flier that can't hover (#57).
@@ -346,7 +357,7 @@ same, now smoothed between ticks.
 | Item | Shape |
 |---|---|
 | `Perception::new() -> Perception` | One character's beliefs, none yet |
-| `Perception::observe(&mut self, &Observation)` | The one way in (Decision 0021-1) |
+| `Perception::believe(&mut self, &Observation)` | The one way in (Decision 0021-1) |
 | `Perception::beliefs(&self)` | Every belief, as `Belief`, in `BeliefId` order |
 
 `observation::SenseKind` gains `PartialOrd` and `Ord`, so perception can key a map by it.

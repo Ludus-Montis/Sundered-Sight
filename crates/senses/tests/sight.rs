@@ -67,7 +67,7 @@ fn walk(world: &mut World, id: EntityId, x: f64, y: f64) {
 }
 
 fn look(sight: &mut Sight, world: &World) -> Vec<Observation> {
-    sight.perceive(world).expect("the observer exists")
+    sight.observe(world).expect("the observer exists")
 }
 
 fn truth(world: &World, id: EntityId) -> WorldPosition {
@@ -287,7 +287,7 @@ fn an_unknown_creature_cannot_see() {
     let stranger = spawn(&mut other, 1.0, 0.0);
 
     assert_eq!(
-        Sight::new(stranger).perceive(&world),
+        Sight::new(stranger).observe(&world),
         Err(WorldError::UnknownEntity)
     );
 }
