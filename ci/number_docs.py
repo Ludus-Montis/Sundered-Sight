@@ -11,7 +11,8 @@ Only references to the renamed files change: their file names, `Decision NNNN` o
 renamed part k. The convention's own examples (`NNNN-slug.md`, `NNNN-k-…`, a bare `NNNN`)
 stay, and the Decisions that describe the convention are never touched. Refuses (exit 1,
 nothing changed) if a renamed file would replace one that exists; does nothing if there
-are no placeholders.
+are no placeholders. An OS error part way (a file that can't be written) stops it with some
+files done: run it in a clean checkout, so `git restore` and `git clean` can undo that.
 """
 
 import re

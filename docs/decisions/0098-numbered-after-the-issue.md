@@ -45,3 +45,7 @@ Specs 0001–0007 and the Decisions before this one keep their numbers.
 - `ci/doc_numbers.py` also reads the PR body, so `pr-lint.yml` re-runs when the body is
   edited (it already runs on `edited`).
 - `CLAUDE.md` says how to number a doc.
+- Two open PRs that link the same issue can each add a doc of one kind with its number, and
+  each passes on its own: the race this Decision removes for PR numbers returns for a shared
+  issue. It is caught only when one PR has the other's doc, after a merge from `main`.
+  Work on one issue normally goes in one PR, or in a stack, which shares one tree.
