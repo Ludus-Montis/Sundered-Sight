@@ -167,6 +167,12 @@ class Specs(unittest.TestCase):
             "Before spec 0008. Spec NNNN-k-… is notation.\n",
         )
 
+    def test_the_decision_that_supersedes_the_convention_is_left_alone(self):
+        text = "# Decision 0098: numbered after the issue\nA spec is `NNNN-slug.md`; see spec NNNN.\n"
+        self.repo.write("docs/decisions/0098-numbered-after-the-issue.md", text)
+        self.repo.run("84")
+        self.assertEqual(self.repo.read("docs/decisions/0098-numbered-after-the-issue.md"), text)
+
     def test_a_spec_whose_number_is_taken_is_refused(self):
         self.repo.write("specs/0084-vision-cone.md", "# Spec 0084: Taken\n")
         code, out = self.repo.run("84")

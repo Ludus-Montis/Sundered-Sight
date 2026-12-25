@@ -1,6 +1,7 @@
 # PR lint: the title is a Conventional Commit and the head branch a Conventional Branch
-# (ci/pr_lint.py), every commit passes `committed` (committed.toml), and a new Decision is
-# numbered after its PR (ci/doc_numbers.py, Decision 0015). Adapted from Abhelm.
+# (ci/pr_lint.py), every commit passes `committed` (committed.toml), and a new spec or
+# Decision is numbered after its issue or PR (ci/doc_numbers.py, Decision 0098). Adapted
+# from Abhelm.
 # The title and branch are read from the event file, never interpolated into a shell.
 name: pr-lint
 
