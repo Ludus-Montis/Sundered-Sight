@@ -144,12 +144,12 @@ fn sample_points(region: RegionIndex) -> Vec<WorldPosition> {
 /// The truth at every sample point of `region`, in the same order.
 fn truth(world: &World, region: RegionIndex) -> Vec<TerrainSample> {
     let mut samples = Vec::new();
-    let sampled = region
+    let bounds = region
         .sampled_bounds()
         .expect("test regions are in the world");
     world
         .terrain()
-        .read_block(sampled, &mut samples)
+        .read_block(bounds, &mut samples)
         .expect("regions lie on the terrain's sample points");
     samples
 }

@@ -6,7 +6,8 @@
 //! are compared exactly.
 #![expect(
     clippy::expect_used,
-    reason = "test helpers fail the test on invalid fixtures"
+    clippy::panic,
+    reason = "test helpers fail the test on invalid fixtures, or on a belief or observation of the wrong kind"
 )]
 
 use std::sync::Arc;
