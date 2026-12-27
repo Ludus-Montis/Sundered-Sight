@@ -1,6 +1,7 @@
 # PR lint: the title is a Conventional Commit and the head branch a Conventional Branch
-# (ci/pr_lint.py), every commit passes `committed` (committed.toml), and a new Decision is
-# numbered after its PR (ci/decision_numbers.py, Decision 0015). Adapted from Abhelm.
+# (ci/pr_lint.py), every commit passes `committed` (committed.toml), and a new spec or
+# Decision is numbered after its issue or PR (ci/doc_numbers.py, Decision 0098). Adapted
+# from Abhelm.
 # The title and branch are read from the event file, never interpolated into a shell.
 name: pr-lint
 
@@ -34,7 +35,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - run: python3 ci/decision_numbers.py "$GITHUB_EVENT_PATH"
+      - run: python3 ci/doc_numbers.py "$GITHUB_EVENT_PATH"
 
   commits:
     runs-on: ubuntu-latest

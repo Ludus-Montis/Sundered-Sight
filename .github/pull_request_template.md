@@ -4,6 +4,10 @@
 ## Summary
 <!-- One or two sentences: what changed and why. -->
 
+## Issue
+<!-- "Closes #N" or "Refs #N" for the issue this work, and the number of any spec or
+     Decision it adds, comes from (Decision 0098); "none" if there is no issue. -->
+
 ## Spec
 <!-- specs/NNNN-*.md and the requirements it covers, or "none" for a chore. -->
 
