@@ -329,6 +329,45 @@ fn raising_past_the_world_limit_fails() {
     );
 }
 
+// Spec 0006, 3a.4 R2: lowering a coordinate, first needed by sight growing the terrain's extent
+// by one sample on its low side (3a.1 said `lower_by` would arrive with the first lowering).
+
+#[test]
+fn lowering_a_coordinate_subtracts_the_distance() {
+    assert_eq!(
+        coordinate(1.75).lower_by(distance(0.5)),
+        Ok(coordinate(1.25))
+    );
+    assert_eq!(
+        coordinate(0.75).lower_by(distance(2.25)),
+        Ok(coordinate(-1.5))
+    );
+}
+
+#[test]
+fn lowering_by_zero_changes_nothing() {
+    assert_eq!(
+        coordinate(-3.5).lower_by(distance(0.0)),
+        Ok(coordinate(-3.5))
+    );
+}
+
+#[test]
+fn lowering_onto_the_world_limit_is_allowed() {
+    assert_eq!(
+        coordinate(1.0 - LIMIT).lower_by(distance(1.0)),
+        Ok(coordinate(-LIMIT))
+    );
+}
+
+#[test]
+fn lowering_past_the_world_limit_fails() {
+    assert_eq!(
+        coordinate(1.0 - LIMIT).lower_by(distance(2.0)),
+        Err(CoordinateError::OutOfRange)
+    );
+}
+
 // R8 (spec 0006, 3a.3): Progress from one position toward another.
 
 fn progress(value: f64) -> Progress {

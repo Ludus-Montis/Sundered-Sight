@@ -530,6 +530,7 @@ fills → terrain → sight → perception → update → tops → tiles. Spec 0
 | Item | Shape |
 |---|---|
 | `spatial::SurfaceDistance` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`; how far a point is from the nearest surface, negative inside solid. `from_metres(f64) -> Result<SurfaceDistance, DistanceError>` (only `NotFinite`), `metres(self) -> f64`, `is_solid(self) -> bool` (zero or below, Decision 0005) |
+| `WorldCoordinate::lower_by(self, WorldDistance) -> Result<WorldCoordinate, CoordinateError>` | That much lower; `OutOfRange` past the world limit. Sight's first use: growing the extent by one sample on its low side (3a.1 said it would arrive with the first lowering) |
 | `SurfaceDistance::outside(WorldDistance) -> SurfaceDistance` | That far into open air; can't fail, as a `WorldDistance` is finite |
 | `SurfaceDistance::min(self, SurfaceDistance) -> SurfaceDistance` | The smaller: the union of two solids |
 | `SurfaceDistance::toward(self, SurfaceDistance, Progress) -> SurfaceDistance` | That far from `self` to the other; finite for any two surface distances |
@@ -618,6 +619,10 @@ Test names in brackets.
 - It keeps its sign, refuses what isn't finite, and is solid at zero or below.
   [`a_surface_distance_keeps_its_sign`, `a_surface_distance_must_be_finite`,
   `a_surface_distance_is_solid_at_zero_and_below`]
+- A coordinate is lowered by a distance, in negative space too; by zero it stays; onto the
+  world limit is allowed and past it fails with `OutOfRange`.
+  [`lowering_a_coordinate_subtracts_the_distance`, `lowering_by_zero_changes_nothing`,
+  `lowering_onto_the_world_limit_is_allowed`, `lowering_past_the_world_limit_fails`]
 - The terrain computes surface distances without ever handling a `Result` (owner,
   2026-12-27): air a length away, the smaller of two, a blend between two that stays finite
   even between the largest, and a box's signed distance, finite between world extremes.
