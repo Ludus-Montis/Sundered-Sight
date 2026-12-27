@@ -1,22 +1,18 @@
 use std::time::Duration;
 
+use super::{Actor, Clock, Interpolator, Shown};
 use api::{Command, Session, Update};
 use game_sim::{
     intent::Intent,
     world::{EntityId, World, WorldError},
 };
-use perception::Perception;
-use senses::{Sense, Sight};
 
-use super::{Clock, Interpolator, Shown};
-
-/// One player's session: the world, the character it drives, that character's sight and
-/// perception, and what the frontend has been shown (Decisions 0020-2, 0095-3).
+/// One player's session: the world, the character the player drives, real time, and what
+/// the frontend has been shown (Decisions 0020-2, 0095-3, 0095-5).
 pub struct PlaySession {
     world: World,
-    character: EntityId,
-    senses: Vec<Box<dyn Sense>>, // run in this order each tick
-    perception: Perception,
+    /// The player's character: the actor the player's commands drive.
+    character: Actor,
     clock: Clock,
     interpolator: Interpolator,
     shown: Shown,
@@ -31,9 +27,7 @@ impl PlaySession {
     pub fn new(world: World, character: EntityId) -> Result<Self, WorldError> {
         let mut session = Self {
             world,
-            character,
-            senses: vec![Box::new(Sight::new(character))],
-            perception: Perception::new(),
+            character: Actor::new(character),
             clock: Clock::default(),
             interpolator: Interpolator::default(),
             shown: Shown::default(),
@@ -42,13 +36,11 @@ impl PlaySession {
         Ok(session)
     }
 
+    /// One tick's sensing: the character senses the world, and the interpolator records
+    /// where it now believes things are.
     fn sense(&mut self) -> Result<(), WorldError> {
-        for sense in &mut self.senses {
-            for observation in sense.observe(&self.world)? {
-                self.perception.believe(&observation);
-            }
-        }
-        self.interpolator.record(self.perception.beliefs());
+        self.character.sense(&self.world)?;
+        self.interpolator.record(self.character.beliefs());
         Ok(())
     }
 }
@@ -60,7 +52,7 @@ impl Session for PlaySession {
             Command::Stop => Intent::Stop,
         };
         // The character is a creature (checked in `new`), and nothing removes creatures in 3a.
-        let _ = self.world.set_intent(self.character, intent);
+        let _ = self.character.intend(&mut self.world, intent);
     }
 
     fn advance(&mut self, elapsed: Duration) {

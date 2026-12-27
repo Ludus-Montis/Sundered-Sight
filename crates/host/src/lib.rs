@@ -2,6 +2,7 @@
 //! character's senses, feeds its perception and tells the frontend what to draw (Decisions
 //! 0020-1, 0020-2, 0095-3).
 
+mod actor;
 mod clock;
 mod interpolator;
 mod keyframe_pair;
@@ -12,6 +13,7 @@ use std::time::Duration;
 
 pub use play_session::PlaySession;
 
+use actor::Actor;
 use clock::Clock;
 use interpolator::Interpolator;
 use keyframe_pair::KeyframePair;
