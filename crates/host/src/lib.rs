@@ -13,6 +13,7 @@ use std::time::Duration;
 pub use play_session::PlaySession;
 
 use clock::Clock;
+use interpolator::Interpolator;
 use keyframe_pair::KeyframePair;
 use shown::Shown;
 
