@@ -42,7 +42,8 @@ impl Perception {
         }
     }
 
-    /// Every belief the character holds, in the order they were formed.
+    /// Every belief the character holds, in `BeliefId` order, which is the order they were
+    /// formed.
     ///
     /// Cost: O(n) in n beliefs, as they are walked.
     pub fn beliefs(&self) -> impl Iterator<Item = Belief> + '_ {

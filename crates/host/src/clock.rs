@@ -9,8 +9,8 @@ const NANOS_PER_SECOND: u128 = 1_000_000_000;
 /// Turns real time into whole ticks, carrying what is left over (Decision 0095-3).
 #[derive(Default)]
 pub(crate) struct Clock {
-    /// Real time not yet a whole tick, in nanoseconds × TICKS_PER_SECOND: always below
-    /// NANOS_PER_SECOND, which is exactly one tick.
+    /// Real time not yet a whole tick, in nanoseconds × `TICKS_PER_SECOND`: always below
+    /// `NANOS_PER_SECOND`, which is exactly one tick.
     carried: u128,
 }
 
