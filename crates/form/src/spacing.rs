@@ -1,0 +1,28 @@
+use quantities::spatial::WorldDistance;
+
+pub const SAMPLES_PER_SIDE: usize = 16;
+pub const APRON: usize = 1;
+pub(crate) const SIDE: usize = SAMPLES_PER_SIDE + 2 * APRON; // 18
+pub(crate) const SPACING_METRES: f64 = 0.25;
+#[expect(clippy::cast_precision_loss, reason = "16 converts to f64 exactly")]
+pub(crate) const REGION_METRES: f64 = SAMPLES_PER_SIDE as f64 * SPACING_METRES; // 4 m
+pub(crate) const ON_POINT: f64 = 1e-9; // how close to a sample point counts as on it
+
+/// # Panics
+/// Never: 0.25 m is finite and not negative, so the check always passes.
+#[expect(
+    clippy::expect_used,
+    reason = "0.25 m is finite and not negative, so it is always a distance"
+)]
+pub fn sample_spacing() -> WorldDistance {
+    WorldDistance::from_metres(SPACING_METRES).expect("0.25 m is a distance")
+}
+
+/// `steps` samples along from `start` metres.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "steps within a region (at most 18) convert to f64 exactly"
+)]
+pub(crate) fn along(start: f64, steps: usize) -> f64 {
+    start + steps as f64 * SPACING_METRES
+}
