@@ -10,6 +10,8 @@ mod point;
 mod sample;
 mod surface;
 mod terrain_error;
+mod terrain_revision;
+mod terrain_sample;
 
 pub use grid::Column;
 pub use material::Material;
@@ -20,10 +22,14 @@ use crate::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition}
 
 use grid::{Grid, GridSpacing};
 use sample::Sample;
+use terrain_revision::TerrainRevision;
+use terrain_sample::TerrainSample;
 
 /// The world's terrain, sampled at a regular spacing.
 pub struct Terrain {
     grid: Grid,
+    extent: Option<WorldBounds>,
+    revision: TerrainRevision,
 }
 
 impl Terrain {
@@ -36,6 +42,8 @@ impl Terrain {
     pub fn new(spacing: WorldDistance) -> Result<Self, TerrainError> {
         Ok(Self {
             grid: Grid::new(GridSpacing::new(spacing)?),
+            extent: None,
+            revision: TerrainRevision::FIRST,
         })
     }
 
@@ -46,7 +54,36 @@ impl Terrain {
     /// Faces land where `region` puts them, between grid points or on them; edges and corners
     /// round off within one grid spacing. Adjacent fills join into one solid, with no gap.
     pub fn fill(&mut self, region: WorldBounds, material: Material) {
+        // A region with no volume holds nothing, so it changes neither the extent nor the
+        // revision, and senses don't look again for it.
+        if !region.has_volume() {
+            return;
+        }
+
         self.grid.fill(region, material);
+        self.extent = Some(
+            self.extent
+                .map_or(region, |extent| extent.enclosing(region)),
+        );
+        self.revision = self.revision.next();
+    }
+
+    pub fn spacing(&self) -> WorldDistance {
+        self.grid.spacing().distance()
+    }
+    pub fn extent(&self) -> Option<WorldBounds> {
+        self.extent
+    }
+    pub fn revision(&self) -> TerrainRevision {
+        self.revision
+    }
+
+    pub fn read_block(
+        &self,
+        bounds: WorldBounds,
+        out: &mut Vec<TerrainSample>,
+    ) -> Result<(), TerrainError> {
+        self.grid.read_block(bounds, out)
     }
 
     /// The material at `position`, or `None` if nothing solid is there (open air).

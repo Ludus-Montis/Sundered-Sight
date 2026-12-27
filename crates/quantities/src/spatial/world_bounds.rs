@@ -62,6 +62,32 @@ impl WorldBounds {
         SurfaceDistance::finite(outside + inside)
     }
 
+    // quantities: WorldBounds
+    /// Whether the bounds hold any volume: thicker than zero on every axis.
+    pub fn has_volume(self) -> bool {
+        self.min.x < self.max.x && self.min.y < self.max.y && self.min.z < self.max.z
+    }
+
+    /// The smallest bounds holding both. Can't fail: each lowest minimum is no greater than
+    /// the highest maximum.
+    #[must_use]
+    pub fn enclosing(self, other: Self) -> Self {
+        let lower = |a: WorldCoordinate, b: WorldCoordinate| if b < a { b } else { a };
+        let higher = |a: WorldCoordinate, b: WorldCoordinate| if b > a { b } else { a };
+        Self {
+            min: WorldPosition::new(
+                lower(self.min.x, other.min.x),
+                lower(self.min.y, other.min.y),
+                lower(self.min.z, other.min.z),
+            ),
+            max: WorldPosition::new(
+                higher(self.max.x, other.max.x),
+                higher(self.max.y, other.max.y),
+                higher(self.max.z, other.max.z),
+            ),
+        }
+    }
+
     fn axis_contains(
         min: WorldCoordinate,
         max: WorldCoordinate,

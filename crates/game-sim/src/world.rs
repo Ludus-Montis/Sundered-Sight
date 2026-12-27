@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 
 pub use entity_id::EntityId;
 pub use physique::Physique;
+use quantities::spatial::WorldBounds;
 pub use spawn_error::SpawnError;
 pub use world_error::WorldError;
 
@@ -102,6 +103,19 @@ impl World {
         self.creatures
             .iter()
             .map(|(&id, creature)| (id, creature.position))
+    }
+
+    /// The world's terrain, read-only: what senses read it through (Decision 0108-4).
+    pub fn terrain(&self) -> &Terrain {
+        &self.terrain
+    }
+
+    // THROWAWAY until Step E: digging and deposition through the world's rules.
+    /// Makes all terrain inside `bounds` solid `material`, and raises the terrain's revision.
+    ///
+    /// Creatures aren't moved: one caught inside the fill stays where it was.
+    pub fn fill(&mut self, bounds: WorldBounds, material: crate::terrain::Material) {
+        self.terrain.fill(bounds, material);
     }
 
     /// Gives the creature with `id` a new intent, replacing its current one. It takes

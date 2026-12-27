@@ -444,3 +444,29 @@ fn a_box_distance_between_world_extremes_is_finite() {
     let far = corner.signed_distance_to(at(LIMIT, LIMIT, LIMIT)).metres();
     assert!(far.is_finite() && far > 0.0, "{far}");
 }
+
+// Bounds enclosing two others, so a change's region can grow to cover the next.
+
+#[test]
+fn bounds_enclosing_both_take_the_lowest_and_highest_corners() {
+    // Each box holds the lowest or highest value on some axes but not others, so a result
+    // that copied either box's corner whole would be wrong on at least one axis.
+    let a = bounds((-2.0, 1.0, 0.5), (3.0, 4.0, 6.0));
+    let b = bounds((0.0, -1.5, 2.0), (5.0, 2.5, 6.25));
+    let both = bounds((-2.0, -1.5, 0.5), (5.0, 4.0, 6.25));
+
+    assert_eq!(a.enclosing(b), both);
+    assert_eq!(b.enclosing(a), both, "order doesn't matter");
+}
+
+#[test]
+fn bounds_have_volume_only_when_thicker_than_zero_on_every_axis() {
+    assert!(bounds((0.0, 0.0, 0.0), (1.0, 1.0, 1.0)).has_volume());
+    for flat in [
+        bounds((0.0, 0.0, 0.0), (0.0, 1.0, 1.0)),
+        bounds((0.0, 0.0, 0.0), (1.0, 0.0, 1.0)),
+        bounds((0.0, 0.0, 0.0), (1.0, 1.0, 0.0)),
+    ] {
+        assert!(!flat.has_volume(), "{flat:?}");
+    }
+}

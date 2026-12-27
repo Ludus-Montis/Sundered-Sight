@@ -1,4 +1,4 @@
-use super::Material;
+use super::{Material, TerrainSample};
 
 use crate::spatial::SurfaceDistance;
 
@@ -8,4 +8,14 @@ use crate::spatial::SurfaceDistance;
 pub(super) struct Sample {
     pub(super) density: SurfaceDistance,
     pub(super) material: Option<Material>,
+}
+
+impl Sample {
+    /// What the terrain reports of this stored sample: no material in open air.
+    pub(super) fn report(self) -> TerrainSample {
+        TerrainSample {
+            distance: self.density,
+            material: self.material.filter(|_| self.density.is_solid()),
+        }
+    }
 }

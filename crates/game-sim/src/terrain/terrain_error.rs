@@ -5,4 +5,5 @@ pub enum TerrainError {
     ZeroSpacing,
     /// The spacing is so fine that grid indices at the edge of the world would overflow.
     TooFine,
+    OffGrid,
 }

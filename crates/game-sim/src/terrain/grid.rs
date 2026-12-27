@@ -9,7 +9,7 @@ pub(super) use grid_index::GridIndex;
 pub use grid_spacing::GridSpacing;
 use quantities::progress::Progress;
 
-use super::{Material, Sample, Surface, TerrainError, point::Point};
+use super::{Material, Sample, Surface, TerrainError, point::Point, terrain_sample::TerrainSample};
 use crate::spatial::{SurfaceDistance, WorldBounds, WorldCoordinate, WorldPosition};
 use grid_index::axis_metres;
 
@@ -28,8 +28,11 @@ const CORNERS: [(i32, i32, i32); 8] = [
 /// The four vertical edges of a grid cube, as steps from its lowest corner.
 const COLUMNS: [(i32, i32, i32); 4] = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)];
 
+const ON_GRID: f64 = 1e-9; // how close to a grid point, in spacings, counts as on it
+
 /// The terrain's storage: density samples at every grid point near something solid.
 /// Points with no sample are open air, one spacing from anything solid.
+#[derive(Debug)]
 pub(super) struct Grid {
     spacing: GridSpacing,
     samples: BTreeMap<GridIndex, Sample>,
@@ -48,12 +51,13 @@ impl Grid {
     /// smaller of its density and its distance to `region`, and points inside or on
     /// `region` take `material`. A region of zero thickness changes nothing.
     pub(super) fn fill(&mut self, region: WorldBounds, material: Material) {
-        let (min, max) = (region.min(), region.max());
         // `WorldBounds` already rules out min > max, but `>=` keeps fill safe if that
         // guarantee ever loosens: an empty or inverted region changes nothing.
-        if min.x >= max.x || min.y >= max.y || min.z >= max.z {
+        if !region.has_volume() {
             return;
         }
+
+        let (min, max) = (region.min(), region.max());
 
         let spacing = self.spacing;
         let air = SurfaceDistance::outside(spacing.distance());
@@ -114,6 +118,56 @@ impl Grid {
     /// The terrain in the vertical column through `x`, `y`.
     pub(super) fn column(&self, x: WorldCoordinate, y: WorldCoordinate) -> Column<'_> {
         Column::new(self, x, y)
+    }
+
+    pub(super) fn spacing(&self) -> GridSpacing {
+        self.spacing
+    }
+
+    pub(super) fn read_block(
+        &self,
+        bounds: WorldBounds,
+        out: &mut Vec<TerrainSample>,
+    ) -> Result<(), TerrainError> {
+        let (x0, y0, z0) = self.on_grid(bounds.min())?;
+        let (x1, y1, z1) = self.on_grid(bounds.max())?;
+        out.clear(); // only after both corners check out
+        for x in x0..=x1 {
+            for y in y0..=y1 {
+                self.read_column(x, y, (z0, z1), out);
+            }
+        }
+        Ok(())
+    }
+
+    /// Storage keeps a column's samples together, in z order, so one range walks them all.
+    fn read_column(&self, x: i64, y: i64, (z0, z1): (i64, i64), out: &mut Vec<TerrainSample>) {
+        let air = TerrainSample {
+            distance: SurfaceDistance::outside(self.spacing.distance()),
+            material: None,
+        };
+        let mut stored = self
+            .samples
+            .range(GridIndex::new(x, y, z0)..=GridIndex::new(x, y, z1))
+            .peekable();
+        for z in z0..=z1 {
+            let here = stored.next_if(|(index, _)| index.z() == z);
+            out.push(here.map_or(air, |(_, sample)| sample.report()));
+        }
+    }
+
+    fn on_grid(&self, position: WorldPosition) -> Result<(i64, i64, i64), TerrainError> {
+        let axis = |coordinate| {
+            let (index, across) = self.locate(coordinate);
+            if across < ON_GRID {
+                Ok(index)
+            } else if across > 1.0 - ON_GRID {
+                Ok(index + 1) // rounding put it just below the point
+            } else {
+                Err(TerrainError::OffGrid)
+            }
+        };
+        Ok((axis(position.x)?, axis(position.y)?, axis(position.z)?))
     }
 
     /// The grid index at or below `coordinate`, and how far `coordinate` is across the
