@@ -16,6 +16,9 @@ GOOD = "chore: tidy the hooks\n\nBody line.\n"
 BAD_TYPE = "wip: half done\n"
 TOO_LONG = "chore: " + "a" * 80 + "\n"
 NUMBER = "docs: number the Decision after PR #80\n"
+# One character over committed.toml's subject_length of 72, as in step 3a.3.
+SUBJECT_73 = "docs(decisions): name what perceives and acts through a creature an actor"
+assert len(SUBJECT_73) == 73
 
 
 def problems(command, messages, committed=None):
@@ -104,8 +107,10 @@ class CommitMessagesAreCheckedWhenCommitting(unittest.TestCase):
 
         self.assertNotEqual(problems(command, []), [])
 
-    def test_an_unreadable_substitution_is_left_to_the_push_check(self):
-        self.assertEqual(problems('git commit -m "$(git log -1 --format=%B)"', []), [])
+    def test_an_unreadable_substitution_is_blocked(self):
+        found = problems('git commit -m "$(git log -1 --format=%B)"', [])
+
+        self.assertEqual(len(found), 1)
 
     def test_a_message_file_is_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -119,6 +124,109 @@ class CommitMessagesAreCheckedWhenCommitting(unittest.TestCase):
         found = problems("git commit -m 'feat: x'", [], committed=lambda m: "said no")
 
         self.assertEqual(found, ["commit message: said no"])
+
+
+class AMessageFileWrittenInTheSameCall(unittest.TestCase):
+    """A hook reads the command before it runs, so a -F file the same call writes is
+    checked by the text being written, not by what the file held before (gap 1)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "msg.txt"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_the_heredoc_written_is_checked_not_the_stale_file(self):
+        self.path.write_text(GOOD)
+        command = (f"cat > {self.path} <<'EOF'\n{SUBJECT_73}\n\nBody.\nEOF\n"
+                   f"git add -A && git commit -F {self.path}")
+
+        found = problems(command, [])
+
+        self.assertEqual(len(found), 1)
+        self.assertIn("73 characters", found[0])
+
+    def test_a_good_new_message_passes_over_a_stale_bad_file(self):
+        self.path.write_text(TOO_LONG)
+        command = (f"cat > {self.path} <<'EOF'\nchore: tidy the hooks\nEOF\n"
+                   f"git commit --file={self.path}")
+
+        self.assertEqual(problems(command, []), [])
+
+    def test_tee_and_a_heredoc_after_the_redirection_are_read(self):
+        for write in [f"tee {self.path} <<'EOF'", f"cat <<'EOF' | tee {self.path}",
+                      f"cat <<'EOF' >{self.path}"]:
+            with self.subTest(write=write):
+                self.path.write_text(GOOD)
+                command = f"{write}\nwip: half done\nEOF\ngit commit -F {self.path}"
+
+                self.assertNotEqual(problems(command, []), [])
+
+    def test_an_append_adds_to_what_the_file_holds(self):
+        self.path.write_text(TOO_LONG)
+        command = f"echo 'Body line.' >> {self.path} && git commit -F {self.path}"
+
+        self.assertNotEqual(problems(command, []), [])
+
+    def test_text_that_cannot_be_known_is_blocked(self):
+        for write in [f'echo "$SUBJECT" > {self.path}', f"printf '%s\\n' x > {self.path}",
+                      f"git log -1 --format=%B > {self.path}",
+                      f"cat <<EOF > {self.path}\nchore: $THING\nEOF\n"]:
+            with self.subTest(write=write):
+                self.path.write_text(GOOD)
+
+                found = problems(f"{write} && git commit -F {self.path}", [])
+
+                self.assertEqual(len(found), 1)
+                self.assertIn("write the file in one call and commit in the next", found[0])
+
+
+class AMessageInAVariable(unittest.TestCase):
+    """`-m "$T"` is checked as what T holds, never as the text `$T` (gap 2)."""
+
+    def test_an_assignment_earlier_in_the_command_is_resolved(self):
+        for command in ['T="feat: add a thing"; git commit -m "$T"',
+                        "T='feat: add a thing' && git commit -m \"${T}\" -m 'Body.'",
+                        'export T="feat: add a thing"\ngit commit -m "$T"']:
+            with self.subTest(command=command):
+                self.assertEqual(problems(command, []), [])
+
+    def test_a_bad_message_in_a_variable_is_blocked(self):
+        found = problems('T="wip: half done"; git commit -m "$T"', [])
+
+        self.assertEqual(len(found), 1)
+        self.assertIn("wip", found[0])
+
+    def test_a_single_quoted_dollar_is_literal_text(self):
+        self.assertEqual(problems("git commit -m 'chore: rename $HOME in the docs'", []), [])
+
+    def test_text_that_stays_unexpanded_is_blocked(self):
+        for command in ['git commit -m "$UNSET"', 'git commit -m "chore: bump to $VERSION"',
+                        'git commit -m "$(git log -1 --format=%B)"',
+                        'T="chore: $(date)"; git commit -m "$T"']:
+            with self.subTest(command=command):
+                found = problems(command, [])
+
+                self.assertEqual(len(found), 1)
+                self.assertIn("-m with literal text or -F with a file", found[0])
+
+
+class ACommitAndPushInOneCall(unittest.TestCase):
+    """The push check reads commits that exist; a commit made in the same call is checked
+    by its message (gap 3)."""
+
+    def test_a_long_subject_written_committed_and_pushed_in_one_call_is_blocked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "msg.txt"
+            path.write_text(GOOD)
+            command = (f"cat > {path} <<'EOF'\n{SUBJECT_73}\nEOF\n"
+                       f"git add -A && git commit -F {path} && git push origin feature/session")
+
+            found = problems(command, [])
+
+            self.assertEqual(len(found), 1)
+            self.assertIn("73 characters", found[0])
 
 
 class WithCommitted(unittest.TestCase):

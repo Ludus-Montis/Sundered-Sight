@@ -8,14 +8,28 @@ installed, and the shared rules in ci/commit_rules.py otherwise. Exit 2 blocks t
 and shows stderr to Claude, who rewords the message; pushed history is never rewritten
 (CLAUDE.md).
 
+The hook reads the command before it runs (shell_reader.py), so it checks the message
+the commit will get, not what is on disk now:
+- a -F file that the same call writes first (`>`, `>>` or `tee`, from a heredoc or a
+  literal `echo`) is checked by the text written;
+- `-m "$T"` is checked as the value of a plain `T=…` assigned earlier in the call;
+- so a commit and a push in one call are covered too: the push check sees only commits
+  that exist, and the new one is checked by its message.
+A message it can't read before the call runs (a variable it can't resolve, a
+substitution other than `cat` of a heredoc, a file this call writes some other way) is
+blocked with a request to give literal text or a file written in an earlier call, so no
+message passes unchecked.
+
 Known limits: a script or alias that runs git is not seen, nor a message written in an
-editor or read from stdin; pr-lint.yml is the backstop.
+editor; `cd` in the call is not followed, so a relative -F path is read from the directory
+the call starts in; pr-lint.yml is the backstop.
 """
 
 import importlib.util
+import itertools
 import json
+import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -33,6 +47,7 @@ def sibling(name, path):
 
 
 branch_guard = sibling("guard_git_branch", HOOKS / "guard_git_branch.py")
+shell_reader = sibling("shell_reader", HOOKS / "shell_reader.py")
 commit_rules = sibling("commit_rules", ROOT / "ci" / "commit_rules.py")
 
 GUIDE = (
@@ -40,28 +55,21 @@ GUIDE = (
     "messages become the changelog): the last one: git commit --amend; earlier ones:\n"
     "git reset --soft <base> and recommit. Types and the subject limit are in committed.toml."
 )
-# The body of a heredoc opened on a git commit's own line, as agents write messages:
-# -m "$(cat <<'EOF' ... EOF)" or -F - <<'EOF'. git must start a command (a line, or after
-# ; & |), and the heredoc must open before the next command, so quoted mentions don't count.
-COMMIT_HEREDOC = re.compile(
-    r"(?:^|[;&|])[ \t]*git\b[^\n`;&|]*?\bcommit\b[^\n`;&|]*?<<-?\s*(['\"]?)(?P<tag>\w+)\1[^\n]*\n"
-    r"(?P<body>.*?)\n\s*(?P=tag)\b",
-    re.S | re.M,
+UNEXPANDED = (
+    "it holds `$…` this hook can't expand before the call runs; use -m with literal text "
+    "or -F with a file written in an earlier call"
 )
+SAME_CALL = (
+    "`{}` is written by this same call in a way this hook can't read before it runs; "
+    "write the file in one call and commit in the next"
+)
+STDIN = (
+    "its message on stdin can't be read before the call runs; use -F with a file written "
+    "in an earlier call"
+)
+UNKNOWN = "\x00"  # stands in for a word whose text can't be known before the call runs
 MESSAGE_FLAGS = {"-m": "message", "--message": "message", "-F": "file", "--file": "file"}
-
-
-def words_of(segment):
-    try:
-        return shlex.split(segment)
-    except ValueError:
-        return segment.split()
-
-
-def subcommand_args(segment, name):
-    """The arguments after `git <name>` in `segment`, or None if it runs something else."""
-    args, _ = branch_guard.git_args(words_of(segment))
-    return args[1:] if args and args[0] == name else None
+STDOUT_REDIRECTS = {">", ">|", ">>", "&>", "&>>"}
 
 
 def message_options(args):
@@ -83,23 +91,120 @@ def message_options(args):
     return found
 
 
-def commit_message(command, segments):
-    """The message a `git commit` in `command` gives, or None if it gives none we can read
-    (an editor, stdin, or a substitution other than a heredoc)."""
-    commits = [a for a in (subcommand_args(s, "commit") for s in segments) if a is not None]
-    if not commits:
+class Call:
+    """What one Bash call does that matters to commit messages, read in order before it
+    runs: variables it assigns, files it writes, the commits it makes and whether it pushes."""
+
+    def __init__(self, read_file):
+        self.env, self.written, self.read_file = {}, {}, read_file
+        self.commits, self.pushes = [], False
+
+    def run(self, commands):
+        piped = None
+        for command in commands:
+            if pairs := shell_reader.assignments_only(command):
+                self.env.update({name: self.text_of(word) for name, word in pairs})
+                piped = None
+                continue
+            words = self.words_of(command)
+            stdin = self.stdin_of(command, piped)
+            piped = output_of(words, stdin)
+            self.record_writes(command, words, stdin, piped)
+            args, _ = branch_guard.git_args(words)
+            if args and args[0] == "commit":
+                self.commits.append(self.message_of(args[1:], stdin))
+            self.pushes |= bool(args) and args[0] == "push"
+        return self
+
+    def text_of(self, word):
+        return word.value(self.env, run=self.substitution_output)
+
+    def substitution_output(self, commands):
+        """What `$(…)` prints, when it is one command whose output is known (`cat <<EOF`)."""
+        if len(commands) != 1:
+            return None
+        return output_of(self.words_of(commands[0]), self.stdin_of(commands[0], None))
+
+    def words_of(self, command):
+        """The command's words as text, without leading `NAME=value` prefixes; UNKNOWN for
+        any word that can't be read before the call runs."""
+        words = list(command.words)
+        while words and words[0].assignment():
+            words.pop(0)
+        return [UNKNOWN if (text := self.text_of(w)) is None else text for w in words]
+
+    def stdin_of(self, command, piped):
+        for redirect in command.redirects:
+            if redirect.heredoc:
+                return redirect.heredoc.text()
+            if redirect.op == "<<<":
+                text = self.text_of(redirect.target)
+                return None if text is None else text + "\n"
+            if redirect.op == "<":
+                return None
+        return piped if command.piped else None
+
+    def record_writes(self, command, words, stdin, stdout):
+        for redirect in command.redirects:
+            if redirect.op in STDOUT_REDIRECTS and redirect.fd in ("", "1"):
+                self.write(self.text_of(redirect.target), stdout, ">>" in redirect.op)
+        if words[:1] == ["tee"]:
+            append = any(w in ("-a", "--append") for w in words[1:])
+            for path in (w for w in words[1:] if not w.startswith("-")):
+                self.write(path, stdin, append)
+
+    def write(self, path, text, append):
+        """Note that `path` will hold `text` (None: unknown), or have it appended."""
+        if path is None or UNKNOWN in path:
+            return
+        key = os.path.normpath(path)
+        if append:
+            before = self.written[key] if key in self.written else (self.read_file(path) or "")
+            text = None if before is None or text is None else before + text
+        self.written[key] = text
+
+    def message_of(self, args, stdin):
+        """("text", message) for a commit, ("problem", why) if its message can't be read
+        before the call runs, or None if it gives none (an editor, --no-edit)."""
+        options = message_options(args)
+        if not options or any(value == "" for _, value in options):
+            return None
+        if any(UNKNOWN in value for _, value in options):
+            return "problem", UNEXPANDED
+        files = [value for kind, value in options if kind == "file"]
+        if not files:
+            return "text", "\n\n".join(value for _, value in options)
+        if files[0] == "-":
+            return ("text", stdin) if stdin is not None else ("problem", STDIN)
+        key = os.path.normpath(files[0])
+        if key in self.written:
+            text = self.written[key]
+            return ("text", text) if text is not None else ("problem", SAME_CALL.format(files[0]))
+        text = self.read_file(files[0])
+        return None if text is None else ("text", text)
+
+
+def output_of(words, stdin):
+    """What a command prints, when this hook can tell before it runs: `cat` or `tee` of a
+    known stdin, or `echo` of known words; None otherwise."""
+    name, args = (words[0], words[1:]) if words else (None, [])
+    if name == "tee" or (name == "cat" and all(a.startswith("-") for a in args)):
+        return stdin
+    if name != "echo" or any(UNKNOWN in a for a in args):
         return None
-    heredoc = COMMIT_HEREDOC.search(command)
-    if heredoc:
-        return heredoc["body"]
-    options = message_options(commits[0])
-    if not options or any(value.strip("\"'") in ("", "-") for _, value in options):
+    flags = list(itertools.takewhile(lambda a: re.fullmatch(r"-[neE]+", a), args))
+    text = " ".join(args[len(flags):])
+    if any("e" in f for f in flags) and "\\" in text:
         return None
-    files = [value for kind, value in options if kind == "file"]
-    if files:
-        path = Path(files[0])
+    return text + ("" if any("n" in f for f in flags) else "\n")
+
+
+def read_file(path):
+    path = Path(path)
+    try:
         return path.read_text() if path.is_file() else None
-    return "\n\n".join(value for _, value in options)
+    except (OSError, UnicodeDecodeError):
+        return None
 
 
 def git(*args, repo=ROOT):
@@ -137,13 +242,14 @@ def fallback_check(message):
 
 
 def problems_for(command, unpushed=unpushed_commits, committed=None):
-    segments = branch_guard.SEPARATORS.split(branch_guard.REDIRECT.sub(" ", command))
     check = committed or fallback_check
+    call = Call(read_file).run(shell_reader.parse(command))
     found = []
-    message = commit_message(command, segments)
-    if message is not None and (problem := check(message)):
-        found.append(f"commit message: {problem}")
-    if any(subcommand_args(segment, "push") is not None for segment in segments):
+    for verdict in filter(None, call.commits):
+        kind, detail = verdict
+        if problem := (check(detail) if kind == "text" else detail):
+            found.append(f"commit message: {problem}")
+    if call.pushes:
         for sha, pushed_message in unpushed():
             if problem := check(pushed_message):
                 found.append(f"{sha[:7]}: {problem}")
@@ -157,7 +263,7 @@ def main():
         return 0
     found = problems_for(command, committed=installed_committed())
     if found:
-        print("Blocked: commit messages CI would reject.\n" + "\n".join(found) + "\n\n" + GUIDE,
+        print("Blocked: commit messages CI would reject, or this hook can't read.\n" + "\n".join(found) + "\n\n" + GUIDE,
               file=sys.stderr)
         return 2
     return 0
