@@ -1,13 +1,12 @@
-use crate::terrain_sight::TerrainSight;
-
-use super::{Sense, Tracker};
+use super::{Sense, TerrainSight, Tracker};
 
 use game_sim::world::{EntityId, World};
 use observation::{Noticed, PerceivedPosition, SenseKind};
 use quantities::spatial::WorldDistance;
 
 /// One observer's eyes: it reports every creature in the room, the observer included,
-/// where it stands (spec 0006, 3a.2).
+/// where it stands (spec 0006, 3a.2), then the terrain's regions when they are new to it
+/// (3a.4).
 ///
 /// It reads the world without changing it, and numbers the creatures it sees by first
 /// sighting, so each keeps one presence number for this observer while it exists.
@@ -31,7 +30,12 @@ impl Sight {
         }
     }
 
-    // THROWAWAY until 4: … (the existing marker and cost comment move here, unchanged)
+    // THROWAWAY until 4: sight sees every creature in the world, exactly; slice 4 makes out
+    // by apparent size within a vision cone (Decision 0023-1, #84).
+    //
+    // Cost: O(n log n) time in n creatures (a presence-number lookup each), O(n) space for
+    // what is noticed. Creatures come in id order, which is also presence-number order until
+    // slice 4 renews numbers, so no sort is needed (spec 0006, 3a.2 R3).
     fn presences(&mut self, world: &World) -> Vec<Noticed> {
         world
             .creatures()
@@ -56,12 +60,8 @@ impl Sense for Sight {
         self.observer
     }
 
-    // THROWAWAY until 4: sight sees every creature in the world, exactly; slice 4 makes out
-    // by apparent size within a vision cone (Decision 0023-1, #84).
-    //
-    // Cost: O(n log n) time in n creatures (a presence-number lookup each), O(n) space for
-    // what is noticed. Creatures come in id order, which is also presence-number order until
-    // slice 4 renews numbers, so no sort is needed (spec 0006, 3a.2 R3).
+    /// The presences in number order, then the terrain's regions in region order, if the
+    /// terrain is new to these eyes.
     fn notice(&mut self, world: &World) -> Vec<Noticed> {
         let mut noticed = self.presences(world);
         noticed.extend(self.terrain.places(world.terrain()));

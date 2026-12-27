@@ -1,10 +1,18 @@
 use std::sync::Arc;
 
-use form::{Look, PlaceForm, RegionIndex, SampledVolume, VolumeSample};
+use form::{Look, PlaceForm, RegionIndex, SampledVolume, VolumeSample, sample_spacing};
 use game_sim::terrain::{Material, Terrain, TerrainRevision, TerrainSample};
 use observation::Noticed;
 use quantities::spatial::{WorldBounds, WorldPosition};
 
+/// What one observer's sight has seen of the terrain: the revision it last reported, so it
+/// looks again only when the terrain changes (Decision 0108-4), and a buffer it reads each
+/// region into, reused from region to region.
+///
+/// Sight's own until #110 (3b.1) splits terrain sensing from sight. The revision, the buffer,
+/// coverage and reading belong to any sense that perceives terrain shape, such as
+/// echolocation; only reach, resolution and what each sample becomes ([`look_of`]) are
+/// sight's. A second terrain sense uses that split, not a copy of this.
 pub(crate) struct TerrainSight {
     /// The terrain's revision at the last report, or `None` before the first look.
     reported: Option<TerrainRevision>,
@@ -13,6 +21,7 @@ pub(crate) struct TerrainSight {
 }
 
 impl TerrainSight {
+    /// Sight that has seen no terrain yet: its first look sees all of it.
     pub(crate) fn new() -> Self {
         Self {
             reported: None,
@@ -23,6 +32,9 @@ impl TerrainSight {
     // THROWAWAY until 4: sight sees all the terrain, exactly; slice 4 limits it to what is in
     // view, and resamples at its acuity instead of needing the terrain's own spacing.
     //
+    /// Every region of the terrain, if it changed since the last report (or this is the first
+    /// look); none otherwise. Terrain stored at another spacing than sight's isn't seen.
+    ///
     /// Cost: one comparison on a quiet tick. On a change, one block read per region (18³
     /// samples) and one volume allocated per region; the read buffer is reused.
     pub(crate) fn places(&mut self, terrain: &Terrain) -> Vec<Noticed> {

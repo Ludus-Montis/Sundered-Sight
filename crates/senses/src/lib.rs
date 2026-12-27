@@ -13,4 +13,5 @@ mod tracker;
 pub use observer::observer_of;
 pub use sense::Sense;
 pub use sight::Sight;
+use terrain_sight::TerrainSight;
 use tracker::Tracker;
