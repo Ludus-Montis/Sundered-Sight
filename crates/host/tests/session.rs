@@ -113,7 +113,7 @@ fn shown(session: &mut PlaySession) -> (f64, f64) {
         1,
         "the character believes in one thing: itself"
     );
-    let (at, _) = placed(&believed[0]);
+    let (at, _) = placed(believed.first().expect("asserted one belief"));
     (at.x.metres(), at.y.metres())
 }
 
