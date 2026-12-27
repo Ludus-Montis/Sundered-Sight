@@ -388,3 +388,59 @@ fn a_surface_distance_is_solid_at_zero_and_below() {
     );
     assert!(!surface_distance(0.25).is_solid(), "in open air");
 }
+
+// Spec 0006, 3a.4 R2: operations on a surface distance that can't fail, so the terrain never
+// handles a `Result` for a value it computed.
+
+#[test]
+fn outside_a_length_is_that_far_into_the_air() {
+    assert_eq!(SurfaceDistance::outside(distance(0.25)).metres(), 0.25);
+    assert!(!SurfaceDistance::outside(distance(0.25)).is_solid());
+    assert!(
+        SurfaceDistance::outside(WorldDistance::ZERO).is_solid(),
+        "zero away is on the surface"
+    );
+}
+
+#[test]
+fn the_smaller_of_two_surface_distances_is_kept() {
+    let inside = surface_distance(-0.25);
+    let outside = surface_distance(0.5);
+    assert_eq!(inside.min(outside), inside);
+    assert_eq!(outside.min(inside), inside);
+}
+
+#[test]
+fn toward_blends_two_surface_distances() {
+    let (from, to) = (surface_distance(-0.5), surface_distance(0.5));
+    let quarter = Progress::new(0.25).expect("test value is a progress");
+    assert_eq!(from.toward(to, quarter).metres(), -0.25);
+    assert_eq!(from.toward(to, Progress::NONE), from);
+    assert_eq!(from.toward(to, Progress::COMPLETE), to);
+}
+
+#[test]
+fn toward_stays_finite_between_the_largest_distances() {
+    let (low, high) = (surface_distance(-f64::MAX), surface_distance(f64::MAX));
+    let half = Progress::new(0.5).expect("test value is a progress");
+    assert_eq!(low.toward(high, half).metres(), 0.0);
+    assert_eq!(high.toward(high, half).metres(), f64::MAX);
+}
+
+#[test]
+fn a_box_is_a_signed_distance_from_its_surface() {
+    let cube = bounds((0.0, 0.0, 0.0), (2.0, 2.0, 2.0));
+    let from = |x, y, z| cube.signed_distance_to(at(x, y, z)).metres();
+    assert_eq!(from(1.0, 1.0, 0.5), -0.5, "inside: to the nearest face");
+    assert_eq!(from(1.0, 1.0, 2.0), 0.0, "on a face");
+    assert_eq!(from(1.0, 1.0, 3.0), 1.0, "outside a face");
+    assert_eq!(from(5.0, 6.0, 1.0), 5.0, "outside an edge: 3 and 4 make 5");
+    assert_eq!(from(-1.0, 1.0, 1.0), 1.0, "in negative space");
+}
+
+#[test]
+fn a_box_distance_between_world_extremes_is_finite() {
+    let corner = bounds((-LIMIT, -LIMIT, -LIMIT), (-LIMIT, -LIMIT, -LIMIT));
+    let far = corner.signed_distance_to(at(LIMIT, LIMIT, LIMIT)).metres();
+    assert!(far.is_finite() && far > 0.0, "{far}");
+}
