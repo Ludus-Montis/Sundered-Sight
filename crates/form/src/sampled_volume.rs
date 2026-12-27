@@ -7,6 +7,9 @@ use crate::{
     volume_sample::VolumeSample,
 };
 
+/// What a region is seen as: a sample at every point of its sampled bounds, its 16³ and a
+/// one-sample apron copied from its neighbours, 18³ in all (Decision 0108-1). Its samples are
+/// held in `Terrain::read_block`'s order: z fastest, then y, then x.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SampledVolume {
     region: RegionIndex,
@@ -14,6 +17,10 @@ pub struct SampledVolume {
 }
 
 impl SampledVolume {
+    /// The volume of `region`, from its samples in order.
+    ///
+    /// # Errors
+    /// - [`VolumeError::WrongCount`] unless there are exactly 18³ samples.
     pub fn new(region: RegionIndex, samples: Vec<VolumeSample>) -> Result<Self, VolumeError> {
         if samples.len() == SIDE * SIDE * SIDE {
             Ok(Self { region, samples })
@@ -22,10 +29,13 @@ impl SampledVolume {
         }
     }
 
+    /// Which region it is.
     pub fn region(&self) -> RegionIndex {
         self.region
     }
 
+    /// The sample at `position`, if it is one of this volume's sample points; `None` between
+    /// them or outside its sampled bounds.
     pub fn sample_at(&self, position: WorldPosition) -> Option<VolumeSample> {
         let min = self.region.sampled_bounds().ok()?.min();
         self.get(

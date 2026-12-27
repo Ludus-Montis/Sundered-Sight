@@ -9,6 +9,11 @@ use crate::{
 const OWNED: std::ops::Range<usize> = APRON..APRON + SAMPLES_PER_SIDE; // steps 1..17
 
 impl SampledVolume {
+    /// Every place in the cells that start at its own samples where solid gives way to open
+    /// air going up, in order of x, then y, then z. The cell from its last sample to the
+    /// apron above is its own; the one from the apron below to its first sample is the region
+    /// below's, so no top on a boundary is found twice (Decision 0108-1).
+    ///
     /// Cost: one check per owned cell (16³), linear in its samples; allocates the list.
     pub fn tops(&self) -> Vec<Top> {
         let Ok(bounds) = self.region().sampled_bounds() else {
