@@ -7,15 +7,28 @@ pub struct KeyframePair {
 }
 
 impl KeyframePair {
-    pub fn new(latest: BeliefLocation) -> Self {
+    pub fn still(location: BeliefLocation) -> Self {
         Self {
-            previous: latest,
-            latest,
+            previous: location,
+            latest: location,
         }
+    }
+
+    // Do we keep this?
+    pub fn new(previous: BeliefLocation, latest: BeliefLocation) -> Self {
+        Self { previous, latest }
     }
 
     pub fn shift(&mut self, shift_latest: BeliefLocation) {
         self.previous = self.latest;
         self.latest = shift_latest;
+    }
+
+    pub fn previous(&self) -> BeliefLocation {
+        self.previous
+    }
+
+    pub fn latest(&self) -> BeliefLocation {
+        self.latest
     }
 }
