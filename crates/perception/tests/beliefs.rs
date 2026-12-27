@@ -18,7 +18,7 @@ use quantities::{
     spatial::{SurfaceDistance, WorldCoordinate, WorldDistance, WorldPosition},
     time::{SimDuration, SimTime},
 };
-use view::{Belief, BeliefId, BeliefLocation, BeliefContent};
+use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
 fn at(x: f64, y: f64) -> WorldPosition {
     let coordinate =
@@ -66,7 +66,7 @@ fn seen_place(volume: &Arc<SampledVolume>, tick: u64) -> Observation {
 
 /// The volume a belief holds of a region.
 fn believed_volume(belief: &Belief) -> Arc<SampledVolume> {
-    let BeliefContent::Place(PlaceForm::Region(volume)) = &belief.of else {
+    let BeliefContent::Place(PlaceForm::Region(volume)) = &belief.content else {
         panic!("expected a belief of a region, got {belief:?}");
     };
     Arc::clone(volume)
@@ -74,7 +74,7 @@ fn believed_volume(belief: &Belief) -> Arc<SampledVolume> {
 
 /// Where a belief places its thing, and how precisely.
 fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
-    let BeliefContent::Presence { location } = belief.of else {
+    let BeliefContent::Presence { location } = belief.content else {
         panic!("expected a belief of a presence, got {belief:?}");
     };
     let BeliefLocation::At { at, precision } = location;
@@ -196,7 +196,7 @@ fn presences_and_places_share_one_id_sequence() {
     let held = beliefs(&perception);
     let kinds: Vec<&str> = held
         .iter()
-        .map(|belief| match belief.of {
+        .map(|belief| match belief.content {
             BeliefContent::Presence { .. } => "presence",
             BeliefContent::Place(_) => "place",
         })

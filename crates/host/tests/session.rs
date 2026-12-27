@@ -30,7 +30,7 @@ use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
-use view::{Belief, BeliefId, BeliefLocation, BeliefContent};
+use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
 const TOLERANCE: f64 = 1e-9;
 const SECOND: Duration = Duration::from_secs(1);
@@ -133,7 +133,7 @@ fn east() -> Command {
 }
 
 fn is_presence(belief: &Belief) -> bool {
-    matches!(belief.of, BeliefContent::Presence { .. })
+    matches!(belief.content, BeliefContent::Presence { .. })
 }
 
 /// The beliefs of presences the updates carry; removals carry none.
@@ -151,7 +151,7 @@ fn presences(updates: &[Update]) -> Vec<Belief> {
 
 /// Where a belief places its thing, and how precisely.
 fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
-    let BeliefContent::Presence { location } = belief.of else {
+    let BeliefContent::Presence { location } = belief.content else {
         panic!("only presences are placed: {belief:?}");
     };
     let BeliefLocation::At { at, precision } = location;

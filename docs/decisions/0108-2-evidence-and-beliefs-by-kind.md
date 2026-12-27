@@ -15,8 +15,9 @@
    path (Decision 0021-1).
 2. **A place has a form:** `PlaceForm::Region(Arc<SampledVolume>)` now; a touched surface
    (3b.2) would be another form, not a fake volume.
-3. **A belief mirrors it:** `Belief { id: BeliefId, of: Believed }`, with
-   `Believed::Presence { location }` or `Believed::Place(PlaceForm)`. Every belief gets a
+3. **A belief mirrors it:** `Belief { id: BeliefId, content: BeliefContent }`, with
+   `BeliefContent::Presence { location }` or `BeliefContent::Place(PlaceForm)`, named like
+   `view`'s other types (owner, 2026-12-27). Every belief gets a
    `BeliefId` from perception, whatever it is of; which presence or region each belief is
    of stays private to perception, so binding evidence to beliefs later (one belief for
    several regions, or several for one) changes nothing outside it.
@@ -76,6 +77,6 @@ Six months on, this has failed. Why?
 
 ## Consequences
 - `observation::Subject` goes; `Noticed` is an enum.
-- `view::Belief` loses `Copy`; `Believed` joins it.
+- `view::Belief` loses `Copy`; `BeliefContent` joins it.
 - 3a.2's and 3a.3's acceptance tests read the new shapes.
 - `host`'s `Shown` and `Interpolator` change, and `Shown`'s throwaway marker is reworded.

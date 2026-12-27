@@ -5,6 +5,6 @@ use crate::{BeliefContent, BeliefId};
 pub struct Belief {
     /// Which belief this is: the same for as long as the character holds it.
     pub id: BeliefId,
-    /// Where the character believes the thing is, as precisely as it knows.
+    /// What the belief holds: a presence and where it is, or a place and its form.
     pub content: BeliefContent,
 }

@@ -97,7 +97,7 @@ fn regions_sent(updates: &[Update]) -> Vec<Arc<SampledVolume>> {
     updates
         .iter()
         .filter_map(belief)
-        .filter_map(|belief| match &belief.of {
+        .filter_map(|belief| match &belief.content {
             BeliefContent::Place(PlaceForm::Region(volume)) => Some(Arc::clone(volume)),
             BeliefContent::Presence { .. } => None,
         })
@@ -126,7 +126,7 @@ fn the_first_updates_add_every_region_of_the_room() {
         .and_then(belief)
         .expect("something is added");
     assert!(
-        matches!(first.of, BeliefContent::Presence { .. }),
+        matches!(first.content, BeliefContent::Presence { .. }),
         "the character comes first"
     );
     // The room, grown by one sample on its low side so its outer faces at x = 0 and y = 0

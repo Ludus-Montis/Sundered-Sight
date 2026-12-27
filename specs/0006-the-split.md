@@ -473,8 +473,8 @@ fills → terrain → sight → perception → update → tops → tiles. Spec 0
    heightfield in 3a.6, full meshing in #58.
 4. **Evidence and beliefs come in kinds: presences and places** (Decision 0108-2).
    `Noticed` is an enum, `Presence { number, position, features }` or `Place(PlaceForm)`,
-   and so is what a belief is of: `Believed::Presence { location }` or
-   `Believed::Place(PlaceForm)`. A region is `PlaceForm::Region`. Occurrences arrive with
+   and so is what a belief holds: `BeliefContent::Presence { location }` or
+   `BeliefContent::Place(PlaceForm)`. A region is `PlaceForm::Region`. Occurrences arrive with
    the first sense that reports one; a touched surface would be another place form (3b.2).
    One `BeliefId` sequence covers every belief, and perception keeps privately which
    region or presence each belief is of. *Risks:* every consumer matches every kind; region
@@ -584,8 +584,8 @@ then places in region order.
 #### `view` (changes)
 | Item | Shape |
 |---|---|
-| `Belief` | `Clone`, `Debug`, `PartialEq` (no longer `Copy`); public fields `id: BeliefId`, `of: Believed` |
-| `Believed` | `Clone`, `Debug`, `PartialEq`; `Presence { location: BeliefLocation }`, `Place(PlaceForm)` |
+| `Belief` | `Clone`, `Debug`, `PartialEq` (no longer `Copy`); public fields `id: BeliefId`, `content: BeliefContent` |
+| `BeliefContent` | `Clone`, `Debug`, `PartialEq`; `Presence { location: BeliefLocation }`, `Place(PlaceForm)` |
 
 #### `api`, `host`, `perception`
 No new items. `Update` carries the new `Belief`. `Perception::believe` takes place
