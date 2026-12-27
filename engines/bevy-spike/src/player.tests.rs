@@ -10,16 +10,16 @@ fn held(keys: &[KeyCode]) -> ButtonInput<KeyCode> {
     input
 }
 
-/// The horizontal parts of the direction the keys move in, or `None` for standing.
+/// The horizontal parts of the direction the keys move in, or `None` for stopping.
 fn heading(keys: &[KeyCode]) -> Option<(f64, f64)> {
-    match intent_from(&held(keys)) {
-        Intent::Stop => None,
-        Intent::Move(direction) => Some((direction.x(), direction.y())),
+    match command_from(&held(keys)) {
+        Command::Stop => None,
+        Command::Move(direction) => Some((direction.x(), direction.y())),
     }
 }
 
 #[test]
-fn no_keys_stand() {
+fn no_keys_stop() {
     assert_eq!(heading(&[]), None);
 }
 

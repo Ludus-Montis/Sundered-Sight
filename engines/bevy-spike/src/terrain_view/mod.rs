@@ -1,4 +1,4 @@
-//! THROWAWAY until 3a: the client meshes terrain regions from updates (Decision 0020-1).
+//! THROWAWAY until 3a.4: the client draws terrain regions from updates (Decision 0020-2).
 //!
 //! A **throwaway** adapter from simulation truth to coloured tiles (spec 0003).
 //!

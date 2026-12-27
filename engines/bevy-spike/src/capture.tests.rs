@@ -1,6 +1,7 @@
 //! Spec 0005 R2 (stills) and spec 0007 R2–R4 (one tick a frame, held keys, clip frames).
 use std::path::PathBuf;
 
+use api::Command;
 use bevy::{input::InputPlugin, time::TimeUpdateStrategy};
 use game_sim::intent::Intent;
 
@@ -266,7 +267,7 @@ fn a_held_key_steers_like_a_pressed_one() {
     let mut input = ButtonInput::default();
     plan.next_frame();
     plan.hold_keys(&mut input);
-    let Intent::Move(direction) = crate::player::intent_from(&input) else {
+    let Command::Move(direction) = crate::player::command_from(&input) else {
         panic!("holding d didn't move the character");
     };
     assert_eq!((direction.x(), direction.y()), (1.0, 0.0));
@@ -329,8 +330,9 @@ fn the_plan_waits_for_every_clip_frame() {
 // --- Spec 0007 R10: the room's walk plays out spec 0004's criteria ---
 //
 // `scenarios/the-room.json` replayed frame by frame as a capture plays it: the plan holds
-// the keys, the player's mapping turns them into an intent, and the room's world steps
-// once a frame from the second. Each leg is checked against spec 0007's table.
+// the keys, the player's mapping turns them into a command and that into an intent, and
+// the room's world steps once a frame from the second. Each leg is checked against spec
+// 0007's table.
 
 /// A leg of the walk: its keys, and where the character is after each of its frames.
 struct Leg {
@@ -417,6 +419,20 @@ fn the_rooms_inputs() -> Vec<(Vec<String>, u32)> {
         .collect()
 }
 
+/// The intent a command sets, as `host` turns one into the other.
+///
+/// The replay steps the world itself, not through the session: the session shows each tick
+/// a frame later, blended, which would shift every leg by a frame. Spec 0004's criteria are
+/// about the walk, so they're checked against the world; `host`'s own tests check that the
+/// session shows it.
+// THROWAWAY until 3a.5: the replay moves to `game` with the world it builds.
+fn intent_of(command: Command) -> Intent {
+    match command {
+        Command::Move(direction) => Intent::Move(direction),
+        Command::Stop => Intent::Stop,
+    }
+}
+
 /// Plays the room scenario's inputs and returns its legs.
 fn replay_the_rooms_walk() -> Vec<Leg> {
     use quantities::spatial::{WorldCoordinate, WorldPosition};
@@ -464,7 +480,7 @@ fn replay_the_rooms_walk() -> Vec<Leg> {
             // Bevy's first update starts the clock and runs no tick.
             if frame >= 2 {
                 world
-                    .set_intent(me, crate::player::intent_from(&input))
+                    .set_intent(me, intent_of(crate::player::command_from(&input)))
                     .expect("the character exists");
                 world.step();
             }

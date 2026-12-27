@@ -5,9 +5,14 @@ edition.workspace = true
 publish = false
 
 [dependencies]
+api = { path = "../../crates/api" }
 bevy = "=0.20.1"
+# THROWAWAY until 3a.5: `game` builds the world and the session; `bevy-client` uses only
+# `api`, `view` and `quantities` (spec 0006).
 game-sim = { path = "../../crates/game-sim" }
+host = { path = "../../crates/host" }
 quantities = { path = "../../crates/quantities" }
+view = { path = "../../crates/view" }
 
 [dev-dependencies]
 # Reads scenarios/the-room.json in the walk's replay test (spec 0007 R10).

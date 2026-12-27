@@ -455,10 +455,13 @@ dependencies = [
 name = "bevy-spike"
 version = "0.1.0"
 dependencies = [
+ "api",
  "bevy",
  "game-sim",
+ "host",
  "quantities",
  "serde_json",
+ "view",
 ]
 
 [[package]]

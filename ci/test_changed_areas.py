@@ -39,7 +39,7 @@ class OwnFiles(unittest.TestCase):
         self.assertIn("observation", areas("crates/observation/src/lib.rs"))
 
     def test_a_view_change_needs_everything_that_shows_the_view(self):
-        self.assertEqual(areas("crates/view/src/lib.rs"), {"view", "perception", "api", "host"})
+        self.assertEqual(areas("crates/view/src/lib.rs"), {"view", "perception", "api", "host", "bevy"})
 
     def test_a_similar_prefix_is_not_the_area(self):
         self.assertEqual(areas("crates/game-sim-extra/src/lib.rs"), set())
