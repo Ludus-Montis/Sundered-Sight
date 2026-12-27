@@ -329,8 +329,13 @@ same, now smoothed between ticks.
       `Interpolator::between(progress)` places each belief between its last two ticked
       locations (a `KeyframePair`, owner's names), and `Shown::instruct` turns them into
       `Add`, `Change` or `Remove`, by what the frontend has been shown.
-      `PlaySession::sense` is one tick's sensing.
-    - **The session holds the character's senses as a list,** `Vec<Box<dyn Sense>>`, run in
+      `Actor::sense` is one tick's sensing.
+    - **The character is an `Actor`** (owner, 2026-12-27; Decision 0095-5): a creature's
+      senses, perception and intent, the same for any creature that senses and acts.
+      `PlaySession` holds the player's as `character`, turns `Command`s into `Intent`s for
+      it, and runs time and the frontend's side. Where intents come from is a driver (#76),
+      which waits for the first NPC.
+    - **An actor holds its senses as a list,** `Vec<Box<dyn Sense>>`, run in
       a fixed order each tick, so `host` isn't written for sight alone. In 3a the list is
       sight; later it comes from the creature's body and abilities (Decision 0018-2, #57).
       `Sense` is `Send + Sync`, so the session stays thread-safe.
