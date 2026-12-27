@@ -99,3 +99,27 @@ fn axis_contains_nothing_when_min_equals_max() {
 
     assert!(!WorldBounds::axis_contains(edge, edge, edge));
 }
+
+// Signed distance to the box's surface, moved from game-sim's box distance.
+
+fn two_metre_box() -> WorldBounds {
+    WorldBounds::new(at(0.0, 0.0, 0.0), at(2.0, 2.0, 2.0)).expect("test bounds are ordered")
+}
+
+fn distance_to_box(x: f64, y: f64, z: f64) -> f64 {
+    two_metre_box().signed_distance_to(at(x, y, z)).metres()
+}
+
+#[test]
+fn the_centre_is_inside_by_the_distance_to_every_face() {
+    assert!((distance_to_box(1.0, 1.0, 1.0) + 1.0).abs() < 1e-12);
+}
+
+#[test]
+fn off_a_corner_the_distance_is_to_the_corner() {
+    let distance = distance_to_box(3.0, 3.0, 3.0);
+    assert!(
+        (distance - 3.0_f64.sqrt()).abs() < 1e-12,
+        "expected about \u{221a}3, got {distance}"
+    );
+}

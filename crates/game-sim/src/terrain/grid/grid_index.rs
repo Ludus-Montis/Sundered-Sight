@@ -1,4 +1,5 @@
 use super::{GridSpacing, Point};
+use crate::spatial::{WorldCoordinate, WorldPosition};
 
 /// One point of the terrain grid, by its whole-number position along each axis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -31,6 +32,20 @@ impl GridIndex {
             y: axis_metres(self.y, spacing),
             z: axis_metres(self.z, spacing),
         }
+    }
+}
+
+impl GridIndex {
+    /// Where this grid point is in the world, or `None` if it lies beyond the world limit,
+    /// as a grid point one spacing past a fill at the limit can.
+    pub(super) fn position(self, spacing: GridSpacing) -> Option<WorldPosition> {
+        let Point { x, y, z } = self.point(spacing);
+        let coordinate = |metres| WorldCoordinate::from_metres(metres).ok();
+        Some(WorldPosition::new(
+            coordinate(x)?,
+            coordinate(y)?,
+            coordinate(z)?,
+        ))
     }
 }
 
