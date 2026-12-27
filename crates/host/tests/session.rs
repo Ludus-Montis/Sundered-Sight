@@ -94,6 +94,17 @@ fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
     (at, precision)
 }
 
+/// Lets `time` of real time pass in calls of at most `MAX_ADVANCE`, as a frontend's frames
+/// would, so none of it is capped away.
+fn play(session: &mut PlaySession, time: Duration) {
+    let mut left = time;
+    while !left.is_zero() {
+        let frame = left.min(MAX_ADVANCE);
+        session.advance(frame);
+        left -= frame;
+    }
+}
+
 /// Where the session shows the only thing the character believes in, now.
 fn shown(session: &mut PlaySession) -> (f64, f64) {
     let believed = beliefs(&session.updates());
@@ -122,10 +133,10 @@ fn assert_moved(from: (f64, f64), to: (f64, f64), by: (f64, f64)) {
 fn each_second_of_play_is_thirty_ticks() {
     let mut session = session();
     session.command(east());
-    session.advance(SECOND);
+    play(&mut session, SECOND);
     let before = shown(&mut session);
 
-    session.advance(SECOND);
+    play(&mut session, SECOND);
 
     assert_moved(before, shown(&mut session), (1.5, 0.0));
 }
@@ -149,7 +160,7 @@ fn time_left_over_is_carried_to_the_next_call() {
 fn nothing_moves_without_advancing() {
     let mut session = session();
     session.command(east());
-    session.advance(SECOND);
+    play(&mut session, SECOND);
     let before = shown(&mut session);
 
     session.command(east());
@@ -176,10 +187,10 @@ fn a_long_stall_advances_no_more_than_the_cap() {
 fn move_moves_the_character_that_way() {
     let mut session = session();
     session.command(east());
-    session.advance(SECOND);
+    play(&mut session, SECOND);
     let before = shown(&mut session);
 
-    session.advance(SECOND);
+    play(&mut session, SECOND);
 
     let after = shown(&mut session);
     assert!(after.0 > before.0, "it moved east");
@@ -190,12 +201,12 @@ fn move_moves_the_character_that_way() {
 fn stop_stops_the_character() {
     let mut session = session();
     session.command(east());
-    session.advance(SECOND);
+    play(&mut session, SECOND);
     session.command(Command::Stop);
-    session.advance(SECOND);
+    play(&mut session, SECOND);
     let stopped = shown(&mut session);
 
-    session.advance(SECOND);
+    play(&mut session, SECOND);
 
     assert_moved(stopped, shown(&mut session), (0.0, 0.0));
 }
@@ -227,7 +238,7 @@ fn later_updates_change_the_same_belief() {
     };
 
     for _ in 0..3 {
-        session.advance(SECOND);
+        play(&mut session, SECOND);
         let updates = session.updates();
 
         assert_eq!(updates.len(), 1);
@@ -275,7 +286,7 @@ fn every_creature_in_the_room_is_reported() {
 fn positions_are_blended_between_ticks() {
     let mut session = session();
     session.command(east());
-    session.advance(SECOND);
+    play(&mut session, SECOND);
     let on_a_tick = shown(&mut session);
 
     // 50 ms is one and a half ticks: one whole tick (0.05 m) and half a tick's blend (0.025 m).
