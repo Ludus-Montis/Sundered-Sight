@@ -12,6 +12,8 @@ It never fails: text it can't follow ends a word, a command or the script.
 
 Known limits: no aliases, functions, globbing, brace, tilde or arithmetic expansion,
 and no control-flow semantics (the words of `if`, `for`, `while` are read as commands).
+A heredoc ends on a line that is its tag give or take spaces, where Bash wants the tag
+alone (after tab-stripping for `<<-`), so a body line like ` EOF ` ends it early here.
 """
 
 import re
@@ -269,7 +271,9 @@ class _Reader:
                     break
                 after = line.lstrip().removeprefix(tag)
                 if after != line.lstrip() and after.lstrip().startswith(")"):
-                    self.pos = self.text.index(tag, self.pos) + len(tag)  # `EOF)` closes a $(
+                    # `EOF)` closes a $(: the line, past any tabs and spaces, starts with
+                    # the tag (checked above), so the first tag from here is that one.
+                    self.pos = self.text.index(tag, self.pos) + len(tag)
                     break
                 lines.append(line)
                 self.pos = end + 1
