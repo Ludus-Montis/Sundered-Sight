@@ -47,8 +47,12 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 - **Units are types.** Distances, durations and so on are newtypes, not bare floats with a
   unit in the name.
 - **Ask before deciding design.** Where the plan says a choice needs discussion (e.g. f64
-  vs fixed point), lay out the options and a recommendation, and let the owner choose. A
-  choice they make goes in `docs/decisions/`, numbered as below. Decisions are
+  vs fixed point), lay out the options and a recommendation, and let the owner choose.
+  First run a premortem on the recommended option, and on any option the owner leans
+  towards: suppose it was chosen and has failed six months on, and say why, each reason
+  with its warning sign (Decision NNNN). A choice they make goes in `docs/decisions/`,
+  numbered as below, with that premortem as its `## Premortem` section (a choice
+  settled in a spec keeps its main risks in a line or two). Decisions are
   append-only: a change is a new Decision that supersedes the old, which gets only a
   `> Superseded by …` line.
 - **A numbered doc takes its issue's number** (Decision 0098). Specs, Decisions and any
