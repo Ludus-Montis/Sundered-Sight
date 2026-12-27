@@ -13,13 +13,15 @@ use std::collections::BTreeMap;
 
 pub use entity_id::EntityId;
 pub use physique::Physique;
-use quantities::spatial::WorldBounds;
 pub use spawn_error::SpawnError;
 pub use world_error::WorldError;
 
-use super::{intent::Intent, terrain::Terrain};
+use super::{
+    intent::Intent,
+    terrain::{Material, Terrain, TerrainError},
+};
 use crate::{
-    spatial::WorldPosition,
+    spatial::{WorldBounds, WorldPosition},
     time::{SimDuration, SimTime},
 };
 use body_extent::BodyExtent;
@@ -114,8 +116,12 @@ impl World {
     /// Makes all terrain inside `bounds` solid `material`, and raises the terrain's revision.
     ///
     /// Creatures aren't moved: one caught inside the fill stays where it was.
-    pub fn fill(&mut self, bounds: WorldBounds, material: crate::terrain::Material) {
-        self.terrain.fill(bounds, material);
+    ///
+    /// # Errors
+    /// - [`TerrainError::NoVolume`] if `bounds` has zero thickness on any axis; nothing
+    ///   changes.
+    pub fn fill(&mut self, bounds: WorldBounds, material: Material) -> Result<(), TerrainError> {
+        self.terrain.fill(bounds, material)
     }
 
     /// Gives the creature with `id` a new intent, replacing its current one. It takes

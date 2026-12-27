@@ -56,8 +56,12 @@ fn physique() -> Physique {
 /// The strip of room, stored at `spacing`, with one creature standing on its floor.
 fn room_at(spacing: f64) -> (World, EntityId) {
     let mut terrain = Terrain::new(distance(spacing)).expect("test spacing is valid");
-    terrain.fill(bounds((0.0, 0.0, -0.5), (6.0, 3.0, 0.0)), Material::Soil);
-    terrain.fill(bounds((5.0, 0.0, 0.0), (6.0, 3.0, 2.0)), Material::Rock);
+    terrain
+        .fill(bounds((0.0, 0.0, -0.5), (6.0, 3.0, 0.0)), Material::Soil)
+        .expect("test fills have volume");
+    terrain
+        .fill(bounds((5.0, 0.0, 0.0), (6.0, 3.0, 2.0)), Material::Rock)
+        .expect("test fills have volume");
     let mut world = World::new(terrain);
     let creature = world
         .spawn_creature(at(1.0, 1.0, 0.0), physique())
@@ -248,7 +252,9 @@ fn terrain_is_seen_again_after_it_changes() {
     let mut sight = Sight::new(creature);
     look(&mut sight, &world);
 
-    world.fill(bounds((2.0, 2.0, 0.0), (3.0, 3.0, 1.0)), Material::Rock);
+    world
+        .fill(bounds((2.0, 2.0, 0.0), (3.0, 3.0, 1.0)), Material::Rock)
+        .expect("test fills have volume");
     let seen = look(&mut sight, &world);
 
     assert_eq!(

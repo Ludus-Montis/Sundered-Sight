@@ -50,7 +50,7 @@ fn empty_terrain_gives_no_tiles() {
 #[test]
 fn flat_ground_gives_a_tile_for_every_column() {
     let mut terrain = terrain();
-    terrain.fill(region((-2.0, -2.0, -1.0), (5.0, 4.0, 0.5)), Material::Rock);
+    terrain.fill(region((-2.0, -2.0, -1.0), (5.0, 4.0, 0.5)), Material::Rock).expect("test fills have volume");
 
     let expected: Vec<Tile> = [(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1)]
         .into_iter()
@@ -63,7 +63,7 @@ fn flat_ground_gives_a_tile_for_every_column() {
 fn columns_without_a_surface_give_no_tile() {
     let mut terrain = terrain();
     // Covers only the column at x 2..3, y 1..2.
-    terrain.fill(region((2.0, 1.0, -1.0), (3.0, 2.0, 0.0)), Material::Soil);
+    terrain.fill(region((2.0, 1.0, -1.0), (3.0, 2.0, 0.0)), Material::Soil).expect("test fills have volume");
 
     assert_eq!(
         top_tiles(&terrain, &grid()),
@@ -74,9 +74,9 @@ fn columns_without_a_surface_give_no_tile() {
 #[test]
 fn a_tile_shows_the_highest_surface() {
     let mut terrain = terrain();
-    terrain.fill(region((-2.0, -2.0, -1.0), (5.0, 4.0, 0.0)), Material::Soil);
+    terrain.fill(region((-2.0, -2.0, -1.0), (5.0, 4.0, 0.0)), Material::Soil).expect("test fills have volume");
     // A slab over the column at x 1..2, y 0..1, with open air beneath it.
-    terrain.fill(region((1.0, 0.0, 2.0), (2.0, 1.0, 2.5)), Material::Rock);
+    terrain.fill(region((1.0, 0.0, 2.0), (2.0, 1.0, 2.5)), Material::Rock).expect("test fills have volume");
 
     let tiles = top_tiles(&terrain, &grid());
 
@@ -90,7 +90,7 @@ fn columns_are_sampled_at_their_centres() {
     let mut terrain = terrain();
     // 1 m square around (10, -4): the centre of the first of two 2 m columns whose grid
     // starts at (9, -5). Neither column's corners nor the second column's centre is in it.
-    terrain.fill(region((9.5, -4.5, -1.0), (10.5, -3.5, 1.0)), Material::Rock);
+    terrain.fill(region((9.5, -4.5, -1.0), (10.5, -3.5, 1.0)), Material::Rock).expect("test fills have volume");
     let grid = ColumnGrid {
         min_x: metres(9.0),
         min_y: metres(-5.0),

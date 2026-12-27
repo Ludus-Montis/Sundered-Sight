@@ -60,7 +60,9 @@ fn room() -> World {
     for ([x0, y0, z0], [x1, y1, z1], material) in FILLS {
         let bounds = WorldBounds::new(at(x0, y0, z0), at(x1, y1, z1))
             .expect("the room's fills have ordered corners");
-        terrain.fill(bounds, material);
+        terrain
+            .fill(bounds, material)
+            .expect("test fills have volume");
     }
     World::new(terrain)
 }

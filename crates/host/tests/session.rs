@@ -63,7 +63,9 @@ fn floor_world() -> World {
         at(10.0, 10.0),
     )
     .expect("test bounds are ordered");
-    terrain.fill(region, Material::Soil);
+    terrain
+        .fill(region, Material::Soil)
+        .expect("test fills have volume");
     World::new(terrain)
 }
 

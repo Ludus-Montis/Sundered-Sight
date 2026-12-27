@@ -46,8 +46,10 @@ Each line is one test in `terrain.rs` (names in brackets). Fills span x and y fr
 - Points inside a fill report its material. [`filled_space_is_solid`]
 - Points above, below and beside it are empty. [`space_outside_a_fill_is_empty`]
 - The same holds wholly in negative space. [`sampling_works_in_negative_space`]
-- A fill of zero thickness changes nothing, as with `WorldBounds::contains`.
-  [`a_fill_of_zero_thickness_changes_nothing`]
+- A fill of zero thickness holds nothing, as with `WorldBounds::contains`, so it is refused
+  with `TerrainError::NoVolume` and changes nothing (spec 0006, 3a.4; owner, 2026-12-27: a
+  flat fill is a mistake in what was written, not a no-op to pass over).
+  [`a_fill_of_zero_thickness_is_refused`]
 
 ### R3: Terrain is smooth: faces between grid points stay where they were placed
 - With 1 m spacing and a top at 2.25 m, 2.2 m is solid and 2.3 m is empty: the top is

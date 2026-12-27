@@ -35,7 +35,7 @@ pub fn dungeon_room() -> Room {
     for (min, max, material) in FILLS {
         let region = WorldBounds::new(position(min), position(max))
             .expect("the room's fills have ordered corners");
-        terrain.fill(region, material);
+        terrain.fill(region, material).expect("the room's fills have volume");
     }
     Room {
         terrain,

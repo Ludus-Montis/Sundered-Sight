@@ -58,7 +58,9 @@ fn physique() -> Physique {
 fn fill(terrain: &mut Terrain, min: (f64, f64, f64), max: (f64, f64, f64), material: Material) {
     let region = WorldBounds::new(at(min.0, min.1, min.2), at(max.0, max.1, max.2))
         .expect("test bounds are ordered");
-    terrain.fill(region, material);
+    terrain
+        .fill(region, material)
+        .expect("test fills have volume");
 }
 
 fn empty_terrain() -> Terrain {
@@ -439,7 +441,9 @@ fn filling_the_world_changes_its_terrain() {
     let block =
         WorldBounds::new(at(2.0, -1.0, 0.0), at(3.0, 1.0, 1.0)).expect("test bounds are ordered");
 
-    world.fill(block, Material::Rock);
+    world
+        .fill(block, Material::Rock)
+        .expect("test fills have volume");
 
     assert_eq!(
         world.terrain().sample(at(2.5, 0.0, 0.5)),

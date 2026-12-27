@@ -49,7 +49,9 @@ fn floor_world() -> World {
     let mut terrain = Terrain::new(distance(0.5)).expect("test spacing is valid");
     let region = WorldBounds::new(at(-10.0, -10.0, -1.0), at(10.0, 10.0, 0.0))
         .expect("test bounds are ordered");
-    terrain.fill(region, Material::Soil);
+    terrain
+        .fill(region, Material::Soil)
+        .expect("test fills have volume");
     World::new(terrain)
 }
 

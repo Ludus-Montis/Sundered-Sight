@@ -533,20 +533,23 @@ fills → terrain → sight → perception → update → tops → tiles. Spec 0
 | `SurfaceDistance::outside(WorldDistance) -> SurfaceDistance` | That far into open air; can't fail, as a `WorldDistance` is finite |
 | `SurfaceDistance::min(self, SurfaceDistance) -> SurfaceDistance` | The smaller: the union of two solids |
 | `SurfaceDistance::toward(self, SurfaceDistance, Progress) -> SurfaceDistance` | That far from `self` to the other; finite for any two surface distances |
+| `WorldBounds::has_volume(self) -> bool` | Thicker than zero on every axis; flat bounds stay valid, for reading a column or a point |
+| `WorldBounds::enclosing(self, WorldBounds) -> WorldBounds` | The smallest bounds holding both; can't fail |
 | `WorldBounds::signed_distance_to(self, WorldPosition) -> SurfaceDistance` | The box's distance: negative inside, to the nearest face; positive outside, to the nearest face, edge or corner. Moved from `game-sim`'s `box_distance`; can't fail, as positions are within the world limit |
 
 #### `game_sim` (additions)
 | Item | Shape |
 |---|---|
 | `World::terrain(&self) -> &Terrain` | The world's terrain, read-only, for senses |
-| `World::fill(&mut self, WorldBounds, Material)` | `THROWAWAY until Step E`. Fills the world's terrain; creatures aren't moved |
+| `World::fill(&mut self, WorldBounds, Material) -> Result<(), TerrainError>` | `THROWAWAY until Step E`. Fills the world's terrain; creatures aren't moved; `NoVolume` as `Terrain::fill` |
+| `Terrain::fill(&mut self, WorldBounds, Material) -> Result<(), TerrainError>` | Now returns a `Result`: `TerrainError::NoVolume` for a region of zero thickness, which changes nothing (owner, 2026-12-27; spec 0002 R2 follows) |
 | `Terrain::spacing(&self) -> WorldDistance` | How far apart its samples are |
 | `Terrain::extent(&self) -> Option<WorldBounds>` | The smallest bounds holding everything filled; `None` if nothing is |
 | `Terrain::revision(&self) -> TerrainRevision` | Raised by each `fill`; reading never changes it |
 | `TerrainRevision` | `Copy`, `Debug`, `Eq`, `Ord`; opaque; a later revision is greater |
 | `Terrain::read_block(&self, WorldBounds, &mut Vec<TerrainSample>) -> Result<(), TerrainError>` | Replaces the buffer's contents with the terrain's samples at every sample point in the bounds, edges included, z fastest, then y, then x. Linear in the samples read. `TerrainError::OffGrid` if a corner of the bounds isn't a sample point |
 | `TerrainSample` | `Copy`, `Debug`, `PartialEq`; public fields `distance: SurfaceDistance` (in open air, at most one spacing: farther is stored as one spacing) and `material: Option<Material>` (`None` in open air) |
-| `TerrainError::OffGrid` | New variant |
+| `TerrainError::OffGrid`, `TerrainError::NoVolume` | New variants |
 
 #### `form` (new)
 | Item | Shape |
@@ -606,6 +609,8 @@ Test names in brackets.
 - The extent holds every fill; empty terrain has none. [`the_extent_holds_every_fill`,
   `empty_terrain_has_no_extent`]
 - Terrain reports its spacing. [`terrain_reports_its_spacing`]
+- A fill of zero thickness is refused with `NoVolume`, and changes neither the terrain, its
+  extent nor its revision. [`a_fill_of_zero_thickness_is_refused`]
 - The world reports its terrain, and a fill through the world changes it and raises its
   revision. [`the_world_reports_its_terrain`, `filling_the_world_changes_its_terrain`]
 
@@ -619,6 +624,10 @@ Test names in brackets.
   [`outside_a_length_is_that_far_into_the_air`, `the_smaller_of_two_surface_distances_is_kept`,
   `toward_blends_two_surface_distances`, `toward_stays_finite_between_the_largest_distances`,
   `a_box_is_a_signed_distance_from_its_surface`, `a_box_distance_between_world_extremes_is_finite`]
+- Bounds have volume only when thicker than zero on every axis, and the bounds enclosing
+  two take the lowest and highest corners.
+  [`bounds_have_volume_only_when_thicker_than_zero_on_every_axis`,
+  `bounds_enclosing_both_take_the_lowest_and_highest_corners`]
 
 #### R3: Regions are fixed cubes of space (`form/tests/region.rs`)
 - A region is 16 samples of 0.25 m a side, with a one-sample apron.
