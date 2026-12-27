@@ -1,7 +1,9 @@
+use crate::terrain_sight::TerrainSight;
+
 use super::{Sense, Tracker};
 
 use game_sim::world::{EntityId, World};
-use observation::{Noticed, PerceivedPosition, SenseKind, Subject};
+use observation::{Noticed, PerceivedPosition, SenseKind};
 use quantities::spatial::WorldDistance;
 
 /// One observer's eyes: it reports every creature in the room, the observer included,
@@ -15,6 +17,8 @@ pub struct Sight {
     /// How sight tells apart the creatures they have seen: each one's presence number,
     /// given by first sighting.
     tracker: Tracker,
+    /// What these eyes have seen of the terrain, so they look again only when it changes.
+    terrain: TerrainSight,
 }
 
 impl Sight {
@@ -23,7 +27,23 @@ impl Sight {
         Self {
             observer,
             tracker: Tracker::new(),
+            terrain: TerrainSight::new(),
         }
+    }
+
+    // THROWAWAY until 4: … (the existing marker and cost comment move here, unchanged)
+    fn presences(&mut self, world: &World) -> Vec<Noticed> {
+        world
+            .creatures()
+            .map(|(entity, at)| Noticed::Presence {
+                number: self.tracker.number_for(entity),
+                position: PerceivedPosition::At {
+                    at,
+                    precision: WorldDistance::ZERO,
+                },
+                features: Vec::new(),
+            })
+            .collect()
     }
 }
 
@@ -43,16 +63,8 @@ impl Sense for Sight {
     // what is noticed. Creatures come in id order, which is also presence-number order until
     // slice 4 renews numbers, so no sort is needed (spec 0006, 3a.2 R3).
     fn notice(&mut self, world: &World) -> Vec<Noticed> {
-        world
-            .creatures()
-            .map(|(entity, at)| Noticed {
-                subject: Subject::Presence(self.tracker.number_for(entity)),
-                position: PerceivedPosition::At {
-                    at,
-                    precision: WorldDistance::ZERO,
-                },
-                features: Vec::new(),
-            })
-            .collect()
+        let mut noticed = self.presences(world);
+        noticed.extend(self.terrain.places(world.terrain()));
+        noticed
     }
 }

@@ -50,6 +50,15 @@ impl WorldCoordinate {
         self.offset_by(distance.metres())
     }
 
+    /// This coordinate lowered by `distance`. A distance is never negative, so the result is
+    /// never higher.
+    ///
+    /// # Errors
+    /// - [`CoordinateError::OutOfRange`] if the result is past -[`Self::LIMIT_METRES`].
+    pub fn lower_by(self, distance: WorldDistance) -> Result<WorldCoordinate, CoordinateError> {
+        self.offset_by(-distance.metres())
+    }
+
     pub(crate) fn offset_by(self, metres: f64) -> Result<Self, CoordinateError> {
         Self::from_metres(self.metres + metres)
     }

@@ -7,6 +7,7 @@
 mod observer;
 mod sense;
 mod sight;
+mod terrain_sight;
 mod tracker;
 
 pub use observer::observer_of;
