@@ -244,7 +244,7 @@ fn an_intent_lasts_until_it_is_replaced() {
 
     walk(&mut world, creature, east(), 10);
     world
-        .set_intent(creature, Intent::Stand)
+        .set_intent(creature, Intent::Stop)
         .expect("the creature exists");
     run(&mut world, 10);
 

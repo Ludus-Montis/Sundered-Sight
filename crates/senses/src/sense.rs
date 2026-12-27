@@ -7,8 +7,11 @@ use super::observer_of;
 /// makes of it, as observations (Decision 0021-1).
 ///
 /// A sense implements only [`notice`](Sense::notice), its own rule. The shared
-/// [`perceive`](Sense::perceive) turns what it noticed into observations.
-pub trait Sense {
+/// [`observe`](Sense::observe) turns what it noticed into observations.
+///
+/// `Send + Sync`, so a session holding a character's senses can be shared or moved between
+/// threads, as `api::Session` requires.
+pub trait Sense: Send + Sync {
     /// Which sense this is.
     fn kind(&self) -> SenseKind;
     /// Whose sense it is.
@@ -21,7 +24,7 @@ pub trait Sense {
     ///
     /// # Errors
     /// - [`WorldError::UnknownEntity`] if its observer isn't a creature in `world`.
-    fn perceive(&mut self, world: &World) -> Result<Vec<Observation>, WorldError> {
+    fn observe(&mut self, world: &World) -> Result<Vec<Observation>, WorldError> {
         world
             .position_of(self.observer())
             .ok_or(WorldError::UnknownEntity)?;

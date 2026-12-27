@@ -1,0 +1,35 @@
+[package]
+name = "api"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "The session a frontend drives: commands, real time and updates (Decision 0020-2)."
+publish = false
+
+# Decision 0020-1: the API depends on no game crate, so a frontend can't reach the truth.
+[dependencies]
+quantities = { path = "../quantities" }
+view = { path = "../view" }
+
+# A headless crate: game-sim's rules (Decision 0080). No panics, deterministic.
+# Tests are exempt from the panic lints through clippy.toml.
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+must_use_candidate = "allow"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+float_cmp = "deny"
+disallowed_types = "deny"
+# At most 40 lines per function (clippy.toml; Decision 0006).
+too_many_lines = "deny"

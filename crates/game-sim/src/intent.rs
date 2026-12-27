@@ -7,7 +7,7 @@ use crate::spatial::Direction;
 /// keeps moving each step until it is given another intent.
 pub enum Intent {
     /// Stay where it is. Every creature starts with this intent.
-    Stand,
+    Stop,
     /// Move towards `Direction`, in whatever way the creature gets about.
     ///
     /// The intent says where to go, not how: the creature's own abilities decide

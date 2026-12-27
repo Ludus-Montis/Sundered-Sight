@@ -23,8 +23,8 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 - **Playable slices over infrastructure.** Every few steps should end in something the
   owner can run and see. Don't build what the next slice doesn't need.
 - **The simulation is engine-independent.** The headless crates (`game-sim` now, and
-  those Decisions 0020-1 and 0086-1 add: `quantities`, `observation`, `senses`, `perception`,
-  `api`, `play`) never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
+  those Decisions 0020-1, 0086-1 and 0095-2 add: `quantities`, `observation`, `senses`,
+  `view`, `perception`, `api`, `host`) never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
   API layer, never truth. The rules below that name the headless crates hold for each from
   the PR that creates it (Decision 0080).
 - **Space:** entities have continuous X/Y/Z positions; terrain is discretised and
@@ -69,6 +69,10 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 | `crates/quantities` | Units and spatial types shared by the headless crates (Decision 0020-1) |
 | `crates/observation` | Evidence from the senses, between `game-sim` and perception (Decisions 0020-1, 0021-1) |
 | `crates/senses` | The senses: read `game-sim`'s state and make observations (Decision 0086-1) |
+| `crates/view` | The character's view as shared data: beliefs and their ids (Decision 0095-2) |
+| `crates/perception` | One character's beliefs, from observations; never the truth (Decision 0020-1) |
+| `crates/api` | The session a frontend drives: commands and time in, updates out (Decision 0020-2) |
+| `crates/host` | Hosts one player's session: steps the world, runs senses and perception, tells the frontend what to draw |
 | `engines/bevy-spike` | Bevy presentation spike (root workspace member) |
 | `engines/fyrox-spike` | Fyrox spike: its **own** workspace, use `--manifest-path` |
 | `specs/` | One per slice or feature: requirements, acceptance criteria, open questions; `NNNN-slug.md` numbered after its issue (Decision 0098) |
@@ -80,8 +84,8 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 Automated, so nobody runs them by hand to stay honest:
 - **CI** (`.github/workflows/ci.yml`): fmt, workflow lint and tooling tests always; clippy
   `-D warnings` and tests per area, only for areas a PR touches (`ci/changed_areas.py`:
-  a docs-only PR builds no Rust; a sim change also builds the crates that use it, `senses`
-  and the Bevy spike). Rust jobs use the lean `ci` profile and save their cache even when
+  a docs-only PR builds no Rust; a sim change also builds the crates that use it, `senses`,
+  `host` and the Bevy spike). Rust jobs use the lean `ci` profile and save their cache even when
   they fail. A new workspace member needs an entry in `AREAS`; a test fails until it has
   one.
 - **Mutation testing** (`.github/workflows/mutants.yml`, Decision 0008): on a ready PR

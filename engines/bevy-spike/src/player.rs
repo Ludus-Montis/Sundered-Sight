@@ -1,9 +1,10 @@
 //! The character the keys steer: where it starts, its body, and what the keys ask of it.
 //!
-//! THROWAWAY until 3a: the spawn point and body move to `game`, which builds the session,
-//! and the keys map to an `api` command rather than a simulation `Intent` (Decision 0020-1).
+//! THROWAWAY until 3a.5: the spawn point and body move to `game`, which builds the session,
+//! and the keys are read in `bevy-client` (Decision 0020-1, spec 0006).
+use api::Command;
 use bevy::input::{ButtonInput, keyboard::KeyCode};
-use game_sim::{intent::Intent, world::Physique};
+use game_sim::world::Physique;
 use quantities::{
     motion::Speed,
     spatial::{Direction, WorldCoordinate, WorldDistance, WorldPosition},
@@ -27,9 +28,9 @@ pub fn physique() -> Physique {
     }
 }
 
-/// What the held keys ask for: WASD or the arrows move that way, two together move
-/// diagonally, and none (or opposite keys cancelling) stands still. North is +Y.
-pub fn intent_from(keys: &ButtonInput<KeyCode>) -> Intent {
+/// What the held keys tell the character: WASD or the arrows move that way, two together
+/// move diagonally, and none (or opposite keys cancelling) stops. North is +Y.
+pub fn command_from(keys: &ButtonInput<KeyCode>) -> Command {
     let axis = |positive: [KeyCode; 2], negative: [KeyCode; 2]| {
         f64::from(u8::from(keys.any_pressed(positive)))
             - f64::from(u8::from(keys.any_pressed(negative)))
@@ -42,7 +43,7 @@ pub fn intent_from(keys: &ButtonInput<KeyCode>) -> Intent {
         [KeyCode::KeyW, KeyCode::ArrowUp],
         [KeyCode::KeyS, KeyCode::ArrowDown],
     );
-    Direction::from_components(east, north, 0.0).map_or(Intent::Stand, Intent::Move)
+    Direction::from_components(east, north, 0.0).map_or(Command::Stop, Command::Move)
 }
 
 #[cfg(test)]
