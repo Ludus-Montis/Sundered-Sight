@@ -6,6 +6,7 @@ mod actor;
 mod clock;
 mod interpolator;
 mod keyframe_pair;
+mod match_by_id;
 mod play_session;
 mod shown;
 

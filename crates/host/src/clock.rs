@@ -38,3 +38,7 @@ impl Clock {
         Progress::new(f64::from(carried) / 1e9).unwrap_or(Progress::NONE)
     }
 }
+
+#[cfg(test)]
+#[path = "clock.tests.rs"]
+mod tests;

@@ -3,7 +3,10 @@ use std::mem::swap;
 use quantities::progress::Progress;
 use view::{Belief, BeliefId, BeliefLocation};
 
-use super::KeyframePair;
+use super::{
+    KeyframePair,
+    match_by_id::{Matched, match_by_id},
+};
 
 /// Each belief's location at the last two ticks, so a frontend can be shown motion blended
 /// between them, smooth at any frame rate (Decision 0095-3).
@@ -22,25 +25,22 @@ impl Interpolator {
     /// its latest. A belief recorded for the first time starts still where it is, and one not
     /// given is dropped.
     ///
-    /// `beliefs` must come in `BeliefId` order, as `Perception::beliefs` gives them: the old
-    /// pairs and the beliefs are walked together, like a merge.
+    /// `beliefs` must come in `BeliefId` order, as `Perception::beliefs` gives them
+    /// (`match_by_id`).
     ///
     /// Cost: O(n + m) in n beliefs and m pairs held before, each visited once.
     pub(crate) fn record(&mut self, beliefs: impl Iterator<Item = Belief>) {
-        let mut held = self.pairs.drain(..).peekable();
-        for belief in beliefs {
-            // Pairs before this belief are for beliefs no longer held: drop them.
-            while held.next_if(|(id, _)| *id < belief.id).is_some() {}
-            let pair = match held.next_if(|(id, _)| *id == belief.id) {
-                Some((_, mut pair)) => {
-                    pair.shift(belief.location);
-                    pair
+        let now = beliefs.map(|belief| (belief.id, belief.location));
+        for matched in match_by_id(self.pairs.drain(..), now) {
+            match matched {
+                Matched::Gone(..) => {}
+                Matched::Kept(id, mut pair, location) => {
+                    pair.shift(location);
+                    self.next.push((id, pair));
                 }
-                None => KeyframePair::still(belief.location),
-            };
-            self.next.push((belief.id, pair));
+                Matched::New(id, location) => self.next.push((id, KeyframePair::still(location))),
+            }
         }
-        drop(held); // drops the pairs left over, and leaves `pairs` empty
         swap(&mut self.pairs, &mut self.next);
     }
 

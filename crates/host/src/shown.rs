@@ -3,6 +3,8 @@ use std::mem::swap;
 use api::Update;
 use view::{Belief, BeliefId};
 
+use super::match_by_id::{Matched, match_by_id};
+
 /// Which beliefs the frontend has been shown, so each update can say Add, Change or Remove
 /// (Decision 0095-3).
 ///
@@ -22,8 +24,8 @@ impl Shown {
     /// shown, Change for one it has, and Remove for one it was shown that `beliefs` no longer
     /// holds, all in `BeliefId` order.
     ///
-    /// `beliefs` must come in `BeliefId` order, as `Interpolator::between` gives them: the
-    /// beliefs shown before and these are walked together, like a merge.
+    /// `beliefs` must come in `BeliefId` order, as `Interpolator::between` gives them
+    /// (`match_by_id`).
     ///
     /// Cost: O(n + m) in n beliefs and m shown before, each visited once.
     // THROWAWAY until Step E: every belief is resent each call; send only what changed
@@ -31,22 +33,22 @@ impl Shown {
     pub(crate) fn instruct(&mut self, beliefs: impl Iterator<Item = Belief>) -> Vec<Update> {
         swap(&mut self.sent, &mut self.previous);
         self.sent.clear();
+        let before = self.previous.iter().map(|&id| (id, ()));
+        let now = beliefs.map(|belief| (belief.id, belief));
         let mut updates = Vec::new();
-        let mut shown = self.previous.iter().copied().peekable();
-        for belief in beliefs {
-            // Beliefs shown before this one are no longer held: remove them.
-            while let Some(gone) = shown.next_if(|&id| id < belief.id) {
-                updates.push(Update::Remove(gone));
-            }
-            updates.push(if shown.next_if_eq(&belief.id).is_some() {
-                Update::Change(belief)
-            } else {
-                Update::Add(belief)
+        for matched in match_by_id(before, now) {
+            updates.push(match matched {
+                Matched::Gone(id, ()) => Update::Remove(id),
+                Matched::Kept(id, (), belief) => {
+                    self.sent.push(id);
+                    Update::Change(belief)
+                }
+                Matched::New(id, belief) => {
+                    self.sent.push(id);
+                    Update::Add(belief)
+                }
             });
-            self.sent.push(belief.id);
         }
-        // Beliefs shown before, after the last one held now: remove them too.
-        updates.extend(shown.map(Update::Remove));
         updates
     }
 }
