@@ -23,6 +23,11 @@ pub struct PlaySession {
 }
 
 impl PlaySession {
+    /// The player's session, driving `character` in `world`. It senses once, so the first
+    /// updates show where things stand.
+    ///
+    /// # Errors
+    /// - [`WorldError::UnknownEntity`] if `character` isn't a creature in `world` (R5).
     pub fn new(world: World, character: EntityId) -> Result<Self, WorldError> {
         let mut session = Self {
             world,
