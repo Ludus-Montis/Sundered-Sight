@@ -81,6 +81,9 @@ class CloudSession(unittest.TestCase):
         self.assert_allowed('c=game-sim; cargo test -p "$c"')
         self.assert_blocked('c=bevy-spike; cargo test -p "$c"')
 
+    def test_an_assignment_in_a_child_shell_stays_there(self):
+        self.assert_blocked("bash -c 'c=game-sim'; cargo test -p \"$c\"")
+
     def test_real_calls_are_still_blocked(self):
         self.assert_blocked('cargo test -p "$crate"')
         self.assert_blocked('for c in game-sim bevy-spike; do cargo test -p "$c"; done')

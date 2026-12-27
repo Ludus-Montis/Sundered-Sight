@@ -12,25 +12,31 @@ blocks, in any command of the line:
   (feature/, fix/, bugfix/, hotfix/, release/ or chore/, then lowercase kebab-case)
 Exit 2 blocks the call and shows stderr to Claude; exit 0 allows it.
 
-Known limit: aliases and scripts that run git are not seen; the ruleset on main is the
-other layer.
+The command is read as a shell would read it (shell_reader.py), so a git command in a
+heredoc body or a quoted argument (a note, a test, a commit message) is text, not a call.
+One inside `$(…)`, after `if`/`then`/`do`, in `bash -c '…'` or in a heredoc handed to a
+shell is still checked. A branch in a variable is read through a plain `B=…` assigned
+earlier in the call; one that can't be read before the call runs is checked as written
+(`$BRANCH`), which is not a Conventional Branch, so the push is blocked.
+
+Known limit: aliases and script files that run git are not seen; the ruleset on main is
+the other layer.
 """
 
 import json
 import re
-import shlex
 import subprocess
 import sys
 
+import shell_reader  # beside this hook
+
 BRANCH = re.compile(r"^(feature|fix|bugfix|hotfix|release|chore)/[a-z0-9]+(-[a-z0-9]+)*$")
-SEPARATORS = re.compile(r"&&|\|\||[;|&\n()`]|\$\(")
-# Redirections (2>&1, >file, 2>> log, <in) are not arguments; drop them before splitting.
-REDIRECT = re.compile(r"\d*>&\d*-?|\d*>>?\s*[^\s;&|]+|<\s*[^\s;&|]+")
 GUIDE = (
     "Every change goes on a Conventional Branch and through a PR the owner merges (CLAUDE.md).\n"
     "A cloud session's assigned claude/... branch is not one. Create one from main:\n"
     "  git checkout -b <feature|fix|chore>/<kebab-case-description>"
 )
+
 
 
 def current_branch(cwd=None):
@@ -93,6 +99,16 @@ def problem(words, branch_of=current_branch):
     return None
 
 
+def command_problem(command, branch_of=current_branch):
+    """The first rule a git command in `command` would break, or None. A word that can't
+    be read before the call runs is checked as written."""
+    for words, values in shell_reader.simple_commands(shell_reader.parse(command)):
+        texts = [w.raw if v is None else v for w, v in zip(words, values)]
+        if reason := problem(texts, branch_of):
+            return reason
+    return None
+
+
 def main() -> int:
     try:
         event = json.load(sys.stdin)
@@ -100,15 +116,9 @@ def main() -> int:
     except (ValueError, KeyError, TypeError) as exc:
         print(f"guard_git_branch: could not read the event ({exc!r})", file=sys.stderr)
         return 2
-    for segment in SEPARATORS.split(REDIRECT.sub(" ", command)):
-        try:
-            words = shlex.split(segment)
-        except ValueError:
-            words = segment.split()
-        reason = problem(words)
-        if reason:
-            print(f"Blocked: {reason}.\n{GUIDE}", file=sys.stderr)
-            return 2
+    if reason := command_problem(command):
+        print(f"Blocked: {reason}.\n{GUIDE}", file=sys.stderr)
+        return 2
     return 0
 
 
