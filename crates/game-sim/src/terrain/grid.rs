@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub use column::Column;
 pub(super) use grid_index::GridIndex;
 pub use grid_spacing::GridSpacing;
+use quantities::spatial::SurfaceDistance;
 
 use super::{Material, Sample, Surface, TerrainError, point::Point};
 use crate::spatial::{WorldBounds, WorldCoordinate, WorldPosition};
@@ -72,16 +73,16 @@ impl Grid {
                 for z in zs.clone() {
                     let index = GridIndex::new(x, y, z);
                     let distance = box_signed_distance(index.point(spacing), region);
-                    if distance > spacing.metres() {
+                    if distance > SurfaceDistance::from_metres(spacing.metres()) {
                         continue;
                     }
 
                     let sample = self.samples.entry(index).or_insert(Sample {
-                        density: spacing.metres(),
+                        density: SurfaceDistance::from_metres(spacing.metres()),
                         material: None,
                     });
                     sample.density = sample.density.min(distance);
-                    if distance <= 0.0 {
+                    if distance.metres() <= 0.0 {
                         sample.material = Some(material);
                     }
                 }
