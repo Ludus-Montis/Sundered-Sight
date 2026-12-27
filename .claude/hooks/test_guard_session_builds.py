@@ -69,6 +69,29 @@ class CloudSession(unittest.TestCase):
         self.assert_allowed("git status")
         self.assert_allowed("echo cargo build")
 
+    def test_text_that_only_mentions_a_crate_is_allowed(self):
+        self.assert_allowed("git commit -m 'ci: build it; cargo test -p bevy-spike runs in CI'")
+        self.assert_allowed('echo "next: cargo build -p bevy-spike && cargo run -p bevy-spike"')
+        self.assert_allowed("printf '%s\\n' 'x; cargo clippy -p bevy-spike'")
+        self.assert_allowed("cat > run.sh <<'EOF'\ncargo test -p bevy-spike\nEOF\nchmod +x run.sh")
+        self.assert_allowed("git commit -F - <<'EOF'\nchore: x\n\nRun cargo build; then\n"
+                            "cargo test -p bevy-spike by hand.\nEOF")
+
+    def test_a_crate_in_a_variable_assigned_earlier_is_resolved(self):
+        self.assert_allowed('c=game-sim; cargo test -p "$c"')
+        self.assert_blocked('c=bevy-spike; cargo test -p "$c"')
+
+    def test_real_calls_are_still_blocked(self):
+        self.assert_blocked('cargo test -p "$crate"')
+        self.assert_blocked('for c in game-sim bevy-spike; do cargo test -p "$c"; done')
+        self.assert_blocked('echo "$(cargo build)"')
+        self.assert_blocked("x=`cargo build -p bevy-spike`")
+        self.assert_blocked("bash -c 'cargo build'")
+        self.assert_blocked("bash <<'EOF'\ncargo test -p bevy-spike\nEOF")
+        self.assert_blocked("CARGO_TARGET_DIR=/tmp/t cargo build")
+        self.assert_blocked("(cd crates && cargo build)")
+        self.assert_blocked("cat > msg <<'EOF'\nhello\nEOF\ncargo build -p bevy-spike")
+
 
 class LocalSession(unittest.TestCase):
     def test_everything_is_allowed_off_the_cloud(self):
