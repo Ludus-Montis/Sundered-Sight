@@ -2,14 +2,20 @@ use quantities::spatial::{CoordinateError, WorldBounds, WorldCoordinate, WorldPo
 
 use crate::spacing::{REGION_METRES, SPACING_METRES};
 
+/// Which terrain region: a cube 16 samples a side (4 m), fixed in world space (Decision
+/// 0108-1). Region (0, 0, 0) owns [0, 4) m on each axis. It says where, and nothing more.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RegionIndex {
+    /// Which 4 m along x.
     pub x: i64,
+    /// Which 4 m along y.
     pub y: i64,
+    /// Which 4 m along z.
     pub z: i64,
 }
 
 impl RegionIndex {
+    /// The region whose owned cube holds `position`.
     pub fn containing(position: WorldPosition) -> Self {
         Self {
             x: axis_index(position.x),
@@ -18,6 +24,9 @@ impl RegionIndex {
         }
     }
 
+    /// Every region from the one containing the bounds' minimum to the one containing their
+    /// maximum, in index order, so a face on the far edge isn't dropped.
+    ///
     /// Cost: one entry per region covered; callers cover what a sense reads, never the world.
     pub fn covering(bounds: WorldBounds) -> Vec<Self> {
         let (low, high) = (
@@ -35,6 +44,11 @@ impl RegionIndex {
         regions
     }
 
+    /// The region's sample points, its one-sample apron included: region (0, 0, 0) runs from
+    /// -0.25 m to 4 m on each axis.
+    ///
+    /// # Errors
+    /// - [`CoordinateError::OutOfRange`] if the region reaches beyond the world limit.
     pub fn sampled_bounds(self) -> Result<WorldBounds, CoordinateError> {
         let corner = |offset: f64| -> Result<WorldPosition, CoordinateError> {
             let axis = |index: i64| WorldCoordinate::from_metres(origin(index) + offset);
