@@ -530,6 +530,10 @@ fills → terrain → sight → perception → update → tops → tiles. Spec 0
 | Item | Shape |
 |---|---|
 | `spatial::SurfaceDistance` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`; how far a point is from the nearest surface, negative inside solid. `from_metres(f64) -> Result<SurfaceDistance, DistanceError>` (only `NotFinite`), `metres(self) -> f64`, `is_solid(self) -> bool` (zero or below, Decision 0005) |
+| `SurfaceDistance::outside(WorldDistance) -> SurfaceDistance` | That far into open air; can't fail, as a `WorldDistance` is finite |
+| `SurfaceDistance::min(self, SurfaceDistance) -> SurfaceDistance` | The smaller: the union of two solids |
+| `SurfaceDistance::toward(self, SurfaceDistance, Progress) -> SurfaceDistance` | That far from `self` to the other; finite for any two surface distances |
+| `WorldBounds::signed_distance_to(self, WorldPosition) -> SurfaceDistance` | The box's distance: negative inside, to the nearest face; positive outside, to the nearest face, edge or corner. Moved from `game-sim`'s `box_distance`; can't fail, as positions are within the world limit |
 
 #### `game_sim` (additions)
 | Item | Shape |
@@ -609,6 +613,12 @@ Test names in brackets.
 - It keeps its sign, refuses what isn't finite, and is solid at zero or below.
   [`a_surface_distance_keeps_its_sign`, `a_surface_distance_must_be_finite`,
   `a_surface_distance_is_solid_at_zero_and_below`]
+- The terrain computes surface distances without ever handling a `Result` (owner,
+  2026-12-27): air a length away, the smaller of two, a blend between two that stays finite
+  even between the largest, and a box's signed distance, finite between world extremes.
+  [`outside_a_length_is_that_far_into_the_air`, `the_smaller_of_two_surface_distances_is_kept`,
+  `toward_blends_two_surface_distances`, `toward_stays_finite_between_the_largest_distances`,
+  `a_box_is_a_signed_distance_from_its_surface`, `a_box_distance_between_world_extremes_is_finite`]
 
 #### R3: Regions are fixed cubes of space (`form/tests/region.rs`)
 - A region is 16 samples of 0.25 m a side, with a one-sample apron.
