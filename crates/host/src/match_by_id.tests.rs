@@ -42,10 +42,10 @@ fn everything_now_is_new_when_nothing_was_held_before() {
 }
 
 #[test]
-fn an_id_in_both_is_kept_with_both_values() {
+fn an_id_in_both_is_retained_with_both_values() {
     assert_eq!(
         matched(&[(1, 'a')], &[(1, "x")]),
-        [Matched::Kept(id(1), 'a', "x")]
+        [Matched::Retained(id(1), 'a', "x")]
     );
 }
 
@@ -58,7 +58,7 @@ fn interleaved_ids_come_out_in_id_order() {
         ),
         [
             Matched::Gone(id(1), 'a'),
-            Matched::Kept(id(2), 'b', "y"),
+            Matched::Retained(id(2), 'b', "y"),
             Matched::New(id(3), "z"),
             Matched::Gone(id(4), 'd'),
             Matched::New(id(5), "w"),

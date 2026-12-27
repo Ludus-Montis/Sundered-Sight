@@ -39,7 +39,7 @@ impl Shown {
         for matched in match_by_id(before, now) {
             updates.push(match matched {
                 Matched::Gone(id, ()) => Update::Remove(id),
-                Matched::Kept(id, (), belief) => {
+                Matched::Retained(id, (), belief) => {
                     self.sent.push(id);
                     Update::Change(belief)
                 }

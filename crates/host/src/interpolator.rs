@@ -34,7 +34,7 @@ impl Interpolator {
         for matched in match_by_id(self.pairs.drain(..), now) {
             match matched {
                 Matched::Gone(..) => {}
-                Matched::Kept(id, mut pair, location) => {
+                Matched::Retained(id, mut pair, location) => {
                     pair.shift(location);
                     self.next.push((id, pair));
                 }

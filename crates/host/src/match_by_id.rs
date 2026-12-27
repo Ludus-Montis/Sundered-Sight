@@ -8,13 +8,13 @@ pub(crate) enum Matched<A, B> {
     /// Only before: no longer held.
     Gone(BeliefId, A),
     /// In both.
-    Kept(BeliefId, A, B),
+    Retained(BeliefId, A, B),
     /// Only now: held for the first time.
     New(BeliefId, B),
 }
 
 /// Walks `before` and `now` together, like a merge, and says for each id whether it is
-/// gone, kept or new, in `BeliefId` order (Decision 0095-3).
+/// gone, retained or new, in `BeliefId` order (Decision 0095-3).
 ///
 /// Both must come in `BeliefId` order with no id twice, as `Perception::beliefs` gives
 /// them and as `host` keeps what it held. That rule lives here, so every walk over beliefs
@@ -39,7 +39,7 @@ pub(crate) fn match_by_id<A, B>(
             Ordering::Equal => {
                 let (id, a) = before.next()?;
                 let (_, b) = now.next()?;
-                Some(Matched::Kept(id, a, b))
+                Some(Matched::Retained(id, a, b))
             }
         }
     })
