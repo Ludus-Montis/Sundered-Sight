@@ -23,12 +23,12 @@ Known limit: aliases and script files that run git are not seen; the ruleset on 
 the other layer.
 """
 
-import importlib.util
 import json
 import re
 import subprocess
 import sys
-from pathlib import Path
+
+import shell_reader  # beside this hook
 
 BRANCH = re.compile(r"^(feature|fix|bugfix|hotfix|release|chore)/[a-z0-9]+(-[a-z0-9]+)*$")
 GUIDE = (
@@ -37,12 +37,6 @@ GUIDE = (
     "  git checkout -b <feature|fix|chore>/<kebab-case-description>"
 )
 
-
-spec = importlib.util.spec_from_file_location(
-    "shell_reader", Path(__file__).resolve().with_name("shell_reader.py")
-)
-shell_reader = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(shell_reader)
 
 
 def current_branch(cwd=None):

@@ -35,19 +35,21 @@ import subprocess
 import sys
 from pathlib import Path
 
+import guard_git_branch as branch_guard  # beside this hook
+import shell_reader
+
 HOOKS = Path(__file__).resolve().parent
 ROOT = HOOKS.parent.parent
 
 
 def sibling(name, path):
+    """A module outside this folder, such as ci/commit_rules.py."""
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-branch_guard = sibling("guard_git_branch", HOOKS / "guard_git_branch.py")
-shell_reader = sibling("shell_reader", HOOKS / "shell_reader.py")
 commit_rules = sibling("commit_rules", ROOT / "ci" / "commit_rules.py")
 
 GUIDE = (

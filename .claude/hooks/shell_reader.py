@@ -120,7 +120,7 @@ def simple_commands(commands, env=None):
     substitutions (listed first) and in scripts they hand a shell. Leading `NAME=value`
     prefixes and keywords such as `if` or `do` are dropped; a value is None where the
     word can't be read before the call runs. A plain assignment sets `env` for the
-    commands after it."""
+    commands after it, except in a script handed to a shell, which runs in a child."""
     env = {} if env is None else env
     for command in commands:
         for word in command.words + [r.target for r in command.redirects if r.target]:
@@ -137,7 +137,7 @@ def simple_commands(commands, env=None):
         values = [w.value(env) for w in words]
         yield words, values
         if values[0] in SHELLS:
-            yield from simple_commands(handed_to_shell(command, values), env)
+            yield from simple_commands(handed_to_shell(command, values), dict(env))
 
 
 def handed_to_shell(command, values):

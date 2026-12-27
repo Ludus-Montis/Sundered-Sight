@@ -17,11 +17,11 @@ a plain `c=…` assigned earlier in the call; a crate that can't be read before 
 Known limit: a script file or alias that runs cargo is not seen; CI is the backstop.
 """
 
-import importlib.util
 import json
 import os
 import sys
-from pathlib import Path
+
+import shell_reader  # beside this hook
 
 SESSION_CRATES = {
     "api", "game-sim", "observation", "perception", "host", "quantities", "senses", "view",
@@ -36,12 +36,6 @@ GUIDE = (
     "  cargo test -p game-sim <test_name>\n"
     "  cargo clippy -p game-sim --all-targets -- -D warnings"
 )
-
-spec = importlib.util.spec_from_file_location(
-    "shell_reader", Path(__file__).resolve().with_name("shell_reader.py")
-)
-shell_reader = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(shell_reader)
 
 
 def packages(args):
