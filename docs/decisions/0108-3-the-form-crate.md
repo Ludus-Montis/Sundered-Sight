@@ -1,4 +1,4 @@
-# Decision NNNN-3: The form of things is shared data in a `form` crate
+# Decision 0108-3: The form of things is shared data in a `form` crate
 
 - **Status:** accepted
 - **Date:** 2026-12-27
@@ -41,7 +41,7 @@ cloud sessions.
 | All in `quantities` | A look and a place's form aren't quantities |
 | Separate types in `observation` and `view`, converted by perception | Doubles each type and copies each volume |
 | Top-finding in the client | Every frontend rewrites it, under looser rules, untested in cloud sessions |
-| Top-finding in `host` | The client would get tops, not volumes; see Decision NNNN-1 |
+| Top-finding in `host` | The client would get tops, not volumes; see Decision 0108-1 |
 
 ## Premortem
 Six months on, this has failed. Why?

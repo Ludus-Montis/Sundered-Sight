@@ -1,4 +1,4 @@
-# Decision NNNN-4: Sensing is bounded by reach and change, and sight reads terrain in bulk when it changes
+# Decision 0108-4: Sensing is bounded by reach and change, and sight reads terrain in bulk when it changes
 
 - **Status:** accepted
 - **Date:** 2026-12-27

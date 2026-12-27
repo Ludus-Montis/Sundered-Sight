@@ -1,4 +1,4 @@
-# Decision NNNN-2: Evidence and beliefs come in kinds, presences and places, and only changes are sent
+# Decision 0108-2: Evidence and beliefs come in kinds, presences and places, and only changes are sent
 
 - **Status:** accepted
 - **Date:** 2026-12-27

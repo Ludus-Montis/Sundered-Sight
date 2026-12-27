@@ -1,4 +1,4 @@
-# Decision NNNN-1: Terrain is seen in regions: 16-sample cubes, each a sampled volume
+# Decision 0108-1: Terrain is seen in regions: 16-sample cubes, each a sampled volume
 
 - **Status:** accepted
 - **Date:** 2026-12-27
@@ -19,7 +19,7 @@
    cell from its last sample to the next region's first is its own, so each region can be
    drawn from its own update alone, and no seam is drawn twice.
 4. **Finding the surface reads the volume, whatever the method.** `SampledVolume::tops()`
-   (in `form`, Decision NNNN-3) finds where solid gives way to air going up, between
+   (in `form`, Decision 0108-3) finds where solid gives way to air going up, between
    samples. A heightfield (3a.6), Surface Nets, marching cubes, dual contouring or a method
    of our own read the same grid; a common interface for them waits for the second one.
 
@@ -58,8 +58,8 @@ Six months on, this has failed. Why?
 - **The 3a.6 heightfield must merge stacked cubes for one column.** *Accepted:* it is
   throwaway until #58, whose mesher works region by region.
 - **Updates grow large.** A region is 18³ samples, about 58 KB; the room is 18 regions.
-  *Warning sign:* allocation or frame time rising in the spike. Decisions NNNN-2 (only
-  what changed is sent) and NNNN-4 (seen only when it changes) answer it.
+  *Warning sign:* allocation or frame time rising in the spike. Decisions 0108-2 (only
+  what changed is sent) and 0108-4 (seen only when it changes) answer it.
 - **A sample can't say "unseen".** *Warning sign:* slice 4's limited sight. Then the sample
   becomes an enum.
 - **One look per sample stair-steps colours** at material edges, 0.25 m at a time (#105).
@@ -72,5 +72,5 @@ Six months on, this has failed. Why?
 
 ## Consequences
 - `form` holds `RegionIndex`, `SampledVolume`, `VolumeSample`, `Top` and the constants.
-- Sight reports every region covering the terrain (Decision NNNN-4).
+- Sight reports every region covering the terrain (Decision 0108-4).
 - Spec 0003's adapter (`terrain_view/`) goes; the client draws tops (spec 0006, 3a.4).

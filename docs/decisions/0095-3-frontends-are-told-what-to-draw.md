@@ -5,7 +5,7 @@
 - **Supersedes:** in part, Decision 0020-2 (how updates are expressed, and how `advance`
   becomes ticks) and Decision 0016-1 (the frontend interpolating between ticks)
 
-> Superseded in part by Decision NNNN-2: the session sends only beliefs that changed.
+> Superseded in part by Decision 0108-2: the session sends only beliefs that changed.
 
 ## Decision
 1. **Updates are instructions.** `Session::updates()` returns `Update::Add(Belief)`,

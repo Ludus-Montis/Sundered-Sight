@@ -458,18 +458,18 @@ fills → terrain → sight → perception → update → tops → tiles. Spec 0
 ### Settled at its start (owner, 2026-12-27)
 1. **Who writes what:** as in 3a.3. The agent writes the acceptance tests, the empty
    `form` crate and its tooling; the owner writes the code, the spike's changes included.
-2. **A region is a cube of 16 samples a side, fixed in world space** (Decision NNNN-1):
+2. **A region is a cube of 16 samples a side, fixed in world space** (Decision 0108-1):
    4 m at sight's 0.25 m spacing, named by its (x, y, z) index. Cubes are #78's chunk
    shape, so the region doesn't change at Step E. A region is a filing box, never drawn:
    it says which samples travel together. *Risks:* a top on a shared boundary drawn twice
    or not at all (tested); regions of only air or rock sent for nothing.
 3. **A region's volume is a signed distance and, where solid, a stand-in look per sample**
-   (Decision NNNN-1): its 16³ samples and a one-sample apron copied from its neighbours,
+   (Decision 0108-1): its 16³ samples and a one-sample apron copied from its neighbours,
    18³ in all, the apron's width one named constant. A region draws only the cells that
    start at its own samples, so it can be drawn alone and no seam is drawn twice
    (`fast-surface-nets` does the same). Any surface-finding method reads it: tops now, a
    heightfield in 3a.6, full meshing in #58.
-4. **Evidence and beliefs come in kinds: presences and places** (Decision NNNN-2).
+4. **Evidence and beliefs come in kinds: presences and places** (Decision 0108-2).
    `Noticed` is an enum, `Presence { number, position, features }` or `Place(PlaceForm)`,
    and so is what a belief is of: `Believed::Presence { location }` or
    `Believed::Place(PlaceForm)`. A region is `PlaceForm::Region`. Occurrences arrive with
@@ -477,12 +477,12 @@ fills → terrain → sight → perception → update → tops → tiles. Spec 0
    One `BeliefId` sequence covers every belief, and perception keeps privately which
    region or presence each belief is of. *Risks:* every consumer matches every kind; region
    and touched surface may turn out not to be forms of one thing (3b.3).
-5. **The session sends only what changed** (Decision NNNN-2). `Shown` sends `Change` only
+5. **The session sends only what changed** (Decision 0108-2). `Shown` sends `Change` only
    for a belief that differs from what was last sent, comparing volumes by `Arc::ptr_eq`,
    so an unchanged region is sent once. `Interpolator` blends presences and passes places
    through. `Shown`'s marker becomes `THROWAWAY until Step E: send only the regions that
    changed, per chunk (#78)`.
-6. **The shared types live in a new headless crate, `form`** (Decision NNNN-3):
+6. **The shared types live in a new headless crate, `form`** (Decision 0108-3):
    `RegionIndex`, `SampledVolume`, the stand-in `Look` and `PlaceForm`. `observation` and
    `view` both depend on it, so one volume passes from evidence to belief to update behind
    one `Arc`, never copied. Only shapes and what is seen of them belong in it.
@@ -490,17 +490,17 @@ fills → terrain → sight → perception → update → tops → tiles. Spec 0
    (z between samples) and its look. The client decides how to draw tops. *Risk:* the
    strict lints fight geometry code; #58's full mesher may live in the client.
 8. **Terrain is seen at the first look, and again only when its revision moves**
-   (Decision NNNN-4). `game-sim` counts changes to its terrain; each `Sight` remembers the
+   (Decision 0108-4). `game-sim` counts changes to its terrain; each `Sight` remembers the
    revision it last reported. Step E adds change bounds as world occurrences (#106), so
    only changed regions are resampled. The revision stays, to catch an event a sense
    missed.
-9. **Sight reads terrain in bulk** (Decision NNNN-4): `Terrain::read_block` fills a buffer
+9. **Sight reads terrain in bulk** (Decision 0108-4): `Terrain::read_block` fills a buffer
    the caller reuses with the terrain's own samples, in order, so reading a region costs
    18 × 18 range scans of 18 samples, with no lookups per sample. Sight samples at 0.25 m,
    the terrain's own spacing in 3a; terrain stored at another spacing isn't seen until
    acuity brings resampling (slice 4).
 10. **Each tick's sensing is bounded by reach and change, never by the size of the world**
-    (Decision NNNN-4). Spreading big changes across ticks, and keeping frames off the
+    (Decision 0108-4). Spreading big changes across ticks, and keeping frames off the
     senses' thread, are #107.
 11. **`World::fill(bounds, material)`** changes the world's terrain, and raises its
     revision, marked `THROWAWAY until Step E: digging and deposition through the world's
