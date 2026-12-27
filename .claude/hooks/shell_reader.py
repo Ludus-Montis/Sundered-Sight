@@ -25,6 +25,9 @@ NAME = re.compile(r"[A-Za-z_]\w*")
 ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=")
 FD = re.compile(r"\d+(?=[<>])")
 SPECIAL_PARAMETERS = "0123456789@*#?$!-"
+# Words that can stand before a command without being it.
+PREFIXES = {"!", "{", "}", "if", "then", "elif", "else", "while", "until", "do", "time"}
+SHELLS = {"bash", "sh", "dash", "zsh"}
 
 
 @dataclass
@@ -110,6 +113,42 @@ def assignments_only(command):
         words = words[1:]
     pairs = [word.assignment() for word in words]
     return pairs if pairs and all(pairs) else None
+
+
+def simple_commands(commands, env=None):
+    """(words, values) for each command that would run: those in `commands`, in their
+    substitutions (listed first) and in scripts they hand a shell. Leading `NAME=value`
+    prefixes and keywords such as `if` or `do` are dropped; a value is None where the
+    word can't be read before the call runs. A plain assignment sets `env` for the
+    commands after it."""
+    env = {} if env is None else env
+    for command in commands:
+        for word in command.words + [r.target for r in command.redirects if r.target]:
+            for inner in word.substitutions():
+                yield from simple_commands(inner, env)
+        if pairs := assignments_only(command):
+            env.update({name: value.value(env) for name, value in pairs})
+            continue
+        words = list(command.words)
+        while words and (words[0].assignment() or words[0].value(env) in PREFIXES):
+            words.pop(0)
+        if not words:
+            continue
+        values = [w.value(env) for w in words]
+        yield words, values
+        if values[0] in SHELLS:
+            yield from simple_commands(handed_to_shell(command, values), env)
+
+
+def handed_to_shell(command, values):
+    """The commands a shell is handed with `-c '…'` or as a heredoc on stdin."""
+    if "-c" in values[1:-1]:
+        script = values[values.index("-c") + 1]
+        return parse(script) if script is not None else []
+    if all(v is not None and v.startswith("-") for v in values[1:]):
+        bodies = [r.heredoc.body for r in command.redirects if r.heredoc]
+        return [c for body in bodies for c in parse(body)]
+    return []
 
 
 class _Reader:

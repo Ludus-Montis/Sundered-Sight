@@ -1,7 +1,6 @@
 """Tests for the guard_git_branch hook's rules (problem()), with the branch stubbed."""
 
 import importlib.util
-import shlex
 import unittest
 from pathlib import Path
 
@@ -11,15 +10,7 @@ spec.loader.exec_module(guard)
 
 
 def check(command, branch):
-    for segment in guard.SEPARATORS.split(guard.REDIRECT.sub(" ", command)):
-        try:
-            words = shlex.split(segment)
-        except ValueError:
-            words = segment.split()
-        reason = guard.problem(words, branch_of=lambda cwd: branch)
-        if reason:
-            return reason
-    return None
+    return guard.command_problem(command, branch_of=lambda cwd: branch)
 
 
 class GuardGitBranchTests(unittest.TestCase):
