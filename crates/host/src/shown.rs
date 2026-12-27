@@ -3,15 +3,29 @@ use std::mem::swap;
 use api::Update;
 use view::{Belief, BeliefId};
 
-/// What the frontend has been told, so `host` can say Add or Change, and each belief's last
-/// two ticked locations, to blend between (Decision 0095-3).
+/// Which beliefs the frontend has been shown, so each update can say Add, Change or Remove
+/// (Decision 0095-3).
+///
+/// Two buffers swapped each call, so once they have grown nothing is allocated but the
+/// updates themselves.
 #[derive(Default)]
 pub(crate) struct Shown {
+    /// The beliefs the frontend has been shown, sorted by id.
     sent: Vec<BeliefId>,
+    /// Scratch: during `instruct`, the beliefs shown before it, sorted by id; between calls,
+    /// nothing to read.
     previous: Vec<BeliefId>,
 }
 
 impl Shown {
+    /// The instructions that bring the frontend to `beliefs`: Add for a belief it hasn't been
+    /// shown, Change for one it has, and Remove for one it was shown that `beliefs` no longer
+    /// holds. Adds and changes come in the order of `beliefs`, then removes by id.
+    ///
+    /// Cost: O(n log n) in n beliefs, from a binary search per belief and one per belief
+    /// shown before; the sort is O(n) as beliefs arrive in id order.
+    // THROWAWAY until Step E: every belief is resent each call; send only what changed
+    // (Decision 0020-2, #78).
     pub fn instruct(&mut self, beliefs: impl Iterator<Item = Belief>) -> Vec<Update> {
         swap(&mut self.sent, &mut self.previous);
         self.sent.clear();
