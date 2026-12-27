@@ -14,11 +14,6 @@ impl KeyframePair {
         }
     }
 
-    // Do we keep this?
-    pub fn new(previous: BeliefLocation, latest: BeliefLocation) -> Self {
-        Self { previous, latest }
-    }
-
     pub fn shift(&mut self, shift_latest: BeliefLocation) {
         self.previous = self.latest;
         self.latest = shift_latest;
