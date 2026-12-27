@@ -395,6 +395,9 @@ world, and compared within 1e-9 m.
   [`each_second_of_play_is_thirty_ticks`]
 - Time is carried between calls: four calls of 10 ms show the same as one of 40 ms.
   [`time_left_over_is_carried_to_the_next_call`]
+- A frame of 1/30 s, which a `Duration` rounds to 33 333 333 ns, is one tick: thirty such
+  frames show the same as one second (owner, 2026-12-27).
+  [`a_frame_of_a_thirtieth_of_a_second_is_one_tick`]
 - Without `advance`, nothing moves. [`nothing_moves_without_advancing`]
 - One long call shows the same as one of `MAX_ADVANCE`.
   [`a_long_stall_advances_no_more_than_the_cap`]

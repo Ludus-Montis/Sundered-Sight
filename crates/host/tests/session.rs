@@ -157,6 +157,24 @@ fn time_left_over_is_carried_to_the_next_call() {
 }
 
 #[test]
+fn a_frame_of_a_thirtieth_of_a_second_is_one_tick() {
+    // A `Duration` can't hold 1/30 s: it rounds to 33 333 333 ns, as Bevy's 30 Hz fixed
+    // timestep does. Thirty such frames are still thirty ticks, as one second is.
+    let frame = Duration::from_secs_f64(1.0 / 30.0);
+    let mut in_frames = session();
+    let mut in_a_second = session();
+    in_frames.command(east());
+    in_a_second.command(east());
+
+    for _ in 0..30 {
+        in_frames.advance(frame);
+    }
+    play(&mut in_a_second, SECOND);
+
+    assert_eq!(in_frames.updates(), in_a_second.updates());
+}
+
+#[test]
 fn nothing_moves_without_advancing() {
     let mut session = session();
     session.command(east());
