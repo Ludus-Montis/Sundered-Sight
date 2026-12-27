@@ -51,14 +51,15 @@ impl Session for PlaySession {
             Command::Move(direction) => Intent::Move(direction),
             Command::Stop => Intent::Stop,
         };
-        // The character is a creature (checked in `new`), and nothing removes creatures in 3a.
+        // Can't fail while the character keeps its body, a creature `new` checked; what a
+        // session does once that link can break (death, possession) is #27 and #30.
         let _ = self.character.intend(&mut self.world, intent);
     }
 
     fn advance(&mut self, elapsed: Duration) {
         for _ in 0..self.clock.advance(elapsed) {
             self.world.step();
-            let _ = self.sense(); // as above: the character exists
+            let _ = self.sense(); // as in `command`: the character keeps its body (#27, #30)
         }
     }
 
