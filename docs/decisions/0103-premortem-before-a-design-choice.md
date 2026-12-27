@@ -1,4 +1,4 @@
-# Decision NNNN: A design choice gets a premortem before the owner makes it
+# Decision 0103: A design choice gets a premortem before the owner makes it
 
 - **Status:** accepted
 - **Date:** 2026-12-27
