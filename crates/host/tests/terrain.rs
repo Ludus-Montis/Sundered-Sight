@@ -127,13 +127,16 @@ fn the_first_updates_add_every_region_of_the_room() {
         matches!(first.of, Believed::Presence { .. }),
         "the character comes first"
     );
-    let room = WorldBounds::new(at(0.0, 0.0, -0.5), at(10.0, 8.0, 2.0)).expect("ordered");
+    // The room, grown by one sample on its low side so its outer faces at x = 0 and y = 0
+    // are seen: 4 × 4 × 2 regions.
+    let room = WorldBounds::new(at(-0.25, -0.25, -0.75), at(10.0, 8.0, 2.0)).expect("ordered");
     let sent: Vec<RegionIndex> = regions_sent(&updates).iter().map(|v| v.region()).collect();
     assert_eq!(
         sent,
         RegionIndex::covering(room),
         "every region, once, in order"
     );
+    assert_eq!(sent.len(), 32);
 }
 
 #[test]

@@ -2,8 +2,9 @@
 //!
 //! Written before the implementation. The world is a strip of room at 0.25 m: a soil floor
 //! from x = 0 to 6 m and y = 0 to 3 m, its top at 0 m, 0.5 m thick, with a rock wall 2 m
-//! high from x = 5 m. It spans four regions: x 0 and 1, z -1 and 0. Truth is read from the
-//! world, as sight reports it exactly until slice 4.
+//! high from x = 5 m. Sight covers it grown by one sample on its low side, so that faces on
+//! its low edge are seen: twelve regions, x -1 to 1, y -1 and 0, z -1 and 0. Truth is read
+//! from the world, as sight reports it exactly until slice 4.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -87,6 +88,33 @@ fn regions(observations: &[Observation]) -> Vec<RegionIndex> {
     places(observations).iter().map(|v| v.region()).collect()
 }
 
+/// The regions sight should see: those covering the terrain's extent grown by one sample on
+/// its low side.
+fn regions_to_see(world: &World) -> Vec<RegionIndex> {
+    let extent = world.terrain().extent().expect("the room has terrain");
+    let (min, max) = (extent.min(), extent.max());
+    let grown = WorldBounds::new(
+        at(
+            min.x.metres() - SPACING,
+            min.y.metres() - SPACING,
+            min.z.metres() - SPACING,
+        ),
+        max,
+    )
+    .expect("growing the low side keeps the bounds ordered");
+    RegionIndex::covering(grown)
+}
+
+/// The volume sight saw of the region containing `point`.
+fn seen_region(seen: &[Arc<SampledVolume>], point: WorldPosition) -> Arc<SampledVolume> {
+    let region = RegionIndex::containing(point);
+    let volume = seen
+        .iter()
+        .find(|v| v.region() == region)
+        .expect("the region is seen");
+    Arc::clone(volume)
+}
+
 /// Every sample point of `region`, in `read_block`'s order: z fastest, then y, then x.
 fn sample_points(region: RegionIndex) -> Vec<WorldPosition> {
     let min = region
@@ -136,13 +164,12 @@ fn the_first_look_sees_every_region_of_the_terrain() {
     let (world, creature) = room();
     let seen = look(&mut Sight::new(creature), &world);
 
-    let extent = world.terrain().extent().expect("the room has terrain");
     assert_eq!(
         regions(&seen),
-        RegionIndex::covering(extent),
+        regions_to_see(&world),
         "each once, in order"
     );
-    assert_eq!(regions(&seen).len(), 4);
+    assert_eq!(regions(&seen).len(), 12);
     assert!(
         matches!(seen.first(), Some(o) if matches!(o.noticed, Noticed::Presence { .. })),
         "presences come first"
@@ -171,12 +198,10 @@ fn soil_and_rock_look_different_and_air_has_no_look() {
     let (world, creature) = room();
     let seen = places(&look(&mut Sight::new(creature), &world));
     let look_at = |point: WorldPosition| {
-        let region = RegionIndex::containing(point);
-        let volume = seen
-            .iter()
-            .find(|v| v.region() == region)
-            .expect("the region is seen");
-        volume.sample_at(point).expect("a sample point").look
+        seen_region(&seen, point)
+            .sample_at(point)
+            .expect("a sample point")
+            .look
     };
 
     assert_eq!(
@@ -186,6 +211,24 @@ fn soil_and_rock_look_different_and_air_has_no_look() {
     );
     assert_eq!(look_at(at(5.5, 1.0, 1.0)), Some(Look::Stony), "the wall");
     assert_eq!(look_at(at(1.0, 1.0, 1.0)), None, "the air");
+}
+
+#[test]
+fn a_face_on_the_terrains_low_edge_is_seen() {
+    // The floor's outer face at x = 0 lies between the air sample at x = -0.25 m and the
+    // solid one at 0 m: in a cell that starts in region x = -1, below the extent.
+    let (world, creature) = room();
+    let seen = places(&look(&mut Sight::new(creature), &world));
+    let below = seen_region(&seen, at(-0.25, 1.0, -0.25));
+
+    assert_eq!(below.region(), RegionIndex { x: -1, y: 0, z: -1 });
+    let solid = |x| {
+        below
+            .sample_at(at(x, 1.0, -0.25))
+            .map(|s| s.distance.is_solid())
+    };
+    assert_eq!(solid(-0.25), Some(false), "its own last sample is air");
+    assert_eq!(solid(0.0), Some(true), "its apron holds the floor");
 }
 
 #[test]
@@ -208,10 +251,9 @@ fn terrain_is_seen_again_after_it_changes() {
     world.fill(bounds((2.0, 2.0, 0.0), (3.0, 3.0, 1.0)), Material::Rock);
     let seen = look(&mut sight, &world);
 
-    let extent = world.terrain().extent().expect("the room has terrain");
     assert_eq!(
         regions(&seen),
-        RegionIndex::covering(extent),
+        regions_to_see(&world),
         "every region, until #106"
     );
     let changed = places(&seen)
@@ -230,7 +272,7 @@ fn terrain_is_seen_again_after_it_changes() {
 fn a_new_sight_takes_a_full_first_look() {
     let (world, creature) = room();
     look(&mut Sight::new(creature), &world);
-    assert_eq!(regions(&look(&mut Sight::new(creature), &world)).len(), 4);
+    assert_eq!(regions(&look(&mut Sight::new(creature), &world)).len(), 12);
 }
 
 #[test]

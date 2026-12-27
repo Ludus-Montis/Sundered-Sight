@@ -494,6 +494,10 @@ fills → terrain → sight → perception → update → tops → tiles. Spec 0
    revision it last reported. Step E adds change bounds as world occurrences (#106), so
    only changed regions are resampled. The revision stays, to catch an event a sense
    missed.
+   Sight covers the terrain's extent **grown by one sample on its low side**: a face on the
+   extent's low edge lies in the cell that starts at the air sample below it, which the
+   region below owns, so that region is sent too (owner, 2026-12-27, from the 3D mock-up).
+   The room is then 4 × 4 × 2 = 32 regions. *Risk:* regions of almost only air are sent.
 9. **Sight reads terrain in bulk** (Decision 0108-4): `Terrain::read_block` fills a buffer
    the caller reuses with the terrain's own samples, in order, so reading a region costs
    18 × 18 range scans of 18 samples, with no lookups per sample. Sight samples at 0.25 m,
@@ -564,7 +568,7 @@ features: Vec<Feature> }` and `Place(PlaceForm)`. `Subject` goes, folded into th
 
 #### `senses` (changes)
 `Sight` also reports the terrain: at its first look, every region covering the terrain's
-extent, as `Noticed::Place(PlaceForm::Region(..))`. After that, only when the terrain's
+extent grown by one sample (0.25 m) on its low side, as `Noticed::Place(PlaceForm::Region(..))`. After that, only when the terrain's
 revision has moved: all of them again, until #106. Presences come first in number order,
 then places in region order.
 
@@ -629,8 +633,10 @@ Test names in brackets.
 - A region of only air, or only solid, has no tops. [`a_region_without_a_surface_has_no_tops`]
 
 #### R5: Sight sees the terrain (`senses/tests/sight_of_terrain.rs`)
-- The first look sees every region covering the terrain, once, after the presences.
-  [`the_first_look_sees_every_region_of_the_terrain`]
+- The first look sees every region covering the terrain's extent grown by one sample on
+  its low side, once, after the presences: a face on the extent's low edge is seen, in the
+  region below. [`the_first_look_sees_every_region_of_the_terrain`,
+  `a_face_on_the_terrains_low_edge_is_seen`]
 - A region is seen as its samples: the terrain's distances, with soil looking `Earthy`,
   rock `Stony`, and air no look. [`a_region_is_seen_as_the_terrain_there`,
   `soil_and_rock_look_different_and_air_has_no_look`]
@@ -656,7 +662,8 @@ The 3a.2 tests in `sight.rs` read presences through `Noticed::Presence`, and
 #### R7: The session sends terrain once, and what changes (`host/tests/terrain.rs`)
 In a room of soil and rock at 0.25 m. 3a.3's tests in `session.rs` follow the character's
 own belief.
-- The first updates add every region of the room, after the character.
+- The first updates add every region of the room, its low side grown by one sample (32),
+  after the character.
   [`the_first_updates_add_every_region_of_the_room`]
 - An unchanged region is never sent again, while a walking character changes every call.
   [`an_unchanged_region_is_never_sent_again`]

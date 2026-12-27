@@ -14,7 +14,11 @@
    a `TerrainRevision`, raised by each change; each `Sight` remembers the revision it last
    reported and resamples only when it has moved. Step E adds changes as world occurrences
    with their bounds (#106), so only changed regions are resampled; the revision stays, to
-   catch what a sense missed.
+   catch what a sense missed. Sight covers the terrain's extent grown by one sample on its
+   low side: a face on the extent's low edge lies in the cell or edge that starts at the air
+   sample below it, which the region below owns (Decision 0108-1), so without the growth
+   no region would draw it. A 3D mock-up of these decisions found it at the room's outer
+   walls at x = 0 and y = 0.
 3. **Sight reads terrain in bulk:** `Terrain::read_block(bounds, &mut buffer)` replaces the
    buffer's contents with the terrain's own samples in the bounds, in order (z fastest),
    in world units, so storage stays private (Decision 0005). Reading a region is 18 × 18
@@ -47,6 +51,10 @@ large world at all: that is #78's, which now carries the scale requirements.
 
 ## Premortem
 Six months on, this has failed. Why?
+- **Growing the low side sends regions of almost only air:** 14 of the room's 32.
+  *Warning sign:* updates that grow with the terrain's bounding box, not its surface. Then
+  sight skips a region with no surface (Decision 0108-1). Growing `covering` itself instead
+  would move sight's rule into `form`, where tops don't need it.
 - **What's in view changes without the terrain changing** (slice 4). *Accepted:* the rule
   becomes "changed or newly in view", inside sight.
 - **One revision for the world:** at Step E a dig every tick resamples every region.
