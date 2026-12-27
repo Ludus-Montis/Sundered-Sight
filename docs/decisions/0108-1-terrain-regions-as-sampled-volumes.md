@@ -15,9 +15,12 @@
    surface (negative inside solid; Decision 0005) and, where solid, how it looks (a
    stand-in until 3b.1). It holds its own 16³ samples and an **apron**: one sample on each
    side, copied from its neighbours, 18³ in all. The apron's width is one named constant.
-3. **A region draws only the cells that start at its own samples.** With the apron, the
-   cell from its last sample to the next region's first is its own, so each region can be
-   drawn from its own update alone, and no seam is drawn twice.
+3. **A region draws only the cells, or for Surface Nets the edges, that start at its own
+   samples.** With the apron, the cell or edge from its last sample to the next region's
+   first is its own, so each region can be drawn from its own update alone, and no seam is
+   drawn twice. Surface Nets also reads the low apron's cells to place its vertices; both
+   methods need the same 18³ samples. Normals by central differences would need a second
+   apron sample.
 4. **Finding the surface reads the volume, whatever the method.** `SampledVolume::tops()`
    (in `form`, Decision 0108-3) finds where solid gives way to air going up, between
    samples. A heightfield (3a.6), Surface Nets, marching cubes, dual contouring or a method
