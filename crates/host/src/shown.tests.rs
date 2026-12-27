@@ -1,10 +1,8 @@
-use std::collections::BTreeSet;
-
 use api::Update;
 use quantities::spatial::{WorldCoordinate, WorldDistance, WorldPosition};
 use view::{Belief, BeliefId, BeliefLocation};
 
-use super::update_for;
+use super::Shown;
 
 fn belief(id: u64) -> Belief {
     let origin = WorldCoordinate::from_metres(0.0).expect("test value is a coordinate");
@@ -17,25 +15,66 @@ fn belief(id: u64) -> Belief {
     }
 }
 
-fn ids(ids: &[u64]) -> BTreeSet<BeliefId> {
-    ids.iter().copied().map(BeliefId::new).collect()
+fn instruct(shown: &mut Shown, ids: &[u64]) -> Vec<Update> {
+    shown.instruct(ids.iter().copied().map(belief))
+}
+
+fn removed(id: u64) -> Update {
+    Update::Remove(BeliefId::new(id))
 }
 
 #[test]
-fn a_belief_already_sent_is_a_change_and_is_crossed_off() {
-    let mut previous = ids(&[1, 2]);
+fn beliefs_never_shown_are_added() {
+    let mut shown = Shown::default();
 
     assert_eq!(
-        update_for(belief(1), &mut previous),
-        Update::Change(belief(1))
+        instruct(&mut shown, &[1, 2]),
+        [Update::Add(belief(1)), Update::Add(belief(2))]
     );
-    assert_eq!(previous, ids(&[2]));
 }
 
 #[test]
-fn a_belief_not_yet_sent_is_an_add_and_leaves_the_rest_alone() {
-    let mut previous = ids(&[2]);
+fn beliefs_shown_before_are_changed() {
+    let mut shown = Shown::default();
+    instruct(&mut shown, &[1, 2]);
 
-    assert_eq!(update_for(belief(1), &mut previous), Update::Add(belief(1)));
-    assert_eq!(previous, ids(&[2]));
+    assert_eq!(
+        instruct(&mut shown, &[1, 2]),
+        [Update::Change(belief(1)), Update::Change(belief(2))]
+    );
+}
+
+#[test]
+fn beliefs_no_longer_held_are_removed_in_id_order() {
+    let mut shown = Shown::default();
+    instruct(&mut shown, &[1, 2, 4]);
+
+    assert_eq!(
+        instruct(&mut shown, &[2, 3]),
+        [
+            removed(1),
+            Update::Change(belief(2)),
+            Update::Add(belief(3)),
+            removed(4),
+        ],
+        "1 goes before 2, 4 after the last belief held"
+    );
+}
+
+#[test]
+fn nothing_held_removes_everything_shown() {
+    let mut shown = Shown::default();
+    instruct(&mut shown, &[2, 3]);
+
+    assert_eq!(instruct(&mut shown, &[]), [removed(2), removed(3)]);
+    assert_eq!(instruct(&mut shown, &[]), [], "nothing is removed twice");
+}
+
+#[test]
+fn a_belief_removed_and_seen_again_is_added_again() {
+    let mut shown = Shown::default();
+    instruct(&mut shown, &[1]);
+    instruct(&mut shown, &[]);
+
+    assert_eq!(instruct(&mut shown, &[1]), [Update::Add(belief(1))]);
 }

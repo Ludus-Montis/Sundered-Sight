@@ -12,7 +12,7 @@ use view::{Belief, BeliefId};
 pub(crate) struct Shown {
     /// The beliefs the frontend has been shown, sorted by id.
     sent: Vec<BeliefId>,
-    /// Scratch: during `instruct`, the beliefs shown before it, sorted by id; between calls,
+    /// Scratch: during `instruct`, the beliefs shown before it, sorted by id. Between calls,
     /// nothing to read.
     previous: Vec<BeliefId>,
 }
@@ -20,39 +20,34 @@ pub(crate) struct Shown {
 impl Shown {
     /// The instructions that bring the frontend to `beliefs`: Add for a belief it hasn't been
     /// shown, Change for one it has, and Remove for one it was shown that `beliefs` no longer
-    /// holds. Adds and changes come in the order of `beliefs`, then removes by id.
+    /// holds, all in `BeliefId` order.
     ///
-    /// Cost: O(n log n) in n beliefs, from a binary search per belief and one per belief
-    /// shown before; the sort is O(n) as beliefs arrive in id order.
+    /// `beliefs` must come in `BeliefId` order, as `Interpolator::between` gives them: the
+    /// beliefs shown before and these are walked together, like a merge.
+    ///
+    /// Cost: O(n + m) in n beliefs and m shown before, each visited once.
     // THROWAWAY until Step E: every belief is resent each call; send only what changed
     // (Decision 0020-2, #78).
-    pub fn instruct(&mut self, beliefs: impl Iterator<Item = Belief>) -> Vec<Update> {
+    pub(crate) fn instruct(&mut self, beliefs: impl Iterator<Item = Belief>) -> Vec<Update> {
         swap(&mut self.sent, &mut self.previous);
         self.sent.clear();
-        let mut updates: Vec<Update> = beliefs
-            .map(|belief| {
-                self.sent.push(belief.id);
-                update_for(belief, &self.previous)
-            })
-            .collect();
-        self.sent.sort_unstable();
-        updates.extend(
-            self.previous
-                .iter()
-                .copied()
-                .filter(|id| self.sent.binary_search(id).is_err())
-                .map(Update::Remove),
-        );
+        let mut updates = Vec::new();
+        let mut shown = self.previous.iter().copied().peekable();
+        for belief in beliefs {
+            // Beliefs shown before this one are no longer held: remove them.
+            while let Some(gone) = shown.next_if(|&id| id < belief.id) {
+                updates.push(Update::Remove(gone));
+            }
+            updates.push(if shown.next_if_eq(&belief.id).is_some() {
+                Update::Change(belief)
+            } else {
+                Update::Add(belief)
+            });
+            self.sent.push(belief.id);
+        }
+        // Beliefs shown before, after the last one held now: remove them too.
+        updates.extend(shown.map(Update::Remove));
         updates
-    }
-}
-
-/// Add if the frontend hasn't been told of this belief, Change if it has.
-fn update_for(belief: Belief, previous: &[BeliefId]) -> Update {
-    if previous.binary_search(&belief.id).is_ok() {
-        Update::Change(belief)
-    } else {
-        Update::Add(belief)
     }
 }
 
