@@ -60,6 +60,8 @@ Each with the agent's current recommendation, for the owner to accept or change 
 | 3a.5 | Where `bevy-client` and `game` live | `frontends/`; not a root `game/`, which the showcase job unzips into |
 | 3a.5 | What the client depends on | `api`, `view`, `form` and `quantities` |
 | 3a.5 | Who builds the room and the character | `game`, the composition root, which then also depends on `game-sim` |
+| 3a.6 | How one look per sample colours a mesh whose vertices are shared (a 3D mock-up of 3a.4's decisions found per-vertex colour blends soil into rock) | Colour each face by the solid end of its edge: unshared vertices, or a flat look id per face |
+| 3a.6 | Which way the fixed isometric camera looks (Decision 0047 doesn't say); from one corner the 2 m walls hide the character's feet | Look from the corner that the room's open side faces; revisit with walls that hide (slice 4) |
 
 ## 3a.1 Quantities
 `game-sim`'s units and spatial types move into `crates/quantities`, unchanged except for
