@@ -24,7 +24,7 @@ use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
-use view::{Belief, Believed};
+use view::{Belief, BeliefContent};
 
 const TOLERANCE: f64 = 1e-9;
 const SECOND: Duration = Duration::from_secs(1);
@@ -98,8 +98,8 @@ fn regions_sent(updates: &[Update]) -> Vec<Arc<SampledVolume>> {
         .iter()
         .filter_map(belief)
         .filter_map(|belief| match &belief.of {
-            Believed::Place(PlaceForm::Region(volume)) => Some(Arc::clone(volume)),
-            Believed::Presence { .. } => None,
+            BeliefContent::Place(PlaceForm::Region(volume)) => Some(Arc::clone(volume)),
+            BeliefContent::Presence { .. } => None,
         })
         .collect()
 }
@@ -126,7 +126,7 @@ fn the_first_updates_add_every_region_of_the_room() {
         .and_then(belief)
         .expect("something is added");
     assert!(
-        matches!(first.of, Believed::Presence { .. }),
+        matches!(first.of, BeliefContent::Presence { .. }),
         "the character comes first"
     );
     // The room, grown by one sample on its low side so its outer faces at x = 0 and y = 0
