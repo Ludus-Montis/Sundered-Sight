@@ -62,6 +62,23 @@ code. Each step, the owner says who writes the tests and who writes the implemen
   `THROWAWAY until <step>: <what replaces it>` comment, in the file's own comment syntax,
   so the step that replaces it finds it all with one search.
 
+## Working with the owner
+- **Who writes what is asked at the start of each step, and kept to.** When the owner
+  writes the code, the agent breaks the work down, answers questions and reviews what they
+  push. It writes code only when asked to ("make the changes for me").
+- **One question at a time.** A choice comes with its options, their trade-offs and a
+  recommendation.
+- **Coaching when asked:** questions and pointers to the right API, not the answer, until
+  the owner asks for the answer.
+- **Code shown, not paraphrased,** when walking through a change.
+- **Costs include allocation.** Say what code costs per tick and per frame, allocation
+  included, and prefer reusing a buffer to allocating each call when it's no harder.
+- **The owner's unfinished code is left alone.** When a hook flags it, say so briefly and
+  don't fix it.
+- **Fields, getters and enums:** a type with a rule to protect (an invariant, a range)
+  keeps its fields private behind getters; plain data has public fields; an enum is matched
+  by pattern, not wrapped in query methods.
+
 ## Layout
 | Path | What |
 |---|---|
