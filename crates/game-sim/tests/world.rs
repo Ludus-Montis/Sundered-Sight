@@ -436,8 +436,8 @@ fn the_world_reports_its_terrain() {
 fn filling_the_world_changes_its_terrain() {
     let mut world = World::new(floor());
     let before = world.terrain().revision();
-    let block = WorldBounds::new(at(2.0, -1.0, 0.0), at(3.0, 1.0, 1.0))
-        .expect("test bounds are ordered");
+    let block =
+        WorldBounds::new(at(2.0, -1.0, 0.0), at(3.0, 1.0, 1.0)).expect("test bounds are ordered");
 
     world.fill(block, Material::Rock);
 

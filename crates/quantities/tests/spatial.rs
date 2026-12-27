@@ -16,8 +16,8 @@
 
 use quantities::progress::Progress;
 use quantities::spatial::{
-    BoundsError, CoordinateError, DistanceError, SurfaceDistance, WorldBounds, WorldCoordinate, WorldDistance,
-    WorldPosition,
+    BoundsError, CoordinateError, DistanceError, SurfaceDistance, WorldBounds, WorldCoordinate,
+    WorldDistance, WorldPosition,
 };
 
 const LIMIT: f64 = WorldCoordinate::LIMIT_METRES;
@@ -382,6 +382,9 @@ fn a_surface_distance_must_be_finite() {
 #[test]
 fn a_surface_distance_is_solid_at_zero_and_below() {
     assert!(surface_distance(-0.25).is_solid(), "inside solid");
-    assert!(surface_distance(0.0).is_solid(), "on the surface (Decision 0005)");
+    assert!(
+        surface_distance(0.0).is_solid(),
+        "on the surface (Decision 0005)"
+    );
     assert!(!surface_distance(0.25).is_solid(), "in open air");
 }

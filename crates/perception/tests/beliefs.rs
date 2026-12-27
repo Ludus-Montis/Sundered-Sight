@@ -150,7 +150,10 @@ fn a_new_region_forms_a_belief_of_that_place() {
 
     let held = beliefs(&perception);
     assert_eq!(held.len(), 1);
-    assert!(Arc::ptr_eq(&believed_volume(&held[0]), &seen), "shared, not copied");
+    assert!(
+        Arc::ptr_eq(&believed_volume(&held[0]), &seen),
+        "shared, not copied"
+    );
 }
 
 #[test]
@@ -176,7 +179,10 @@ fn an_older_region_observation_does_not_replace_a_newer_one() {
 
     perception.believe(&seen_place(&volume(0, 1.0), 4));
 
-    assert!(Arc::ptr_eq(&believed_volume(&beliefs(&perception)[0]), &newer));
+    assert!(Arc::ptr_eq(
+        &believed_volume(&beliefs(&perception)[0]),
+        &newer
+    ));
 }
 
 #[test]
@@ -195,8 +201,18 @@ fn presences_and_places_share_one_id_sequence() {
             Believed::Place(_) => "place",
         })
         .collect();
-    assert_eq!(kinds, ["presence", "place", "place", "presence"], "in the order formed");
+    assert_eq!(
+        kinds,
+        ["presence", "place", "place", "presence"],
+        "in the order formed"
+    );
     let ids: Vec<BeliefId> = held.iter().map(|belief| belief.id).collect();
-    assert!(ids.windows(2).all(|pair| pair[0] < pair[1]), "one rising sequence");
-    assert_eq!(believed_volume(&held[2]).region(), RegionIndex { x: 1, y: 0, z: 0 });
+    assert!(
+        ids.windows(2).all(|pair| pair[0] < pair[1]),
+        "one rising sequence"
+    );
+    assert_eq!(
+        believed_volume(&held[2]).region(),
+        RegionIndex { x: 1, y: 0, z: 0 }
+    );
 }

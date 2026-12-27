@@ -94,7 +94,10 @@ fn a_place_is_noticed_by_its_form() {
     let Noticed::Place(PlaceForm::Region(seen)) = &observation.noticed else {
         panic!("a region is a place");
     };
-    assert!(Arc::ptr_eq(seen, &volume), "the volume is shared, not copied");
+    assert!(
+        Arc::ptr_eq(seen, &volume),
+        "the volume is shared, not copied"
+    );
     assert_eq!(seen.region(), RegionIndex { x: 0, y: 0, z: 0 });
     assert_eq!(
         seen.sample_at(at(1.0, 1.0, 1.0)).map(|s| s.look),

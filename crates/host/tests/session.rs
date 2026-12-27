@@ -303,7 +303,11 @@ fn the_first_updates_add_the_character_where_it_stands() {
 
     let updates = session.updates();
 
-    assert!(updates.iter().all(|update| matches!(update, Update::Add(_))));
+    assert!(
+        updates
+            .iter()
+            .all(|update| matches!(update, Update::Add(_)))
+    );
     let added = presences(&updates);
     assert_eq!(added.len(), 1);
     assert_eq!(placed(&added[0]), (stands, WorldDistance::ZERO));
