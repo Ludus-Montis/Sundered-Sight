@@ -57,13 +57,8 @@ Each with the agent's current recommendation, for the owner to accept or change 
 
 | Step | Choice | Recommendation |
 |---|---|---|
-| 3a.4 | What a terrain region is before chunks (#78) | Fixed 4 m × 4 m columns of the world, with an id from their index |
-| 3a.4 | What a region's sampled volume holds | A signed distance per sample, plus appearance, so tops land between samples and full meshing (#58) can use it unchanged |
-| 3a.4 | How terrain fits the one observation path (Decision 0021-1) | An observation whose subject is a place, carrying the volume |
-| 3a.4 | How often terrain is seen | Only when it changes (once, in 3a), not every tick |
-| 3a.4 | Colours before appearance (3b.1) | A temporary mapping from material to appearance in sight |
 | 3a.5 | Where `bevy-client` and `game` live | `frontends/`; not a root `game/`, which the showcase job unzips into |
-| 3a.5 | What the client depends on | `api` and `quantities` |
+| 3a.5 | What the client depends on | `api`, `view`, `form` and `quantities` |
 | 3a.5 | Who builds the room and the character | `game`, the composition root, which then also depends on `game-sim` |
 
 ## 3a.1 Quantities
@@ -456,14 +451,230 @@ The tests of every headless crate and the tooling pass, clippy is clean, the spi
 character as before through the session (smoothly), and the throwaway markers above are in
 place.
 
+## 3a.4 Terrain from updates
+The spike stops reading terrain truth. Sight samples the terrain in regions. Perception believes each region as a place, and the session sends it as an update. The client finds each region's tops with `form` and draws the same 1 m tiles as before:
+fills → terrain → sight → perception → update → tops → tiles. Spec 0003's adapter goes.
+
+### Settled at its start (owner, 2026-12-27)
+1. **Who writes what:** as in 3a.3. The agent writes the acceptance tests, the empty
+   `form` crate and its tooling; the owner writes the code, the spike's changes included.
+2. **A region is a cube of 16 samples a side, fixed in world space** (Decision NNNN-1):
+   4 m at sight's 0.25 m spacing, named by its (x, y, z) index. Cubes are #78's chunk
+   shape, so the region doesn't change at Step E. A region is a filing box, never drawn:
+   it says which samples travel together. *Risks:* a top on a shared boundary drawn twice
+   or not at all (tested); regions of only air or rock sent for nothing.
+3. **A region's volume is a signed distance and, where solid, a stand-in look per sample**
+   (Decision NNNN-1): its 16³ samples and a one-sample apron copied from its neighbours,
+   18³ in all, the apron's width one named constant. A region draws only the cells that
+   start at its own samples, so it can be drawn alone and no seam is drawn twice
+   (`fast-surface-nets` does the same). Any surface-finding method reads it: tops now, a
+   heightfield in 3a.6, full meshing in #58.
+4. **Evidence and beliefs come in kinds: presences and places** (Decision NNNN-2).
+   `Noticed` is an enum, `Presence { number, position, features }` or `Place(PlaceForm)`,
+   and so is what a belief is of: `Believed::Presence { location }` or
+   `Believed::Place(PlaceForm)`. A region is `PlaceForm::Region`. Occurrences arrive with
+   the first sense that reports one; a touched surface would be another place form (3b.2).
+   One `BeliefId` sequence covers every belief, and perception keeps privately which
+   region or presence each belief is of. *Risks:* every consumer matches every kind; region
+   and touched surface may turn out not to be forms of one thing (3b.3).
+5. **The session sends only what changed** (Decision NNNN-2). `Shown` sends `Change` only
+   for a belief that differs from what was last sent, comparing volumes by `Arc::ptr_eq`,
+   so an unchanged region is sent once. `Interpolator` blends presences and passes places
+   through. `Shown`'s marker becomes `THROWAWAY until Step E: send only the regions that
+   changed, per chunk (#78)`.
+6. **The shared types live in a new headless crate, `form`** (Decision NNNN-3):
+   `RegionIndex`, `SampledVolume`, the stand-in `Look` and `PlaceForm`. `observation` and
+   `view` both depend on it, so one volume passes from evidence to belief to update behind
+   one `Arc`, never copied. Only shapes and what is seen of them belong in it.
+7. **Top-finding is `SampledVolume::tops()`, in `form`:** each top as a `WorldPosition`
+   (z between samples) and its look. The client decides how to draw tops. *Risk:* the
+   strict lints fight geometry code; #58's full mesher may live in the client.
+8. **Terrain is seen at the first look, and again only when its revision moves**
+   (Decision NNNN-4). `game-sim` counts changes to its terrain; each `Sight` remembers the
+   revision it last reported. Step E adds change bounds as world occurrences (#106), so
+   only changed regions are resampled. The revision stays, to catch an event a sense
+   missed.
+9. **Sight reads terrain in bulk** (Decision NNNN-4): `Terrain::read_block` fills a buffer
+   the caller reuses with the terrain's own samples, in order, so reading a region costs
+   18 × 18 range scans of 18 samples, with no lookups per sample. Sight samples at 0.25 m,
+   the terrain's own spacing in 3a; terrain stored at another spacing isn't seen until
+   acuity brings resampling (slice 4).
+10. **Each tick's sensing is bounded by reach and change, never by the size of the world**
+    (Decision NNNN-4). Spreading big changes across ticks, and keeping frames off the
+    senses' thread, are #107.
+11. **`World::fill(bounds, material)`** changes the world's terrain, and raises its
+    revision, marked `THROWAWAY until Step E: digging and deposition through the world's
+    rules`. It doesn't move creatures. It exists so that seeing changed terrain is tested
+    now.
+12. **Colours before appearance:** sight maps material to a stand-in `Look` (soil looks
+    `Earthy`, rock `Stony`), marked `THROWAWAY until 3b.1`. Material never leaves sight. The
+    client maps a look to a colour and shades it by height, as spec 0003 did. *Risk:* code
+    that isn't drawing reads the look as if it were material; 3b.1 tests that two
+    materials share one look.
+13. **The same 1 m tiles:** the client draws a tile for each top at a tile's centre
+    (x and y at 0.5 m, 1.5 m, …), higher tops over lower, marked `THROWAWAY until 3a.6`. The
+    showcase stills should match the previous ones, within shading rounding.
+14. **More, captured for later:** thin and destructible elements finer than the spacing,
+    and objects as presences with their own volumes (#105); where engravings, claw marks
+    and chips fall (#62); storage at the scale of the full game (#78).
+
+### Public API the tests assume
+
+#### `quantities` (additions)
+| Item | Shape |
+|---|---|
+| `spatial::SurfaceDistance` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`; how far a point is from the nearest surface, negative inside solid. `from_metres(f64) -> Result<SurfaceDistance, DistanceError>` (only `NotFinite`), `metres(self) -> f64`, `is_solid(self) -> bool` (zero or below, Decision 0005) |
+
+#### `game_sim` (additions)
+| Item | Shape |
+|---|---|
+| `World::terrain(&self) -> &Terrain` | The world's terrain, read-only, for senses |
+| `World::fill(&mut self, WorldBounds, Material)` | `THROWAWAY until Step E`. Fills the world's terrain; creatures aren't moved |
+| `Terrain::spacing(&self) -> WorldDistance` | How far apart its samples are |
+| `Terrain::extent(&self) -> Option<WorldBounds>` | The smallest bounds holding everything filled; `None` if nothing is |
+| `Terrain::revision(&self) -> TerrainRevision` | Raised by each `fill`; reading never changes it |
+| `TerrainRevision` | `Copy`, `Debug`, `Eq`, `Ord`; opaque; a later revision is greater |
+| `Terrain::read_block(&self, WorldBounds, &mut Vec<TerrainSample>) -> Result<(), TerrainError>` | Replaces the buffer's contents with the terrain's samples at every sample point in the bounds, edges included, z fastest, then y, then x. Linear in the samples read. `TerrainError::OffGrid` if a corner of the bounds isn't a sample point |
+| `TerrainSample` | `Copy`, `Debug`, `PartialEq`; public fields `distance: SurfaceDistance` (in open air, at most one spacing: farther is stored as one spacing) and `material: Option<Material>` (`None` in open air) |
+| `TerrainError::OffGrid` | New variant |
+
+#### `form` (new)
+| Item | Shape |
+|---|---|
+| `SAMPLES_PER_SIDE: usize` | 16: the samples a region owns along each axis |
+| `APRON: usize` | 1: the samples copied from each neighbour on each side |
+| `sample_spacing() -> WorldDistance` | 0.25 m: sight's spacing, so a region is 4 m a side |
+| `RegionIndex` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`; public fields `x`, `y`, `z: i64` |
+| `RegionIndex::containing(WorldPosition) -> RegionIndex` | The region whose owned cube holds the position: region 0 owns [0, 4) m on each axis |
+| `RegionIndex::covering(WorldBounds) -> Vec<RegionIndex>` | Every region from the one containing the bounds' minimum to the one containing their maximum, in index order, so a face on the far edge isn't dropped |
+| `RegionIndex::sampled_bounds(self) -> Result<WorldBounds, CoordinateError>` | Its sample points, the apron included: region 0 runs from -0.25 m to 4 m on each axis |
+| `Look` | `Copy`, `Debug`, `Eq`; `Earthy`, `Stony`. `THROWAWAY until 3b.1` |
+| `VolumeSample` | `Copy`, `Debug`, `PartialEq`; public fields `distance: SurfaceDistance`, `look: Option<Look>` |
+| `SampledVolume::new(RegionIndex, Vec<VolumeSample>) -> Result<SampledVolume, VolumeError>` | A region's samples, in `read_block`'s order over its sampled bounds; `VolumeError::WrongCount` unless there are 18³ |
+| `SampledVolume::region(&self) -> RegionIndex` | Which region it is |
+| `SampledVolume::sample_at(&self, WorldPosition) -> Option<VolumeSample>` | The sample at a sample point within its sampled bounds; `None` elsewhere |
+| `SampledVolume::tops(&self) -> Vec<Top>` | Every place in the cells that start at its own samples where solid gives way to air going up, in order of x, then y, then z. Linear in its samples, and allocates the list |
+| `Top` | `Copy`, `Debug`, `PartialEq`; public fields `at: WorldPosition` (on a sample column; z interpolated between samples) and `look: Look` (the solid sample beneath) |
+| `PlaceForm` | `Clone`, `Debug`, `PartialEq`; one form so far, `Region(Arc<SampledVolume>)` |
+| `VolumeError` | `Debug`, `PartialEq`; `WrongCount` |
+
+#### `observation` (changes)
+`Noticed` becomes an enum: `Presence { number: PresenceNumber, position: PerceivedPosition,
+features: Vec<Feature> }` and `Place(PlaceForm)`. `Subject` goes, folded into the kinds.
+
+#### `senses` (changes)
+`Sight` also reports the terrain: at its first look, every region covering the terrain's
+extent, as `Noticed::Place(PlaceForm::Region(..))`. After that, only when the terrain's
+revision has moved: all of them again, until #106. Presences come first in number order,
+then places in region order.
+
+#### `view` (changes)
+| Item | Shape |
+|---|---|
+| `Belief` | `Clone`, `Debug`, `PartialEq` (no longer `Copy`); public fields `id: BeliefId`, `of: Believed` |
+| `Believed` | `Clone`, `Debug`, `PartialEq`; `Presence { location: BeliefLocation }`, `Place(PlaceForm)` |
+
+#### `api`, `host`, `perception`
+No new items. `Update` carries the new `Belief`. `Perception::believe` takes place
+observations too, and `beliefs()` lists every belief, of either kind, in `BeliefId` order.
+
+### Requirements and acceptance criteria
+Test names in brackets.
+
+#### R1: The terrain reports itself to senses (`game-sim/tests/terrain.rs`, `world.rs`)
+- A block read gives every sample point in its bounds, edges included, and replaces what
+  the buffer held. [`a_block_read_gives_every_sample_in_its_bounds`,
+  `a_block_read_replaces_what_the_buffer_held`]
+- Samples come z fastest, then y, then x. [`a_block_read_lists_z_fastest_then_y_then_x`]
+- Each sample is a signed distance and the material where solid: a floor's top at 0 m
+  reads -0.25 m and soil a sample below, 0 m and soil on it, 0.25 m and nothing above, and
+  at most one spacing farther up. [`a_block_read_gives_signed_distances_and_materials`]
+- Bounds whose corners aren't sample points are refused with `OffGrid`.
+  [`a_block_off_the_sample_points_is_refused`]
+- Each fill raises the revision; reading doesn't. [`each_fill_raises_the_revision`,
+  `reading_leaves_the_revision_alone`]
+- The extent holds every fill; empty terrain has none. [`the_extent_holds_every_fill`,
+  `empty_terrain_has_no_extent`]
+- Terrain reports its spacing. [`terrain_reports_its_spacing`]
+- The world reports its terrain, and a fill through the world changes it and raises its
+  revision. [`the_world_reports_its_terrain`, `filling_the_world_changes_its_terrain`]
+
+#### R2: A signed distance to a surface (`quantities/tests/spatial.rs`)
+- It keeps its sign, refuses what isn't finite, and is solid at zero or below.
+  [`a_surface_distance_keeps_its_sign`, `a_surface_distance_must_be_finite`,
+  `a_surface_distance_is_solid_at_zero_and_below`]
+
+#### R3: Regions are fixed cubes of space (`form/tests/region.rs`)
+- Region 0 owns [0, 4) m on each axis; 4 m starts region 1; just below 0 is region -1.
+  [`a_region_owns_four_metres_a_side`]
+- Its sampled bounds add one sample on each side: -0.25 m to 4 m.
+  [`a_region_is_sampled_with_a_one_sample_apron`]
+- `covering` lists every region the bounds meet, their far edges included, in index
+  order: spec 0003's room (0 to 10 m, 0 to 8 m, -0.5 to 2 m) is 3 × 3 × 2 of them. [`covering_lists_every_region_the_bounds_meet`]
+
+#### R4: A volume and its tops (`form/tests/volume.rs`)
+- A volume needs exactly its 18³ samples. [`a_volume_needs_exactly_its_samples`]
+- It gives the sample at each of its sample points, and none elsewhere.
+  [`a_volume_gives_the_sample_at_a_point`]
+- A flat floor whose top lies between samples has one top per column, at its height, not
+  snapped to a sample. [`a_floor_between_samples_has_one_top_per_column`]
+- A column through a cave has two tops. [`a_column_through_a_cave_has_two_tops`]
+- A top carries the look beneath it. [`a_top_carries_the_look_beneath_it`]
+- A top on a region's boundary is found once, by the region above, never by the one
+  below. [`a_top_on_a_region_boundary_is_found_once`]
+- A region of only air, or only solid, has no tops. [`a_region_without_a_surface_has_no_tops`]
+
+#### R5: Sight sees the terrain (`senses/tests/sight_of_terrain.rs`)
+- The first look sees every region covering the terrain, once, after the presences.
+  [`the_first_look_sees_every_region_of_the_terrain`]
+- A region is seen as its samples: the terrain's distances, with soil looking `Earthy`,
+  rock `Stony`, and air no look. [`a_region_is_seen_as_the_terrain_there`]
+- Unchanged terrain isn't seen again; after a fill it is.
+  [`unchanged_terrain_is_not_seen_again`, `terrain_is_seen_again_after_it_changes`]
+- Terrain stored at another spacing isn't seen (until acuity, slice 4).
+  [`terrain_at_another_spacing_is_not_seen`]
+
+The 3a.2 tests in `sight.rs` read presences through `Noticed::Presence`.
+
+#### R6: Perception believes places (`perception/tests/beliefs.rs`)
+- A region observation forms a belief of that place.
+  [`a_new_region_forms_a_belief_of_that_place`]
+- A later observation of the same region replaces its volume in the same belief; an older
+  one doesn't. [`a_later_observation_of_a_region_replaces_its_volume`,
+  `an_older_region_observation_does_not_replace_a_newer_one`]
+- Presences and places share one id sequence, in the order formed.
+  [`presences_and_places_share_one_id_sequence`]
+
+#### R7: The session sends terrain once, and what changes (`host/tests/terrain.rs`)
+In a room of soil and rock at 0.25 m. 3a.3's tests in `session.rs` follow the character's
+own belief.
+- The first updates add every region of the room, after the character.
+  [`the_first_updates_add_every_region_of_the_room`]
+- An unchanged region is never sent again, while a walking character changes every call.
+  [`an_unchanged_region_is_never_sent_again`]
+- A character standing still isn't sent again either. [`nothing_unchanged_is_sent_again`]
+- The tops of the regions sent are the room's: a tile's centre in the corridor at 0 m, on
+  the low step at 0.5 m, on a wall at 2 m. [`the_regions_sent_have_the_rooms_tops`]
+
+#### R8: The crate boundaries hold (`ci/test_crate_boundaries.py`)
+`form` may depend on `quantities` only; `observation`, `view`, `senses`, `perception` and
+the spike may also depend on `form`.
+
+### Done when
+The tests of every headless crate and the tooling pass, clippy is clean, `terrain_view/`
+is gone, the spike draws the room's tiles from updates as before (the showcase stills
+match), and the throwaway markers above are in place.
+
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
 - **3a.2:** sight seeing everything in the room exactly, until slice 4 (Decision 0023-1).
 - **3a.3:** the spike's room and tiles keep their markers, now pointing at 3a.4 and 3a.5.
   The spike building the world, the character and the session, until 3a.5. `host`
   resending the whole view, until Step E (Decision 0020-2, #78).
-- **3a.4:** 2D sprites drawn from region tops, until 3a.6. Material standing in for
-  appearance, until 3b.1. The room kept in the spike, until 3a.5.
+- **3a.4:** 2D sprites drawn from region tops at tile centres, until 3a.6. The stand-in
+  `Look` mapped from material in sight, until 3b.1. `World::fill`, until Step E. `Shown`
+  sending only what changed but resending every region after any change, until Step E
+  (#78). The room kept in the spike, until 3a.5.
 - **3a.6:** the top-surface mesher, until Step E (#58). A fixed-size character marker,
   until slice 4.
 
