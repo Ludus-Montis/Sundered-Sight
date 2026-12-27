@@ -1,6 +1,6 @@
 //! Spec 0001: continuous spatial primitives (`specs/0001-spatial-primitives.md`).
 //! Also spec 0006: (3a.1) R2, raising an elevation; (3a.3) R8, progress from one position
-//! toward another (`specs/0006-the-split.md`).
+//! toward another; (3a.4) R2, a signed distance to a surface (`specs/0006-the-split.md`).
 //!
 //! Written before the implementation. Sections follow the spec's requirements (R1–R5).
 //! Every expected value is exactly representable in f64 (halves, quarters, whole numbers,
@@ -16,7 +16,7 @@
 
 use quantities::progress::Progress;
 use quantities::spatial::{
-    BoundsError, CoordinateError, DistanceError, WorldBounds, WorldCoordinate, WorldDistance,
+    BoundsError, CoordinateError, DistanceError, SurfaceDistance, WorldBounds, WorldCoordinate, WorldDistance,
     WorldPosition,
 };
 
@@ -353,4 +353,35 @@ fn toward_at_zero_and_one_gives_the_ends() {
 
     assert_eq!(from.toward(to, Progress::NONE), from);
     assert_eq!(from.toward(to, Progress::COMPLETE), to);
+}
+
+// Spec 0006, 3a.4 R2: a signed distance to a surface.
+
+fn surface_distance(metres: f64) -> SurfaceDistance {
+    SurfaceDistance::from_metres(metres).expect("test value is finite")
+}
+
+#[test]
+fn a_surface_distance_keeps_its_sign() {
+    assert_eq!(surface_distance(-0.25).metres(), -0.25);
+    assert_eq!(surface_distance(1.5).metres(), 1.5);
+    assert_eq!(surface_distance(0.0).metres(), 0.0);
+}
+
+#[test]
+fn a_surface_distance_must_be_finite() {
+    for metres in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(
+            SurfaceDistance::from_metres(metres),
+            Err(DistanceError::NotFinite),
+            "{metres}"
+        );
+    }
+}
+
+#[test]
+fn a_surface_distance_is_solid_at_zero_and_below() {
+    assert!(surface_distance(-0.25).is_solid(), "inside solid");
+    assert!(surface_distance(0.0).is_solid(), "on the surface (Decision 0005)");
+    assert!(!surface_distance(0.25).is_solid(), "in open air");
 }

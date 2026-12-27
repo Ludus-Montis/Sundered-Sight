@@ -1,5 +1,6 @@
 //! Spec 0004 R1 and R5–R8: a character in the room (`specs/0004-a-character-in-the-room.md`).
-//! Also spec 0006 (3a.2) R6: the world reports its creatures, for the senses.
+//! Also spec 0006 (3a.2) R6: the world reports its creatures, for the senses; (3a.4) R1: it
+//! reports its terrain, which a fill through the world changes.
 //!
 //! Written before the implementation. Every terrain here has a soil floor with its top at
 //! 0 m, spanning x and y from -10 m to 10 m, with a grid spacing of 0.5 m. The creature
@@ -417,4 +418,32 @@ fn each_creature_has_its_own_number() {
 
     assert_eq!(first.number(), first.number());
     assert_ne!(first.number(), second.number());
+}
+
+// Spec 0006, 3a.4 R1: the world reports its terrain, and a fill through it changes it.
+
+#[test]
+fn the_world_reports_its_terrain() {
+    let world = World::new(floor());
+    assert_eq!(
+        world.terrain().sample(at(0.0, 0.0, -0.5)),
+        Some(Material::Soil)
+    );
+    assert_eq!(world.terrain().sample(at(0.0, 0.0, 1.0)), None);
+}
+
+#[test]
+fn filling_the_world_changes_its_terrain() {
+    let mut world = World::new(floor());
+    let before = world.terrain().revision();
+    let block = WorldBounds::new(at(2.0, -1.0, 0.0), at(3.0, 1.0, 1.0))
+        .expect("test bounds are ordered");
+
+    world.fill(block, Material::Rock);
+
+    assert_eq!(
+        world.terrain().sample(at(2.5, 0.0, 0.5)),
+        Some(Material::Rock)
+    );
+    assert!(world.terrain().revision() > before);
 }

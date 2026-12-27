@@ -1,0 +1,243 @@
+//! Spec 0006, 3a.4 R5: sight sees the terrain (`specs/0006-the-split.md`).
+//!
+//! Written before the implementation. The world is a strip of room at 0.25 m: a soil floor
+//! from x = 0 to 6 m and y = 0 to 3 m, its top at 0 m, 0.5 m thick, with a rock wall 2 m
+//! high from x = 5 m. It spans four regions: x 0 and 1, z -1 and 0. Truth is read from the
+//! world, as sight reports it exactly until slice 4.
+#![expect(
+    clippy::expect_used,
+    reason = "test helpers fail the test on invalid fixtures"
+)]
+
+use std::sync::Arc;
+
+use form::{Look, PlaceForm, RegionIndex, SampledVolume};
+use game_sim::{
+    terrain::{Material, Terrain, TerrainSample},
+    world::{EntityId, Physique, World},
+};
+use observation::{Noticed, Observation};
+use quantities::{
+    motion::Speed,
+    spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
+};
+use senses::{Sense, Sight};
+
+const SPACING: f64 = 0.25;
+/// Samples along each axis of a region's sampled bounds: 16 and an apron sample each side.
+const SIDE: usize = 18;
+
+fn coordinate(metres: f64) -> WorldCoordinate {
+    WorldCoordinate::from_metres(metres).expect("test value is a coordinate")
+}
+
+fn at(x: f64, y: f64, z: f64) -> WorldPosition {
+    WorldPosition::new(coordinate(x), coordinate(y), coordinate(z))
+}
+
+fn bounds(min: (f64, f64, f64), max: (f64, f64, f64)) -> WorldBounds {
+    WorldBounds::new(at(min.0, min.1, min.2), at(max.0, max.1, max.2))
+        .expect("test bounds are ordered")
+}
+
+fn distance(metres: f64) -> WorldDistance {
+    WorldDistance::from_metres(metres).expect("test value is a distance")
+}
+
+fn physique() -> Physique {
+    Physique {
+        height: distance(1.8),
+        step_height: distance(0.5),
+        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+    }
+}
+
+/// The strip of room, stored at `spacing`, with one creature standing on its floor.
+fn room_at(spacing: f64) -> (World, EntityId) {
+    let mut terrain = Terrain::new(distance(spacing)).expect("test spacing is valid");
+    terrain.fill(bounds((0.0, 0.0, -0.5), (6.0, 3.0, 0.0)), Material::Soil);
+    terrain.fill(bounds((5.0, 0.0, 0.0), (6.0, 3.0, 2.0)), Material::Rock);
+    let mut world = World::new(terrain);
+    let creature = world
+        .spawn_creature(at(1.0, 1.0, 0.0), physique())
+        .expect("the floor is within reach");
+    (world, creature)
+}
+
+fn room() -> (World, EntityId) {
+    room_at(SPACING)
+}
+
+fn look(sight: &mut Sight, world: &World) -> Vec<Observation> {
+    sight.observe(world).expect("the observer exists")
+}
+
+/// The regions sight reported, in the order reported.
+fn places(observations: &[Observation]) -> Vec<Arc<SampledVolume>> {
+    observations
+        .iter()
+        .filter_map(|o| match &o.noticed {
+            Noticed::Place(PlaceForm::Region(volume)) => Some(Arc::clone(volume)),
+            Noticed::Presence { .. } => None,
+        })
+        .collect()
+}
+
+fn regions(observations: &[Observation]) -> Vec<RegionIndex> {
+    places(observations).iter().map(|v| v.region()).collect()
+}
+
+/// Every sample point of `region`, in `read_block`'s order: z fastest, then y, then x.
+fn sample_points(region: RegionIndex) -> Vec<WorldPosition> {
+    let min = region
+        .sampled_bounds()
+        .expect("test regions are in the world")
+        .min();
+    let along = |start: WorldCoordinate, i: usize| {
+        #[expect(clippy::cast_precision_loss, reason = "i is below 18")]
+        let step = i as f64;
+        start.metres() + step * SPACING
+    };
+    let mut points = Vec::with_capacity(SIDE * SIDE * SIDE);
+    for i in 0..SIDE {
+        for j in 0..SIDE {
+            for k in 0..SIDE {
+                points.push(at(along(min.x, i), along(min.y, j), along(min.z, k)));
+            }
+        }
+    }
+    points
+}
+
+/// The truth at every sample point of `region`, in the same order.
+fn truth(world: &World, region: RegionIndex) -> Vec<TerrainSample> {
+    let mut samples = Vec::new();
+    let sampled = region
+        .sampled_bounds()
+        .expect("test regions are in the world");
+    world
+        .terrain()
+        .read_block(sampled, &mut samples)
+        .expect("regions lie on the terrain's sample points");
+    samples
+}
+
+/// How each material looks, until 3b.1's appearance.
+fn look_of(material: Option<Material>) -> Option<Look> {
+    match material {
+        Some(Material::Soil) => Some(Look::Earthy),
+        Some(Material::Rock) => Some(Look::Stony),
+        None => None,
+    }
+}
+
+#[test]
+fn the_first_look_sees_every_region_of_the_terrain() {
+    let (world, creature) = room();
+    let seen = look(&mut Sight::new(creature), &world);
+
+    let extent = world.terrain().extent().expect("the room has terrain");
+    assert_eq!(
+        regions(&seen),
+        RegionIndex::covering(extent),
+        "each once, in order"
+    );
+    assert_eq!(regions(&seen).len(), 4);
+    assert!(
+        matches!(seen.first(), Some(o) if matches!(o.noticed, Noticed::Presence { .. })),
+        "presences come first"
+    );
+}
+
+#[test]
+fn a_region_is_seen_as_the_terrain_there() {
+    let (world, creature) = room();
+    let seen = look(&mut Sight::new(creature), &world);
+
+    for volume in places(&seen) {
+        let points = sample_points(volume.region());
+        for (point, truth) in points.into_iter().zip(truth(&world, volume.region())) {
+            let sample = volume
+                .sample_at(point)
+                .expect("a sample point of its region");
+            assert_eq!(sample.distance, truth.distance, "distance at {point:?}");
+            assert_eq!(sample.look, look_of(truth.material), "look at {point:?}");
+        }
+    }
+}
+
+#[test]
+fn soil_and_rock_look_different_and_air_has_no_look() {
+    let (world, creature) = room();
+    let seen = places(&look(&mut Sight::new(creature), &world));
+    let look_at = |point: WorldPosition| {
+        let region = RegionIndex::containing(point);
+        let volume = seen
+            .iter()
+            .find(|v| v.region() == region)
+            .expect("the region is seen");
+        volume.sample_at(point).expect("a sample point").look
+    };
+
+    assert_eq!(
+        look_at(at(1.0, 1.0, -0.25)),
+        Some(Look::Earthy),
+        "the floor"
+    );
+    assert_eq!(look_at(at(5.5, 1.0, 1.0)), Some(Look::Stony), "the wall");
+    assert_eq!(look_at(at(1.0, 1.0, 1.0)), None, "the air");
+}
+
+#[test]
+fn unchanged_terrain_is_not_seen_again() {
+    let (mut world, creature) = room();
+    let mut sight = Sight::new(creature);
+    look(&mut sight, &world);
+
+    assert_eq!(places(&look(&mut sight, &world)), [], "at once");
+    world.step();
+    assert_eq!(places(&look(&mut sight, &world)), [], "a tick later");
+}
+
+#[test]
+fn terrain_is_seen_again_after_it_changes() {
+    let (mut world, creature) = room();
+    let mut sight = Sight::new(creature);
+    look(&mut sight, &world);
+
+    world.fill(bounds((2.0, 2.0, 0.0), (3.0, 3.0, 1.0)), Material::Rock);
+    let seen = look(&mut sight, &world);
+
+    let extent = world.terrain().extent().expect("the room has terrain");
+    assert_eq!(
+        regions(&seen),
+        RegionIndex::covering(extent),
+        "every region, until #106"
+    );
+    let changed = places(&seen)
+        .into_iter()
+        .find(|v| v.region() == RegionIndex::containing(at(2.5, 2.5, 0.5)))
+        .expect("the changed region is seen");
+    assert_eq!(
+        changed.sample_at(at(2.5, 2.5, 0.5)).map(|s| s.look),
+        Some(Some(Look::Stony)),
+        "as it is now"
+    );
+    assert_eq!(places(&look(&mut sight, &world)), [], "and then not again");
+}
+
+#[test]
+fn a_new_sight_takes_a_full_first_look() {
+    let (world, creature) = room();
+    look(&mut Sight::new(creature), &world);
+    assert_eq!(regions(&look(&mut Sight::new(creature), &world)).len(), 4);
+}
+
+#[test]
+fn terrain_at_another_spacing_is_not_seen() {
+    // Until acuity resamples (slice 4), sight reads only terrain stored at its own spacing.
+    let (world, creature) = room_at(0.5);
+    let seen = look(&mut Sight::new(creature), &world);
+    assert_eq!(places(&seen), []);
+    assert_eq!(seen.len(), 1, "the creature is still seen");
+}

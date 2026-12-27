@@ -1,4 +1,5 @@
 //! Spec 0002: the terrain interface (`specs/0002-terrain-interface.md`).
+//! Also spec 0006 (3a.4) R1: the terrain reports itself to senses (`specs/0006-the-split.md`).
 //!
 //! Written before the implementation. Sections follow the spec's requirements (R1–R5).
 //! Fills span x and y from -5 m to 5 m and the checks stay near x = y = 0, so none falls
@@ -10,8 +11,10 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use game_sim::terrain::{Material, Surface, Terrain, TerrainError};
-use quantities::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
+use game_sim::terrain::{Material, Surface, Terrain, TerrainError, TerrainSample};
+use quantities::spatial::{
+    SurfaceDistance, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition,
+};
 
 fn metres(value: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(value).expect("test value is a valid coordinate")
@@ -276,4 +279,135 @@ fn surfaces_work_in_negative_space() {
         surfaces(&terrain, -15.0, -15.0),
         [surface(-7.5, Material::Rock)]
     );
+}
+
+// Spec 0006, 3a.4 R1: the terrain reports itself to senses. At 0.25 m spacing, on a soil
+// floor with its top at 0 m, quarter-metre distances are exact.
+
+/// Terrain at 0.25 m with a soil floor 1 m thick, its top at 0 m.
+fn floor() -> Terrain {
+    let mut terrain = terrain(0.25);
+    terrain.fill(slab(-1.0, 0.0), Material::Soil);
+    terrain
+}
+
+fn read(terrain: &Terrain, bounds: WorldBounds) -> Vec<TerrainSample> {
+    let mut samples = Vec::new();
+    terrain
+        .read_block(bounds, &mut samples)
+        .expect("test bounds lie on sample points");
+    samples
+}
+
+fn distances(samples: &[TerrainSample]) -> Vec<f64> {
+    samples.iter().map(|s| s.distance.metres()).collect()
+}
+
+fn sample(distance: f64, material: Option<Material>) -> TerrainSample {
+    TerrainSample {
+        distance: SurfaceDistance::from_metres(distance).expect("test distance is finite"),
+        material,
+    }
+}
+
+#[test]
+fn a_block_read_gives_every_sample_in_its_bounds() {
+    // 3 sample points along x, 2 along y, 4 along z, edges included.
+    let samples = read(&floor(), region((0.0, 0.0, -0.25), (0.5, 0.25, 0.5)));
+    assert_eq!(samples.len(), 3 * 2 * 4);
+}
+
+#[test]
+fn a_block_read_replaces_what_the_buffer_held() {
+    let mut samples = vec![sample(9.0, None); 100];
+    floor()
+        .read_block(region((0.0, 0.0, 0.0), (0.0, 0.0, 0.25)), &mut samples)
+        .expect("test bounds lie on sample points");
+    assert_eq!(
+        samples,
+        [sample(0.0, Some(Material::Soil)), sample(0.25, None)]
+    );
+}
+
+#[test]
+fn a_block_read_lists_z_fastest_then_y_then_x() {
+    // A rock shelf from y = 0.25 m, with its top at 0.5 m: the column at y = 0.25 m reads
+    // differently from the one at y = 0, at both x.
+    let mut terrain = floor();
+    terrain.fill(region((-5.0, 0.25, 0.0), (5.0, 5.0, 0.5)), Material::Rock);
+
+    let samples = read(&terrain, region((0.0, 0.0, -0.25), (0.25, 0.25, 0.5)));
+
+    let open = [-0.25, 0.0, 0.25, 0.25];
+    let shelf = [-0.25, 0.0, 0.0, 0.0];
+    let expected: Vec<f64> = [open, shelf, open, shelf].concat();
+    assert_eq!(distances(&samples), expected);
+}
+
+#[test]
+fn a_block_read_gives_signed_distances_and_materials() {
+    let samples = read(&floor(), region((0.0, 0.0, -0.25), (0.0, 0.0, 0.75)));
+    assert_eq!(
+        samples,
+        [
+            sample(-0.25, Some(Material::Soil)),
+            sample(0.0, Some(Material::Soil)),
+            sample(0.25, None),
+            sample(0.25, None),
+            sample(0.25, None),
+        ],
+        "a sample below, on and above the top; farther up, at most one spacing"
+    );
+}
+
+#[test]
+fn a_block_off_the_sample_points_is_refused() {
+    let mut samples = Vec::new();
+    assert_eq!(
+        floor().read_block(region((0.1, 0.0, 0.0), (0.5, 0.5, 0.5)), &mut samples),
+        Err(TerrainError::OffGrid)
+    );
+}
+
+#[test]
+fn each_fill_raises_the_revision() {
+    let mut terrain = terrain(0.25);
+    let first = terrain.revision();
+    terrain.fill(slab(-1.0, 0.0), Material::Soil);
+    let second = terrain.revision();
+    terrain.fill(slab(0.0, 1.0), Material::Rock);
+
+    assert!(second > first, "the first fill raises it");
+    assert!(terrain.revision() > second, "and so does the next");
+}
+
+#[test]
+fn reading_leaves_the_revision_alone() {
+    let terrain = floor();
+    let before = terrain.revision();
+    read(&terrain, region((0.0, 0.0, -0.25), (0.5, 0.5, 0.5)));
+    let _ = terrain.sample(at(0.0, 0.0, -0.5));
+    let _ = terrain.surfaces_at(metres(0.0), metres(0.0));
+    assert_eq!(terrain.revision(), before);
+}
+
+#[test]
+fn the_extent_holds_every_fill() {
+    let mut terrain = floor();
+    terrain.fill(region((2.0, -7.0, 0.0), (3.0, -6.0, 2.0)), Material::Rock);
+    assert_eq!(
+        terrain.extent(),
+        Some(region((-5.0, -7.0, -1.0), (5.0, 5.0, 2.0)))
+    );
+}
+
+#[test]
+fn empty_terrain_has_no_extent() {
+    assert_eq!(terrain(0.25).extent(), None);
+}
+
+#[test]
+fn terrain_reports_its_spacing() {
+    let spacing = WorldDistance::from_metres(0.25).expect("test spacing is a distance");
+    assert_eq!(terrain(0.25).spacing(), spacing);
 }

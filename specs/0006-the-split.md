@@ -605,12 +605,16 @@ Test names in brackets.
   `a_surface_distance_is_solid_at_zero_and_below`]
 
 #### R3: Regions are fixed cubes of space (`form/tests/region.rs`)
+- A region is 16 samples of 0.25 m a side, with a one-sample apron.
+  [`a_region_is_sixteen_samples_of_a_quarter_metre_with_a_one_sample_apron`]
 - Region 0 owns [0, 4) m on each axis; 4 m starts region 1; just below 0 is region -1.
   [`a_region_owns_four_metres_a_side`]
 - Its sampled bounds add one sample on each side: -0.25 m to 4 m.
   [`a_region_is_sampled_with_a_one_sample_apron`]
 - `covering` lists every region the bounds meet, their far edges included, in index
-  order: spec 0003's room (0 to 10 m, 0 to 8 m, -0.5 to 2 m) is 3 × 3 × 2 of them. [`covering_lists_every_region_the_bounds_meet`]
+  order: spec 0003's room (0 to 10 m, 0 to 8 m, -0.5 to 2 m) is 3 × 3 × 2 of them; bounds
+  inside one region are covered by it alone. [`covering_lists_every_region_the_bounds_meet`,
+  `bounds_within_one_region_are_covered_by_it_alone`]
 
 #### R4: A volume and its tops (`form/tests/volume.rs`)
 - A volume needs exactly its 18³ samples. [`a_volume_needs_exactly_its_samples`]
@@ -628,13 +632,17 @@ Test names in brackets.
 - The first look sees every region covering the terrain, once, after the presences.
   [`the_first_look_sees_every_region_of_the_terrain`]
 - A region is seen as its samples: the terrain's distances, with soil looking `Earthy`,
-  rock `Stony`, and air no look. [`a_region_is_seen_as_the_terrain_there`]
-- Unchanged terrain isn't seen again; after a fill it is.
-  [`unchanged_terrain_is_not_seen_again`, `terrain_is_seen_again_after_it_changes`]
+  rock `Stony`, and air no look. [`a_region_is_seen_as_the_terrain_there`,
+  `soil_and_rock_look_different_and_air_has_no_look`]
+- Unchanged terrain isn't seen again; after a fill it is, as it is now, and then not again.
+  A new sight takes a full first look. [`unchanged_terrain_is_not_seen_again`,
+  `terrain_is_seen_again_after_it_changes`, `a_new_sight_takes_a_full_first_look`]
 - Terrain stored at another spacing isn't seen (until acuity, slice 4).
   [`terrain_at_another_spacing_is_not_seen`]
 
-The 3a.2 tests in `sight.rs` read presences through `Noticed::Presence`.
+The 3a.2 tests in `sight.rs` read presences through `Noticed::Presence`, and
+`observation/tests/observation.rs` builds both kinds from public parts
+[`a_place_is_noticed_by_its_form`].
 
 #### R6: Perception believes places (`perception/tests/beliefs.rs`)
 - A region observation forms a belief of that place.
