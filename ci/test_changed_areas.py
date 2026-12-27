@@ -38,6 +38,12 @@ class OwnFiles(unittest.TestCase):
     def test_an_observation_change_needs_observation(self):
         self.assertIn("observation", areas("crates/observation/src/lib.rs"))
 
+    def test_a_form_change_needs_everything_that_carries_a_form(self):
+        self.assertEqual(
+            areas("crates/form/src/lib.rs"),
+            {"form", "observation", "senses", "view", "perception", "api", "host", "bevy"},
+        )
+
     def test_a_view_change_needs_everything_that_shows_the_view(self):
         self.assertEqual(areas("crates/view/src/lib.rs"), {"view", "perception", "api", "host", "bevy"})
 
@@ -50,7 +56,7 @@ class SharedInputs(unittest.TestCase):
         for path in ["Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml",
                      ".cargo/config.toml", ".github/workflows/ci.yml"]:
             with self.subTest(path=path):
-                self.assertEqual(areas(path), {"sim", "quantities", "observation", "senses", "view", "perception", "api", "host",
+                self.assertEqual(areas(path), {"sim", "quantities", "form", "observation", "senses", "view", "perception", "api", "host",
                                         "bevy"})
 
 

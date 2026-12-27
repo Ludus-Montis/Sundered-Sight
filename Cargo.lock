@@ -457,6 +457,7 @@ version = "0.1.0"
 dependencies = [
  "api",
  "bevy",
+ "form",
  "game-sim",
  "host",
  "quantities",
@@ -2751,6 +2752,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
+name = "form"
+version = "0.1.0"
+dependencies = [
+ "quantities",
+]
+
+[[package]]
 name = "funty"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3094,6 +3102,7 @@ name = "host"
 version = "0.1.0"
 dependencies = [
  "api",
+ "form",
  "game-sim",
  "observation",
  "perception",
@@ -4286,6 +4295,7 @@ dependencies = [
 name = "observation"
 version = "0.1.0"
 dependencies = [
+ "form",
  "quantities",
 ]
 
@@ -4430,6 +4440,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 name = "perception"
 version = "0.1.0"
 dependencies = [
+ "form",
  "observation",
  "quantities",
  "view",
@@ -4896,6 +4907,7 @@ checksum = "cd0b0ec5f1c1ca621c432a25813d8d60c88abe6d3e08a3eb9cf37d97a0fe3d73"
 name = "senses"
 version = "0.1.0"
 dependencies = [
+ "form",
  "game-sim",
  "observation",
  "quantities",
@@ -5566,6 +5578,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "view"
 version = "0.1.0"
 dependencies = [
+ "form",
  "quantities",
 ]
 

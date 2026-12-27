@@ -9,6 +9,7 @@ publish = false
 # Decision 0020-1: host is the one crate that sees both the world and the view.
 [dependencies]
 api = { path = "../api" }
+form = { path = "../form" }
 game-sim = { path = "../game-sim" }
 observation = { path = "../observation" }
 perception = { path = "../perception" }

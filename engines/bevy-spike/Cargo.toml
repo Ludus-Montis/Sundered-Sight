@@ -8,7 +8,8 @@ publish = false
 api = { path = "../../crates/api" }
 bevy = "=0.20.1"
 # THROWAWAY until 3a.5: `game` builds the world and the session; `bevy-client` uses only
-# `api`, `view` and `quantities` (spec 0006).
+# `api`, `view`, `form` and `quantities` (spec 0006).
+form = { path = "../../crates/form" }
 game-sim = { path = "../../crates/game-sim" }
 host = { path = "../../crates/host" }
 quantities = { path = "../../crates/quantities" }

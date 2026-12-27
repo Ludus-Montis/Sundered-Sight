@@ -6,8 +6,9 @@ rust-version.workspace = true
 description = "What the character's view holds: beliefs and their ids, shared by perception and the API."
 publish = false
 
-# Decision 0095-2: shared data, depending only on quantities.
+# Decision 0095-2: shared data, depending only on quantities and form (Decision 0108-3).
 [dependencies]
+form = { path = "../form" }
 quantities = { path = "../quantities" }
 
 # A headless crate: game-sim's rules (Decision 0080). No panics, deterministic.

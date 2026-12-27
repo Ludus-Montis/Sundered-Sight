@@ -18,21 +18,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-HEADLESS = {"quantities", "observation", "view", "game-sim", "senses", "perception", "api"}
+HEADLESS = {"quantities", "form", "observation", "view", "game-sim", "senses", "perception", "api"}
 
-# The workspace crates each workspace crate may depend on (Decisions 0020-1, 0086-1, 0095-2).
+# The workspace crates each workspace crate may depend on (Decisions 0020-1, 0086-1, 0095-2, 0108-3).
 ALLOWED = {
     "quantities": set(),
-    "observation": {"quantities"},
-    "view": {"quantities"},
+    "form": {"quantities"},
+    "observation": {"quantities", "form"},
+    "view": {"quantities", "form"},
     "game-sim": {"quantities"},
-    "senses": {"quantities", "observation", "game-sim"},
-    "perception": {"quantities", "observation", "view"},
+    "senses": {"quantities", "observation", "form", "game-sim"},
+    "perception": {"quantities", "observation", "view", "form"},
     "api": {"quantities", "view"},
     "host": HEADLESS,
-    # THROWAWAY until 3a.5: bevy-client may use only quantities, view and api; game builds
-    # the session.
-    "bevy-spike": {"quantities", "game-sim", "view", "api", "host"},
+    # THROWAWAY until 3a.5: bevy-client may use only quantities, view, form and api; game
+    # builds the session.
+    "bevy-spike": {"quantities", "game-sim", "view", "form", "api", "host"},
 }
 
 TABLES = ("dependencies", "dev-dependencies", "build-dependencies")

@@ -17,6 +17,7 @@ on:
       - crates/quantities/src/**
       - crates/observation/src/**
       - crates/senses/src/**
+      - crates/form/src/**
       - crates/view/src/**
       - crates/perception/src/**
       - crates/api/src/**
@@ -78,7 +79,7 @@ jobs:
           # Exit 2 (missed) and 3 (timed out) are advisory; the report reads every code.
           set +e
           cargo mutants --package game-sim --package quantities --package observation \
-            --package senses --package view --package perception --package api --package host \
+            --package senses --package form --package view --package perception --package api --package host \
             --no-shuffle "${in_diff[@]}"
           echo "code=$?" >> "$GITHUB_OUTPUT"
       - name: Report

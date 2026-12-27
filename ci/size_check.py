@@ -23,6 +23,7 @@ CRATES = (
     "crates/perception",
     "crates/quantities",
     "crates/senses",
+    "crates/form",
     "crates/view",
 )
 
