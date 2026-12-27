@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, mem::swap};
+use std::mem::swap;
 
 use api::Update;
 use view::{Belief, BeliefId};
@@ -12,7 +12,7 @@ pub(crate) struct Shown {
 }
 
 impl Shown {
-    fn instruct(&mut self, beliefs: impl Iterator<Item = Belief>) -> Vec<Update> {
+    pub fn instruct(&mut self, beliefs: impl Iterator<Item = Belief>) -> Vec<Update> {
         swap(&mut self.sent, &mut self.previous);
         self.sent.clear();
         let mut updates: Vec<Update> = beliefs
