@@ -836,7 +836,8 @@ The walk replay becomes two tests, R5 and R6 (settled point 7).
 
 #### R6: The walk is seen as the scenario plays it (`apps/sundered-sight/tests/walk.rs`)
 The room scenario's keys drive `game::session()` through the client's capture plan and
-keys, one tick a frame as a capture runs; each leg is followed by the character's presence belief.
+keys, one tick a frame as a capture runs. Each leg is followed by the character's
+presence belief.
 - It is seen standing until told, and opposite keys cancel.
   [`the_rooms_walk_is_seen_standing_until_told_and_opposite_keys_cancel`]
 - It is seen going diagonally and stopping at walls without sliding.
