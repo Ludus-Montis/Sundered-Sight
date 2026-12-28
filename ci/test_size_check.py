@@ -86,7 +86,7 @@ class LongFiles(unittest.TestCase):
         self.assertEqual(self.long_files(), [("apps/game/src/lib.rs", LIMIT + 1)])
 
     def test_other_crates_are_not_checked(self):
-        for path in ["engines/bevy-spike/src/main.rs", "frontends/bevy-client/src/lib.rs",
+        for path in ["engines/fyrox-spike/game/src/lib.rs", "frontends/bevy-client/src/lib.rs",
                      "apps/sundered-sight/src/main.rs"]:
             self.write(path, LIMIT + 1)
         self.assertEqual(self.long_files(), [])

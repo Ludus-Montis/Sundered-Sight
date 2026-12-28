@@ -113,7 +113,7 @@ fn the_plan_is_done_when_every_still_is_saved() {
 
 #[test]
 fn a_plan_without_stills_is_never_done() {
-    // Without --still or --clip the spike is played, so it must never quit by itself,
+    // Without --still or --clip the game is played, so it must never quit by itself,
     // even when it is given keys to hold.
     let mut plan = CapturePlan::new(CaptureArgs {
         holds: vec![hold(1, 2, &[KeyCode::KeyD])],
@@ -135,7 +135,7 @@ fn count_tick(mut ticks: ResMut<TicksRun>) {
 }
 
 /// A headless app with the capture plugin given `words`, counting fixed steps at the
-/// spike's rate.
+/// client's rate.
 fn app_with(words: &[&str]) -> App {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, InputPlugin))
@@ -181,7 +181,7 @@ fn the_clock_is_left_alone_when_playing() {
     ));
 }
 
-// --- Spec 0007 R3: the spike holds the scripted keys on their frames ---
+// --- Spec 0007 R3: the client holds the scripted keys on their frames ---
 
 #[test]
 fn holds_are_read_from_the_arguments() {
@@ -273,7 +273,7 @@ fn a_held_key_steers_like_a_pressed_one() {
     assert_eq!((direction.x(), direction.y()), (1.0, 0.0));
 }
 
-// --- Spec 0007 R4: the spike saves every frame of the clip ---
+// --- Spec 0007 R4: the client saves every frame of the clip ---
 
 #[test]
 fn a_clip_is_read_from_the_arguments() {

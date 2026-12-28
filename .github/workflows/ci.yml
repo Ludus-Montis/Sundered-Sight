@@ -33,7 +33,6 @@ jobs:
       api: ${{ steps.areas.outputs.api }}
       host: ${{ steps.areas.outputs.host }}
       game: ${{ steps.areas.outputs.game }}
-      bevy: ${{ steps.areas.outputs.bevy }}
       client: ${{ steps.areas.outputs.client }}
       app: ${{ steps.areas.outputs.app }}
     steps:
@@ -289,13 +288,10 @@ jobs:
           path: *cargo-cache
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
-  # The Bevy packages share one job, so Bevy compiles once a run: the spike until 3a.5 removes
-  # it, the client, and the binary.
+  # The Bevy packages share one job, so Bevy compiles once a run: the client and the binary.
   bevy:
     needs: changes
-    if: >-
-      needs.changes.outputs.bevy == 'true' || needs.changes.outputs.client == 'true' ||
-      needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.client == 'true' || needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -312,9 +308,9 @@ jobs:
           key: bevy-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: bevy-${{ hashFiles('rust-toolchain.toml') }}-
       - run: >-
-          cargo clippy -p bevy-spike -p bevy-client -p sundered-sight --all-targets --profile ci
-          --locked -- -D warnings
-      - run: cargo test -p bevy-spike -p bevy-client -p sundered-sight --profile ci --locked
+          cargo clippy -p bevy-client -p sundered-sight --all-targets --profile ci --locked --
+          -D warnings
+      - run: cargo test -p bevy-client -p sundered-sight --profile ci --locked
       - if: always() && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

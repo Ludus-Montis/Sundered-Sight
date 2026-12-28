@@ -51,7 +51,7 @@ impl Clip {
     }
 }
 
-/// What the command line asks the spike to capture and hold.
+/// What the command line asks the client to capture and hold.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CaptureArgs {
     pub stills: Vec<Still>,
@@ -59,7 +59,7 @@ pub struct CaptureArgs {
     pub clip: Option<Clip>,
 }
 
-/// Arguments the spike can't read, with the reason.
+/// Arguments the client can't read, with the reason.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptureArgsError(pub String);
 
@@ -214,7 +214,7 @@ impl CapturePlan {
         self.saved = self.saved.saturating_add(1);
     }
 
-    /// Whether the spike asked for screenshots and every one has been saved.
+    /// Whether the client was asked for screenshots and every one has been saved.
     pub fn is_done(&self) -> bool {
         self.asked_for > 0 && self.saved >= self.asked_for
     }

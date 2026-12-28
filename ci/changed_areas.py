@@ -32,7 +32,6 @@ AREAS = {
     "api": "crates/api",
     "host": "crates/host",
     "game": "apps/game",
-    "bevy": "engines/bevy-spike",
     "client": "frontends/bevy-client",
     "app": "apps/sundered-sight",
 }

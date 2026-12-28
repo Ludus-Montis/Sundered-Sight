@@ -6,9 +6,8 @@ pub mod capture;
 mod draw;
 pub mod keys;
 mod play;
-// THROWAWAY until 3a.5: public only while the spike draws with them; private once it goes.
-pub mod screen;
-pub mod tiles;
+mod screen;
+mod tiles;
 
 use api::{Frontend, FrontendError, Session};
 use bevy::prelude::*;

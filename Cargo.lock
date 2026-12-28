@@ -463,21 +463,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bevy-spike"
-version = "0.1.0"
-dependencies = [
- "api",
- "bevy",
- "bevy-client",
- "form",
- "game-sim",
- "host",
- "quantities",
- "serde_json",
- "view",
-]
-
-[[package]]
 name = "bevy_a11y"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
