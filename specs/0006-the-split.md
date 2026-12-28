@@ -9,8 +9,8 @@ room, up the steps, stopped by walls), now built from the crates of Decision 002
 driven through the `api::Session` of Decision 0020-2. Perception believes what it sees,
 and the client draws only from `updates()`, never from the truth. By the end, the room is
 drawn in 3D: each terrain region carries a sampled volume, which `bevy-client` meshes as a
-continuous top surface (a heightfield) under a fixed orthographic isometric camera
-(Decision 0047). Spec 0003's throwaway adapter goes, and `bevy-spike` retires into
+continuous top surface (a heightfield) under a simple third-person camera that orbits the
+character (3a.6; Decision 0047 chose Bevy). Spec 0003's throwaway adapter goes, and `bevy-spike` retires into
 `bevy-client` and `game`.
 
 **Unlocks:** 3b, the stone that's soft, which adds appearance, touch and knowledge
@@ -39,7 +39,7 @@ depends on `game-sim`, even for one step.
 | **3a.3 The session drives the character** | The same walk, drawn from `updates()`; the keys send commands and the spike calls `advance(elapsed)` | `crates/view` (what the character's view holds), `crates/perception`, `crates/api` (`Session`, commands, updates), `crates/host` (one player's session); a CI check of the crate boundaries | The spike's `Sim` resource and its reads of `World` |
 | **3a.4 Terrain from updates** | The same tiles, drawn from terrain-region updates | Sight of terrain as a sampled volume per region; regions in perception and in updates; the client finds each region's top surface | Spec 0003's adapter (`terrain_view/`) |
 | **3a.5 Client and game** | The same game, run with `cargo run -p sundered-sight` | `bevy-client` (a library behind `api`), `game` (the headless library that builds the session) and `sundered-sight` (the binary); release, build-key, packaging, CI and showcase tooling follow the new binary | `engines/bevy-spike` |
-| **3a.6 Isometric 3D** | The room in 3D under a fixed orthographic isometric camera: steps, walls and the raised bed show their shape; the character is a 3D marker | A heightfield mesh per region, a directional light, and the conversion from the world's Z-up axes to Bevy's | The 2D sprites and their screen maths |
+| **3a.6 The room in 3D** | The room in 3D under a third-person camera that orbits the character; WASD move relative to where it faces; steps, walls and the raised bed show their shape; the character is a 3D marker | A heightfield mesh per region, a directional light, the orbit camera, and the conversion from the world's Z-up axes to Bevy's | The 2D sprites and their screen maths |
 
 3a.3 to 3a.6 each end in something to run. 3a.1 and 3a.2 change nothing on screen, but the
 game still runs, which shows nothing broke.
@@ -58,7 +58,6 @@ Each with the agent's current recommendation, for the owner to accept or change 
 | Step | Choice | Recommendation |
 |---|---|---|
 | 3a.6 | How one look per sample colours a mesh whose vertices are shared (a 3D mock-up of 3a.4's decisions found per-vertex colour blends soil into rock) | Colour each face by the solid end of its edge: unshared vertices, or a flat look id per face |
-| 3a.6 | Which way the fixed isometric camera looks (Decision 0047 doesn't say); from one corner the 2 m walls hide the character's feet | Look from the corner that the room's open side faces; revisit with walls that hide (slice 4) |
 
 ## 3a.1 Quantities
 `game-sim`'s units and spatial types move into `crates/quantities`, unchanged except for
@@ -889,6 +888,28 @@ shows them as words, not as their `Debug` form (owner, 2026-12-28, from this ste
 - `cargo run -p sundered-sight` plays as before, and the showcase stills match `main`'s.
 - `engines/bevy-spike` is gone, and `git grep -n "THROWAWAY until 3a.5"` finds nothing.
 
+## 3a.6 The room in 3D
+The room is drawn in 3D: each region's tops become a heightfield mesh, lit by a directional
+light, seen through a third-person camera that orbits the character. The game plays as
+before, with the keys moving the character relative to where the camera faces.
+
+### Settled at its start (owner, 2026-12-28)
+1. **Who writes what:** as in 3a.5. The agent writes this section, any Decisions, the red
+   tests and every tooling move; the owner writes the code, unless they ask the agent to.
+   Each step is pushed on its own, so the owner can review it before the next.
+2. **A third-person camera that orbits the character,** in place of the fixed isometric
+   view the roadmap had. It is a perspective camera that follows the character:
+   right-drag orbits it (its pitch clamped), the scroll wheel zooms. WASD move relative to
+   the way it faces: the client turns the keys' direction by the camera's yaw before it
+   sends the command, and `keys::command_from` takes that yaw, so tests and captures pass
+   it explicitly. It starts south of the character looking north, so W is north at the
+   start, as spec 0004, the room scenario and R6 assume. It is kept to those controls,
+   marked `THROWAWAY until #116` (designing the camera properly). *Risks:* the camera
+   ends up behind a 2 m wall and hides the character (warning sign: a still or a session
+   without the marker); it grows piecemeal (warning sign: smoothing or collision added
+   here, or its code outgrowing the mesher); perspective makes the steps' heights hard to
+   read (warning sign: the stills don't tell 0.5 m from 1 m).
+
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
 - **3a.2:** sight seeing everything in the room exactly, until slice 4 (Decision 0023-1).
@@ -904,7 +925,7 @@ Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
   the same world; with content as data, that test builds its world from the content `game`
   loads, and the three functions go.
 - **3a.6:** the top-surface mesher, until Step E (#58). A fixed-size character marker,
-  until slice 4.
+  until slice 4. The orbit camera, until the camera is designed properly (#116).
 
 When 3a is done, `git grep -n "THROWAWAY until 3a"` finds nothing.
 
