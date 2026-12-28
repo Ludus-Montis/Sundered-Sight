@@ -419,6 +419,18 @@ fn a_block_read_gives_signed_distances_and_materials() {
 }
 
 #[test]
+fn a_corner_that_rounding_puts_just_below_a_sample_point_is_on_it() {
+    // At 0.1 m spacing, 0.3 m is three samples along, but 0.3 / 0.1 is 2.9999999999999996:
+    // rounding puts it just below the point, which still counts as on it.
+    let mut terrain = terrain(0.1);
+    terrain
+        .fill(slab(-1.0, 0.0), Material::Soil)
+        .expect("test fills have volume");
+    let samples = read(&terrain, region((0.0, 0.0, 0.0), (0.3, 0.0, 0.0)));
+    assert_eq!(samples.len(), 4, "x at 0, 0.1, 0.2 and 0.3 m");
+}
+
+#[test]
 fn a_block_off_the_sample_points_is_refused() {
     let mut samples = Vec::new();
     assert_eq!(

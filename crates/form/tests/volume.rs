@@ -205,3 +205,35 @@ fn a_region_without_a_surface_has_no_tops() {
     assert_eq!(air.tops(), []);
     assert_eq!(solid.tops(), []);
 }
+
+#[test]
+fn each_sample_is_found_where_it_was_given() {
+    // A volume whose distance encodes where each sample is, so mixing up x, y or z shows.
+    let volume = volume(region(0, 0, 0), |(x, y, z)| {
+        sample(x * 100.0 + y * 10.0 + z, Look::Stony)
+    });
+    for (x, y, z) in [
+        (1.0, 2.0, 0.5),
+        (2.0, 1.0, 0.5),
+        (0.5, 0.5, 3.0),
+        (3.75, -0.25, 1.25),
+    ] {
+        let found = volume.sample_at(at(x, y, z)).map(|s| s.distance.metres());
+        let expected = x * 100.0 + y * 10.0 + z;
+        assert!(
+            found.is_some_and(|d| (d - expected).abs() < TOLERANCE),
+            "at ({x}, {y}, {z}): {found:?}, not {expected}"
+        );
+    }
+}
+
+#[test]
+fn a_solid_sample_with_no_look_has_no_top() {
+    // How it stands until #110 (3b.1) separates a sample's features from its solidity: a
+    // solid sample that carries no look is treated as nothing seen, so it gives no top.
+    let unseen = volume(region(0, 0, 0), |(_, _, z)| VolumeSample {
+        distance: SurfaceDistance::from_metres(z - 0.1).expect("finite"),
+        look: None,
+    });
+    assert_eq!(unseen.tops(), []);
+}

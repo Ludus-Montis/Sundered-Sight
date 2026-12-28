@@ -67,3 +67,7 @@ fn steps(from: WorldCoordinate, to: WorldCoordinate) -> Option<usize> {
     let within = (0.0..=17.0).contains(&nearest);
     (on_point && within).then_some(nearest as usize)
 }
+
+#[cfg(test)]
+#[path = "sampled_volume.tests.rs"]
+mod tests;
