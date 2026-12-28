@@ -32,6 +32,17 @@ pub(crate) struct Field<'a> {
     distances: Vec<f64>,
 }
 
+/// Whether `volume` holds both a solid sample and an open one: without both, no edge can
+/// cross the surface, and a mesher can stop before it copies anything.
+///
+/// Cost: one pass over its 20³ samples at most, stopping once it has seen both.
+pub(crate) fn has_surface(volume: &SampledVolume) -> bool {
+    let mut samples = volume.samples().iter().map(|s| s.distance.is_solid());
+    samples
+        .next()
+        .is_some_and(|first| samples.any(|solid| solid != first))
+}
+
 impl<'a> Field<'a> {
     /// Cost: one pass over the volume's 20³ samples, and their distances allocated (64 KB).
     pub(crate) fn new(volume: &'a SampledVolume) -> Self {
@@ -70,3 +81,7 @@ impl<'a> Field<'a> {
         Some([across(x)?, across(y)?, across(z)?])
     }
 }
+
+#[cfg(test)]
+#[path = "field.tests.rs"]
+mod tests;

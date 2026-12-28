@@ -2,7 +2,7 @@ use form::{Look, SAMPLES_PER_SIDE, SampledVolume, sample_spacing};
 
 use crate::{
     cells::CellVertices,
-    field::Field,
+    field::{Field, has_surface},
     point::{SurfaceNormal, SurfacePoint},
     quads,
     vector::{Vec3, cross, dot, normalised, sub},
@@ -51,10 +51,14 @@ impl Surface {
     /// never draw the same face, and their seams close. Empty for a region of only air or
     /// only solid, or one past the world's limit.
     ///
-    /// Cost: linear in the volume's 20³ samples. Allocates its distances (64 KB), a table of
-    /// its cells (32 KB) and their vertices, all freed before it returns, and the surface's
-    /// own buffers.
+    /// Cost: linear in the volume's 20³ samples. A region of only air or only solid stops
+    /// after one scan of them, allocating nothing. Otherwise it allocates their distances
+    /// (64 KB), a table of its cells (32 KB) and their vertices, all freed before it returns,
+    /// and the surface's own buffers.
     pub fn of(volume: &SampledVolume) -> Self {
+        if !has_surface(volume) {
+            return Self::default();
+        }
         let Ok(bounds) = volume.region().sampled_bounds() else {
             return Self::default();
         };

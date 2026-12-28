@@ -45,6 +45,12 @@ impl SampledVolume {
         )
     }
 
+    /// Every sample, in `read_block`'s order: z fastest, then y, then x, 20³ in all. For a
+    /// mesher that scans them whole; the same samples [`SampledVolume::get`] finds by index.
+    pub fn samples(&self) -> &[VolumeSample] {
+        &self.samples
+    }
+
     /// The sample `i`, `j`, `k` steps along x, y and z from the sampled bounds' minimum, its
     /// apron included (0 to 19 on each axis); `None` past the last. The same samples as
     /// [`SampledVolume::sample_at`], found by index, for a mesher's walk over the grid.

@@ -240,6 +240,23 @@ fn a_solid_sample_with_no_look_has_no_top() {
 }
 
 #[test]
+fn a_volume_lists_its_samples_in_index_order() {
+    // Spec 0006 3a.6: a mesher can scan them all at once, z fastest, then y, then x.
+    let volume = volume(region(0, 0, 0), |(x, y, z)| {
+        sample(x * 100.0 + y * 10.0 + z, Look::Stony)
+    });
+    let samples = volume.samples();
+    assert_eq!(samples.len(), SIDE * SIDE * SIDE);
+    for (i, j, k) in [(0, 0, 0), (2, 3, 4), (19, 0, 7), (5, 19, 19)] {
+        assert_eq!(
+            samples.get((i * SIDE + j) * SIDE + k).copied(),
+            volume.get(i, j, k),
+            "index ({i}, {j}, {k})"
+        );
+    }
+}
+
+#[test]
 fn a_volume_gives_the_sample_at_an_index() {
     // Spec 0006 3a.6: a mesher walks the grid by index; index (0, 0, 0) is the sampled
     // bounds' minimum, z fastest, then y, then x, as at a point.
