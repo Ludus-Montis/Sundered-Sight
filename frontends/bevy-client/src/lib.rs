@@ -2,6 +2,7 @@
 //! the player's keys into commands. It never sees the world: it depends only on `api`,
 //! `view`, `form`, `surface` and `quantities`.
 
+mod camera;
 pub mod capture;
 mod draw;
 pub mod keys;

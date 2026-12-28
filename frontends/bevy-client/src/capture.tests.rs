@@ -18,6 +18,10 @@ fn still(after_frames: u32, path: &str) -> Still {
     }
 }
 
+fn north() -> quantities::spatial::Direction {
+    quantities::spatial::Direction::from_components(0.0, 1.0, 0.0).expect("north")
+}
+
 fn hold(first: u32, last: u32, keys: &[KeyCode]) -> Hold {
     Hold {
         first,
@@ -267,7 +271,7 @@ fn a_held_key_steers_like_a_pressed_one() {
     let mut input = ButtonInput::default();
     plan.next_frame();
     plan.hold_keys(&mut input);
-    let Command::Move(direction) = crate::keys::command_from(&input) else {
+    let Command::Move(direction) = crate::keys::command_from(&input, north()) else {
         panic!("holding d didn't move the character");
     };
     assert_eq!((direction.x(), direction.y()), (1.0, 0.0));
