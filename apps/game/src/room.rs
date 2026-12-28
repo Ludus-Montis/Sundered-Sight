@@ -25,12 +25,18 @@ const FILLS: [([f64; 3], [f64; 3], Material); 8] = [
 const TERRAIN_SPACING_METRES: f64 = 0.25;
 
 /// The room's terrain.
+///
+/// Throwaway until 3b.1: public only so the walk test builds the same world; content as
+/// data (#109) replaces it.
+///
+/// # Panics
+/// Never: its spacing and fills are fixed and valid, so a panic is a bug in this file.
 #[expect(
     clippy::expect_used,
     reason = "the room's values are fixed and valid, so a failure is a bug in this file; \
               content as data (#109) brings real errors"
 )]
-pub(crate) fn dungeon_room() -> Terrain {
+pub fn dungeon_room() -> Terrain {
     let distance = WorldDistance::from_metres(TERRAIN_SPACING_METRES).expect("a distance");
     let mut terrain = Terrain::new(distance).expect("the room's terrain spacing is valid");
     for (min, max, material) in FILLS {

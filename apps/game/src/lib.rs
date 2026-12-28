@@ -6,9 +6,11 @@ mod character;
 mod game_error;
 mod room;
 
+pub use character::{physique, spawn_point};
 pub use game_error::GameError;
+pub use room::dungeon_room;
 
-use api::Frontend;
+use api::{Frontend, Session};
 use game_sim::world::World;
 use host::PlaySession;
 
@@ -20,15 +22,20 @@ use host::PlaySession;
 /// - [`GameError::Session`] if its session can't be made.
 /// - [`GameError::Frontend`] if the frontend stops on a failure.
 pub fn play(frontend: Box<dyn Frontend>) -> Result<(), GameError> {
-    let session = session()?;
-    frontend.run(Box::new(session)).map_err(GameError::Frontend)
+    frontend.run(session()?).map_err(GameError::Frontend)
 }
 
-/// The player's session: the room's world, with the character standing at its spawn point.
-fn session() -> Result<PlaySession, GameError> {
-    let mut world = World::new(room::dungeon_room());
+/// The player's session, as `play` hands it to a frontend: the room's world, with the
+/// character standing at its spawn point.
+///
+/// # Errors
+/// - [`GameError::Spawn`] if the character can't be placed in the room.
+/// - [`GameError::Session`] if its session can't be made.
+pub fn session() -> Result<Box<dyn Session>, GameError> {
+    let mut world = World::new(dungeon_room());
     let character = world
-        .spawn_creature(character::spawn_point(), character::physique())
+        .spawn_creature(spawn_point(), physique())
         .map_err(GameError::Spawn)?;
-    PlaySession::new(world, character).map_err(GameError::Session)
+    let session = PlaySession::new(world, character).map_err(GameError::Session)?;
+    Ok(Box::new(session))
 }
