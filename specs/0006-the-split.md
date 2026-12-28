@@ -927,6 +927,28 @@ before, with the keys moving the character relative to where the camera faces.
    its edge's solid end, flat-shaded. A region's volume grows to 20³ for the normals'
    central differences. Its limit, a wobble where a sharp edge doesn't sit on the grid,
    is accepted; simplification, Hermite data and level of detail are #118.
+5. **The mesher's own crate, proved against the client by a spike** (owner, 2026-12-28).
+   Speed is the owner's first concern, so two meshers are built in parallel on their own
+   branches, each by an agent, and the faster one that passes the same checks is kept:
+   - **A, in the client:** Dual Contouring writing Bevy's mesh buffers directly, in
+     `bevy-client`.
+   - **C, its own crate:** a headless `crates/surface` that turns a `SampledVolume` into a
+     plain `Surface`, which the client copies into a Bevy mesh.
+
+   Both start from one base branch, which holds the two-sample apron (Decision 0117-1) and
+   a separate crate, `crates/mesh-cases`, so neither mesher shapes the benchmark. It
+   depends only on `form` and `quantities`, and gives the benchmark geometry as sampled
+   volumes (the room, rolling hills with a ramp and a cave, a gyroid as the worst case, and
+   regions all air or all solid), and the checks every mesher's output must pass. Both
+   branches carry the same benchmark in `bevy-client`, from sampled volume to Bevy mesh for
+   every case; C also benchmarks its crate alone. The owner runs both on their machine.
+   *Budget:* a region's rebuild under 1 ms, so a dozen regions can change in a frame. On
+   these branches the agents write the code (the owner's choice for this spike). *Risks:*
+   the benchmarks are noisy (warning sign: a 30% swing between runs of the same code;
+   guard: compare on one machine, by hand, never as a CI gate); the cases aren't the real
+   content (warning sign: real terrain slower than the gyroid's bound; then add it as a
+   case); the agents can't compile Bevy in a cloud session, so A's code and C's copy into
+   Bevy are first built in CI (warning sign: a branch stuck red in CI).
 
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
