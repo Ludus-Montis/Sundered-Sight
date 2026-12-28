@@ -21,22 +21,13 @@ fn volume(distance: f64, odd: Option<f64>) -> SampledVolume {
 
 #[test]
 fn a_field_of_only_air_or_only_solid_has_no_surface() {
-    assert!(!Field::new(&volume(0.25, None)).has_surface(), "all air");
-    assert!(!Field::new(&volume(-0.25, None)).has_surface(), "all solid");
+    assert!(!has_surface(&volume(0.25, None)), "all air");
+    assert!(!has_surface(&volume(-0.25, None)), "all solid");
 }
 
 #[test]
 fn one_sample_of_the_other_kind_gives_it_a_surface() {
-    assert!(
-        Field::new(&volume(0.25, Some(-0.1))).has_surface(),
-        "one solid in air"
-    );
-    assert!(
-        Field::new(&volume(-0.25, Some(0.1))).has_surface(),
-        "one air in solid"
-    );
-    assert!(
-        Field::new(&volume(0.25, Some(0.0))).has_surface(),
-        "zero is solid"
-    );
+    assert!(has_surface(&volume(0.25, Some(-0.1))), "one solid in air");
+    assert!(has_surface(&volume(-0.25, Some(0.1))), "one air in solid");
+    assert!(has_surface(&volume(0.25, Some(0.0))), "zero is solid");
 }
