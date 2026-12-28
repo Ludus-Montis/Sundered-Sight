@@ -49,8 +49,10 @@ pub fn farthest_from_surface(case: Case, triangles: &[Triangle]) -> Option<World
     WorldDistance::from_metres(farthest).ok()
 }
 
-/// How many triangles don't look like the solid just behind their face: probed a little to
-/// each side, and checked where exactly one side is solid.
+/// How many triangles look like none of the solid just behind their face. It is probed a
+/// little to each side behind the face's centre and behind each corner, pulled a tenth of the
+/// way in, wherever exactly one side is solid. So a face across a junction of two looks,
+/// which sampling can't place more finely than a spacing, may take either.
 pub fn wrong_looks(case: Case, triangles: &[Triangle]) -> usize {
     triangles
         .iter()
@@ -58,13 +60,24 @@ pub fn wrong_looks(case: Case, triangles: &[Triangle]) -> usize {
             let Some(normal) = unit_normal(t) else {
                 return false;
             };
-            let at = |side: f64| case.truth(add(centre(t), scale(normal, side * PROBE_METRES)));
-            let (front, back) = (at(1.0), at(-1.0));
-            match (front.0 <= 0.0, back.0 <= 0.0) {
-                (true, false) => front.1 != Some(t.look),
-                (false, true) => back.1 != Some(t.look),
-                _ => false,
-            }
+            let behind = |point: Point| {
+                let at = |side: f64| case.truth(add(point, scale(normal, side * PROBE_METRES)));
+                match (at(1.0), at(-1.0)) {
+                    (front, back) if front.0 <= 0.0 && back.0 > 0.0 => Some(front.1),
+                    (front, back) if back.0 <= 0.0 && front.0 > 0.0 => Some(back.1),
+                    _ => None,
+                }
+            };
+            let middle = centre(t);
+            let probes = t.corners.map(|corner| {
+                let corner = metres(corner);
+                add(corner, scale(sub(middle, corner), 0.1))
+            });
+            let looks: Vec<Option<form::Look>> = std::iter::once(middle)
+                .chain(probes)
+                .filter_map(behind)
+                .collect();
+            !looks.is_empty() && !looks.contains(&Some(t.look))
         })
         .count()
 }
