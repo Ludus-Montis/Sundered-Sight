@@ -154,3 +154,7 @@ fn least_agreement(faces: [Vec3; 2], normal: Vec3) -> f64 {
     let [one, two] = faces;
     agreement(one).min(agreement(two))
 }
+
+#[cfg(test)]
+#[path = "surface.tests.rs"]
+mod tests;

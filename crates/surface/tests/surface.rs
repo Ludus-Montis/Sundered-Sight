@@ -154,6 +154,18 @@ fn a_volume_all_air_or_all_solid_draws_nothing() {
 }
 
 #[test]
+fn a_surface_in_the_apron_is_left_to_the_region_beside() {
+    // Region (0, 0, 0)'s own samples run from 0 m to 3.75 m; its apron reaches 0.5 m below
+    // and past them. A top between its two low apron samples (-0.25 m and 0 m) crosses an
+    // edge that starts below its own, and one between its two high ones (4 m and 4.25 m)
+    // an edge that starts past them: the regions below and above draw those.
+    for top in [-0.1, 4.1] {
+        let surface = Surface::of(&flat(top, true));
+        assert!(surface.points().is_empty(), "a top at {top} m");
+    }
+}
+
+#[test]
 fn a_region_without_a_surface_draws_nothing() {
     for case in [Case::Air, Case::Solid] {
         assert!(triangles(case).is_empty(), "{}", case.name());

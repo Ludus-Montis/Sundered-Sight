@@ -46,3 +46,9 @@ fn a_fit_outside_the_cell_is_clamped_into_it() {
         "held to the far side: {fit:?}"
     );
 }
+
+#[test]
+fn a_singular_system_has_no_solution() {
+    let flat = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]];
+    assert_eq!(super::solve(flat, [1.0, 1.0, 1.0]), None);
+}
