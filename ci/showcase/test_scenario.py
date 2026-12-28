@@ -68,12 +68,12 @@ class ScenarioTest(unittest.TestCase):
         with self.assertRaises(scenario.ScenarioError):
             scenario.load(write(self.folder, "The_Room", VALID))
 
-    def test_a_scenario_becomes_the_spikes_arguments(self):
+    def test_a_scenario_becomes_the_games_arguments(self):
         data = {"title": "T", "stills": [
             {"name": "start", "after_frames": 5}, {"name": "end", "after_frames": 40}]}
         read = scenario.load(write(self.folder, "walk", data))
         out = Path("shots")
-        self.assertEqual(scenario.spike_arguments(read, out, "pr7-abc1234-"), [
+        self.assertEqual(scenario.game_arguments(read, out, "pr7-abc1234-"), [
             "--still", f"5:{out / 'pr7-abc1234-walk-start.png'}",
             "--still", f"40:{out / 'pr7-abc1234-walk-end.png'}",
         ])
@@ -131,7 +131,7 @@ class ScenarioTest(unittest.TestCase):
         read = scenario.load(write(self.folder, "room", VALID))
         self.assertEqual(read.inputs, ())
         self.assertIsNone(read.clip)
-        self.assertEqual(scenario.spike_arguments(read, Path("shots"), "p-"),
+        self.assertEqual(scenario.game_arguments(read, Path("shots"), "p-"),
                          ["--still", f"30:{Path('shots') / 'p-room-room.png'}"])
 
     def test_inputs_become_hold_arguments(self):
@@ -141,7 +141,7 @@ class ScenarioTest(unittest.TestCase):
                                     {"hold": [], "frames": 5},
                                     {"hold": ["w"], "frames": 1}]}
         read = scenario.load(write(self.folder, "walk", data))
-        self.assertEqual(scenario.spike_arguments(read, Path("shots"), "p-")[2:], [
+        self.assertEqual(scenario.game_arguments(read, Path("shots"), "p-")[2:], [
             "--hold", "31:130:d",
             "--hold", "131:150:s,left",
             "--hold", "156:156:w",
@@ -151,7 +151,7 @@ class ScenarioTest(unittest.TestCase):
         data = {**VALID, "clip": {"from_frame": 11, "frames": 300}}
         read = scenario.load(write(self.folder, "walk", data))
         out = Path("shots")
-        self.assertEqual(scenario.spike_arguments(read, out, "pr7-abc1234-")[2:], [
+        self.assertEqual(scenario.game_arguments(read, out, "pr7-abc1234-")[2:], [
             "--clip", f"11:310:{out / 'pr7-abc1234-walk-clip'}",
         ])
         self.assertEqual(scenario.clip_frames_dir(read, out, "pr7-abc1234-"),

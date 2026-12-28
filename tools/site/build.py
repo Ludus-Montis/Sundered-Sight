@@ -158,7 +158,7 @@ def page(listed, capture=None):
 <main>
 <h1>Sundered-Sight</h1>
 <p>The game as it is on main, then each version, newest first, with stills and clips of
-the playable spike taken in CI (<a href="{SPEC}">spec 0005</a>). Downloads are on each
+the playable game taken in CI (<a href="{SPEC}">spec 0005</a>). Downloads are on each
 version's release page.</p>
 {body}
 </main>

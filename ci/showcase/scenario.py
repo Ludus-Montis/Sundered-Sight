@@ -7,7 +7,7 @@ the reason.
      "clip": {"from_frame": 1, "frames": 300}}
 
 `inputs` and `clip` are optional. Any other key is refused, so a file written for a later
-format fails loudly instead of being half-played. A scenario becomes the spike's arguments:
+format fails loudly instead of being half-played. A scenario becomes the game's arguments:
 one `--still <frames>:<path>` per still, one `--hold <first>:<last>:<keys>` per segment that
 holds keys (segments run back to back from frame 1), and `--clip <first>:<last>:<dir>`.
 """
@@ -23,7 +23,7 @@ OPTIONAL_KEYS = {"inputs", "clip"}
 STILL_KEYS = {"name", "after_frames"}
 SEGMENT_KEYS = {"hold", "frames"}
 CLIP_KEYS = {"from_frame", "frames"}
-# The keys the spike maps to an intent (engines/bevy-spike/src/player.rs).
+# The keys the client maps to a command (frontends/bevy-client/src/keys.rs).
 KEYS = {"w", "a", "s", "d", "up", "down", "left", "right"}
 MAX_CLIP_FRAMES = 600
 
@@ -161,7 +161,7 @@ def clip_file(scenario, prefix):
 
 
 def clip_frames_dir(scenario, out_dir, prefix):
-    """The folder the spike saves a scenario's clip frames in."""
+    """The folder the game saves a scenario's clip frames in."""
     return Path(out_dir) / f"{prefix}{scenario.name}-clip"
 
 
@@ -176,8 +176,8 @@ def _holds(scenario):
     return arguments
 
 
-def spike_arguments(scenario, out_dir, prefix):
-    """The spike's arguments to play the scenario and save its stills and clip frames."""
+def game_arguments(scenario, out_dir, prefix):
+    """The game's arguments to play the scenario and save its stills and clip frames."""
     arguments = []
     for still in scenario.stills:
         path = Path(out_dir) / still_file(scenario, still, prefix)

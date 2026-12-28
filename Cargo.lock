@@ -452,16 +452,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "bevy-spike"
+name = "bevy-client"
 version = "0.1.0"
 dependencies = [
  "api",
  "bevy",
  "form",
- "game-sim",
- "host",
  "quantities",
- "serde_json",
  "view",
 ]
 
@@ -2829,6 +2826,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "game"
+version = "0.1.0"
+dependencies = [
+ "api",
+ "form",
+ "game-sim",
+ "host",
+ "quantities",
+ "view",
+]
+
+[[package]]
 name = "game-sim"
 version = "0.1.0"
 dependencies = [
@@ -5123,6 +5132,19 @@ name = "strict-num"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731"
+
+[[package]]
+name = "sundered-sight"
+version = "0.1.0"
+dependencies = [
+ "api",
+ "bevy",
+ "bevy-client",
+ "game",
+ "quantities",
+ "serde_json",
+ "view",
+]
 
 [[package]]
 name = "swash"

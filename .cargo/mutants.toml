@@ -10,6 +10,7 @@ examine_globs = [
   "crates/perception/src/**/*.rs",
   "crates/api/src/**/*.rs",
   "crates/host/src/**/*.rs",
+  "apps/game/src/**/*.rs",
 ]
 # Unit tests sit beside their file as x.tests.rs (CLAUDE.md); a mutant there is meaningless.
 exclude_globs = ["*.tests.rs"]

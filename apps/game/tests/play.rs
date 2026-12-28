@@ -1,0 +1,178 @@
+//! Spec 0006, 3a.5 R2: `game` builds the session and hands it over (`specs/0006-the-split.md`).
+//!
+//! Written before the implementation. Fake frontends stand in for the client: each records
+//! what the session sends it, and can drive the session, then ends as the test asks. The
+//! room is spec 0003's, its tiles' 32 regions as spec 0006 3a.4 sends them; the character
+//! spawns at (2.5, 2.5) on its floor and walks 1.5 m/s.
+#![expect(
+    clippy::expect_used,
+    reason = "test helpers fail the test on invalid fixtures"
+)]
+
+use std::{cell::RefCell, error::Error, rc::Rc, time::Duration};
+
+use api::{Command, Frontend, FrontendError, Session, Update};
+use game::{GameError, play};
+use quantities::spatial::{Direction, WorldPosition};
+use view::{Belief, BeliefContent, BeliefLocation};
+
+const TOLERANCE: f64 = 1e-9;
+
+/// What a fake frontend saw: the session's first updates, and those after it drove it.
+#[derive(Default)]
+struct Seen {
+    first: Vec<Update>,
+    after_driving: Vec<Update>,
+}
+
+/// A fake frontend: records the first updates, then plays `drive` (a command and how long to
+/// let it run), records again, and ends with `ending`.
+struct Fake {
+    seen: Rc<RefCell<Seen>>,
+    drive: Option<(Command, Duration)>,
+    ending: Result<(), FrontendError>,
+}
+
+impl Fake {
+    fn quitting(seen: &Rc<RefCell<Seen>>) -> Self {
+        Self {
+            seen: Rc::clone(seen),
+            drive: None,
+            ending: Ok(()),
+        }
+    }
+}
+
+impl Frontend for Fake {
+    fn run(self: Box<Self>, mut session: Box<dyn Session>) -> Result<(), FrontendError> {
+        let first = session.updates();
+        self.seen.borrow_mut().first = first;
+        if let Some((command, time)) = self.drive {
+            session.command(command);
+            // In frames no longer than the session's cap, as a real frontend's would be.
+            let frame = Duration::from_millis(50);
+            let mut left = time;
+            while !left.is_zero() {
+                let step = left.min(frame);
+                session.advance(step);
+                left -= step;
+            }
+            let after = session.updates();
+            self.seen.borrow_mut().after_driving = after;
+        }
+        self.ending
+    }
+}
+
+fn beliefs(updates: &[Update]) -> impl Iterator<Item = &Belief> {
+    updates.iter().filter_map(|update| match update {
+        Update::Add(belief) | Update::Change(belief) => Some(belief),
+        Update::Remove(_) => None,
+    })
+}
+
+/// Where the one presence the updates carry is believed to be.
+fn character(updates: &[Update]) -> WorldPosition {
+    let mut presences = beliefs(updates).filter_map(|belief| match belief.content {
+        BeliefContent::Presence {
+            location: BeliefLocation::At { at, .. },
+        } => Some(at),
+        BeliefContent::Place(_) => None,
+    });
+    let at = presences.next().expect("the character is in the updates");
+    assert!(
+        presences.next().is_none(),
+        "the character is alone in the room"
+    );
+    at
+}
+
+#[test]
+fn the_frontend_is_given_the_room_and_the_character() {
+    let seen = Rc::new(RefCell::new(Seen::default()));
+
+    play(Box::new(Fake::quitting(&seen))).expect("the game plays and ends");
+
+    let first = &seen.borrow().first;
+    assert!(first.iter().all(|update| matches!(update, Update::Add(_))));
+    let mut kinds = beliefs(first).map(|belief| &belief.content);
+    assert!(
+        matches!(kinds.next(), Some(BeliefContent::Presence { .. })),
+        "the character comes first"
+    );
+    let regions = kinds
+        .filter(|content| matches!(content, BeliefContent::Place(_)))
+        .count();
+    assert_eq!(
+        regions, 32,
+        "every region of the room, its low side grown by a sample"
+    );
+}
+
+#[test]
+fn the_character_starts_at_the_spawn_point() {
+    let seen = Rc::new(RefCell::new(Seen::default()));
+
+    play(Box::new(Fake::quitting(&seen))).expect("the game plays and ends");
+
+    let at = character(&seen.borrow().first);
+    let metres = (at.x.metres(), at.y.metres(), at.z.metres());
+    assert!(
+        (metres.0 - 2.5).abs() < TOLERANCE
+            && (metres.1 - 2.5).abs() < TOLERANCE
+            && metres.2.abs() < TOLERANCE,
+        "on the room's floor at (2.5, 2.5, 0): {metres:?}"
+    );
+}
+
+#[test]
+fn the_frontend_drives_the_session() {
+    let seen = Rc::new(RefCell::new(Seen::default()));
+    let east = Direction::from_components(1.0, 0.0, 0.0).expect("east is a direction");
+    let frontend = Box::new(Fake {
+        seen: Rc::clone(&seen),
+        drive: Some((Command::Move(east), Duration::from_secs(1))),
+        ending: Ok(()),
+    });
+
+    play(frontend).expect("the game plays and ends");
+
+    let seen = seen.borrow();
+    let (start, later) = (character(&seen.first), character(&seen.after_driving));
+    assert!(later.x > start.x, "it walked east: {start:?} to {later:?}");
+    assert!(
+        (later.y.metres() - start.y.metres()).abs() < TOLERANCE,
+        "and not north"
+    );
+}
+
+#[test]
+fn a_failing_frontend_fails_play() {
+    let seen = Rc::new(RefCell::new(Seen::default()));
+    let failing = Box::new(Fake {
+        seen: Rc::clone(&seen),
+        drive: None,
+        ending: Err(FrontendError::new("no window could be opened")),
+    });
+
+    let Err(error @ GameError::Frontend(_)) = play(failing) else {
+        panic!("a frontend's failure is the game's");
+    };
+    let cause = error.source().expect("the frontend's error is the cause");
+    assert!(
+        cause.to_string().contains("no window could be opened"),
+        "with the frontend's reason: {cause}"
+    );
+    // What the binary prints when the game fails says why.
+    assert!(
+        error.to_string().contains("no window could be opened"),
+        "the game's error shows the frontend's reason: {error}"
+    );
+}
+
+#[test]
+fn a_frontend_that_ends_ends_play() {
+    let seen = Rc::new(RefCell::new(Seen::default()));
+
+    assert!(play(Box::new(Fake::quitting(&seen))).is_ok());
+}

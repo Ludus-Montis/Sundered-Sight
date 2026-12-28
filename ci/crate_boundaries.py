@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 HEADLESS = {"quantities", "form", "observation", "view", "game-sim", "senses", "perception", "api"}
 
-# The workspace crates each workspace crate may depend on (Decisions 0020-1, 0086-1, 0095-2, 0108-3).
+# The workspace crates each workspace crate may depend on (Decisions 0020-1, 0086-1, 0095-2, 0108-3, 0112-2).
 ALLOWED = {
     "quantities": set(),
     "form": {"quantities"},
@@ -31,9 +31,13 @@ ALLOWED = {
     "perception": {"quantities", "observation", "view", "form"},
     "api": {"quantities", "view"},
     "host": HEADLESS,
-    # THROWAWAY until 3a.5: bevy-client may use only quantities, view, form and api; game
-    # builds the session.
-    "bevy-spike": {"quantities", "game-sim", "view", "form", "api", "host"},
+    # Decision 0112-2: the game is headless, and runs any frontend through `api::Frontend`.
+    "game": HEADLESS | {"host"},
+    # The client never sees the world.
+    "bevy-client": {"quantities", "view", "form", "api"},
+    # The one package that names a frontend. Its walk test (spec 0006, 3a.5 R6) reads what a
+    # frontend sees, never the world.
+    "sundered-sight": {"game", "api", "bevy-client", "view", "quantities"},
 }
 
 TABLES = ("dependencies", "dev-dependencies", "build-dependencies")

@@ -16,7 +16,7 @@ repos:
         name: rustfmt (workspace)
         entry: cargo fmt --all -- --check
         language: system
-        files: ^(crates/|engines/bevy-spike/|Cargo\.toml$)
+        files: ^(crates/|frontends/|apps/|Cargo\.toml$)
         types_or: [rust, toml]
         pass_filenames: false
       - id: clippy-fyrox
@@ -30,22 +30,22 @@ repos:
         name: Clippy (workspace)
         entry: cargo clippy --workspace --all-targets --locked -- -D warnings
         language: system
-        files: ^(crates/|engines/bevy-spike/|Cargo\.(toml|lock)$|clippy\.toml$)
+        files: ^(crates/|frontends/|apps/|Cargo\.(toml|lock)$|clippy\.toml$)
         types_or: [rust, toml]
         pass_filenames: false
       - id: size-check
         name: Size check (headless crates)
         entry: python3 ci/size_check.py
         language: system
-        files: ^crates/(game-sim|quantities|form|observation|senses|view|perception|api|host)/.*\.rs$
+        files: ^(crates/(game-sim|quantities|form|observation|senses|view|perception|api|host)|apps/game)/.*\.rs$
         pass_filenames: false
       - id: test-sim
         name: Tests (headless crates)
         entry: >-
           cargo test -p game-sim -p quantities -p form -p observation -p senses -p view -p perception
-          -p api -p host --locked
+          -p api -p host -p game --locked
         language: system
-        files: ^crates/(game-sim|quantities|form|observation|senses|view|perception|api|host)/
+        files: ^(crates/(game-sim|quantities|form|observation|senses|view|perception|api|host)|apps/game)/
         types_or: [rust, toml]
         pass_filenames: false
 

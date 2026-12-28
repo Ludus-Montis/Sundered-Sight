@@ -31,7 +31,9 @@ AREAS = {
     "perception": "crates/perception",
     "api": "crates/api",
     "host": "crates/host",
-    "bevy": "engines/bevy-spike",
+    "game": "apps/game",
+    "client": "frontends/bevy-client",
+    "app": "apps/sundered-sight",
 }
 
 # Inputs every build reads. A folder ends with "/".

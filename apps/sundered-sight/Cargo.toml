@@ -1,0 +1,23 @@
+[package]
+name = "sundered-sight"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+description = "The game's binary: runs the game on the frontend the command line names, Bevy by default."
+
+# Decision 0112-2: the one package that names a frontend.
+[dependencies]
+api = { path = "../../crates/api" }
+bevy-client = { path = "../../frontends/bevy-client" }
+game = { path = "../game" }
+
+[dev-dependencies]
+# The walk test (spec 0006, 3a.5 R6) holds keys as the client does, reads the scenario, and
+# follows the character's presence belief at the client's tick rate.
+bevy = "=0.20.1"
+quantities = { path = "../../crates/quantities" }
+serde_json = "1"
+view = { path = "../../crates/view" }
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -21,15 +21,14 @@ def areas(*paths, root=ROOT):
 
 class OwnFiles(unittest.TestCase):
     def test_a_sim_change_also_needs_the_crates_that_use_it(self):
-        self.assertEqual(areas("crates/game-sim/src/lib.rs"), {"sim", "senses", "host", "bevy"})
-
-    def test_a_bevy_change_needs_only_bevy(self):
-        self.assertEqual(areas("engines/bevy-spike/src/main.rs"), {"bevy"})
+        self.assertEqual(
+            areas("crates/game-sim/src/lib.rs"), {"sim", "senses", "host", "game", "app"}
+        )
 
     def test_both_changed_needs_both(self):
         self.assertEqual(
-            areas("crates/game-sim/tests/spatial.rs", "engines/bevy-spike/Cargo.toml"),
-            {"sim", "senses", "host", "bevy"},
+            areas("crates/game-sim/tests/spatial.rs", "frontends/bevy-client/Cargo.toml"),
+            {"sim", "senses", "host", "game", "client", "app"},
         )
 
     def test_a_quantities_change_needs_quantities(self):
@@ -41,11 +40,24 @@ class OwnFiles(unittest.TestCase):
     def test_a_form_change_needs_everything_that_carries_a_form(self):
         self.assertEqual(
             areas("crates/form/src/lib.rs"),
-            {"form", "observation", "senses", "view", "perception", "api", "host", "bevy"},
+            {"form", "observation", "senses", "view", "perception", "api", "host", "game",
+             "client", "app"},
         )
 
     def test_a_view_change_needs_everything_that_shows_the_view(self):
-        self.assertEqual(areas("crates/view/src/lib.rs"), {"view", "perception", "api", "host", "bevy"})
+        self.assertEqual(
+            areas("crates/view/src/lib.rs"),
+            {"view", "perception", "api", "host", "game", "client", "app"},
+        )
+
+    def test_a_client_change_needs_the_client_and_the_binary(self):
+        self.assertEqual(areas("frontends/bevy-client/src/lib.rs"), {"client", "app"})
+
+    def test_a_game_change_needs_the_game_and_the_binary(self):
+        self.assertEqual(areas("apps/game/src/lib.rs"), {"game", "app"})
+
+    def test_a_binary_change_needs_only_the_binary(self):
+        self.assertEqual(areas("apps/sundered-sight/src/main.rs"), {"app"})
 
     def test_a_similar_prefix_is_not_the_area(self):
         self.assertEqual(areas("crates/game-sim-extra/src/lib.rs"), set())
@@ -56,8 +68,9 @@ class SharedInputs(unittest.TestCase):
         for path in ["Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml",
                      ".cargo/config.toml", ".github/workflows/ci.yml"]:
             with self.subTest(path=path):
-                self.assertEqual(areas(path), {"sim", "quantities", "form", "observation", "senses", "view", "perception", "api", "host",
-                                        "bevy"})
+                self.assertEqual(areas(path), {"sim", "quantities", "form", "observation", "senses",
+                                               "view", "perception", "api", "host", "game",
+                                               "client", "app"})
 
 
 class NoRustBuild(unittest.TestCase):
@@ -75,13 +88,13 @@ class PathDependencies(unittest.TestCase):
             root = Path(tmp)
             (root / "crates/game-sim").mkdir(parents=True)
             (root / "crates/game-sim/Cargo.toml").write_text('[package]\nname = "game-sim"\n')
-            (root / "engines/bevy-spike").mkdir(parents=True)
-            (root / "engines/bevy-spike/Cargo.toml").write_text(
-                '[package]\nname = "bevy-spike"\n\n'
+            (root / "frontends/bevy-client").mkdir(parents=True)
+            (root / "frontends/bevy-client/Cargo.toml").write_text(
+                '[package]\nname = "bevy-client"\n\n'
                 '[dependencies]\ngame-sim = { path = "../../crates/game-sim" }\n'
             )
 
-            self.assertEqual(areas("crates/game-sim/src/lib.rs", root=root), {"sim", "bevy"})
+            self.assertEqual(areas("crates/game-sim/src/lib.rs", root=root), {"sim", "client"})
 
 
 class EveryMemberHasAnArea(unittest.TestCase):

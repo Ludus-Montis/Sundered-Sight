@@ -1,9 +1,9 @@
 //! Showcase capture (specs 0005 and 0007). `--still <frames>:<path>` saves a screenshot of
 //! the window once that many frames have run; `--hold <first>:<last>:<keys>` holds keys
 //! over those frames; `--clip <first>:<last>:<dir>` saves every frame in that range as
-//! `<dir>/frame000000.png`, `frame000001.png`, …. The spike quits once every screenshot is
+//! `<dir>/frame000000.png`, `frame000001.png`, …. The client quits once every screenshot is
 //! saved. With any of them, each frame after the first runs exactly one tick (Decision
-//! 0079-1), so a capture is the same however slowly it renders. Without them the spike runs
+//! 0079-1), so a capture is the same however slowly it renders. Without them the client runs
 //! as before. CI runs it on a software renderer.
 use std::path::PathBuf;
 
@@ -51,7 +51,7 @@ impl Clip {
     }
 }
 
-/// What the command line asks the spike to capture and hold.
+/// What the command line asks the client to capture and hold.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CaptureArgs {
     pub stills: Vec<Still>,
@@ -59,7 +59,7 @@ pub struct CaptureArgs {
     pub clip: Option<Clip>,
 }
 
-/// Arguments the spike can't read, with the reason.
+/// Arguments the client can't read, with the reason.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptureArgsError(pub String);
 
@@ -138,8 +138,8 @@ fn clip_from(value: &str) -> Result<Clip, CaptureArgsError> {
     })
 }
 
-/// The key a scenario names: those the player's keys map to an intent (`player.rs`).
-fn key_named(name: &str) -> Option<KeyCode> {
+/// The key a scenario names: those the player's keys map to a command (`keys.rs`).
+pub fn key_named(name: &str) -> Option<KeyCode> {
     Some(match name {
         "w" => KeyCode::KeyW,
         "a" => KeyCode::KeyA,
@@ -214,7 +214,7 @@ impl CapturePlan {
         self.saved = self.saved.saturating_add(1);
     }
 
-    /// Whether the spike asked for screenshots and every one has been saved.
+    /// Whether the client was asked for screenshots and every one has been saved.
     pub fn is_done(&self) -> bool {
         self.asked_for > 0 && self.saved >= self.asked_for
     }

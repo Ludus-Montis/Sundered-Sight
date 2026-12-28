@@ -1,6 +1,6 @@
 """Spec 0005 R3 and spec 0007 R6: capturing runs every scenario and reports what it made.
 
-The spike is replaced by a small script that logs its arguments and writes the stills and
+The game is replaced by a small script that logs its arguments and writes the stills and
 clip frames it is asked for, unless its paths name `broken` (it exits non-zero), `missing`
 (it writes no stills), `frameless` (it writes no clip frames) or `slow` (it hangs past the
 timeout). ffmpeg is replaced by one that
@@ -21,11 +21,11 @@ spec = importlib.util.spec_from_file_location("capture", Path(__file__).with_nam
 capture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(capture)
 
-FAKE_SPIKE = f"""#!{sys.executable}
+FAKE_GAME = f"""#!{sys.executable}
 import json, sys, time
 from pathlib import Path
 args = sys.argv[1:]
-Path(__file__).with_name("spike-args.json").write_text(json.dumps(args))
+Path(__file__).with_name("game-args.json").write_text(json.dumps(args))
 pairs = list(zip(args[0::2], args[1::2]))
 paths = [value.split(":", 1)[1] for flag, value in pairs if flag == "--still"]
 clips = [value.split(":", 2) for flag, value in pairs if flag == "--clip"]
@@ -73,12 +73,12 @@ class CaptureTest(unittest.TestCase):
         self.scenarios = root / "scenarios"
         self.scenarios.mkdir()
         self.out = root / "out"
-        self.spike = executable(root / "spike", FAKE_SPIKE)
+        self.game = executable(root / "game", FAKE_GAME)
         self.ffmpeg = executable(root / "ffmpeg", FAKE_FFMPEG)
-        self.spike_args = root / "spike-args.json"
+        self.game_args = root / "game-args.json"
 
     def run_capture(self):
-        return capture.capture_all(self.spike, self.scenarios, self.out, "pr3-abc1234-",
+        return capture.capture_all(self.game, self.scenarios, self.out, "pr3-abc1234-",
                                    timeout=5, ffmpeg=self.ffmpeg)
 
     def test_every_scenario_is_captured_in_order(self):
@@ -116,7 +116,7 @@ class CaptureTest(unittest.TestCase):
 
     def test_main_writes_the_report_and_exits_non_zero_on_a_failure(self):
         scenario_file(self.scenarios, "broken", ["still"])
-        code = capture.main(["capture.py", str(self.spike), str(self.scenarios),
+        code = capture.main(["capture.py", str(self.game), str(self.scenarios),
                              str(self.out), "pr3-abc1234-", str(self.ffmpeg)])
         self.assertEqual(code, 1)
         report = json.loads((self.out / "captures.json").read_text(encoding="utf-8"))
@@ -137,9 +137,9 @@ class CaptureTest(unittest.TestCase):
         self.assertEqual(made["status"], "captured", made.get("reason"))
         self.assertEqual(made["clip"], "pr3-abc1234-walk.webm")
         self.assertTrue((self.out / "pr3-abc1234-walk.webm").is_file())
-        spike_args = json.loads(self.spike_args.read_text(encoding="utf-8"))
-        self.assertIn("--hold", spike_args)
-        self.assertIn("--clip", spike_args)
+        game_args = json.loads(self.game_args.read_text(encoding="utf-8"))
+        self.assertIn("--hold", game_args)
+        self.assertIn("--clip", game_args)
 
     def test_a_missing_or_unencoded_clip_fails_its_scenario(self):
         self.clip_scenario("frameless")
@@ -154,13 +154,13 @@ class CaptureTest(unittest.TestCase):
             self.assertIsNone(by_name[name]["clip"], name)
         self.assertTrue(capture.failed(report))
 
-    def test_a_clip_gives_the_spike_more_time(self):
+    def test_a_clip_gives_the_game_more_time(self):
         self.clip_scenario("walk", frames=300)
         scenario_file(self.scenarios, "room", ["still"])
         walk = capture.scenarios.load(self.scenarios / "walk.json")
         room = capture.scenarios.load(self.scenarios / "room.json")
-        self.assertEqual(capture.spike_timeout(walk, 180), 480)
-        self.assertEqual(capture.spike_timeout(room, 180), 180)
+        self.assertEqual(capture.game_timeout(walk, 180), 480)
+        self.assertEqual(capture.game_timeout(room, 180), 180)
 
 if __name__ == "__main__":
     unittest.main()

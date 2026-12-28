@@ -9,7 +9,9 @@ members = [
   "crates/perception",
   "crates/api",
   "crates/host",
-  "engines/bevy-spike",
+  "frontends/bevy-client",
+  "apps/game",
+  "apps/sundered-sight",
 ]
 # The Fyrox spike is its own workspace (engines/fyrox-spike/Cargo.toml); build it with
 # --manifest-path. Keeping it out stops root commands from building the Fyrox stack.

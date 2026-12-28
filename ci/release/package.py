@@ -2,7 +2,7 @@
 """Make the playable zip a release attaches: the game binary and a README, in one folder.
 
 Usage: package.py <binary> <version> <platform> <commit> <out-dir>
-  e.g. package.py target/release/bevy-spike.exe 0.2.0 windows-x86_64 abc1234 dist
+  e.g. package.py target/release/sundered-sight.exe 0.2.0 windows-x86_64 abc1234 dist
 Prints the zip's path, and writes `archive=<path>` to $GITHUB_OUTPUT when set.
 The same script runs on the Windows and Linux runners, so both zips have one layout.
 """

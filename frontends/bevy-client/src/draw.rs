@@ -1,53 +1,38 @@
-mod capture;
-mod player;
-mod room;
-mod screen;
-mod tiles;
+//! What the client draws: each belief the session's updates tell it of, by belief id, and
+//! nothing else (Decision 0095-3).
 
 use std::collections::BTreeMap;
 
-use api::{Session, Update};
+use api::Update;
 use bevy::prelude::*;
 use form::PlaceForm;
-use game_sim::world::World;
-use host::PlaySession;
-use quantities::time::TICKS_PER_SECOND;
-use tiles::{Layout, Rgb, TILE_GAP, TILE_SIZE, room_layout, tile_colour, tile_tops};
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
-fn main() {
-    App::new()
-        .add_plugins(DefaultPlugins)
-        .add_plugins(capture::CapturePlugin::from_args(std::env::args().skip(1)))
-        // The session makes the ticks; captures still step virtual time by this timestep, one
-        // a frame (Decision 0079-1).
-        .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND as f64))
-        .init_resource::<Drawn>()
-        .insert_resource(Room(room_layout()))
-        .add_systems(Startup, (setup_camera, setup_session))
-        .add_systems(Update, (play, draw).chain())
-        .run();
-}
+use crate::{
+    play::Game,
+    screen,
+    tiles::{Layout, Rgb, TILE_GAP, TILE_SIZE, room_layout, tile_colour, tile_tops},
+};
 
-// THROWAWAY until 3a.5: `game` builds the session and hands the client an `api::Session`
-// (Decision 0020-1, spec 0006).
-/// The player's session, which the keys and real time drive (Decision 0095-3).
-#[derive(Resource)]
-struct Game(Box<dyn Session>);
+/// The camera, the room's layout and what has been drawn; `draw` does the drawing.
+pub(crate) struct DrawPlugin;
+
+impl Plugin for DrawPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Drawn>()
+            .insert_resource(Room(room_layout()))
+            .add_systems(Startup, setup_camera);
+    }
+}
 
 /// Where the room's tiles go on screen and how they are shaded: the client's own layout.
 #[derive(Resource)]
-struct Room(Layout);
+pub(crate) struct Room(Layout);
 
-/// What the spike has drawn for each belief: its only state (Decision 0095-3). A presence is
+/// What the client has drawn for each belief: its only state (Decision 0095-3). A presence is
 /// one marker; a place is its tiles.
 #[derive(Resource, Default)]
-struct Drawn(BTreeMap<BeliefId, Vec<Entity>>);
-
-// --------------------------------------------------
-// PRESENTATION
-// Convert what the session tells us into Bevy visuals.
-// --------------------------------------------------
+pub(crate) struct Drawn(BTreeMap<BeliefId, Vec<Entity>>);
 
 // Runs once at startup: the 2D camera everything is drawn through.
 fn setup_camera(mut commands: Commands) {
@@ -63,36 +48,12 @@ fn tile_sprite(color: Color, position: Vec2, height: f32) -> (Sprite, Transform)
     )
 }
 
-// THROWAWAY until 3a.5: `game` builds the room, spawns the character and builds the session
-// (Decision 0020-1).
-// Runs once at startup: builds a `World` on the room's terrain, spawns the character and
-// starts the player's session on it. Nothing is drawn here: the room's tiles and the
-// character's marker both come with the session's first updates (spec 0006, 3a.4).
-fn setup_session(mut commands: Commands) {
-    let mut world = World::new(room::dungeon_room());
-    let character = world
-        .spawn_creature(player::spawn_point(), player::physique())
-        .expect("the spawn point is on the room's open floor");
-    let session = PlaySession::new(world, character).expect("the character was just spawned");
-
-    commands.insert_resource(Game(Box::new(session)));
-}
-
-// THROWAWAY until 3a.5: `bevy-client` reads the keys and drives the session it is given.
-// Every frame: the held keys tell the character what to do, then the frame's time passes.
-// The command comes first, so the ticks this frame runs act on this frame's keys. Virtual
-// time is real time while playing, and one fixed timestep a frame while capturing.
-fn play(keys: Res<ButtonInput<KeyCode>>, time: Res<Time>, mut game: ResMut<Game>) {
-    game.0.command(player::command_from(&keys));
-    game.0.advance(time.delta());
-}
-
 // THROWAWAY until 3a.6: every presence is drawn as the same 2D marker, and every place as 2D
 // tiles.
 // Every frame: does what the session's updates say, by belief id: draws a belief, moves a
 // presence's marker, redraws a place's tiles, or removes what was drawn. What is drawn comes
 // only from the updates, never from the world.
-fn draw(
+pub(crate) fn draw(
     mut commands: Commands,
     mut game: ResMut<Game>,
     room: Res<Room>,

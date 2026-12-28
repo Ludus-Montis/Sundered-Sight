@@ -23,8 +23,8 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 - **Playable slices over infrastructure.** Every few steps should end in something the
   owner can run and see. Don't build what the next slice doesn't need.
 - **The simulation is engine-independent.** The headless crates (`game-sim` now, and
-  those Decisions 0020-1, 0086-1, 0095-2 and 0108-3 add: `quantities`, `form`,
-  `observation`, `senses`, `view`, `perception`, `api`, `host`) never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
+  those Decisions 0020-1, 0086-1, 0095-2, 0108-3 and 0112-2 add: `quantities`, `form`,
+  `observation`, `senses`, `view`, `perception`, `api`, `host`, and `game` in `apps/`) never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
   API layer, never truth. The rules below that name the headless crates hold for each from
   the PR that creates it (Decision 0080).
 - **Space:** entities have continuous X/Y/Z positions; terrain is discretised and
@@ -95,7 +95,9 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 | `crates/perception` | One character's beliefs, from observations; never the truth (Decision 0020-1) |
 | `crates/api` | The session a frontend drives: commands and time in, updates out (Decision 0020-2) |
 | `crates/host` | Hosts one player's session: steps the world, runs senses and perception, tells the frontend what to draw |
-| `engines/bevy-spike` | Bevy presentation spike (root workspace member) |
+| `frontends/bevy-client` | The Bevy client: draws what an `api::Session` sends, never the world (Decisions 0112-1, 0112-2) |
+| `apps/game` | Builds the session (the room, the character, the world) and runs a frontend through `api::Frontend`; headless |
+| `apps/sundered-sight` | The binary: the one place that names a frontend (`cargo run -p sundered-sight`) |
 | `engines/fyrox-spike` | Fyrox spike: its **own** workspace, use `--manifest-path` |
 | `specs/` | One per slice or feature: requirements, acceptance criteria, open questions; `NNNN-slug.md` numbered after its issue (Decision 0098) |
 | `docs/decisions/` | One file per settled choice, `NNNN-slug.md` numbered after its issue, or the PR that adds it when there is none; `NNNN-k-slug.md` when several share a number (Decision 0098) |
@@ -107,8 +109,8 @@ Automated, so nobody runs them by hand to stay honest:
 - **CI** (`.github/workflows/ci.yml`): fmt, workflow lint and tooling tests always; clippy
   `-D warnings` and tests per area, only for areas a PR touches (`ci/changed_areas.py`:
   a docs-only PR builds no Rust; a sim change also builds the crates that use it, `senses`,
-  `host` and the Bevy spike). Rust jobs use the lean `ci` profile and save their cache even when
-  they fail. A new workspace member needs an entry in `AREAS`; a test fails until it has
+  `host`, `game` and the binary). Rust jobs use the lean `ci` profile and save their cache even
+  when they fail. A new workspace member needs an entry in `AREAS`; a test fails until it has
   one.
 - **Mutation testing** (`.github/workflows/mutants.yml`, Decision 0008): on a ready PR
   that changes a headless crate's sources, `cargo-mutants` mutates the changed code and
@@ -128,7 +130,7 @@ By hand when you want them:
 ```sh
 cargo test -p game-sim                 # fast: the simulation only
 cargo clippy --workspace --all-targets -- -D warnings
-cargo run -p bevy-spike                # the playable spike
+cargo run -p sundered-sight            # the game
 cargo check --manifest-path engines/fyrox-spike/Cargo.toml --workspace
 ```
 On Linux, Bevy needs `libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev`.

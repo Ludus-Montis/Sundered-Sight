@@ -1,6 +1,5 @@
-// THROWAWAY until 3a.5: `game` builds the room, later from content data (#109).
-//! Spec 0003's dungeon room, as the terrain the world is built on. Only the world reads it:
-//! the client draws what the session sends (spec 0006, 3a.4).
+// THROWAWAY until 3b.1: content as data (#109) replaces this room written in code.
+//! Spec 0003's dungeon room, as the terrain the world is built on.
 
 use game_sim::terrain::{Material, Terrain};
 use quantities::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
@@ -25,11 +24,21 @@ const FILLS: [([f64; 3], [f64; 3], Material); 8] = [
 /// fine enough that 0.5 m from a side is clear of its rounding.
 const TERRAIN_SPACING_METRES: f64 = 0.25;
 
-/// Builds the room's terrain. Its values are fixed and valid, so a failure is a bug in this
-/// file.
+/// The room's terrain.
+///
+/// Throwaway until 3b.1: public only so the walk test builds the same world; content as
+/// data (#109) replaces it.
+///
+/// # Panics
+/// Never: its spacing and fills are fixed and valid, so a panic is a bug in this file.
+#[expect(
+    clippy::expect_used,
+    reason = "the room's values are fixed and valid, so a failure is a bug in this file; \
+              content as data (#109) brings real errors"
+)]
 pub fn dungeon_room() -> Terrain {
-    let mut terrain = Terrain::new(distance(TERRAIN_SPACING_METRES))
-        .expect("the room's terrain spacing is valid");
+    let distance = WorldDistance::from_metres(TERRAIN_SPACING_METRES).expect("a distance");
+    let mut terrain = Terrain::new(distance).expect("the room's terrain spacing is valid");
     for (min, max, material) in FILLS {
         let region = WorldBounds::new(position(min), position(max))
             .expect("the room's fills have ordered corners");
@@ -40,15 +49,14 @@ pub fn dungeon_room() -> Terrain {
     terrain
 }
 
-fn coordinate(metres: f64) -> WorldCoordinate {
-    WorldCoordinate::from_metres(metres).expect("the room's coordinates are in the world")
-}
-
-fn distance(metres: f64) -> WorldDistance {
-    WorldDistance::from_metres(metres).expect("the room's distances are valid")
-}
-
-fn position([x, y, z]: [f64; 3]) -> WorldPosition {
+/// The room's point at `x`, `y`, `z` metres.
+#[expect(
+    clippy::expect_used,
+    reason = "the room's coordinates are fixed and within the world"
+)]
+pub(crate) fn position([x, y, z]: [f64; 3]) -> WorldPosition {
+    let coordinate =
+        |metres| WorldCoordinate::from_metres(metres).expect("the room is in the world");
     WorldPosition::new(coordinate(x), coordinate(y), coordinate(z))
 }
 
