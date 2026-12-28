@@ -1,0 +1,105 @@
+//! `room.json5`: the terrain's spacing and fills, and the character's place and body
+//! (Decision 0109-1).
+
+use game_sim::{materials::Materials, terrain::Terrain, world::Physique};
+use quantities::{
+    motion::Speed,
+    spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
+};
+use serde::Deserialize;
+
+use crate::file_error::FileError;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoomFile {
+    spacing: f64,
+    fills: Vec<FillFile>,
+    character: CharacterFile,
+}
+
+/// One fill, in metres; a later fill overwrites what it covers.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FillFile {
+    min: [f64; 3],
+    max: [f64; 3],
+    material: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CharacterFile {
+    spawn: [f64; 3],
+    height: f64,
+    step_height: f64,
+    walking_speed: f64,
+}
+
+/// The room a file describes: its terrain, and where and as what the character starts.
+pub(crate) struct Room {
+    pub(crate) terrain: Terrain,
+    pub(crate) spawn_point: WorldPosition,
+    pub(crate) physique: Physique,
+}
+
+/// The room `text` describes, its fills naming materials in `materials`.
+///
+/// Cost: each fill as `Terrain::fill`; the room is read once, at start.
+pub(crate) fn read(text: &str, materials: &Materials) -> Result<Room, FileError> {
+    let file: RoomFile =
+        json5::from_str(text).map_err(|error| FileError::Parse(error.to_string()))?;
+    let spacing = distance("spacing", file.spacing)?;
+    let mut terrain = Terrain::new(spacing).map_err(|error| invalid("spacing", error))?;
+    for (number, fill) in (1..).zip(&file.fills) {
+        add(&mut terrain, number, fill, materials)?;
+    }
+    let character = &file.character;
+    Ok(Room {
+        terrain,
+        spawn_point: position("the character's spawn", character.spawn)?,
+        physique: Physique {
+            height: distance("the character's height", character.height)?,
+            step_height: distance("the character's step height", character.step_height)?,
+            walking_speed: Speed::from_metres_per_second(character.walking_speed)
+                .map_err(|error| invalid("the character's walking speed", error))?,
+        },
+    })
+}
+
+/// Fills `terrain` as fill `number` says.
+fn add(
+    terrain: &mut Terrain,
+    number: usize,
+    fill: &FillFile,
+    materials: &Materials,
+) -> Result<(), FileError> {
+    let what = format!("fill {number}");
+    let material = materials.material_named(&fill.material).ok_or_else(|| {
+        FileError::Invalid(format!("{what}: no material is labelled {}", fill.material))
+    })?;
+    let bounds = WorldBounds::new(position(&what, fill.min)?, position(&what, fill.max)?)
+        .map_err(|error| invalid(&what, error))?;
+    terrain
+        .fill(bounds, material)
+        .map_err(|_| FileError::Invalid(format!("{what} has no volume")))
+}
+
+fn position(what: &str, [x, y, z]: [f64; 3]) -> Result<WorldPosition, FileError> {
+    let coordinate = |metres| WorldCoordinate::from_metres(metres).map_err(|e| invalid(what, e));
+    Ok(WorldPosition::new(
+        coordinate(x)?,
+        coordinate(y)?,
+        coordinate(z)?,
+    ))
+}
+
+fn distance(what: &str, metres: f64) -> Result<WorldDistance, FileError> {
+    WorldDistance::from_metres(metres).map_err(|error| invalid(what, error))
+}
+
+/// `what` is invalid, for the reason `error` gives. The units' errors have no `Display` yet
+/// (#66), so their debug form stands in.
+fn invalid(what: &str, error: impl std::fmt::Debug) -> FileError {
+    FileError::Invalid(format!("{what}: {error:?}"))
+}

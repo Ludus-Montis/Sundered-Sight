@@ -127,7 +127,7 @@ fn assert_invalid(error: &ContentError, file: &str, what: &str) {
     let ContentError::Invalid { file: path, .. } = error else {
         panic!("invalid, not {error:?}");
     };
-    assert!(path.ends_with(file), "in {file}: {path:?}");
+    assert!(path.ends_with(file), "in {file}: {}", path.display());
     let message = error.to_string();
     assert!(message.contains(file), "names {file}: {message}");
     assert!(message.contains(what), "says {what}: {message}");
@@ -247,49 +247,41 @@ fn a_file_that_does_not_parse_is_refused() {
 
 #[test]
 fn each_invalid_value_is_refused_with_its_file() {
-    let cases = [
-        (
-            "unknown_material",
-            MATERIALS.to_owned(),
-            ROOM_FILE.replace("\"rock\"", "\"granite\""),
-            "room.json5",
-            "granite",
-        ),
+    let in_materials = [
         (
             "unknown_appearance",
             MATERIALS.replace(
                 "appearance: \"grey-stone\" },\n    chalk",
                 "appearance: \"marble\" },\n    chalk",
             ),
-            ROOM_FILE.to_owned(),
-            "materials.json5",
             "marble",
         ),
-        (
-            "bad_colour",
-            MATERIALS.replace("#c7c7bd", "grey"),
-            ROOM_FILE.to_owned(),
-            "materials.json5",
-            "grey",
-        ),
+        ("bad_colour", MATERIALS.replace("#c7c7bd", "grey"), "grey"),
         (
             "hardness_off_the_scale",
             MATERIALS.replace("6.0", "11.0"),
-            ROOM_FILE.to_owned(),
-            "materials.json5",
             "rock",
+        ),
+    ];
+    for (name, materials, what) in in_materials {
+        let dir = folder(&format!("invalid_{name}"), &materials, ROOM_FILE);
+        assert_invalid(&refusal(&dir), "materials.json5", what);
+    }
+    let in_room = [
+        (
+            "unknown_material",
+            ROOM_FILE.replace("\"rock\"", "\"granite\""),
+            "granite",
         ),
         (
             "fill_with_no_volume",
-            MATERIALS.to_owned(),
             ROOM_FILE.replace("max: [4.0, 4.0, 0.0]", "max: [4.0, 4.0, -1.0]"),
-            "room.json5",
             "fill",
         ),
     ];
-    for (name, materials, room, file, what) in cases {
-        let dir = folder(&format!("invalid_{name}"), &materials, &room);
-        assert_invalid(&refusal(&dir), file, what);
+    for (name, room, what) in in_room {
+        let dir = folder(&format!("invalid_{name}"), MATERIALS, &room);
+        assert_invalid(&refusal(&dir), "room.json5", what);
     }
 }
 
