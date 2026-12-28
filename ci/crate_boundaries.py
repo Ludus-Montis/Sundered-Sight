@@ -24,6 +24,9 @@ HEADLESS = {"quantities", "form", "observation", "view", "game-sim", "senses", "
 ALLOWED = {
     "quantities": set(),
     "form": {"quantities"},
+    # Spec 0006 3a.6: the meshers' benchmark terrain, from what is seen alone. Test and
+    # benchmark support: a crate may name it only as a dev-dependency.
+    "mesh-cases": {"quantities", "form"},
     "observation": {"quantities", "form"},
     "view": {"quantities", "form"},
     "game-sim": {"quantities"},

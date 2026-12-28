@@ -37,15 +37,15 @@ repos:
         name: Size check (headless crates)
         entry: python3 ci/size_check.py
         language: system
-        files: ^(crates/(game-sim|quantities|form|observation|senses|view|perception|api|host)|apps/game)/.*\.rs$
+        files: ^(crates/(game-sim|quantities|form|mesh-cases|observation|senses|view|perception|api|host)|apps/game)/.*\.rs$
         pass_filenames: false
       - id: test-sim
         name: Tests (headless crates)
         entry: >-
-          cargo test -p game-sim -p quantities -p form -p observation -p senses -p view -p perception
-          -p api -p host -p game --locked
+          cargo test -p game-sim -p quantities -p form -p mesh-cases -p observation -p senses -p view
+          -p perception -p api -p host -p game --locked
         language: system
-        files: ^(crates/(game-sim|quantities|form|observation|senses|view|perception|api|host)|apps/game)/
+        files: ^(crates/(game-sim|quantities|form|mesh-cases|observation|senses|view|perception|api|host)|apps/game)/
         types_or: [rust, toml]
         pass_filenames: false
 

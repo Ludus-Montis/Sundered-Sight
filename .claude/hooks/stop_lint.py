@@ -29,7 +29,8 @@ OTHER_WORKSPACES = ("engines/fyrox-spike/",)
 # In a cloud session only these crates are compiled (guard_session_builds.py); CI covers
 # the rest.
 SESSION_CRATES = {
-    "api", "form", "game", "game-sim", "observation", "perception", "host", "quantities", "senses", "view",
+    "api", "form", "game", "game-sim", "mesh-cases", "observation", "perception", "host", "quantities",
+    "senses", "view",
 }  # the headless crates (Decision 0080)
 
 
