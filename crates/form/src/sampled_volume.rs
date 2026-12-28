@@ -8,8 +8,8 @@ use crate::{
 };
 
 /// What a region is seen as: a sample at every point of its sampled bounds, its 16³ and a
-/// two-sample apron copied from its neighbours, 20³ in all (Decisions 0108-1, 0117-1). Its samples are
-/// held in `Terrain::read_block`'s order: z fastest, then y, then x.
+/// two-sample apron copied from its neighbours, 20³ in all (Decisions 0108-1, 0117-1). Its
+/// samples are held in `Terrain::read_block`'s order: z fastest, then y, then x.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SampledVolume {
     region: RegionIndex,
