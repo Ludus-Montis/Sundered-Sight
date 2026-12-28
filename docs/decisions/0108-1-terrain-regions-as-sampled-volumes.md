@@ -1,5 +1,7 @@
 # Decision 0108-1: Terrain is seen in regions: 16-sample cubes, each a sampled volume
 
+> Superseded in part by Decision 0117-1: the apron is two samples, so a region's volume is 20³.
+
 - **Status:** accepted
 - **Date:** 2026-12-27
 - **Supersedes:** nothing. It gives the "terrain regions" of Decision 0020-2 their shape, and

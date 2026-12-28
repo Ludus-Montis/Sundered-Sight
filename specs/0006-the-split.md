@@ -917,10 +917,16 @@ before, with the keys moving the character relative to where the camera faces.
 3. **The full mesher, brought forward from #58** (owner, 2026-12-28, after the mock-up
    "Room meshes compared"). Each region's whole sampled volume is meshed, not only its
    tops, so caves and overhangs show from the start and no top-surface mesher is built
-   to be thrown away. Which technique is settled next. *Risks:* 3a.6 grows past one
+   to be thrown away. *Risks:* 3a.6 grows past one
    sitting's review (warning sign: the mesher's PR alone is larger than 3a.4's); the
    mesh costs more than the frame can afford once the world grows (warning sign: a
    region's rebuild shows in the frame time).
+4. **By uniform Dual Contouring, from a two-sample apron** (Decision 0117-1). Each cell
+   the surface crosses gets the vertex that best fits the planes through its crossings, so
+   steps and walls on the grid stay sharp and slopes smooth; each quad takes the look of
+   its edge's solid end, flat-shaded. A region's volume grows to 20³ for the normals'
+   central differences. Its limit, a wobble where a sharp edge doesn't sit on the grid,
+   is accepted; simplification, Hermite data and level of detail are #118.
 
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
