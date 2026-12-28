@@ -1,6 +1,6 @@
 use quantities::spatial::{CoordinateError, WorldBounds, WorldCoordinate, WorldPosition};
 
-use crate::spacing::{REGION_METRES, SPACING_METRES};
+use crate::spacing::{APRON_METRES, REGION_METRES, SPACING_METRES};
 
 /// Which terrain region: a cube 16 samples a side (4 m), fixed in world space (Decision
 /// 0108-1). Region (0, 0, 0) owns [0, 4) m on each axis. It says where, and nothing more.
@@ -44,8 +44,8 @@ impl RegionIndex {
         regions
     }
 
-    /// The region's sample points, its one-sample apron included: region (0, 0, 0) runs from
-    /// -0.25 m to 4 m on each axis.
+    /// The region's sample points, its two-sample apron included: region (0, 0, 0) runs from
+    /// -0.5 m to 4.25 m on each axis.
     ///
     /// # Errors
     /// - [`CoordinateError::OutOfRange`] if the region reaches beyond the world limit.
@@ -58,7 +58,12 @@ impl RegionIndex {
                 axis(self.z)?,
             ))
         };
-        let (min, max) = (corner(-SPACING_METRES)?, corner(REGION_METRES)?);
+        // Its own samples start at its origin, so the last is one spacing short of the next
+        // region's origin; the apron reaches as far again on each side.
+        let (min, max) = (
+            corner(-APRON_METRES)?,
+            corner(REGION_METRES - SPACING_METRES + APRON_METRES)?,
+        );
         // Never inverted: every axis's minimum is below its maximum. The error can't happen,
         // and is mapped only so that no `Result` is unwrapped.
         WorldBounds::new(min, max).map_err(|_| CoordinateError::OutOfRange)

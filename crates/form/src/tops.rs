@@ -6,7 +6,7 @@ use crate::{
     top::Top,
 };
 
-const OWNED: std::ops::Range<usize> = APRON..APRON + SAMPLES_PER_SIDE; // steps 1..17
+const OWNED: std::ops::Range<usize> = APRON..APRON + SAMPLES_PER_SIDE; // steps 2..18
 
 impl SampledVolume {
     /// Every place in the cells that start at its own samples where solid gives way to open
