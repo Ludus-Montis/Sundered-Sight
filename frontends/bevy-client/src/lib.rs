@@ -2,13 +2,14 @@
 //! the player's keys into commands. It never sees the world: it depends only on `api`,
 //! `view`, `form`, `surface` and `quantities`.
 
+mod axes;
+mod camera;
 pub mod capture;
 mod draw;
 pub mod keys;
+mod looks;
 mod play;
-mod screen;
 mod terrain_mesh;
-mod tiles;
 
 use api::{Frontend, FrontendError, Session};
 use bevy::prelude::*;
@@ -42,8 +43,12 @@ impl Frontend for BevyClient {
             // one a frame (Decision 0079-1).
             .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND as f64))
             .insert_resource(play::Game(session))
+            .init_resource::<camera::OrbitCamera>()
             .add_plugins(draw::DrawPlugin)
-            .add_systems(Update, (play::play, draw::draw).chain())
+            .add_systems(
+                Update,
+                (camera::steer, play::play, draw::draw, camera::follow).chain(),
+            )
             .run();
         match exit {
             AppExit::Success => Ok(()),

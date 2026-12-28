@@ -10,9 +10,19 @@ fn held(keys: &[KeyCode]) -> ButtonInput<KeyCode> {
     input
 }
 
-/// The horizontal parts of the direction the keys move in, or `None` for stopping.
+fn facing(x: f64, y: f64) -> Direction {
+    Direction::from_components(x, y, 0.0).expect("a direction")
+}
+
+/// The horizontal parts of the direction the keys move in, facing north, or `None` for
+/// stopping.
 fn heading(keys: &[KeyCode]) -> Option<(f64, f64)> {
-    match command_from(&held(keys)) {
+    heading_facing(keys, facing(0.0, 1.0))
+}
+
+/// The same, facing `towards`.
+fn heading_facing(keys: &[KeyCode], towards: Direction) -> Option<(f64, f64)> {
+    match command_from(&held(keys), towards) {
         Command::Stop => None,
         Command::Move(direction) => Some((direction.x(), direction.y())),
     }
@@ -49,4 +59,24 @@ fn two_keys_move_diagonally() {
 fn opposite_keys_cancel() {
     assert_eq!(heading(&[KeyCode::KeyA, KeyCode::KeyD]), None);
     assert_eq!(heading(&[KeyCode::KeyW, KeyCode::ArrowDown]), None);
+}
+
+#[test]
+fn the_keys_turn_with_the_camera() {
+    let east = facing(1.0, 0.0);
+    let near = |found: Option<(f64, f64)>, (x, y): (f64, f64)| {
+        found.is_some_and(|(fx, fy)| (fx - x).abs() < 1e-12 && (fy - y).abs() < 1e-12)
+    };
+    assert!(
+        near(heading_facing(&[KeyCode::KeyW], east), (1.0, 0.0)),
+        "W walks east"
+    );
+    assert!(
+        near(heading_facing(&[KeyCode::KeyD], east), (0.0, -1.0)),
+        "D walks south"
+    );
+    assert!(
+        near(heading_facing(&[KeyCode::KeyS], east), (-1.0, 0.0)),
+        "S walks west"
+    );
 }

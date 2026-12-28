@@ -7,10 +7,10 @@
 
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
-use form::{Look, SampledVolume};
+use form::SampledVolume;
 use surface::{Surface, SurfaceParts};
 
-use crate::tiles::look_colour;
+use crate::{axes::bevy_axes, looks::vertex_colour};
 
 /// The whole surface of `volume`'s region (Decision 0117-1): `POSITION` in Bevy's axes
 /// (world x, z, -y; Y up) in metres; `NORMAL`, each face's own; `COLOR`, the look's colour,
@@ -40,18 +40,6 @@ pub fn terrain_mesh(volume: &SampledVolume) -> Mesh {
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
     .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colours)
     .with_inserted_indices(Indices::U32(indices))
-}
-
-/// The world's (x, y, z), Z up, in Bevy's axes, Y up: (x, z, -y). A rotation, so a face's
-/// winding, and which side is its front, are kept.
-fn bevy_axes([x, y, z]: [f32; 3]) -> [f32; 3] {
-    [x, z, -y]
-}
-
-/// A look's colour as a vertex's linear RGBA, opaque.
-fn vertex_colour(look: Look) -> [f32; 4] {
-    let colour = look_colour(look);
-    [colour.red, colour.green, colour.blue, 1.0]
 }
 
 #[cfg(test)]

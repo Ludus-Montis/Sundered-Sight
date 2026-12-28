@@ -21,7 +21,7 @@ use bevy_client::{
     keys::command_from,
 };
 use quantities::{
-    spatial::{WorldCoordinate, WorldPosition},
+    spatial::{Direction, WorldCoordinate, WorldPosition},
     time::TICKS_PER_SECOND,
 };
 use view::{BeliefContent, BeliefId, BeliefLocation};
@@ -187,11 +187,13 @@ fn replay_the_rooms_walk_as_seen(inputs: &[(Vec<String>, u32)]) -> Vec<(f64, f64
     let tick = Duration::from_secs_f64(1.0 / TICKS_PER_SECOND as f64);
     let frames: u32 = inputs.iter().map(|(_, frames)| frames).sum();
     let mut input = ButtonInput::default();
+    let north = Direction::from_components(0.0, 1.0, 0.0).expect("north");
     let mut path = vec![seen.at];
     for frame in 1..=frames + 1 {
         plan.next_frame();
         plan.hold_keys(&mut input);
-        session.command(command_from(&input));
+        // The camera starts facing north, and no scenario turns it (spec 0006, 3a.6).
+        session.command(command_from(&input, north));
         // Bevy's first update starts the clock and runs no tick.
         session.advance(if frame >= 2 { tick } else { Duration::ZERO });
         seen.follow(session.updates());

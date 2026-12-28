@@ -960,7 +960,7 @@ of checks fit both:
 
 | Item | Shape |
 |---|---|
-| `bevy_client::terrain_mesh(&SampledVolume) -> bevy::mesh::Mesh` | The region's whole surface (Decision 0117-1): `POSITION` in Bevy's axes (world x, z, −y; Y up) in metres, as `f32`; `NORMAL`, each face's own; `COLOR`, the look's colour (`Earthy` 0.62, 0.42, 0.24; `Stony` 0.78, 0.78, 0.74; alpha 1); four vertices a quad, their own, and `u32` indices, two triangles a quad. A region with no surface gives a mesh with no vertices. |
+| `bevy_client::terrain_mesh(&SampledVolume) -> bevy::mesh::Mesh` | The region's whole surface (Decision 0117-1): `POSITION` in Bevy's axes (world x, z, −y; Y up) in metres, as `f32`; `NORMAL`, each face's own; `COLOR`, the look's colour as linear light (`Earthy` sRGB 0.62, 0.42, 0.24, linear 0.342, 0.147, 0.047; `Stony` sRGB 0.78, 0.78, 0.74, linear 0.571, 0.571, 0.507; alpha 1); four vertices a quad, their own, and `u32` indices, two triangles a quad. A region with no surface gives a mesh with no vertices. |
 
 A spike's tests turn that mesh back into `mesh_cases::Triangle`s (world axes, the look its
 colour names) and check every case with `mesh-cases`.
@@ -1003,6 +1003,34 @@ region of each case, its volumes built once outside the timing, and reports each
 time a region. *Budget:* under 1 ms a region for the gyroid, the worst case, on the owner's
 machine. C also benchmarks its crate alone (`crates/surface/benches/surface.rs`), so the
 copy into Bevy's mesh is seen apart from the meshing.
+
+### The room drawn
+`surface`'s meshes replace the 2D tiles (Decision 0117-2). Each place belief is drawn as
+its region's mesh, lit by a directional light, and the character's presence as a 3D marker.
+The 2D sprites, their tiles and their screen maths go, with their `THROWAWAY until 3a.6`
+markers. The camera is settled point 2's, marked `THROWAWAY until #116`.
+
+#### D1: The keys walk the way the camera faces (`frontends/bevy-client/src/keys.tests.rs`)
+`keys::command_from(&ButtonInput<KeyCode>, facing: Direction) -> Command`: the keys' own
+directions (W forward, D right) turned so forward is `facing`.
+- Facing north, the keys move as they always have (spec 0004's tests, now given north).
+- Facing east, W walks east and D walks south [`the_keys_turn_with_the_camera`].
+
+#### D2: The camera (`frontends/bevy-client/src/camera.tests.rs`)
+- It starts south of the character and above it, facing north
+  [`the_camera_starts_south_and_above_facing_north`].
+- Dragging turns it around the character, a quarter turn right facing east, and its pitch
+  stays between its limits, never under the floor or over the top
+  [`dragging_orbits_and_the_pitch_is_held`].
+- Scrolling zooms, between 2 m and 25 m [`scrolling_zooms_within_limits`].
+- V looks from the character's eyes, 1.7 m up, facing the same way, and V again goes back
+  [`v_looks_from_the_eyes_and_back`].
+
+#### D3: The room in 3D (by hand, and the showcase)
+- `cargo run -p sundered-sight` shows the room's floor, walls, steps and bed in 3D, the
+  character on the floor as a marker, and the walk plays as before from the start view.
+- The showcase captures the room's scenario from the start view, in 30 frames on CI's
+  software renderer. Its stills change from 2D to 3D.
 
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):

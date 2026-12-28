@@ -38,8 +38,3 @@ fn a_floors_normals_point_up_bevys_y() {
         );
     }
 }
-
-#[test]
-fn the_worlds_axes_turn_into_bevys() {
-    assert_eq!(bevy_axes([1.0, 2.0, 3.0]), [1.0, 3.0, -2.0]);
-}

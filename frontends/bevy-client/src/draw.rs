@@ -1,5 +1,6 @@
 //! What the client draws: each belief the session's updates tell it of, by belief id, and
-//! nothing else (Decision 0095-3).
+//! nothing else (Decision 0095-3). A place is its region's mesh (Decision 0117-2), a
+//! presence a 3D marker, lit by one directional light.
 
 use std::collections::BTreeMap;
 
@@ -8,76 +9,114 @@ use bevy::prelude::*;
 use form::PlaceForm;
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
-use crate::{
-    play::Game,
-    screen,
-    tiles::{Layout, Rgb, TILE_GAP, TILE_SIZE, room_layout, tile_colour, tile_tops},
-};
+use crate::{axes::bevy_position, play::Game, terrain_mesh};
 
-/// The camera, the room's layout and what has been drawn; `draw` does the drawing.
+/// The camera, the light, what everything is drawn with, and what has been drawn; `draw`
+/// does the drawing.
 pub(crate) struct DrawPlugin;
 
 impl Plugin for DrawPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Drawn>()
-            .insert_resource(Room(room_layout()))
-            .add_systems(Startup, setup_camera);
+            .add_systems(Startup, (setup_scene, setup_assets));
     }
 }
 
-/// Where the room's tiles go on screen and how they are shaded: the client's own layout.
-#[derive(Resource)]
-pub(crate) struct Room(Layout);
-
 /// What the client has drawn for each belief: its only state (Decision 0095-3). A presence is
-/// one marker; a place is its tiles.
+/// one marker; a place is its region's mesh, or nothing if the region holds no surface.
 #[derive(Resource, Default)]
 pub(crate) struct Drawn(BTreeMap<BeliefId, Vec<Entity>>);
 
-// Runs once at startup: the 2D camera everything is drawn through.
-fn setup_camera(mut commands: Commands) {
-    commands.spawn(Camera2d);
+/// Marks the character's marker, which the camera follows. Its transform is at the feet.
+// THROWAWAY until slice 4: the only presence is the character's own (spec 0006, 3a.6).
+#[derive(Component)]
+pub(crate) struct Character;
+
+/// What the terrain and the marker are drawn with, made once.
+#[derive(Resource)]
+pub(crate) struct DrawAssets {
+    terrain: Handle<StandardMaterial>,
+    marker: Handle<Mesh>,
+    marker_material: Handle<StandardMaterial>,
 }
 
-/// A tile at `position` on screen, layered by `height` so a higher top is drawn over a lower
-/// one; the character's marker stays above every tile.
-fn tile_sprite(color: Color, position: Vec2, height: f32) -> (Sprite, Transform) {
-    (
-        Sprite::from_color(color, Vec2::splat(TILE_SIZE - TILE_GAP)),
-        Transform::from_xyz(position.x, position.y, height),
-    )
+/// The marker's capsule: 0.25 m round, 1.75 m tall in all, so its centre stands this high.
+const MARKER_RADIUS: f32 = 0.25;
+const MARKER_LENGTH: f32 = 1.25;
+const MARKER_CENTRE: f32 = MARKER_RADIUS + MARKER_LENGTH / 2.0;
+
+// Runs once at startup: the camera everything is seen through, placed each frame by
+// `camera::follow`, and the room's one light.
+fn setup_scene(mut commands: Commands) {
+    commands.spawn((Camera3d::default(), Transform::default()));
+    // THROWAWAY until slice 4: light becomes part of the world, and sight is limited by it.
+    // A sun from the south-west, 45 degrees up, casting shadows so a step stands out from the
+    // floor; and a dim fill from the north-east, without shadows, so what lies in shadow
+    // keeps its colour and its faces still differ.
+    commands.spawn((
+        DirectionalLight {
+            illuminance: 5_000.0,
+            shadow_maps_enabled: true,
+            ..default()
+        },
+        // From the world's (-6, -9, 10.8) toward the origin, in Bevy's axes.
+        Transform::from_xyz(-6.0, 10.8, 9.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.spawn((
+        DirectionalLight {
+            illuminance: 1_500.0,
+            ..default()
+        },
+        // From the world's (6, 9, 6) toward the origin.
+        Transform::from_xyz(6.0, 6.0, -9.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
 }
 
-// THROWAWAY until 3a.6: every presence is drawn as the same 2D marker, and every place as 2D
-// tiles.
+// Runs once at startup: the materials and the marker's mesh, shared by everything drawn.
+fn setup_assets(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    commands.insert_resource(DrawAssets {
+        // White, so each vertex's look colour shows as it is.
+        terrain: materials.add(StandardMaterial {
+            base_color: Color::WHITE,
+            perceptual_roughness: 0.95,
+            ..default()
+        }),
+        marker: meshes.add(Capsule3d::new(MARKER_RADIUS, MARKER_LENGTH)),
+        marker_material: materials.add(Color::srgb(0.76, 0.07, 0.12)),
+    });
+}
+
 // Every frame: does what the session's updates say, by belief id: draws a belief, moves a
-// presence's marker, redraws a place's tiles, or removes what was drawn. What is drawn comes
+// presence's marker, redraws a place's mesh, or removes what was drawn. What is drawn comes
 // only from the updates, never from the world.
 pub(crate) fn draw(
     mut commands: Commands,
     mut game: ResMut<Game>,
-    room: Res<Room>,
     mut drawn: ResMut<Drawn>,
-    mut transforms: Query<&mut Transform>,
+    assets: Res<DrawAssets>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut markers: Query<&mut Transform, With<Character>>,
 ) {
     for update in game.0.updates() {
         match update {
             Update::Add(belief) => {
-                let entities = spawn_for(&mut commands, &room.0, &belief);
+                let entities = spawn_for(&mut commands, &assets, &mut meshes, &belief);
                 drawn.0.insert(belief.id, entities);
             }
             Update::Change(belief) => match &belief.content {
                 BeliefContent::Presence { location } => {
                     let marker = drawn.0.get(&belief.id).and_then(|e| e.first().copied());
-                    if let Some(mut transform) = marker.and_then(|e| transforms.get_mut(e).ok()) {
-                        let at = on_screen(&room.0, *location);
-                        transform.translation.x = at.x;
-                        transform.translation.y = at.y;
+                    if let Some(mut transform) = marker.and_then(|e| markers.get_mut(e).ok()) {
+                        transform.translation = feet(*location);
                     }
                 }
                 BeliefContent::Place(_) => {
                     despawn_all(&mut commands, drawn.0.remove(&belief.id));
-                    let entities = spawn_for(&mut commands, &room.0, &belief);
+                    let entities = spawn_for(&mut commands, &assets, &mut meshes, &belief);
                     drawn.0.insert(belief.id, entities);
                 }
             },
@@ -86,44 +125,60 @@ pub(crate) fn draw(
     }
 }
 
-/// Draws `belief`: a presence as its marker, a place as a tile for each of its tops at a tile
-/// centre, a higher top over a lower.
-fn spawn_for(commands: &mut Commands, layout: &Layout, belief: &Belief) -> Vec<Entity> {
+/// Draws `belief`: a presence as its marker, standing at its feet, and a place as its
+/// region's mesh, or nothing for a region with no surface.
+///
+/// Cost: a place meshes its region (Decision 0117-2) and adds one mesh asset; only when it
+/// is added or changed, never on a quiet frame.
+fn spawn_for(
+    commands: &mut Commands,
+    assets: &DrawAssets,
+    meshes: &mut Assets<Mesh>,
+    belief: &Belief,
+) -> Vec<Entity> {
     match &belief.content {
         BeliefContent::Presence { location } => {
-            vec![commands.spawn(marker_at(on_screen(layout, *location))).id()]
+            let marker = commands
+                .spawn((
+                    Character,
+                    Transform::from_translation(feet(*location)),
+                    Visibility::default(),
+                ))
+                .with_children(|parent| {
+                    parent.spawn((
+                        Mesh3d(assets.marker.clone()),
+                        MeshMaterial3d(assets.marker_material.clone()),
+                        Transform::from_xyz(0.0, MARKER_CENTRE, 0.0),
+                    ));
+                })
+                .id();
+            vec![marker]
         }
-        BeliefContent::Place(PlaceForm::Region(volume)) => tile_tops(volume, &layout.grid)
-            .iter()
-            .map(|top| {
-                let Rgb { red, green, blue } = tile_colour(top, layout.shading);
-                let at = screen::world_to_screen(&layout.grid, top.at);
-                let height = top.at.z.metres() as f32;
-                commands
-                    .spawn(tile_sprite(Color::srgb(red, green, blue), at, height))
-                    .id()
-            })
-            .collect(),
+        BeliefContent::Place(PlaceForm::Region(volume)) => {
+            let mesh = terrain_mesh(volume);
+            if mesh.count_vertices() == 0 {
+                return Vec::new();
+            }
+            let terrain = commands
+                .spawn((
+                    Mesh3d(meshes.add(mesh)),
+                    MeshMaterial3d(assets.terrain.clone()),
+                ))
+                .id();
+            vec![terrain]
+        }
     }
 }
 
-/// Removes everything drawn for one belief.
+/// Removes everything drawn for one belief, a marker's capsule with it.
 fn despawn_all(commands: &mut Commands, entities: Option<Vec<Entity>>) {
     for entity in entities.into_iter().flatten() {
         commands.entity(entity).despawn();
     }
 }
 
-/// Where a presence believed at `location` is drawn on screen.
-fn on_screen(layout: &Layout, location: BeliefLocation) -> Vec2 {
+/// Where a presence believed at `location` stands, in Bevy's axes.
+fn feet(location: BeliefLocation) -> Vec3 {
     let BeliefLocation::At { at, .. } = location;
-    screen::world_to_screen(&layout.grid, at)
-}
-
-/// The marker for a belief, drawn above the tiles at `at`.
-fn marker_at(at: Vec2) -> (Sprite, Transform) {
-    (
-        Sprite::from_color(Color::srgb(0.95, 0.78, 0.20), Vec2::splat(TILE_SIZE * 0.65)),
-        Transform::from_xyz(at.x, at.y, 10.0),
-    )
+    bevy_position(at)
 }
