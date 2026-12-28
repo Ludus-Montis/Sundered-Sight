@@ -140,11 +140,19 @@ pub(crate) fn steer(
     }
 }
 
+/// The character's marker, where it stands and whether it shows, never the camera.
+type Marker<'w, 's> = Query<
+    'w,
+    's,
+    (&'static Transform, &'static mut Visibility),
+    (With<Character>, Without<Camera3d>),
+>;
+
 /// Every frame, after drawing: places the camera for the character's marker, and hides the
 /// marker in first person.
 pub(crate) fn follow(
     camera: Res<OrbitCamera>,
-    mut characters: Query<(&Transform, &mut Visibility), (With<Character>, Without<Camera3d>)>,
+    mut characters: Marker,
     mut eyes: Query<&mut Transform, With<Camera3d>>,
 ) {
     let Some((feet, mut visibility)) = characters.iter_mut().next() else {
