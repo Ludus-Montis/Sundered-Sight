@@ -15,3 +15,11 @@ view = { path = "../../crates/view" }
 
 [lints.rust]
 unsafe_code = "forbid"
+
+[dev-dependencies]
+criterion = "0.8"
+mesh-cases = { path = "../../crates/mesh-cases" }
+
+[[bench]]
+name = "mesh"
+harness = false

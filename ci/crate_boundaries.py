@@ -37,7 +37,8 @@ ALLOWED = {
     # Decision 0112-2: the game is headless, and runs any frontend through `api::Frontend`.
     "game": HEADLESS | {"host"},
     # The client never sees the world.
-    "bevy-client": {"quantities", "view", "form", "api"},
+    # `mesh-cases` is a dev-dependency only: the mesher's tests and benchmark (3a.6 M1, M2).
+    "bevy-client": {"quantities", "view", "form", "api", "mesh-cases"},
     # The one package that names a frontend. Its walk test (spec 0006, 3a.5 R6) reads what a
     # frontend sees, never the world.
     "sundered-sight": {"game", "api", "bevy-client", "view", "quantities"},
