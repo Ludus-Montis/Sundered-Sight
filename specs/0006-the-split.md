@@ -950,6 +950,38 @@ before, with the keys moving the character relative to where the camera faces.
    case); the agents can't compile Bevy in a cloud session, so A's code and C's copy into
    Bevy are first built in CI (warning sign: a branch stuck red in CI).
 
+### The mesher on trial: what both spikes must meet
+Both branches start from `feature/mesh-benchmarks` (the two-sample apron and
+`crates/mesh-cases`) and give the client the same entry point, so one benchmark and one set
+of checks fit both:
+
+| Item | Shape |
+|---|---|
+| `bevy_client::terrain_mesh(&SampledVolume) -> bevy::mesh::Mesh` | The region's whole surface (Decision 0117-1): `POSITION` in Bevy's axes (world x, z, −y; Y up) in metres, as `f32`; `NORMAL`, each face's own; `COLOR`, the look's colour (`Earthy` 0.62, 0.42, 0.24; `Stony` 0.78, 0.78, 0.74; alpha 1); four vertices a quad, their own, and `u32` indices, two triangles a quad. A region with no surface gives a mesh with no vertices. |
+
+A spike's tests turn that mesh back into `mesh_cases::Triangle`s (world axes, the look its
+colour names) and check every case with `mesh-cases`.
+
+#### M1: The mesh is the terrain's surface (`frontends/bevy-client/tests/terrain_mesh.rs`)
+For every case, the regions' meshes taken together:
+- are closed, with no seam left open between regions [`every_case_is_closed`];
+- draw no triangle twice, so no seam is drawn by both regions
+  [`no_triangle_is_drawn_twice`];
+- lie on the surface: every triangle's centre within half a spacing (0.125 m) of it
+  [`every_face_lies_on_the_surface`];
+- look like the solid behind each face, for all but 1% of the triangles at most (a face
+  where two looks meet can be probed on either) [`every_face_looks_like_what_is_behind_it`];
+- keep the room's sharp corners: a vertex within 0.01 m of each of `Case::Room`'s
+  [`the_rooms_sharp_corners_are_kept`];
+- draw nothing for a region of only air or only rock [`a_region_without_a_surface_draws_nothing`].
+
+#### M2: The mesh is fast enough (`frontends/bevy-client/benches/mesh.rs`, by hand)
+A criterion benchmark, the same file on both branches, times `terrain_mesh` for every
+region of each case, its volumes built once outside the timing, and reports each case's
+time a region. *Budget:* under 1 ms a region for the gyroid, the worst case, on the owner's
+machine. C also benchmarks its crate alone (`crates/surface/benches/surface.rs`), so the
+copy into Bevy's mesh is seen apart from the meshing.
+
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
 - **3a.2:** sight seeing everything in the room exactly, until slice 4 (Decision 0023-1).
