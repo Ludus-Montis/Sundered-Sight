@@ -763,6 +763,9 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
    while playing is captured as #114. *Risks:* the binary's flag parsing grows into a
    second argument parser (warning sign: it reads any flag but `--frontend`); every
    frontend compiled in slows the build (warning sign: a second frontend with no feature).
+   The names are kept by hand (`FrontendName::ALL` and `name`) while there is one; with a
+   second frontend, strum's derives list and name each from its variant (owner,
+   2026-12-28, from this step's review).
 
 ### Public API the tests assume
 

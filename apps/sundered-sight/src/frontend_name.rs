@@ -8,6 +8,12 @@ pub enum FrontendName {
 
 impl FrontendName {
     /// Every frontend the binary can run.
+    ///
+    /// Kept by hand with `name`: a new variant needs a `name` arm and the binary's `match`
+    /// (both checked by the compiler) and an entry here (not checked). With a second
+    /// frontend, derive both instead, with strum's `EnumIter` and `IntoStaticStr`/`EnumString`
+    /// (`serialize_all = "kebab-case"`), so a variant is listed and named from its own line
+    /// (spec 0006, 3a.5 settled point 8).
     pub const ALL: [FrontendName; 1] = [FrontendName::Bevy];
 
     /// The name `--frontend` gives it.
