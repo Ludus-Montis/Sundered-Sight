@@ -61,7 +61,11 @@ fn every_case_has_a_name_and_regions() {
 #[test]
 fn the_room_is_seen_in_the_regions_sight_sends_for_it() {
     // Spec 0003's room, its extent grown by one sample on its low side, as sight does it.
-    let regions: Vec<RegionIndex> = Case::Room.regions().iter().map(form::SampledVolume::region).collect();
+    let regions: Vec<RegionIndex> = Case::Room
+        .regions()
+        .iter()
+        .map(form::SampledVolume::region)
+        .collect();
     assert_eq!(regions.len(), 32);
     assert_eq!(regions.first(), Some(&region(-1, -1, -1)));
     assert_eq!(regions.last(), Some(&region(2, 2, 0)));
@@ -182,6 +186,20 @@ fn a_face_must_look_like_the_solid_beneath_it() {
     let floor = |look| triangle([(2.0, 2.0, 0.0), (3.0, 2.0, 0.0), (2.0, 3.0, 0.0)], look);
     assert_eq!(wrong_looks(Case::Room, &[floor(Look::Earthy)]), 0);
     assert_eq!(wrong_looks(Case::Room, &[floor(Look::Stony)]), 1);
+}
+
+#[test]
+fn a_face_across_two_looks_may_take_either() {
+    // On the room's outer west face, the earthy floor (below z = 0) meets the stony wall
+    // (above it) exactly at z = 0, so a face spanning the junction can rightly be either.
+    let across = |look| {
+        triangle(
+            [(0.0, 2.0, -0.125), (0.0, 2.25, -0.125), (0.0, 2.25, 0.125)],
+            look,
+        )
+    };
+    assert_eq!(wrong_looks(Case::Room, &[across(Look::Stony)]), 0);
+    assert_eq!(wrong_looks(Case::Room, &[across(Look::Earthy)]), 0);
 }
 
 #[test]
