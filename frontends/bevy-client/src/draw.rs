@@ -56,7 +56,7 @@ fn setup_scene(mut commands: Commands) {
     commands.spawn((
         DirectionalLight {
             illuminance: 5_000.0,
-            shadows_enabled: true,
+            shadow_maps_enabled: true,
             ..default()
         },
         // From the world's (-6, -9, 7.5) toward the origin, in Bevy's axes.
