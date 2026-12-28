@@ -50,17 +50,25 @@ const MARKER_CENTRE: f32 = MARKER_RADIUS + MARKER_LENGTH / 2.0;
 fn setup_scene(mut commands: Commands) {
     commands.spawn((Camera3d::default(), Transform::default()));
     // THROWAWAY until slice 4: light becomes part of the world, and sight is limited by it.
-    // One fixed light from the south-west, low enough (about 35 degrees up) that walls and
-    // steps face it at different angles, and casting shadows so a step stands out from the
-    // floor and the wall behind it.
+    // A sun from the south-west, 45 degrees up, casting shadows so a step stands out from the
+    // floor; and a dim fill from the north-east, without shadows, so what lies in shadow
+    // keeps its colour and its faces still differ.
     commands.spawn((
         DirectionalLight {
             illuminance: 5_000.0,
             shadow_maps_enabled: true,
             ..default()
         },
-        // From the world's (-6, -9, 7.5) toward the origin, in Bevy's axes.
-        Transform::from_xyz(-6.0, 7.5, 9.0).looking_at(Vec3::ZERO, Vec3::Y),
+        // From the world's (-6, -9, 10.8) toward the origin, in Bevy's axes.
+        Transform::from_xyz(-6.0, 10.8, 9.0).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.spawn((
+        DirectionalLight {
+            illuminance: 1_500.0,
+            ..default()
+        },
+        // From the world's (6, 9, 6) toward the origin.
+        Transform::from_xyz(6.0, 6.0, -9.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 }
 
