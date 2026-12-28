@@ -758,7 +758,7 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
 | Item | Shape |
 |---|---|
 | `play(Box<dyn Frontend>) -> Result<(), GameError>` | Builds the room, the character and the session, then runs the frontend on it |
-| `GameError` | `Debug`, `PartialEq`, `Display`, `std::error::Error`; `Setup(SpawnError)` if the character can't be placed, `Frontend(FrontendError)` if the frontend stopped on a failure |
+| `GameError` | `Debug`, `PartialEq`, `Display`, `std::error::Error`; `Spawn(SpawnError)` if the character can't be placed, `Session(WorldError)` if its session can't be made, `Frontend(FrontendError)` if the frontend stopped on a failure |
 
 #### `bevy_client` (new, `frontends/bevy-client`; moved from the spike)
 | Item | Shape |

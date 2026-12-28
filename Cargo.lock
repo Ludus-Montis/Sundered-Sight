@@ -2847,6 +2847,7 @@ dependencies = [
  "game-sim",
  "host",
  "quantities",
+ "view",
 ]
 
 [[package]]

@@ -12,7 +12,8 @@
    only reports them.
 2. **`game` is a headless library:** `play(Box<dyn Frontend>) -> Result<(), GameError>`
    builds the room, the character and the session, then runs the frontend on it. `GameError`
-   is `Setup(..)` if the session can't be built, or `Frontend(FrontendError)`. `game` depends
+   is `Spawn(SpawnError)` or `Session(WorldError)` if the session can't be built, or
+   `Frontend(FrontendError)`. `game` depends
    on headless crates only, and follows Decision 0080's rules.
 3. **The binary, `sundered-sight`, is the one place that names a frontend:** `main` passes
    `BevyClient::from_args(std::env::args())` to `game::play`, and maps the result to an exit

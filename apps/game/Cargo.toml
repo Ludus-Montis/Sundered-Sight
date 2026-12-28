@@ -13,6 +13,9 @@ game-sim = { path = "../../crates/game-sim" }
 host = { path = "../../crates/host" }
 quantities = { path = "../../crates/quantities" }
 
+[dev-dependencies]
+view = { path = "../../crates/view" }
+
 # A headless crate: game-sim's rules (Decision 0080). No panics, deterministic.
 # Tests are exempt from the panic lints through clippy.toml.
 [lints.rust]
