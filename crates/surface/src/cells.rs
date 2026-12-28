@@ -148,3 +148,7 @@ fn at_corners<T: Copy + Default>(cell: Flat, read: impl Fn(Flat) -> Option<T>) -
 fn steps(at: Index) -> Vec3 {
     at.map(|v| v as f64)
 }
+
+#[cfg(test)]
+#[path = "cells.tests.rs"]
+mod tests;
