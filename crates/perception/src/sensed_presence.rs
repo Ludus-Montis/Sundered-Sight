@@ -1,4 +1,4 @@
-use observation::{Observation, PresenceNumber, SenseKind, Subject};
+use observation::{PresenceNumber, SenseKind};
 
 /// A presence as one sense knows it: the key perception looks a belief up by. Several can
 /// point to one belief once senses are bound (Decision 0086-2).
@@ -11,12 +11,8 @@ pub(crate) struct SensedPresence {
 }
 
 impl SensedPresence {
-    /// The presence `observation` is about, as the sense that made it knows it.
-    pub(crate) fn of(observation: &Observation) -> Self {
-        let Subject::Presence(number) = observation.noticed.subject;
-        Self {
-            sense: observation.sense,
-            number,
-        }
+    /// Presence `number`, as `sense` knows it.
+    pub(crate) fn new(sense: SenseKind, number: PresenceNumber) -> Self {
+        Self { sense, number }
     }
 }

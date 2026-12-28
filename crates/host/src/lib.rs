@@ -6,6 +6,7 @@ mod actor;
 mod clock;
 mod interpolator;
 mod keyframe_pair;
+mod keyframes;
 mod match_by_id;
 mod play_session;
 mod shown;
@@ -18,6 +19,7 @@ use actor::Actor;
 use clock::Clock;
 use interpolator::Interpolator;
 use keyframe_pair::KeyframePair;
+use keyframes::Keyframes;
 use shown::Shown;
 
 /// The most real time one `advance` adds; the rest is dropped, so after a freeze the world

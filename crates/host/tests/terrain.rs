@@ -146,6 +146,10 @@ fn an_unchanged_region_is_never_sent_again() {
     let mut session = session();
     session.command(east());
     session.updates();
+    // One tick first: before it, the character's two keyframes are both where it spawned, so
+    // a frame shows no motion to send.
+    session.advance(Duration::from_millis(40));
+    session.updates();
 
     for _ in 0..30 {
         session.advance(FRAME);
