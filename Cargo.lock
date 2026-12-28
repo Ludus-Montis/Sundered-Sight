@@ -458,6 +458,7 @@ dependencies = [
  "api",
  "bevy",
  "form",
+ "mesh-cases",
  "quantities",
  "view",
 ]

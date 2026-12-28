@@ -238,3 +238,28 @@ fn a_solid_sample_with_no_look_has_no_top() {
     });
     assert_eq!(unseen.tops(), []);
 }
+
+#[test]
+fn a_volume_gives_the_sample_at_an_index() {
+    // Spec 0006 3a.6: a mesher walks the grid by index; index (0, 0, 0) is the sampled
+    // bounds' minimum, z fastest, then y, then x, as at a point.
+    let region = region(1, 0, -1);
+    let volume = volume(region, |(x, y, z)| {
+        sample(x * 100.0 + y * 10.0 + z, Look::Stony)
+    });
+    let min = region.sampled_bounds().expect("in the world").min();
+    #[expect(clippy::cast_precision_loss, reason = "indices below 20")]
+    let along = |start: WorldCoordinate, i: usize| start.metres() + i as f64 * SPACING;
+    for (i, j, k) in [(0, 0, 0), (2, 3, 4), (19, 0, 7), (5, 19, 19)] {
+        let point = at(along(min.x, i), along(min.y, j), along(min.z, k));
+        assert_eq!(
+            volume.get(i, j, k),
+            volume.sample_at(point),
+            "index ({i}, {j}, {k})"
+        );
+        assert!(volume.get(i, j, k).is_some(), "index ({i}, {j}, {k})");
+    }
+    assert_eq!(volume.get(20, 0, 0), None, "past the last x");
+    assert_eq!(volume.get(0, 20, 0), None, "past the last y");
+    assert_eq!(volume.get(0, 0, 20), None, "past the last z");
+}
