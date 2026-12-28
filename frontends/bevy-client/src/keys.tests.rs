@@ -50,4 +50,3 @@ fn opposite_keys_cancel() {
     assert_eq!(heading(&[KeyCode::KeyA, KeyCode::KeyD]), None);
     assert_eq!(heading(&[KeyCode::KeyW, KeyCode::ArrowDown]), None);
 }
-

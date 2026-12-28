@@ -1,4 +1,3 @@
-mod capture;
 mod player;
 mod room;
 
@@ -20,7 +19,9 @@ use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 fn main() {
     App::new()
         .add_plugins(DefaultPlugins)
-        .add_plugins(capture::CapturePlugin::from_args(std::env::args().skip(1)))
+        .add_plugins(bevy_client::capture::CapturePlugin::from_args(
+            std::env::args().skip(1),
+        ))
         // The session makes the ticks; captures still step virtual time by this timestep, one
         // a frame (Decision 0079-1).
         .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND as f64))
