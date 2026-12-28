@@ -1,7 +1,7 @@
 //! Spec 0006, 3a.4 R4: a region's sampled volume and its tops (`specs/0006-the-split.md`).
 //!
 //! Written before the implementation. Each test builds a volume from a function of position,
-//! sampled at every point of the region's sampled bounds (its 16³ samples and their one-sample
+//! sampled at every point of the region's sampled bounds (its 16³ samples and their two-sample
 //! apron) in `read_block`'s order: z fastest, then y, then x. Tops found between samples are
 //! compared within `TOLERANCE`.
 #![expect(
@@ -13,8 +13,9 @@ use form::{Look, RegionIndex, SampledVolume, Top, VolumeError, VolumeSample};
 use quantities::spatial::{SurfaceDistance, WorldCoordinate, WorldPosition};
 
 const TOLERANCE: f64 = 1e-9;
-/// Samples along each axis of a region's sampled bounds: 16 and an apron sample each side.
-const SIDE: usize = 18;
+/// Samples along each axis of a region's sampled bounds: 16 and two apron samples each side
+/// (Decision 0117-1).
+const SIDE: usize = 20;
 const SPACING: f64 = 0.25;
 
 fn coordinate(metres: f64) -> WorldCoordinate {
@@ -36,7 +37,7 @@ fn sample_points(region: RegionIndex) -> Vec<(f64, f64, f64)> {
         .expect("test regions are in the world")
         .min();
     let along = |start: WorldCoordinate, i: usize| {
-        #[expect(clippy::cast_precision_loss, reason = "i is below 18")]
+        #[expect(clippy::cast_precision_loss, reason = "i is below 20")]
         let step = i as f64;
         start.metres() + step * SPACING
     };
@@ -119,7 +120,7 @@ fn a_volume_gives_the_sample_at_a_point() {
         "an apron sample"
     );
     assert_eq!(volume.sample_at(at(1.1, 2.0, 0.5)), None, "between samples");
-    assert_eq!(volume.sample_at(at(4.25, 2.0, 0.5)), None, "past the apron");
+    assert_eq!(volume.sample_at(at(4.5, 2.0, 0.5)), None, "past the apron");
 }
 
 #[test]
@@ -184,8 +185,8 @@ fn a_top_carries_the_look_beneath_it() {
 
 #[test]
 fn a_top_on_a_region_boundary_is_found_once() {
-    // A floor whose top is exactly z = 0 m: the last sample of region z = -1's apron, and
-    // the first sample region z = 0 owns.
+    // A floor whose top is exactly z = 0 m: the first sample of region z = -1's upper apron,
+    // and the first sample region z = 0 owns.
     let below = floor_at(region(0, 0, -1), 0.0).tops();
     let above = floor_at(region(0, 0, 0), 0.0).tops();
 

@@ -52,7 +52,7 @@ fn volume(x: i64, distance: f64) -> Arc<SampledVolume> {
         look: distance.is_solid().then_some(Look::Stony),
     };
     let region = RegionIndex { x, y: 0, z: 0 };
-    Arc::new(SampledVolume::new(region, vec![sample; 18 * 18 * 18]).expect("every sample"))
+    Arc::new(SampledVolume::new(region, vec![sample; 20 * 20 * 20]).expect("every sample"))
 }
 
 /// Sight's report, on `tick`, of `volume`.

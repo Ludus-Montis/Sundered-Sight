@@ -43,14 +43,14 @@ fn sighting() -> Observation {
     }
 }
 
-/// Region (0, 0, 0) seen as open air throughout: 18³ samples, its own and its apron.
+/// Region (0, 0, 0) seen as open air throughout: 20³ samples, its own and its apron.
 fn open_air() -> Arc<SampledVolume> {
     let air = VolumeSample {
         distance: SurfaceDistance::from_metres(0.25).expect("test distance is finite"),
         look: None,
     };
     let region = RegionIndex { x: 0, y: 0, z: 0 };
-    Arc::new(SampledVolume::new(region, vec![air; 18 * 18 * 18]).expect("every sample is there"))
+    Arc::new(SampledVolume::new(region, vec![air; 20 * 20 * 20]).expect("every sample is there"))
 }
 
 #[test]
