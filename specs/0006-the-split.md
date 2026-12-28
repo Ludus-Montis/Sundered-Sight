@@ -969,8 +969,9 @@ For every case, the regions' meshes taken together:
   [`no_triangle_is_drawn_twice`];
 - lie on the surface: every triangle's centre within half a spacing (0.125 m) of it
   [`every_face_lies_on_the_surface`];
-- look like the solid behind each face, for all but 1% of the triangles at most (a face
-  where two looks meet can be probed on either) [`every_face_looks_like_what_is_behind_it`];
+- look like the solid behind each face, for all but 1% of the triangles at most: behind its
+  centre or one of its corners, so a face across a junction of two looks may take either
+  [`every_face_looks_like_what_is_behind_it`];
 - keep the room's sharp corners: a vertex within 0.01 m of each of `Case::Room`'s
   [`the_rooms_sharp_corners_are_kept`];
 - draw nothing for a region of only air or only rock [`a_region_without_a_surface_draws_nothing`].
