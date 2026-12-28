@@ -45,11 +45,14 @@ impl SampledVolume {
         )
     }
 
-    /// z fastest, then y, then x, as `read_block` gives them; `.get`, never indexing.
-    pub(crate) fn get(&self, i: usize, j: usize, k: usize) -> Option<VolumeSample> {
+    /// The sample `i`, `j`, `k` steps along x, y and z from the sampled bounds' minimum, its
+    /// apron included (0 to 19 on each axis); `None` past the last. The same samples as
+    /// [`SampledVolume::sample_at`], found by index, for a mesher's walk over the grid.
+    pub fn get(&self, i: usize, j: usize, k: usize) -> Option<VolumeSample> {
         if i >= SIDE || j >= SIDE || k >= SIDE {
             return None;
         }
+        // z fastest, then y, then x, as `read_block` gives them; `.get`, never indexing.
         self.samples.get((i * SIDE + j) * SIDE + k).copied()
     }
 }

@@ -12,7 +12,12 @@ form = { path = "../form" }
 quantities = { path = "../quantities" }
 
 [dev-dependencies]
+criterion = "0.8"
 mesh-cases = { path = "../mesh-cases" }
+
+[[bench]]
+name = "surface"
+harness = false
 
 # A headless crate: game-sim's rules (Decision 0080). No panics, deterministic.
 # Tests are exempt from the panic lints through clippy.toml.

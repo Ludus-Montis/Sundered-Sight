@@ -7,7 +7,8 @@
 //! copies into its mesh.
 #![expect(
     clippy::expect_used,
-    reason = "test helpers fail the test on invalid fixtures"
+    clippy::indexing_slicing,
+    reason = "test helpers fail the test on invalid fixtures, and read a surface's own indices"
 )]
 
 use form::{Look, RegionIndex, SampledVolume, VolumeSample};
@@ -156,49 +157,82 @@ fn each_quad_has_four_points_four_normals_one_look_and_two_triangles() {
             let quads = surface.looks().len();
             assert_eq!(surface.points().len(), 4 * quads, "{}", case.name());
             assert_eq!(surface.normals().len(), 4 * quads, "{}", case.name());
-            let expected: Vec<u32> = (0..u32::try_from(quads).expect("few quads"))
-                .flat_map(|q| [0, 1, 2, 0, 2, 3].map(|i| 4 * q + i))
-                .collect();
-            assert_eq!(surface.indices(), expected, "{}", case.name());
+            assert_eq!(surface.indices().len(), 6 * quads, "{}", case.name());
+            for (quad, triangles) in surface.indices().chunks_exact(6).enumerate() {
+                let first = u32::try_from(4 * quad).expect("few quads");
+                let mut used: Vec<u32> = triangles.iter().map(|i| i - first).collect();
+                assert!(
+                    used.iter().all(|&i| i < 4),
+                    "its own corners: {triangles:?}"
+                );
+                used.sort_unstable();
+                used.dedup();
+                assert_eq!(used, [0, 1, 2, 3], "all four corners: {triangles:?}");
+            }
         }
     }
 }
 
 #[test]
 fn a_surfaces_parts_are_what_it_shows() {
-    let volume = Case::Room.regions().into_iter().next().expect("a region");
-    let surface = Surface::of(&volume);
-    let (points, normals, looks) = (
+    let surface = Case::Room
+        .regions()
+        .iter()
+        .map(Surface::of)
+        .find(|s| !s.looks().is_empty())
+        .expect("the room has a surface");
+    let (points, normals, looks, indices) = (
         surface.points().to_vec(),
         surface.normals().to_vec(),
         surface.looks().to_vec(),
+        surface.indices().to_vec(),
     );
-    assert!(!looks.is_empty(), "the room's first region has a surface");
     let SurfaceParts {
         points: p,
         normals: n,
         looks: l,
+        indices: i,
     } = surface.into_parts();
-    assert_eq!((p, n, l), (points, normals, looks));
+    assert_eq!((p, n, l, i), (points, normals, looks, indices));
 }
 
 #[test]
-fn every_normal_is_its_faces_own_and_agrees_with_its_triangles() {
+fn every_normal_is_its_faces_own() {
     for case in MESHED {
         for volume in case.regions() {
             let surface = Surface::of(&volume);
-            let points = surface.points().chunks_exact(4);
-            for (quad, normals) in points.zip(surface.normals().chunks_exact(4)) {
+            for normals in surface.normals().chunks_exact(4) {
                 let normal = normals[0].components();
-                assert!(normals.iter().all(|n| n.components() == normal), "flat");
+                assert!(normals.iter().all(|n| *n == normals[0]), "flat");
                 assert!((dot(normal, normal) - 1.0).abs() < 1e-4, "unit: {normal:?}");
-                let [a, b, c, d] = [0, 1, 2, 3].map(|i| quad[i].metres());
-                for [u, v, w] in [[a, b, c], [a, c, d]] {
-                    let facing = cross(sub(v, u), sub(w, u));
-                    assert!(dot(facing, normal) >= 0.0, "{}: {normal:?}", case.name());
+            }
+        }
+    }
+}
+
+#[test]
+fn triangles_face_their_normals_way_but_where_a_quad_folds() {
+    // Dual Contouring folds a quad where a sharp edge is off the grid (Decision 0117-1):
+    // none in the room, whose edges are on it, and at most 1% elsewhere.
+    for (case, most) in [(Case::Room, 0), (Case::Hills, 1), (Case::Gyroid, 1)] {
+        let (mut against, mut all) = (0, 0);
+        for volume in case.regions() {
+            let surface = Surface::of(&volume);
+            let point = |i: u32| surface.points()[i as usize].metres();
+            for t in surface.indices().chunks_exact(3) {
+                let normal = surface.normals()[t[0] as usize].components();
+                let (a, b, c) = (point(t[0]), point(t[1]), point(t[2]));
+                all += 1;
+                if dot(cross(sub(b, a), sub(c, a)), normal) < 0.0 {
+                    against += 1;
                 }
             }
         }
+        assert!(
+            against * 100 <= all * most,
+            "{}: {against} of {all}",
+            case.name()
+        );
     }
 }
 

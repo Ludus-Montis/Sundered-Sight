@@ -11,10 +11,16 @@ api = { path = "../../crates/api" }
 bevy = "=0.20.1"
 form = { path = "../../crates/form" }
 quantities = { path = "../../crates/quantities" }
+surface = { path = "../../crates/surface" }
 view = { path = "../../crates/view" }
+
+[dev-dependencies]
+criterion = "0.8"
+mesh-cases = { path = "../../crates/mesh-cases" }
+
+[[bench]]
+name = "mesh"
+harness = false
 
 [lints.rust]
 unsafe_code = "forbid"
-
-[dev-dependencies]
-mesh-cases = { path = "../../crates/mesh-cases" }

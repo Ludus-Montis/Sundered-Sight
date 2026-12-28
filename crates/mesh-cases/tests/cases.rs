@@ -61,7 +61,11 @@ fn every_case_has_a_name_and_regions() {
 #[test]
 fn the_room_is_seen_in_the_regions_sight_sends_for_it() {
     // Spec 0003's room, its extent grown by one sample on its low side, as sight does it.
-    let regions: Vec<RegionIndex> = Case::Room.regions().iter().map(form::SampledVolume::region).collect();
+    let regions: Vec<RegionIndex> = Case::Room
+        .regions()
+        .iter()
+        .map(form::SampledVolume::region)
+        .collect();
     assert_eq!(regions.len(), 32);
     assert_eq!(regions.first(), Some(&region(-1, -1, -1)));
     assert_eq!(regions.last(), Some(&region(2, 2, 0)));
