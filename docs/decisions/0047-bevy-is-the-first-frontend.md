@@ -4,7 +4,7 @@
 - **Date:** 2026-12-19
 - **Supersedes:** none
 
-> Superseded in part by Decision NNNN-1: `bevy-spike` becomes `frontends/bevy-client`, beside `apps/game` and `apps/sundered-sight`.
+> Superseded in part by Decision 0112-1: `bevy-spike` becomes `frontends/bevy-client`, beside `apps/game` and `apps/sundered-sight`.
 
 ## Decision
 Bevy is the game's first frontend. In slice 3a, `bevy-spike` becomes `bevy-client`, the

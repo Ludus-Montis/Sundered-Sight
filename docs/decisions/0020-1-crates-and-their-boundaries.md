@@ -8,7 +8,7 @@
 > Superseded in part by Decision 0095-2: a `view` crate holds the character's view; `perception` and `api` depend on it.
 > Superseded in part by Decision 0095-4: the crate called `play` here is `host`.
 > Superseded in part by Decision 0108-3: the shapes of things are shared in a `form` crate.
-> Superseded in part by Decision NNNN-1: `bevy-client` lives in `frontends/`, `game` in `apps/`, and the binary is `sundered-sight`; and by Decision NNNN-2: a frontend is a trait in `api`, and `game` is a headless library.
+> Superseded in part by Decision 0112-1: `bevy-client` lives in `frontends/`, `game` in `apps/`, and the binary is `sundered-sight`; and by Decision 0112-2: a frontend is a trait in `api`, and `game` is a headless library.
 
 ## Decision
 Slice 3a splits the code into these crates. Each boundary is enforced by what a crate
