@@ -64,7 +64,7 @@ impl Sense for Sight {
     /// terrain is new to these eyes.
     fn notice(&mut self, world: &World) -> Vec<Noticed> {
         let mut noticed = self.presences(world);
-        noticed.extend(self.terrain.places(world.terrain()));
+        noticed.extend(self.terrain.places(world.terrain(), world.materials()));
         noticed
     }
 }
