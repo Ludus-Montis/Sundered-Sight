@@ -1,3 +1,34 @@
 //! The game: builds the room, the character and the world's session, and runs a frontend on
 //! it (Decision 0112-2). Headless: it runs any frontend through `api::Frontend`, and names
 //! none. The binary that picks one is `sundered-sight`.
+
+mod character;
+mod game_error;
+mod room;
+
+pub use game_error::GameError;
+
+use api::Frontend;
+use game_sim::world::World;
+use host::PlaySession;
+
+/// Plays the game: builds the room, places the character, and runs `frontend` on its session
+/// until the player quits.
+///
+/// # Errors
+/// - [`GameError::Spawn`] if the character can't be placed in the room.
+/// - [`GameError::Session`] if its session can't be made.
+/// - [`GameError::Frontend`] if the frontend stops on a failure.
+pub fn play(frontend: Box<dyn Frontend>) -> Result<(), GameError> {
+    let session = session()?;
+    frontend.run(Box::new(session)).map_err(GameError::Frontend)
+}
+
+/// The player's session: the room's world, with the character standing at its spawn point.
+fn session() -> Result<PlaySession, GameError> {
+    let mut world = World::new(room::dungeon_room());
+    let character = world
+        .spawn_creature(character::spawn_point(), character::physique())
+        .map_err(GameError::Spawn)?;
+    PlaySession::new(world, character).map_err(GameError::Session)
+}
