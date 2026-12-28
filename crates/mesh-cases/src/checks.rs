@@ -7,8 +7,15 @@ use crate::{case::Case, shapes::Point, triangle::Triangle};
 /// A corner welded to the nearest 10 µm, so corners that two regions place alike are one.
 type Key = [i64; 3];
 
+/// Welds per metre: a corner is rounded to the nearest 1 / `WELDS_PER_METRE` m, 10 µm.
+const WELDS_PER_METRE: f64 = 1e5;
+
 /// How far to either side of a face its look is checked: well within one sample.
 const PROBE_METRES: f64 = 0.05;
+
+/// How far from each corner toward the face's centre its look is also probed, as a share
+/// of the way: near the corner, but inside the face.
+const CORNER_PROBE_SHARE: f64 = 0.1;
 
 /// How many edges belong to exactly one triangle: none for a closed surface. Corners are
 /// welded by position, so a seam between two regions' meshes closes when they agree.
@@ -71,7 +78,7 @@ pub fn wrong_looks(case: Case, triangles: &[Triangle]) -> usize {
             let middle = centre(t);
             let probes = t.corners.map(|corner| {
                 let corner = metres(corner);
-                add(corner, scale(sub(middle, corner), 0.1))
+                add(corner, scale(sub(middle, corner), CORNER_PROBE_SHARE))
             });
             let looks: Vec<Option<form::Look>> = std::iter::once(middle)
                 .chain(probes)
@@ -104,7 +111,7 @@ fn welded(t: &Triangle) -> Option<[Key; 3]> {
     reason = "benchmark coordinates are metres within a few hundred of the origin"
 )]
 fn key(p: WorldPosition) -> Key {
-    metres(p).map(|v| (v * 1e5).round() as i64)
+    metres(p).map(|v| (v * WELDS_PER_METRE).round() as i64)
 }
 
 fn sorted_pair(u: Key, v: Key) -> [Key; 2] {

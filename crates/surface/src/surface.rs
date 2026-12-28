@@ -1,4 +1,4 @@
-use form::{Look, SampledVolume, sample_spacing};
+use form::{Look, SAMPLES_PER_SIDE, SampledVolume, sample_spacing};
 
 use crate::{
     cells::CellVertices,
@@ -7,6 +7,13 @@ use crate::{
     quads,
     vector::{Vec3, cross, dot, normalised, sub},
 };
+
+/// The most points one region's surface can hold: four a quad, and at most one quad for each
+/// of the three edges that start at each of its own samples. A region is meshed alone, so
+/// this bounds every surface however large the world grows.
+const MOST_POINTS: usize = 4 * 3 * SAMPLES_PER_SIDE * SAMPLES_PER_SIDE * SAMPLES_PER_SIDE;
+// Every point is numbered by a `u32` index: a region too large for that fails the build.
+const _: () = assert!(MOST_POINTS <= u32::MAX as usize);
 
 /// The two ways to cut a quad into triangles, by its corners: across corners 0 and 2, or
 /// across 1 and 3.
@@ -49,14 +56,14 @@ impl Surface {
     /// (64 KB), a table of its cells (32 KB) and their vertices, all freed before it returns,
     /// and the surface's own buffers.
     pub fn of(volume: &SampledVolume) -> Self {
+        if !has_surface(volume) {
+            return Self::default();
+        }
         let Ok(bounds) = volume.region().sampled_bounds() else {
             return Self::default();
         };
         let min = bounds.min();
         let min = [min.x.metres(), min.y.metres(), min.z.metres()];
-        if !has_surface(volume) {
-            return Self::default();
-        }
         let field = Field::new(volume);
         let cells = CellVertices::of(&field, min, sample_spacing().metres());
         // About as many quads as cells crossed, on a closed surface.
@@ -103,6 +110,7 @@ impl Surface {
         let Some(normal) = normalised(cross(sub(c, a), sub(d, b))) else {
             return;
         };
+        // Never fails: a surface holds at most `MOST_POINTS`, which fits in `u32`.
         let Ok(first) = u32::try_from(self.points.len()) else {
             return;
         };
