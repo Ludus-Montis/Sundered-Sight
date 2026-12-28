@@ -3,7 +3,7 @@ name = "sundered-sight"
 version = "0.1.0"
 edition.workspace = true
 publish = false
-description = "The game's binary: runs the game on the Bevy client."
+description = "The game's binary: runs the game on the frontend the command line names, Bevy by default."
 
 # Decision 0112-2: the one package that names a frontend.
 [dependencies]
