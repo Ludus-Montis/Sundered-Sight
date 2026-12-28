@@ -56,14 +56,14 @@ impl Surface {
     /// (64 KB), a table of its cells (32 KB) and their vertices, all freed before it returns,
     /// and the surface's own buffers.
     pub fn of(volume: &SampledVolume) -> Self {
+        if !has_surface(volume) {
+            return Self::default();
+        }
         let Ok(bounds) = volume.region().sampled_bounds() else {
             return Self::default();
         };
         let min = bounds.min();
         let min = [min.x.metres(), min.y.metres(), min.z.metres()];
-        if !has_surface(volume) {
-            return Self::default();
-        }
         let field = Field::new(volume);
         let cells = CellVertices::of(&field, min, sample_spacing().metres());
         // About as many quads as cells crossed, on a closed surface.

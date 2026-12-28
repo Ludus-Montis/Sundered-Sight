@@ -138,6 +138,22 @@ fn the_rooms_sharp_corners_are_kept() {
 }
 
 #[test]
+fn a_volume_all_air_or_all_solid_draws_nothing() {
+    // Region (0, 0, 0)'s samples run from -0.5 m to 4.25 m. A top at 4.25 m leaves its top
+    // samples at exactly zero, which is solid: still no surface.
+    for (top, solid_below, what) in [
+        (-1.0, true, "all air"),
+        (5.0, true, "all solid"),
+        (4.25, true, "solid up to a top on its last samples"),
+        (5.0, false, "all air, solid above"),
+    ] {
+        let surface = Surface::of(&flat(top, solid_below));
+        assert!(surface.points().is_empty(), "{what}");
+        assert!(surface.indices().is_empty(), "{what}");
+    }
+}
+
+#[test]
 fn a_region_without_a_surface_draws_nothing() {
     for case in [Case::Air, Case::Solid] {
         assert!(triangles(case).is_empty(), "{}", case.name());
