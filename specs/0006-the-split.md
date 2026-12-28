@@ -755,6 +755,14 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
    *Risks:* the scenario and `game`'s walk drift apart (warning sign: a scenario edit with
    neither walk test changed); sight gaining noise or delay breaks the seen check for
    reasons that aren't the walk (warning sign: `walk.rs` edited in a perception PR).
+8. **The frontend is chosen at launch,** with `--frontend <name>`, `bevy` by default
+   (owner, 2026-12-28). The binary takes the flag out and hands the rest of the arguments
+   to the frontend it names; an unknown name fails, listing the names it knows. Every
+   frontend is compiled in for now. When a second arrives, each goes behind its own
+   default-on Cargo feature and the flag picks among those built. Switching frontend
+   while playing is captured as #114. *Risks:* the binary's flag parsing grows into a
+   second argument parser (warning sign: it reads any flag but `--frontend`); every
+   frontend compiled in slows the build (warning sign: a second frontend with no feature).
 
 ### Public API the tests assume
 
@@ -774,14 +782,24 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
 #### `bevy_client` (new, `frontends/bevy-client`; moved from the spike)
 | Item | Shape |
 |---|---|
-| `BevyClient::from_args(impl Iterator<Item = String>) -> BevyClient` | The client, with its capture flags read from the arguments |
+| `BevyClient::from_args(impl IntoIterator<Item = String>) -> BevyClient` | The client, with its capture flags read from the arguments after the program name and `--frontend` |
 | `BevyClient` implements `Frontend` | Runs the Bevy app on the session; `AppExit::Error` becomes a `FrontendError` |
 | `keys::command_from(&ButtonInput<KeyCode>) -> Command` | What the held keys tell the character |
 | `capture::{CaptureArgs, Hold, CapturePlan, key_named}` | The capture plan and the key names it holds: public, so the binary's walk test replays a scenario as the client does |
 
 #### `sundered-sight` (new, `apps/sundered-sight`)
-A binary only: `main` passes `BevyClient::from_args(std::env::args())` to `game::play`, and
-exits with success, or prints the error and fails.
+A binary, and a small library for what its `main` reads from the command line (settled
+point 8):
+
+| Item | Shape |
+|---|---|
+| `FrontendName` | Enum of the frontends the binary can run: `Bevy` (the default) |
+| `Launch::from_args(impl IntoIterator<Item = String>) -> Result<Launch, LaunchError>` | Reads the arguments, program name included: `--frontend <name>` anywhere picks the frontend |
+| `Launch` | Plain data: `frontend: FrontendName`, `args: Vec<String>` (the rest, in order, without the program name), for the frontend to read |
+| `LaunchError` | `Debug`, `Display`, `std::error::Error`, `PartialEq`; why the arguments can't pick a frontend |
+
+`main` reads a `Launch`, builds the frontend it names from its `args`, and passes it to
+`game::play`. It exits with success, or prints the error and fails.
 
 ### Requirements and acceptance criteria
 Test names in brackets.
@@ -844,6 +862,16 @@ presence belief.
   [`the_rooms_walk_is_seen_going_diagonally_and_stopping_at_walls`]
 - It is seen going up and down the bed and both steps.
   [`the_rooms_walk_is_seen_going_up_and_down_the_bed_and_both_steps`]
+
+#### R7: The binary picks its frontend at launch (`apps/sundered-sight/tests/launch.rs`)
+- With no `--frontend`, it is Bevy, and every argument after the program name is passed
+  on. [`without_a_choice_the_frontend_is_bevy`]
+- `--frontend bevy` picks Bevy, and is taken out of what is passed on, wherever it comes.
+  [`the_frontend_flag_picks_it_and_is_not_passed_on`]
+- An unknown name is an error that names it and the names known.
+  [`an_unknown_frontend_is_an_error`]
+- `--frontend` with no name, or given twice, is an error.
+  [`a_missing_or_repeated_frontend_is_an_error`]
 
 ### Done when
 - The tests of every headless crate and the tooling pass, and clippy is clean.
