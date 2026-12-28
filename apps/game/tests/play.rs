@@ -163,6 +163,11 @@ fn a_failing_frontend_fails_play() {
         cause.to_string().contains("no window could be opened"),
         "with the frontend's reason: {cause}"
     );
+    // What the binary prints when the game fails says why.
+    assert!(
+        error.to_string().contains("no window could be opened"),
+        "the game's error shows the frontend's reason: {error}"
+    );
 }
 
 #[test]

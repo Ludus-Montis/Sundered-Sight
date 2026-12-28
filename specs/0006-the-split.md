@@ -820,8 +820,8 @@ A fake frontend records the updates it's given, and can drive the session.
   [`the_character_starts_at_the_spawn_point`]
 - The frontend drives the session: a second of walking east moves the character east.
   [`the_frontend_drives_the_session`]
-- A frontend that fails makes `play` fail, with the frontend's error as its cause.
-  [`a_failing_frontend_fails_play`]
+- A frontend that fails makes `play` fail, with the frontend's error as its cause, and the
+  game's error shows the frontend's reason. [`a_failing_frontend_fails_play`]
 - A frontend that ends normally makes `play` succeed. [`a_frontend_that_ends_ends_play`]
 
 #### R3: The client and the binary keep the spike's behaviour (`frontends/bevy-client`, `apps/sundered-sight`)
