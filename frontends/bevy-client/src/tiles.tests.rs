@@ -51,10 +51,10 @@ fn tops_beyond_the_range_are_shaded_as_its_ends() {
 /// 16 × 16 sample columns.
 fn floor() -> SampledVolume {
     let mut samples = Vec::new();
-    for _x in 0..18 {
-        for _y in 0..18 {
-            for k in 0..18_u32 {
-                let z = -0.25 + f64::from(k) * 0.25;
+    for _x in 0..20 {
+        for _y in 0..20 {
+            for k in 0..20_u32 {
+                let z = -0.5 + f64::from(k) * 0.25;
                 let distance = SurfaceDistance::from_metres(z).expect("finite");
                 samples.push(VolumeSample {
                     distance,
