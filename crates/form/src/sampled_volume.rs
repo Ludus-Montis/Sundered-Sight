@@ -45,6 +45,12 @@ impl SampledVolume {
         )
     }
 
+    /// Every sample, 20³, in the order they were given: z fastest, then y, then x. The same
+    /// samples as [`Self::sample_at`], for a reader that visits them all, such as a mesher.
+    pub fn samples(&self) -> &[VolumeSample] {
+        &self.samples
+    }
+
     /// z fastest, then y, then x, as `read_block` gives them; `.get`, never indexing.
     pub(crate) fn get(&self, i: usize, j: usize, k: usize) -> Option<VolumeSample> {
         if i >= SIDE || j >= SIDE || k >= SIDE {

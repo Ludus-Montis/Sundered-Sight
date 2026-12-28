@@ -238,3 +238,17 @@ fn a_solid_sample_with_no_look_has_no_top() {
     });
     assert_eq!(unseen.tops(), []);
 }
+
+#[test]
+fn a_volume_gives_all_its_samples_in_read_block_order() {
+    // For a mesher that reads every sample: the same samples `sample_at` gives, in the order
+    // they were given, z fastest, then y, then x.
+    let volume = volume(region(0, 0, 0), |(x, y, z)| {
+        sample(x * 100.0 + y * 10.0 + z, Look::Stony)
+    });
+    let points = sample_points(region(0, 0, 0));
+    assert_eq!(volume.samples().len(), points.len());
+    for (&(x, y, z), given) in points.iter().zip(volume.samples()) {
+        assert_eq!(volume.sample_at(at(x, y, z)), Some(*given), "at ({x}, {y}, {z})");
+    }
+}
