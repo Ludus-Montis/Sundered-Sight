@@ -35,7 +35,7 @@ impl TerrainSight {
     /// Every region of the terrain, if it changed since the last report (or this is the first
     /// look); none otherwise. Terrain stored at another spacing than sight's isn't seen.
     ///
-    /// Cost: one comparison on a quiet tick. On a change, one block read per region (18³
+    /// Cost: one comparison on a quiet tick. On a change, one block read per region (20³
     /// samples) and one volume allocated per region; the read buffer is reused.
     pub(crate) fn places(&mut self, terrain: &Terrain) -> Vec<Noticed> {
         let revision = terrain.revision();

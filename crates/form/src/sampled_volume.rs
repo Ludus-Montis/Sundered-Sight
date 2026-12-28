@@ -8,7 +8,7 @@ use crate::{
 };
 
 /// What a region is seen as: a sample at every point of its sampled bounds, its 16³ and a
-/// one-sample apron copied from its neighbours, 18³ in all (Decision 0108-1). Its samples are
+/// two-sample apron copied from its neighbours, 20³ in all (Decisions 0108-1, 0117-1). Its samples are
 /// held in `Terrain::read_block`'s order: z fastest, then y, then x.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SampledVolume {
@@ -20,7 +20,7 @@ impl SampledVolume {
     /// The volume of `region`, from its samples in order.
     ///
     /// # Errors
-    /// - [`VolumeError::WrongCount`] unless there are exactly 18³ samples.
+    /// - [`VolumeError::WrongCount`] unless there are exactly 20³ samples.
     pub fn new(region: RegionIndex, samples: Vec<VolumeSample>) -> Result<Self, VolumeError> {
         if samples.len() == SIDE * SIDE * SIDE {
             Ok(Self { region, samples })
@@ -54,17 +54,19 @@ impl SampledVolume {
     }
 }
 
-/// How many samples from `from` to `to`, if `to` is a sample point 0 to 17 samples on.
+/// How many samples from `from` to `to`, if `to` is a sample point 0 to 19 samples on.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "checked first: a whole number from 0 to 17"
+    reason = "checked first: a whole number from 0 to 19"
 )]
 fn steps(from: WorldCoordinate, to: WorldCoordinate) -> Option<usize> {
     let steps = (to.metres() - from.metres()) / SPACING_METRES;
     let nearest = steps.round();
     let on_point = (steps - nearest).abs() < ON_POINT;
-    let within = (0.0..=17.0).contains(&nearest);
+    #[expect(clippy::cast_precision_loss, reason = "19 converts to f64 exactly")]
+    let last = (SIDE - 1) as f64;
+    let within = (0.0..=last).contains(&nearest);
     (on_point && within).then_some(nearest as usize)
 }
 
