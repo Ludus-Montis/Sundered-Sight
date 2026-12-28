@@ -965,6 +965,24 @@ of checks fit both:
 A spike's tests turn that mesh back into `mesh_cases::Triangle`s (world axes, the look its
 colour names) and check every case with `mesh-cases`.
 
+#### Spike C's own crate: `surface`
+C meshes in `crates/surface`, a headless crate depending only on `form` and `quantities`
+(`mesh-cases` and `criterion` for its tests and benchmark), and `terrain_mesh` copies its
+`Surface` into Bevy's buffers. Its tests (`crates/surface/tests/surface.rs`) are M1's six
+checks on its `Surface`s, plus the layout the client relies on.
+
+| Item | Shape |
+|---|---|
+| `surface::Surface::of(&SampledVolume) -> Surface` | The region's whole surface by uniform Dual Contouring (Decision 0117-1): a quad for each edge that starts at one of its own samples and crosses the surface, facing from solid into air. Empty for a region of only air or only solid, or past the world's limit |
+| `Surface::points(&self) -> &[SurfacePoint]` | Four a quad, in order around it |
+| `Surface::normals(&self) -> &[SurfaceNormal]` | One a point: its quad's own, across its diagonals |
+| `Surface::looks(&self) -> &[Look]` | One a quad: the look of its edge's solid end |
+| `Surface::indices(&self) -> &[u32]` | Six a quad, two triangles among its own four points, counter-clockwise from the front; cut across whichever diagonal keeps both facing the quad's way |
+| `Surface::into_parts(self) -> SurfaceParts` | Its buffers moved out: public fields `points`, `normals`, `looks`, `indices` |
+| `SurfacePoint::metres(self) -> [f32; 3]` | World axes (x, y, z; Z up), metres, absolute |
+| `SurfaceNormal::components(self) -> [f32; 3]` | World axes, unit length |
+| `form::SampledVolume::get(&self, i, j, k) -> Option<VolumeSample>` | The sample `i`, `j`, `k` steps from the sampled bounds' minimum (0 to 19), as `sample_at` gives it; `None` past the last |
+
 #### M1: The mesh is the terrain's surface (`frontends/bevy-client/tests/terrain_mesh.rs`)
 For every case, the regions' meshes taken together:
 - are closed, with no seam left open between regions [`every_case_is_closed`];

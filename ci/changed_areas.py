@@ -26,6 +26,7 @@ AREAS = {
     "quantities": "crates/quantities",
     "form": "crates/form",
     "cases": "crates/mesh-cases",
+    "surface": "crates/surface",
     "observation": "crates/observation",
     "senses": "crates/senses",
     "view": "crates/view",

@@ -83,7 +83,7 @@ pub fn tile_colour(top: &Top, shading: Shading) -> Rgb {
 
 // THROWAWAY until 3b.1: appearance as data (Decision 0021-3) replaces these stand-in colours.
 /// The colour of each stand-in look: soil's and rock's colours from spec 0003.
-fn look_colour(look: Look) -> Rgb {
+pub(crate) fn look_colour(look: Look) -> Rgb {
     match look {
         Look::Earthy => Rgb {
             red: 0.62,

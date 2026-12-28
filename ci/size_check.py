@@ -25,6 +25,7 @@ CRATES = (
     "crates/senses",
     "crates/form",
     "crates/mesh-cases",
+    "crates/surface",
     "crates/view",
     "apps/game",
 )

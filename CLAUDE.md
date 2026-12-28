@@ -23,8 +23,8 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 - **Playable slices over infrastructure.** Every few steps should end in something the
   owner can run and see. Don't build what the next slice doesn't need.
 - **The simulation is engine-independent.** The headless crates (`game-sim` now, and
-  those Decisions 0020-1, 0086-1, 0095-2, 0108-3 and 0112-2 add: `quantities`, `form`,
-  `observation`, `senses`, `view`, `perception`, `api`, `host`, and `game` in `apps/`) never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
+  those Decisions 0020-1, 0086-1, 0095-2, 0108-3 and 0112-2 and spec 0006 add: `quantities`,
+  `form`, `surface`, `observation`, `senses`, `view`, `perception`, `api`, `host`, and `game` in `apps/`) never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
   API layer, never truth. The rules below that name the headless crates hold for each from
   the PR that creates it (Decision 0080).
 - **Space:** entities have continuous X/Y/Z positions; terrain is discretised and
@@ -90,6 +90,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 | `crates/quantities` | Units and spatial types shared by the headless crates (Decision 0020-1) |
 | `crates/form` | The shapes of things and what is seen of them: terrain regions, sampled volumes, their tops (Decision 0108-3) |
 | `crates/mesh-cases` | Benchmark terrain for the mesher, as sampled volumes, and the checks a mesh of them must pass; test and benchmark support only (spec 0006, 3a.6) |
+| `crates/surface` | The terrain mesher: a region's sampled volume as a plain, engine-free surface of quads, by Dual Contouring (Decision 0117-1; spec 0006, 3a.6 spike C) |
 | `crates/observation` | Evidence from the senses, between `game-sim` and perception (Decisions 0020-1, 0021-1) |
 | `crates/senses` | The senses: read `game-sim`'s state and make observations (Decision 0086-1) |
 | `crates/view` | The character's view as shared data: beliefs and their ids (Decision 0095-2) |

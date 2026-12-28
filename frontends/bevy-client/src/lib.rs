@@ -1,12 +1,13 @@
 //! The Bevy client (Decisions 0047, 0112-2): it draws what an `api::Session` sends, and turns
 //! the player's keys into commands. It never sees the world: it depends only on `api`,
-//! `view`, `form` and `quantities`.
+//! `view`, `form`, `surface` and `quantities`.
 
 pub mod capture;
 mod draw;
 pub mod keys;
 mod play;
 mod screen;
+mod terrain_mesh;
 mod tiles;
 
 use api::{Frontend, FrontendError, Session};
@@ -14,6 +15,7 @@ use bevy::prelude::*;
 use quantities::time::TICKS_PER_SECOND;
 
 use capture::CapturePlugin;
+pub use terrain_mesh::terrain_mesh;
 
 /// The Bevy client, ready to run a session.
 pub struct BevyClient {
