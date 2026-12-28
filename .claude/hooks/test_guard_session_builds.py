@@ -40,10 +40,13 @@ class CloudSession(unittest.TestCase):
         self.assert_allowed("cargo test -p senses")
         self.assert_allowed("cargo test -p view -p perception -p api -p host")
         self.assert_allowed("cargo test -p form")
+        self.assert_allowed("cargo test -p game")
         self.assert_allowed("cargo clippy -p game-sim -p quantities --all-targets -- -D warnings")
 
     def test_a_frontend_is_blocked_beside_a_headless_crate(self):
         self.assert_blocked("cargo test -p quantities -p bevy-spike")
+        self.assert_blocked("cargo test -p game -p bevy-client")
+        self.assert_blocked("cargo test -p game -p sundered-sight")
 
     def test_unscoped_builds_are_blocked(self):
         self.assert_blocked("cargo test")

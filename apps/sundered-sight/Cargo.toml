@@ -1,0 +1,15 @@
+[package]
+name = "sundered-sight"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+description = "The game's binary: runs the game on the Bevy client."
+
+# Decision 0112-2: the one package that names a frontend.
+[dependencies]
+api = { path = "../../crates/api" }
+bevy-client = { path = "../../frontends/bevy-client" }
+game = { path = "../game" }
+
+[lints.rust]
+unsafe_code = "forbid"

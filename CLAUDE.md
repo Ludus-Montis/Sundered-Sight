@@ -23,8 +23,8 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 - **Playable slices over infrastructure.** Every few steps should end in something the
   owner can run and see. Don't build what the next slice doesn't need.
 - **The simulation is engine-independent.** The headless crates (`game-sim` now, and
-  those Decisions 0020-1, 0086-1, 0095-2 and 0108-3 add: `quantities`, `form`,
-  `observation`, `senses`, `view`, `perception`, `api`, `host`) never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
+  those Decisions 0020-1, 0086-1, 0095-2, 0108-3 and 0112-2 add: `quantities`, `form`,
+  `observation`, `senses`, `view`, `perception`, `api`, `host`, and `game` in `apps/`) never depend on Bevy, Fyrox or any frontend. Frontends will get observations through an
   API layer, never truth. The rules below that name the headless crates hold for each from
   the PR that creates it (Decision 0080).
 - **Space:** entities have continuous X/Y/Z positions; terrain is discretised and
@@ -95,7 +95,10 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 | `crates/perception` | One character's beliefs, from observations; never the truth (Decision 0020-1) |
 | `crates/api` | The session a frontend drives: commands and time in, updates out (Decision 0020-2) |
 | `crates/host` | Hosts one player's session: steps the world, runs senses and perception, tells the frontend what to draw |
-| `engines/bevy-spike` | Bevy presentation spike (root workspace member) |
+| `frontends/bevy-client` | The Bevy client: draws what an `api::Session` sends, never the world (Decisions 0112-1, 0112-2) |
+| `apps/game` | Builds the session (the room, the character, the world) and runs a frontend through `api::Frontend`; headless |
+| `apps/sundered-sight` | The binary: the one place that names a frontend (`cargo run -p sundered-sight`) |
+| `engines/bevy-spike` | Bevy presentation spike, until 3a.5 moves it into the client and the binary |
 | `engines/fyrox-spike` | Fyrox spike: its **own** workspace, use `--manifest-path` |
 | `specs/` | One per slice or feature: requirements, acceptance criteria, open questions; `NNNN-slug.md` numbered after its issue (Decision 0098) |
 | `docs/decisions/` | One file per settled choice, `NNNN-slug.md` numbered after its issue, or the PR that adds it when there is none; `NNNN-k-slug.md` when several share a number (Decision 0098) |

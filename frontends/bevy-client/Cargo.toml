@@ -1,0 +1,17 @@
+[package]
+name = "bevy-client"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+description = "The Bevy client: draws what an api::Session sends, and never sees the world."
+
+# Decision 0112-2: the client depends only on what draws and drives a session.
+[dependencies]
+api = { path = "../../crates/api" }
+bevy = "=0.20.1"
+form = { path = "../../crates/form" }
+quantities = { path = "../../crates/quantities" }
+view = { path = "../../crates/view" }
+
+[lints.rust]
+unsafe_code = "forbid"
