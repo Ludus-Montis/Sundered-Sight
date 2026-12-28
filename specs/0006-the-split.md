@@ -892,7 +892,9 @@ Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
   sending only what changed but resending every region after any change, until Step E
   (#78). The room kept in the spike, until 3a.5.
 - **3a.5:** the room, the character's physique and its spawn point as code in `game`, until
-  3b.1's content as data (#109).
+  3b.1's content as data (#109). They are public only so `game`'s walk test (R5) builds
+  the same world; with content as data, that test builds its world from the content `game`
+  loads, and the three functions go.
 - **3a.6:** the top-surface mesher, until Step E (#58). A fixed-size character marker,
   until slice 4.
 
