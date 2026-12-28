@@ -903,12 +903,17 @@ before, with the keys moving the character relative to where the camera faces.
    the way it faces: the client turns the keys' direction by the camera's yaw before it
    sends the command, and `keys::command_from` takes that yaw, so tests and captures pass
    it explicitly. It starts south of the character looking north, so W is north at the
-   start, as spec 0004, the room scenario and R6 assume. It is kept to those controls,
-   marked `THROWAWAY until #116` (designing the camera properly). *Risks:* the camera
+   start, as spec 0004, the room scenario and R6 assume. V toggles first person: the
+   same camera at the character's eye height (about 1.7 m for its 1.8 m body), at no
+   distance, with the marker hidden, sharing the orbit's yaw so movement is unchanged. It
+   always starts in third person, and no scenario presses V. It is kept to those
+   controls, marked `THROWAWAY until #116` (designing the camera properly). *Risks:* the camera
    ends up behind a 2 m wall and hides the character (warning sign: a still or a session
    without the marker); it grows piecemeal (warning sign: smoothing or collision added
    here, or its code outgrowing the mesher); perspective makes the steps' heights hard to
-   read (warning sign: the stills don't tell 0.5 m from 1 m).
+   read (warning sign: the stills don't tell 0.5 m from 1 m); first person looks too
+   coarse at 0.25 m sight to be of use (warning sign: V is never pressed), or a view
+   grows its own settings (warning sign: a per-view field of view or head bob).
 
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
