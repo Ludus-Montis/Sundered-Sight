@@ -6,8 +6,7 @@
 //! spawns at (2.5, 2.5) on its floor and walks 1.5 m/s.
 #![expect(
     clippy::expect_used,
-    clippy::panic,
-    reason = "test helpers fail the test on invalid fixtures, or on a belief of the wrong kind"
+    reason = "test helpers fail the test on invalid fixtures"
 )]
 
 use std::{cell::RefCell, rc::Rc, time::Duration};
@@ -35,12 +34,12 @@ struct Fake {
 }
 
 impl Fake {
-    fn quitting(seen: &Rc<RefCell<Seen>>) -> Box<Self> {
-        Box::new(Self {
+    fn quitting(seen: &Rc<RefCell<Seen>>) -> Self {
+        Self {
             seen: Rc::clone(seen),
             drive: None,
             ending: Ok(()),
-        })
+        }
     }
 }
 
@@ -92,7 +91,7 @@ fn character(updates: &[Update]) -> WorldPosition {
 fn the_frontend_is_given_the_room_and_the_character() {
     let seen = Rc::new(RefCell::new(Seen::default()));
 
-    play(Fake::quitting(&seen)).expect("the game plays and ends");
+    play(Box::new(Fake::quitting(&seen))).expect("the game plays and ends");
 
     let first = &seen.borrow().first;
     assert!(first.iter().all(|update| matches!(update, Update::Add(_))));
@@ -114,7 +113,7 @@ fn the_frontend_is_given_the_room_and_the_character() {
 fn the_character_starts_at_the_spawn_point() {
     let seen = Rc::new(RefCell::new(Seen::default()));
 
-    play(Fake::quitting(&seen)).expect("the game plays and ends");
+    play(Box::new(Fake::quitting(&seen))).expect("the game plays and ends");
 
     let at = character(&seen.borrow().first);
     let metres = (at.x.metres(), at.y.metres(), at.z.metres());
@@ -168,5 +167,5 @@ fn a_failing_frontend_fails_play() {
 fn a_frontend_that_ends_ends_play() {
     let seen = Rc::new(RefCell::new(Seen::default()));
 
-    assert_eq!(play(Fake::quitting(&seen)), Ok(()));
+    assert_eq!(play(Box::new(Fake::quitting(&seen))), Ok(()));
 }
