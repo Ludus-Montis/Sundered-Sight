@@ -70,3 +70,7 @@ impl<'a> Field<'a> {
         Some([across(x)?, across(y)?, across(z)?])
     }
 }
+
+#[cfg(test)]
+#[path = "field.tests.rs"]
+mod tests;
