@@ -949,6 +949,9 @@ before, with the keys moving the character relative to where the camera faces.
    content (warning sign: real terrain slower than the gyroid's bound; then add it as a
    case); the agents can't compile Bevy in a cloud session, so A's code and C's copy into
    Bevy are first built in CI (warning sign: a branch stuck red in CI).
+   **Outcome** (owner, 2026-12-28; Decision 0117-2): C, `crates/surface`. It was faster on
+   every surface, 254 µs a region for the gyroid with its early exit for empty regions
+   (2.7 µs), against A's 510 µs and 9.2 µs.
 
 ### The mesher on trial: what both spikes must meet
 Both branches start from `feature/mesh-benchmarks` (the two-sample apron and
