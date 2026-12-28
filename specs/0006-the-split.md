@@ -38,7 +38,7 @@ depends on `game-sim`, even for one step.
 | **3a.2 Sight of creatures** | The same game | `crates/observation` (`Observation`, its subject, presence numbers, perceived positions); `crates/senses` (Decision 0086-1), whose sight reports every creature in the room | — |
 | **3a.3 The session drives the character** | The same walk, drawn from `updates()`; the keys send commands and the spike calls `advance(elapsed)` | `crates/view` (what the character's view holds), `crates/perception`, `crates/api` (`Session`, commands, updates), `crates/host` (one player's session); a CI check of the crate boundaries | The spike's `Sim` resource and its reads of `World` |
 | **3a.4 Terrain from updates** | The same tiles, drawn from terrain-region updates | Sight of terrain as a sampled volume per region; regions in perception and in updates; the client finds each region's top surface | Spec 0003's adapter (`terrain_view/`) |
-| **3a.5 Client and game** | The same game, run with `cargo run -p game` | `bevy-client` (a library behind `api`) and `game` (the binary that builds the session); release, build-key, packaging, CI and showcase tooling follow the new binary | `engines/bevy-spike` |
+| **3a.5 Client and game** | The same game, run with `cargo run -p sundered-sight` | `bevy-client` (a library behind `api`), `game` (the headless library that builds the session) and `sundered-sight` (the binary); release, build-key, packaging, CI and showcase tooling follow the new binary | `engines/bevy-spike` |
 | **3a.6 Isometric 3D** | The room in 3D under a fixed orthographic isometric camera: steps, walls and the raised bed show their shape; the character is a 3D marker | A heightfield mesh per region, a directional light, and the conversion from the world's Z-up axes to Bevy's | The 2D sprites and their screen maths |
 
 3a.3 to 3a.6 each end in something to run. 3a.1 and 3a.2 change nothing on screen, but the
@@ -57,9 +57,6 @@ Each with the agent's current recommendation, for the owner to accept or change 
 
 | Step | Choice | Recommendation |
 |---|---|---|
-| 3a.5 | Where `bevy-client` and `game` live | `frontends/`; not a root `game/`, which the showcase job unzips into |
-| 3a.5 | What the client depends on | `api`, `view`, `form` and `quantities` |
-| 3a.5 | Who builds the room and the character | `game`, the composition root, which then also depends on `game-sim` |
 | 3a.6 | How one look per sample colours a mesh whose vertices are shared (a 3D mock-up of 3a.4's decisions found per-vertex colour blends soil into rock) | Colour each face by the solid end of its edge: unshared vertices, or a flat look id per face |
 | 3a.6 | Which way the fixed isometric camera looks (Decision 0047 doesn't say); from one corner the 2 m walls hide the character's feet | Look from the corner that the room's open side faces; revisit with walls that hide (slice 4) |
 
@@ -706,6 +703,115 @@ The tests of every headless crate and the tooling pass, clippy is clean, `terrai
 is gone, the spike draws the room's tiles from updates as before (the showcase stills
 match), and the throwaway markers above are in place.
 
+## 3a.5 Client and game
+The spike splits into three packages:
+- a client that only draws what an `api::Session` sends;
+- a headless library that builds the session;
+- a thin binary that joins them.
+
+The game plays exactly as before, run with `cargo run -p sundered-sight`. `engines/bevy-spike` goes, and the release, build-key, packaging, CI and showcase tooling follow the new binary.
+
+### Settled at its start (owner, 2026-12-28)
+1. **Who writes what:** as in 3a.4. The agent writes this section, the Decisions, the red
+   tests, and every tooling move. The owner writes the code. Each step is pushed on its own,
+   so the owner can review it before the next.
+2. **Each folder has one role** (Decision NNNN-1). `crates/` holds the headless crates,
+   `frontends/` the clients, and `apps/` the binaries and the libraries that compose a game.
+   - `frontends/bevy-client` is the Bevy client.
+   - `apps/game` is the headless library that builds the session.
+   - `apps/sundered-sight` is the binary.
+
+   `engines/` keeps the Fyrox spike. *Risk:* `apps/` is a folder of few. World-authoring
+   tools would join it (#111).
+3. **A frontend is a trait in `api`** (Decision NNNN-2):
+   `Frontend::run(self: Box<Self>, Box<dyn Session>) -> Result<(), FrontendError>`.
+   `game::play(Box<dyn Frontend>) -> Result<(), GameError>` builds the session and hands it
+   over. `game` never names a frontend: only the binary's `main` does, and it maps the result
+   to an exit code. `FrontendError` carries a reason, not an enum of causes, since `api`
+   can't know any frontend's failures. *Risks:* the trait's shape may not suit a second
+   frontend (it's one method, so changing it is cheap); Bevy still panics on some startup
+   failures, which never reach the `Result`.
+4. **The client may depend only on `api`, `view`, `form` and `quantities`,** with Bevy
+   (Decision NNNN-2). It never sees the world: the crate-boundary check enforces it. The
+   capture flags are the client's, parsed by `BevyClient::from_args`.
+5. **`game` is a headless library, and the binary is separate** (Decision NNNN-2), so the
+   crate-boundary check enforces that `game` never depends on a frontend. `game` keeps the
+   headless rules (Decision 0080): no panics, size limits, mutation testing, cloud builds. It
+   is tested with a fake frontend that records what it's given.
+6. **The room, the character's physique and its spawn point stay code, in `game`,** marked
+   `THROWAWAY until 3b.1: content as data (#109)`. 3b.1's materials as data settle the
+   format once, for materials, rooms and creatures (#109). *Risk:* more content gets written
+   in code before then (warning sign: a second room in code).
+7. **The walk-replay test moves to `apps/sundered-sight`'s tests.** It reads keys through
+   the client's capture plan and checks positions in the world, and the binary is the one
+   package that depends on both.
+
+### Public API the tests assume
+
+#### `api` (additions)
+| Item | Shape |
+|---|---|
+| `Frontend` | Trait: `run(self: Box<Self>, session: Box<dyn Session>) -> Result<(), FrontendError>`: runs the game until the player quits |
+| `FrontendError` | `Debug`, `PartialEq`, `Display`, `std::error::Error`; `new(reason: impl Into<String>) -> FrontendError`, `reason(&self) -> &str` |
+
+#### `game` (new, `apps/game`)
+| Item | Shape |
+|---|---|
+| `play(Box<dyn Frontend>) -> Result<(), GameError>` | Builds the room, the character and the session, then runs the frontend on it |
+| `GameError` | `Debug`, `PartialEq`, `Display`, `std::error::Error`; `Setup(SpawnError)` if the character can't be placed, `Frontend(FrontendError)` if the frontend stopped on a failure |
+
+#### `bevy_client` (new, `frontends/bevy-client`; moved from the spike)
+| Item | Shape |
+|---|---|
+| `BevyClient::from_args(impl Iterator<Item = String>) -> BevyClient` | The client, with its capture flags read from the arguments |
+| `BevyClient` implements `Frontend` | Runs the Bevy app on the session; `AppExit::Error` becomes a `FrontendError` |
+
+#### `sundered-sight` (new, `apps/sundered-sight`)
+A binary only: `main` passes `BevyClient::from_args(std::env::args())` to `game::play`, and
+exits with success, or prints the error and fails.
+
+### Requirements and acceptance criteria
+Test names in brackets.
+
+#### R1: A frontend can say why it stopped (`api/tests/frontend.rs`)
+- A frontend error keeps its reason, and shows it. [`a_frontend_error_says_why`]
+- Any type with a `run` of the right shape is a frontend that can be held as
+  `Box<dyn Frontend>` (compile-time). [`a_frontend_can_be_held_as_a_trait_object`]
+
+#### R2: `game` builds the session and hands it over (`apps/game/tests/play.rs`)
+A fake frontend records the updates it's given, and can drive the session.
+- The frontend is given a session whose first updates add the character, then every region
+  of the room (32). [`the_frontend_is_given_the_room_and_the_character`]
+- The character starts where the room's spawn point puts it, on the floor.
+  [`the_character_starts_at_the_spawn_point`]
+- The frontend drives the session: a second of walking east moves the character east.
+  [`the_frontend_drives_the_session`]
+- A frontend that fails makes `play` fail, with its reason. [`a_failing_frontend_fails_play`]
+- A frontend that ends normally makes `play` succeed. [`a_frontend_that_ends_ends_play`]
+
+#### R3: The client and the binary keep the spike's behaviour (`frontends/bevy-client`, `apps/sundered-sight`)
+The spike's unit tests move with their code:
+- to the client: tiles, screen, keys and capture;
+- to `game`: the room and its tests.
+
+The walk replay moves to `apps/sundered-sight/tests/walk.rs` (settled point 7).
+
+#### R4: The tooling follows the new layout (`ci/test_*.py`, `.claude/hooks/test_*.py`)
+- `ci/changed_areas.py` has an area for each new package, and none for the spike.
+- The crate boundaries allow:
+  - `bevy-client`: only `api`, `view`, `form` and `quantities`;
+  - `game`: only headless crates;
+  - `sundered-sight`: `game`, `api` and `bevy-client`.
+- `game` keeps the headless rules (the size check, mutation testing, pre-commit and cloud
+  builds), and the session guard still blocks building the client and the binary.
+- The release, build key, packaging and showcase name the `sundered-sight` binary.
+
+### Done when
+- The tests of every headless crate and the tooling pass, and clippy is clean.
+- CI builds and tests the client and the binary.
+- `cargo run -p sundered-sight` plays as before, and the showcase stills match `main`'s.
+- `engines/bevy-spike` is gone, and `git grep -n "THROWAWAY until 3a.5"` finds nothing.
+
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
 - **3a.2:** sight seeing everything in the room exactly, until slice 4 (Decision 0023-1).
@@ -716,13 +822,15 @@ Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
   `Look` mapped from material in sight, until 3b.1. `World::fill`, until Step E. `Shown`
   sending only what changed but resending every region after any change, until Step E
   (#78). The room kept in the spike, until 3a.5.
+- **3a.5:** the room, the character's physique and its spawn point as code in `game`, until
+  3b.1's content as data (#109).
 - **3a.6:** the top-surface mesher, until Step E (#58). A fixed-size character marker,
   until slice 4.
 
 When 3a is done, `git grep -n "THROWAWAY until 3a"` finds nothing.
 
 ## Showcase moments
-- **Still (3a.5):** unchanged from spec 0004, from the `game` binary.
+- **Still (3a.5):** unchanged from spec 0004, from the `sundered-sight` binary.
 - **Still (3a.6):** the room in 3D, with the character on its floor. Its PR checks
   that 30 frames are enough on CI's software renderer.
 
@@ -734,5 +842,5 @@ When 3a is done, `git grep -n "THROWAWAY until 3a"` finds nothing.
 - Bodies driving movement, postures, goals and drivers: #57, #74, #75, #76.
 
 ## Done when
-Every step has merged, the game runs from `cargo run -p game` in 3D, nothing is marked
+Every step has merged, the game runs from `cargo run -p sundered-sight` in 3D, nothing is marked
 `THROWAWAY until 3a`, and this spec's status is `green`.
