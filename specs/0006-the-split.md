@@ -743,9 +743,18 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
    `THROWAWAY until 3b.1: content as data (#109)`. 3b.1's materials as data settle the
    format once, for materials, rooms and creatures (#109). *Risk:* more content gets written
    in code before then (warning sign: a second room in code).
-7. **The walk-replay test moves to `apps/sundered-sight`'s tests.** It reads keys through
-   the client's capture plan and checks positions in the world, and the binary is the one
-   package that depends on both.
+7. **The walk is checked both ways** (owner, 2026-12-28): as the player sees it, and as it
+   really is, so no package outside `game` reaches the world.
+   - *Seen,* in `apps/sundered-sight/tests/walk.rs`: the room scenario's keys go through
+     the client's capture plan and keys into `game::session()`, and the character's
+     presence belief is followed leg by leg. The session shows each tick a frame later,
+     blended, so spec 0004's criteria are checked against what is shown.
+   - *Truth,* in `apps/game/tests/walk.rs`: `game` walks its world with commands the test
+     writes, and checks the room's rules (walls, steps, the soil bed) against the world.
+
+   *Risks:* the scenario and `game`'s walk drift apart (warning sign: a scenario edit with
+   neither walk test changed); sight gaining noise or delay breaks the seen check for
+   reasons that aren't the walk (warning sign: `walk.rs` edited in a perception PR).
 
 ### Public API the tests assume
 
@@ -759,6 +768,7 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
 | Item | Shape |
 |---|---|
 | `play(Box<dyn Frontend>) -> Result<(), GameError>` | Builds the room, the character and the session, then runs the frontend on it |
+| `session() -> Result<Box<dyn Session>, GameError>` | The session `play` hands a frontend: the room, with the character at its spawn point; its errors are `play`'s first two |
 | `GameError` | `Debug`, `Display`, `std::error::Error` (its `source()` is the wrapped error); `Spawn(SpawnError)` if the character can't be placed, `Session(WorldError)` if its session can't be made, `Frontend(FrontendError)` if the frontend stopped on a failure |
 
 #### `bevy_client` (new, `frontends/bevy-client`; moved from the spike)
@@ -766,6 +776,8 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
 |---|---|
 | `BevyClient::from_args(impl Iterator<Item = String>) -> BevyClient` | The client, with its capture flags read from the arguments |
 | `BevyClient` implements `Frontend` | Runs the Bevy app on the session; `AppExit::Error` becomes a `FrontendError` |
+| `keys::command_from(&ButtonInput<KeyCode>) -> Command` | What the held keys tell the character |
+| `capture::{CaptureArgs, Hold, CapturePlan, key_named}` | The capture plan and the key names it holds: public, so the binary's walk test replays a scenario as the client does |
 
 #### `sundered-sight` (new, `apps/sundered-sight`)
 A binary only: `main` passes `BevyClient::from_args(std::env::args())` to `game::play`, and
@@ -798,7 +810,7 @@ The spike's unit tests move with their code:
 - to the client: tiles, screen, keys and capture;
 - to `game`: the room and its tests.
 
-The walk replay moves to `apps/sundered-sight/tests/walk.rs` (settled point 7).
+The walk replay becomes two tests, R5 and R6 (settled point 7).
 
 #### R4: The tooling follows the new layout (`ci/test_*.py`, `.claude/hooks/test_*.py`)
 - `ci/changed_areas.py` has an area for each new package, and none for the spike.
@@ -809,6 +821,28 @@ The walk replay moves to `apps/sundered-sight/tests/walk.rs` (settled point 7).
 - `game` keeps the headless rules (the size check, mutation testing, pre-commit and cloud
   builds), and the session guard still blocks building the client and the binary.
 - The release, build key, packaging and showcase name the `sundered-sight` binary.
+
+#### R5: The walk is right in the world (`apps/game/tests/walk.rs`)
+`game`'s world, walked by commands a tick at a time.
+- Walking into a wall stops the character no further from its face than a tick's travel
+  and a grid spacing, and walking on diagonally doesn't slide it along.
+  [`a_wall_stops_the_character_without_sliding`]
+- A diagonal moves equally on both axes, at walking speed.
+  [`a_diagonal_walks_at_walking_speed`]
+- Walking over the soil bed goes up 0.25 m and back down.
+  [`the_character_walks_over_the_soil_bed`]
+- Walking south climbs the lower and upper steps, and walking back down from the top
+  comes down both. [`the_character_climbs_both_steps_and_back_down`]
+
+#### R6: The walk is seen as the scenario plays it (`apps/sundered-sight/tests/walk.rs`)
+The room scenario's keys drive `game::session()` through the client's capture plan and
+keys, one tick a frame as a capture runs; each leg is followed by the character's presence belief.
+- It is seen standing until told, and opposite keys cancel.
+  [`the_rooms_walk_is_seen_standing_until_told_and_opposite_keys_cancel`]
+- It is seen going diagonally and stopping at walls without sliding.
+  [`the_rooms_walk_is_seen_going_diagonally_and_stopping_at_walls`]
+- It is seen going up and down the bed and both steps.
+  [`the_rooms_walk_is_seen_going_up_and_down_the_bed_and_both_steps`]
 
 ### Done when
 - The tests of every headless crate and the tooling pass, and clippy is clean.
