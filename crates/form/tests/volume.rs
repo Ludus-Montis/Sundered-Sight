@@ -249,6 +249,10 @@ fn a_volume_gives_all_its_samples_in_read_block_order() {
     let points = sample_points(region(0, 0, 0));
     assert_eq!(volume.samples().len(), points.len());
     for (&(x, y, z), given) in points.iter().zip(volume.samples()) {
-        assert_eq!(volume.sample_at(at(x, y, z)), Some(*given), "at ({x}, {y}, {z})");
+        assert_eq!(
+            volume.sample_at(at(x, y, z)),
+            Some(*given),
+            "at ({x}, {y}, {z})"
+        );
     }
 }
