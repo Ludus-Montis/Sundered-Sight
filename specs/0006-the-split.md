@@ -8,8 +8,8 @@ Roadmap step 3a. The same game as spec 0004 (WASD walks a character around spec 
 room, up the steps, stopped by walls), now built from the crates of Decision 0020-1 and
 driven through the `api::Session` of Decision 0020-2. Perception believes what it sees,
 and the client draws only from `updates()`, never from the truth. By the end, the room is
-drawn in 3D: each terrain region carries a sampled volume, which `bevy-client` meshes as a
-continuous top surface (a heightfield) under a simple third-person camera that orbits the
+drawn in 3D: each terrain region carries a sampled volume, which `bevy-client` meshes whole, caves
+and overhangs included, under a simple third-person camera that orbits the
 character (3a.6; Decision 0047 chose Bevy). Spec 0003's throwaway adapter goes, and `bevy-spike` retires into
 `bevy-client` and `game`.
 
@@ -39,7 +39,7 @@ depends on `game-sim`, even for one step.
 | **3a.3 The session drives the character** | The same walk, drawn from `updates()`; the keys send commands and the spike calls `advance(elapsed)` | `crates/view` (what the character's view holds), `crates/perception`, `crates/api` (`Session`, commands, updates), `crates/host` (one player's session); a CI check of the crate boundaries | The spike's `Sim` resource and its reads of `World` |
 | **3a.4 Terrain from updates** | The same tiles, drawn from terrain-region updates | Sight of terrain as a sampled volume per region; regions in perception and in updates; the client finds each region's top surface | Spec 0003's adapter (`terrain_view/`) |
 | **3a.5 Client and game** | The same game, run with `cargo run -p sundered-sight` | `bevy-client` (a library behind `api`), `game` (the headless library that builds the session) and `sundered-sight` (the binary); release, build-key, packaging, CI and showcase tooling follow the new binary | `engines/bevy-spike` |
-| **3a.6 The room in 3D** | The room in 3D under a third-person camera that orbits the character; WASD move relative to where it faces; steps, walls and the raised bed show their shape; the character is a 3D marker | A heightfield mesh per region, a directional light, the orbit camera, and the conversion from the world's Z-up axes to Bevy's | The 2D sprites and their screen maths |
+| **3a.6 The room in 3D** | The room in 3D under a third-person camera that orbits the character; WASD move relative to where it faces; steps, walls and the raised bed show their shape; the character is a 3D marker | A mesh of each region's whole volume (#58, brought forward), a directional light, the orbit camera, and the conversion from the world's Z-up axes to Bevy's | The 2D sprites and their screen maths |
 
 3a.3 to 3a.6 each end in something to run. 3a.1 and 3a.2 change nothing on screen, but the
 game still runs, which shows nothing broke.
@@ -889,8 +889,8 @@ shows them as words, not as their `Debug` form (owner, 2026-12-28, from this ste
 - `engines/bevy-spike` is gone, and `git grep -n "THROWAWAY until 3a.5"` finds nothing.
 
 ## 3a.6 The room in 3D
-The room is drawn in 3D: each region's tops become a heightfield mesh, lit by a directional
-light, seen through a third-person camera that orbits the character. The game plays as
+The room is drawn in 3D: each region's whole sampled volume becomes a mesh, lit by a
+directional light, seen through a third-person camera that orbits the character. The game plays as
 before, with the keys moving the character relative to where the camera faces.
 
 ### Settled at its start (owner, 2026-12-28)
@@ -914,6 +914,13 @@ before, with the keys moving the character relative to where the camera faces.
    read (warning sign: the stills don't tell 0.5 m from 1 m); first person looks too
    coarse at 0.25 m sight to be of use (warning sign: V is never pressed), or a view
    grows its own settings (warning sign: a per-view field of view or head bob).
+3. **The full mesher, brought forward from #58** (owner, 2026-12-28, after the mock-up
+   "Room meshes compared"). Each region's whole sampled volume is meshed, not only its
+   tops, so caves and overhangs show from the start and no top-surface mesher is built
+   to be thrown away. Which technique is settled next. *Risks:* 3a.6 grows past one
+   sitting's review (warning sign: the mesher's PR alone is larger than 3a.4's); the
+   mesh costs more than the frame can afford once the world grows (warning sign: a
+   region's rebuild shows in the frame time).
 
 ## Throwaway, by step
 Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
@@ -929,8 +936,7 @@ Marked `THROWAWAY until <step>` where it is written (`CLAUDE.md`):
   3b.1's content as data (#109). They are public only so `game`'s walk test (R5) builds
   the same world; with content as data, that test builds its world from the content `game`
   loads, and the three functions go.
-- **3a.6:** the top-surface mesher, until Step E (#58). A fixed-size character marker,
-  until slice 4. The orbit camera, until the camera is designed properly (#116).
+- **3a.6:** a fixed-size character marker, until slice 4. The orbit camera, until the camera is designed properly (#116).
 
 When 3a is done, `git grep -n "THROWAWAY until 3a"` finds nothing.
 
