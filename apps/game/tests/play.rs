@@ -9,7 +9,7 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use std::{cell::RefCell, rc::Rc, time::Duration};
+use std::{cell::RefCell, error::Error, rc::Rc, time::Duration};
 
 use api::{Command, Frontend, FrontendError, Session, Update};
 use game::{GameError, play};
@@ -155,11 +155,13 @@ fn a_failing_frontend_fails_play() {
         ending: Err(FrontendError::new("no window could be opened")),
     });
 
-    assert_eq!(
-        play(failing),
-        Err(GameError::Frontend(FrontendError::new(
-            "no window could be opened"
-        )))
+    let Err(error @ GameError::Frontend(_)) = play(failing) else {
+        panic!("a frontend's failure is the game's");
+    };
+    let cause = error.source().expect("the frontend's error is the cause");
+    assert!(
+        cause.to_string().contains("no window could be opened"),
+        "with the frontend's reason: {cause}"
     );
 }
 
@@ -167,5 +169,5 @@ fn a_failing_frontend_fails_play() {
 fn a_frontend_that_ends_ends_play() {
     let seen = Rc::new(RefCell::new(Seen::default()));
 
-    assert_eq!(play(Box::new(Fake::quitting(&seen))), Ok(()));
+    assert!(play(Box::new(Fake::quitting(&seen))).is_ok());
 }

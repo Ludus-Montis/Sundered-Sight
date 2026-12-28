@@ -2,18 +2,48 @@
 //!
 //! Written before the implementation.
 
+use std::error::Error;
+
 use api::{Frontend, FrontendError, Session};
 
-#[test]
-fn a_frontend_error_says_why() {
-    let error = FrontendError::new("no window could be opened");
+/// A frontend's own error, as a client would have it.
+#[derive(Debug)]
+struct NoWindow;
 
-    assert_eq!(error.reason(), "no window could be opened");
+impl std::fmt::Display for NoWindow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "no window could be opened")
+    }
+}
+
+impl std::error::Error for NoWindow {}
+
+#[test]
+fn a_frontend_error_keeps_the_frontends_own_error() {
+    let error = FrontendError::new(NoWindow);
+
+    let source = error
+        .source()
+        .expect("the frontend's error is kept as the source");
+    assert!(
+        source.downcast_ref::<NoWindow>().is_some(),
+        "as itself: {source:?}"
+    );
     assert!(
         error.to_string().contains("no window could be opened"),
-        "it shows its reason: {error}"
+        "and shown: {error}"
     );
-    let _: &dyn std::error::Error = &error;
+}
+
+#[test]
+fn a_frontend_error_can_be_just_a_message() {
+    let error = FrontendError::new("the window was closed by the system");
+
+    assert!(
+        error
+            .to_string()
+            .contains("the window was closed by the system")
+    );
 }
 
 /// A frontend that lets the player quit at once.

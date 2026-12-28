@@ -727,8 +727,9 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
    `Frontend::run(self: Box<Self>, Box<dyn Session>) -> Result<(), FrontendError>`.
    `game::play(Box<dyn Frontend>) -> Result<(), GameError>` builds the session and hands it
    over. `game` never names a frontend: only the binary's `main` does, and it maps the result
-   to an exit code. `FrontendError` carries a reason, not an enum of causes, since `api`
-   can't know any frontend's failures. *Risks:* the trait's shape may not suit a second
+   to an exit code. `FrontendError` wraps the frontend's own error, opaque to `api` but with
+   its chain of causes kept (owner, 2026-12-28), since `api` can't know any frontend's
+   failures. *Risks:* the trait's shape may not suit a second
    frontend (it's one method, so changing it is cheap); Bevy still panics on some startup
    failures, which never reach the `Result`.
 4. **The client may depend only on `api`, `view`, `form` and `quantities`,** with Bevy
@@ -752,13 +753,13 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
 | Item | Shape |
 |---|---|
 | `Frontend` | Trait: `run(self: Box<Self>, session: Box<dyn Session>) -> Result<(), FrontendError>`: runs the game until the player quits |
-| `FrontendError` | `Debug`, `PartialEq`, `Display`, `std::error::Error`; `new(reason: impl Into<String>) -> FrontendError`, `reason(&self) -> &str` |
+| `FrontendError` | `Debug`, `Display`, `std::error::Error`, `Send + Sync`; `new(source: impl Into<Box<dyn Error + Send + Sync>>) -> FrontendError` wraps the frontend's own error (or a message: `&str` and `String` convert); `source()` returns it |
 
 #### `game` (new, `apps/game`)
 | Item | Shape |
 |---|---|
 | `play(Box<dyn Frontend>) -> Result<(), GameError>` | Builds the room, the character and the session, then runs the frontend on it |
-| `GameError` | `Debug`, `PartialEq`, `Display`, `std::error::Error`; `Spawn(SpawnError)` if the character can't be placed, `Session(WorldError)` if its session can't be made, `Frontend(FrontendError)` if the frontend stopped on a failure |
+| `GameError` | `Debug`, `Display`, `std::error::Error` (its `source()` is the wrapped error); `Spawn(SpawnError)` if the character can't be placed, `Session(WorldError)` if its session can't be made, `Frontend(FrontendError)` if the frontend stopped on a failure |
 
 #### `bevy_client` (new, `frontends/bevy-client`; moved from the spike)
 | Item | Shape |
@@ -774,7 +775,9 @@ exits with success, or prints the error and fails.
 Test names in brackets.
 
 #### R1: A frontend can say why it stopped (`api/tests/frontend.rs`)
-- A frontend error keeps its reason, and shows it. [`a_frontend_error_says_why`]
+- A frontend error keeps the frontend's own error as its source, and shows it.
+  [`a_frontend_error_keeps_the_frontends_own_error`]
+- A message alone is enough to make one. [`a_frontend_error_can_be_just_a_message`]
 - Any type with a `run` of the right shape is a frontend that can be held as
   `Box<dyn Frontend>` (compile-time). [`a_frontend_can_be_held_as_a_trait_object`]
 
@@ -786,7 +789,8 @@ A fake frontend records the updates it's given, and can drive the session.
   [`the_character_starts_at_the_spawn_point`]
 - The frontend drives the session: a second of walking east moves the character east.
   [`the_frontend_drives_the_session`]
-- A frontend that fails makes `play` fail, with its reason. [`a_failing_frontend_fails_play`]
+- A frontend that fails makes `play` fail, with the frontend's error as its cause.
+  [`a_failing_frontend_fails_play`]
 - A frontend that ends normally makes `play` succeed. [`a_frontend_that_ends_ends_play`]
 
 #### R3: The client and the binary keep the spike's behaviour (`frontends/bevy-client`, `apps/sundered-sight`)

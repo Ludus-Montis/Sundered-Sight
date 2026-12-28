@@ -7,9 +7,10 @@
 
 ## Decision
 1. **`api` gains `Frontend`:** `run(self: Box<Self>, session: Box<dyn Session>) ->
-   Result<(), FrontendError>`. It runs the game until the player quits. `FrontendError` carries
-   a reason, not an enum of causes: `api` can't know any frontend's failures, and the binary
-   only reports them.
+   Result<(), FrontendError>`. It runs the game until the player quits. `FrontendError` wraps
+   the frontend's own error (`Box<dyn Error + Send + Sync>`) and returns it as its `source()`:
+   `api` can't know any frontend's failures, but a binary can report every cause in the chain
+   (the frontend, its graphics backend, the OS). A plain message converts too.
 2. **`game` is a headless library:** `play(Box<dyn Frontend>) -> Result<(), GameError>`
    builds the room, the character and the session, then runs the frontend on it. `GameError`
    is `Spawn(SpawnError)` or `Session(WorldError)` if the session can't be built, or
@@ -39,6 +40,8 @@ report a failure.
 | One `apps/game` package with a library and a binary | The library could still name `bevy_client`; building it would build Bevy |
 | `run` returns nothing | The binary couldn't tell a failure from quitting |
 | An enum of frontend failures in `api` | It would carry Bevy- or Fyrox-specific variants |
+| A reason string in `FrontendError` | Keeps only the text: the frontend's error and its chain of causes are lost (owner, 2026-12-28) |
+| An associated error type on `Frontend` | `Box<dyn Frontend>` would need one fixed error type, so `game` couldn't take any frontend |
 
 ## Premortem
 Six months on, this has failed. Why?
@@ -50,6 +53,11 @@ Six months on, this has failed. Why?
 - **Options creep into the trait,** with a frontend's settings passed through `run`.
   *Warning sign:* a frontend-specific parameter on `Frontend`. *Guard:* each frontend
   parses its own options.
+- **Errors can't be compared or cloned:** a boxed source has neither. *Accepted:* tests
+  match the variant and read the source or the text; nothing in the game compares errors.
+- **Code starts matching on an error's text or type** to decide what to do. *Warning sign:*
+  a `downcast_ref` or a `to_string().contains(` outside tests. *Then:* the categories that
+  decision needs become variants.
 - **Some failures panic inside Bevy** (no display, no GPU) and never reach the `Result`.
   *Accepted:* those are Bevy's own; the process still ends with a message.
 - **The binary grows logic** and becomes a second place where the game is set up.
