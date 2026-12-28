@@ -14,26 +14,26 @@ spec = importlib.util.spec_from_file_location("build_key", Path(__file__).with_n
 build_key = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build_key)
 
-BEVY_MANIFEST = '[package]\nname = "bevy-spike"\n'
-BEVY_WITH_SIM = BEVY_MANIFEST + '\n[dependencies]\ngame-sim = { path = "../../crates/game-sim" }\n'
+GAME_MANIFEST = '[package]\nname = "sundered-sight"\n'
+GAME_WITH_SIM = GAME_MANIFEST + '\n[dependencies]\ngame-sim = { path = "../../crates/game-sim" }\n'
 
 
 class Repository:
     """A throwaway git repository shaped like this one."""
 
-    def __init__(self, test, bevy_manifest=BEVY_MANIFEST):
+    def __init__(self, test, game_manifest=GAME_MANIFEST):
         tmp = tempfile.TemporaryDirectory()
         test.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.name", "Test")
         self.git("config", "user.email", "test@example.invalid")
-        self.write("Cargo.toml", '[workspace]\nmembers = ["crates/game-sim", "engines/bevy-spike"]\n')
+        self.write("Cargo.toml", '[workspace]\nmembers = ["crates/game-sim", "apps/sundered-sight"]\n')
         self.write("Cargo.lock", "# lock v1\n")
         self.write("rust-toolchain.toml", '[toolchain]\nchannel = "1.97.1"\n')
         self.write("clippy.toml", "")
-        self.write("engines/bevy-spike/Cargo.toml", bevy_manifest)
-        self.write("engines/bevy-spike/src/main.rs", "fn main() {}\n")
+        self.write("apps/sundered-sight/Cargo.toml", game_manifest)
+        self.write("apps/sundered-sight/src/main.rs", "fn main() {}\n")
         self.write("crates/game-sim/Cargo.toml", '[package]\nname = "game-sim"\n')
         self.write("crates/game-sim/src/lib.rs", "")
         self.write("docs/notes.md", "notes\n")
@@ -77,7 +77,7 @@ class SameInputsSameKey(unittest.TestCase):
         repo.commit()
 
         self.assertRegex(repo.key(platform="windows-x86_64"),
-                         r"^bevy-spike-windows-x86_64-[0-9a-f]{16}$")
+                         r"^sundered-sight-windows-x86_64-[0-9a-f]{16}$")
 
 
 class WhatChangesTheKey(unittest.TestCase):
@@ -89,7 +89,7 @@ class WhatChangesTheKey(unittest.TestCase):
         self.assertEqual(repo.key(before) != repo.key(after), expected, changes)
 
     def test_game_code_changes_it(self):
-        self.assert_changes_key(True, **{"engines__bevy-spike__src__main.rs": "fn main() { }\n"})
+        self.assert_changes_key(True, **{"apps__sundered-sight__src__main.rs": "fn main() { }\n"})
 
     def test_shared_build_inputs_change_it(self):
         self.assert_changes_key(True, **{"Cargo.lock": "# lock v2\n"})
@@ -103,7 +103,7 @@ class WhatChangesTheKey(unittest.TestCase):
         self.assert_changes_key(False, **{"crates__game-sim__src__lib.rs": "pub fn a() {}\n"})
 
     def test_a_crate_the_game_depends_on_changes_it(self):
-        repo = Repository(self, bevy_manifest=BEVY_WITH_SIM)
+        repo = Repository(self, game_manifest=GAME_WITH_SIM)
         before = repo.commit()
         after = repo.commit(**{"crates__game-sim__src__lib.rs": "pub fn a() {}\n"})
 
@@ -114,7 +114,7 @@ class ThisRepository(unittest.TestCase):
     def test_inputs_are_the_game_and_the_shared_build_files(self):
         inputs = build_key.inputs(ROOT)
 
-        for path in ["engines/bevy-spike", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]:
+        for path in ["apps/sundered-sight", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]:
             with self.subTest(path=path):
                 self.assertIn(path, inputs)
         self.assertNotIn("clippy.toml", inputs)

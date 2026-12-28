@@ -112,10 +112,10 @@ jobs:
         include:
           - os: windows-latest
             platform: windows-x86_64
-            binary: bevy-spike.exe
+            binary: sundered-sight.exe
           - os: ubuntu-latest
             platform: linux-x86_64
-            binary: bevy-spike
+            binary: sundered-sight
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -154,7 +154,7 @@ jobs:
       # Must match build_key.BUILD_COMMAND (a test checks), or a binary built with other
       # flags could be reused.
       - if: steps.binary.outputs.cache-hit != 'true'
-        run: cargo build -p bevy-spike --release --locked
+        run: cargo build -p sundered-sight --release --locked
       - if: steps.binary.outputs.cache-hit != 'true'
         run: mkdir -p binary && cp "target/release/${{ matrix.binary }}" binary/
       - if: steps.binary.outputs.cache-hit != 'true'
@@ -183,7 +183,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Spec 0005: stills of the spike at each scenario's moments, from the Linux build above,
+  # Spec 0005: stills of the game at each scenario's moments, from the Linux build above,
   # and spec 0007: a scenario's clip, encoded by ffmpeg (Decision 0079-2). A PR's go to the
   # showcase-prs pre-release and its comment; a release's are uploaded as an artifact, which
   # publish attaches. A fork's PR can't write, so it isn't captured.
@@ -238,12 +238,12 @@ jobs:
           WGPU_BACKEND: vulkan
         run: |
           unzip -q game/*.zip -d game
-          spike="game/sundered-sight-$VERSION-linux-x86_64/bevy-spike"
-          chmod +x "$spike"
+          binary="game/sundered-sight-$VERSION-linux-x86_64/sundered-sight"
+          chmod +x "$binary"
           prefix=showcase-
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then prefix="$VERSION-"; fi
           xvfb-run -a -s "-screen 0 1920x1080x24" \
-            python3 ci/showcase/capture.py "$spike" scenarios shots "$prefix"
+            python3 ci/showcase/capture.py "$binary" scenarios shots "$prefix"
       # A release attaches the report as showcase.json: the site reads the titles from it.
       - name: Keep the report as showcase.json
         if: hashFiles('shots/captures.json') != ''

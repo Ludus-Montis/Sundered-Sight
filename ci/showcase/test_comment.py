@@ -22,7 +22,7 @@ REPORT = {"scenarios": [
 FAILED = {"scenarios": [
     *REPORT["scenarios"],
     {"name": "walk", "title": "Walking", "status": "failed",
-     "reason": "the spike timed out after 120 s", "stills": []},
+     "reason": "the game timed out after 120 s", "stills": []},
 ]}
 
 
@@ -42,7 +42,7 @@ class CommentTest(unittest.TestCase):
     def test_failures_are_said_in_the_comment(self):
         text = comment.body(FAILED, SHA, BASE, RUN)
         self.assertIn("Walking", text)
-        self.assertIn("the spike timed out after 120 s", text)
+        self.assertIn("the game timed out after 120 s", text)
         whole = comment.failed(SHA, RUN)
         self.assertIn("abc1234", whole)
         self.assertIn("failed", whole)

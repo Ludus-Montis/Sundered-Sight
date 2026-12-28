@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The key of a playable binary: it changes exactly when the binary's build inputs do.
 
-Usage: build_key.py <platform> [<commit>]   prints e.g. bevy-spike-linux-x86_64-0123456789abcdef
+Usage: build_key.py <platform> [<commit>]   prints e.g. sundered-sight-linux-x86_64-0123456789abcdef
 
 The release workflow caches each built binary under its key and reuses it when the key
 matches, so a merge or PR that leaves the game untouched (docs, tooling, a crate the game
@@ -22,9 +22,9 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-GAME = "engines/bevy-spike"
+GAME = "apps/sundered-sight"
 SHARED = ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo")
-BUILD_COMMAND = "cargo build -p bevy-spike --release --locked"
+BUILD_COMMAND = "cargo build -p sundered-sight --release --locked"
 # Bump to invalidate every cached binary at once (e.g. after changing what is cached).
 FORMAT = "1"
 
@@ -64,7 +64,7 @@ def key(root=ROOT, commit="HEAD", platform="linux-x86_64"):
     lines += [f"{path} {git(root, 'rev-parse', f'{commit}:{path}')}"
               for path in inputs(root, commit)]
     digest = hashlib.sha256("\n".join(lines).encode()).hexdigest()[:16]
-    return f"bevy-spike-{platform}-{digest}"
+    return f"sundered-sight-{platform}-{digest}"
 
 
 def main(argv):
