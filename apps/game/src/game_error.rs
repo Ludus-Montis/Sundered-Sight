@@ -17,8 +17,8 @@ pub enum GameError {
 impl fmt::Display for GameError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Spawn(error) => write!(f, "the character couldn't be placed: {error:?}"),
-            Self::Session(error) => write!(f, "the session couldn't be made: {error:?}"),
+            Self::Spawn(error) => write!(f, "the character couldn't be placed: {error}"),
+            Self::Session(error) => write!(f, "the session couldn't be made: {error}"),
             Self::Frontend(error) => write!(f, "{error}"),
         }
     }
