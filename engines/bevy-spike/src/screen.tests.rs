@@ -1,5 +1,4 @@
 use super::*;
-use game_sim::terrain::{Material, Surface};
 use quantities::spatial::WorldDistance;
 
 fn grid() -> ColumnGrid {
@@ -20,27 +19,18 @@ fn at(x: f64, y: f64) -> WorldPosition {
     WorldPosition::new(coordinate(x), coordinate(y), coordinate(0.0))
 }
 
-fn tile(column: u32, row: u32) -> Tile {
-    Tile {
-        column,
-        row,
-        top: Surface {
-            elevation: coordinate(0.0),
-            material: Material::Soil,
-        },
-    }
-}
-
 #[test]
-fn a_column_centre_is_drawn_on_its_tile() {
+fn a_tile_centre_is_drawn_on_its_tile() {
+    // Ten tiles across and eight up, centred on screen: tile (0, 0) is 4.5 tiles left of the
+    // middle and 3.5 down; tile (7, 2) is 2.5 right and 1.5 down.
     let grid = grid();
     assert_eq!(
         world_to_screen(&grid, at(0.5, 0.5)),
-        tile_to_screen(&grid, &tile(0, 0))
+        Vec2::new(-4.5 * TILE_SIZE, -3.5 * TILE_SIZE)
     );
     assert_eq!(
         world_to_screen(&grid, at(7.5, 2.5)),
-        tile_to_screen(&grid, &tile(7, 2))
+        Vec2::new(2.5 * TILE_SIZE, -1.5 * TILE_SIZE)
     );
 }
 
@@ -48,8 +38,8 @@ fn a_column_centre_is_drawn_on_its_tile() {
 fn a_point_between_centres_is_drawn_between_their_tiles() {
     let grid = grid();
     let between = world_to_screen(&grid, at(1.0, 0.5));
-    let left = tile_to_screen(&grid, &tile(0, 0));
-    let right = tile_to_screen(&grid, &tile(1, 0));
+    let left = world_to_screen(&grid, at(0.5, 0.5));
+    let right = world_to_screen(&grid, at(1.5, 0.5));
     assert_eq!(between, (left + right) / 2.0);
 }
 
@@ -57,4 +47,15 @@ fn a_point_between_centres_is_drawn_between_their_tiles() {
 fn north_is_up_the_screen() {
     let grid = grid();
     assert!(world_to_screen(&grid, at(0.5, 1.5)).y > world_to_screen(&grid, at(0.5, 0.5)).y);
+}
+
+#[test]
+fn only_a_tile_centre_inside_the_grid_is_a_tile_centre() {
+    let grid = grid();
+    assert!(grid.is_tile_centre(at(0.5, 0.5)), "the corner tile");
+    assert!(grid.is_tile_centre(at(9.5, 7.5)), "the far tile");
+    assert!(!grid.is_tile_centre(at(0.75, 0.5)), "between centres");
+    assert!(!grid.is_tile_centre(at(10.5, 0.5)), "past the last column");
+    assert!(!grid.is_tile_centre(at(-0.5, 0.5)), "before the first");
+    assert!(!grid.is_tile_centre(at(0.5, 8.5)), "past the last row");
 }
