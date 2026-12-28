@@ -1,4 +1,4 @@
-# Decision NNNN-1: The repository's folders each have one role: crates, frontends, apps
+# Decision 0112-1: The repository's folders each have one role: crates, frontends, apps
 
 - **Status:** accepted
 - **Date:** 2026-12-28
@@ -10,7 +10,7 @@
 |---|---|---|
 | `crates/` | The headless crates only: simulation, senses, perception, view, session | Decision 0080's strict rules; cloud sessions build them |
 | `frontends/` | Clients that draw what an `api::Session` sends: `bevy-client` first | The engine spike's looser rules; built in CI and on the owner's machine |
-| `apps/` | What composes a game: `game`, the headless library that builds the session, and `sundered-sight`, the binary | Each by what it depends on: `game` is headless (Decision NNNN-2); the binary builds Bevy |
+| `apps/` | What composes a game: `game`, the headless library that builds the session, and `sundered-sight`, the binary | Each by what it depends on: `game` is headless (Decision 0112-2); the binary builds Bevy |
 | `engines/` | Engine experiments: the Fyrox spike | As now |
 
 The released binary is `sundered-sight`, the name the release zips already carry, run with

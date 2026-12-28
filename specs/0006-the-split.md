@@ -715,7 +715,7 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
 1. **Who writes what:** as in 3a.4. The agent writes this section, the Decisions, the red
    tests, and every tooling move. The owner writes the code. Each step is pushed on its own,
    so the owner can review it before the next.
-2. **Each folder has one role** (Decision NNNN-1). `crates/` holds the headless crates,
+2. **Each folder has one role** (Decision 0112-1). `crates/` holds the headless crates,
    `frontends/` the clients, and `apps/` the binaries and the libraries that compose a game.
    - `frontends/bevy-client` is the Bevy client.
    - `apps/game` is the headless library that builds the session.
@@ -723,7 +723,7 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
 
    `engines/` keeps the Fyrox spike. *Risk:* `apps/` is a folder of few. World-authoring
    tools would join it (#111).
-3. **A frontend is a trait in `api`** (Decision NNNN-2):
+3. **A frontend is a trait in `api`** (Decision 0112-2):
    `Frontend::run(self: Box<Self>, Box<dyn Session>) -> Result<(), FrontendError>`.
    `game::play(Box<dyn Frontend>) -> Result<(), GameError>` builds the session and hands it
    over. `game` never names a frontend: only the binary's `main` does, and it maps the result
@@ -732,9 +732,9 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
    frontend (it's one method, so changing it is cheap); Bevy still panics on some startup
    failures, which never reach the `Result`.
 4. **The client may depend only on `api`, `view`, `form` and `quantities`,** with Bevy
-   (Decision NNNN-2). It never sees the world: the crate-boundary check enforces it. The
+   (Decision 0112-2). It never sees the world: the crate-boundary check enforces it. The
    capture flags are the client's, parsed by `BevyClient::from_args`.
-5. **`game` is a headless library, and the binary is separate** (Decision NNNN-2), so the
+5. **`game` is a headless library, and the binary is separate** (Decision 0112-2), so the
    crate-boundary check enforces that `game` never depends on a frontend. `game` keeps the
    headless rules (Decision 0080): no panics, size limits, mutation testing, cloud builds. It
    is tested with a fake frontend that records what it's given.

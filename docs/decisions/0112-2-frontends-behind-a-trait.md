@@ -1,4 +1,4 @@
-# Decision NNNN-2: A frontend is a trait in `api`; `game` is a headless library, and only the binary names the client
+# Decision 0112-2: A frontend is a trait in `api`; `game` is a headless library, and only the binary names the client
 
 - **Status:** accepted
 - **Date:** 2026-12-28
