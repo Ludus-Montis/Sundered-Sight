@@ -102,6 +102,10 @@ class WhatChangesTheKey(unittest.TestCase):
         self.assert_changes_key(False, **{"clippy.toml": "too-many-lines-threshold = 10\n"})
         self.assert_changes_key(False, **{"crates__game-sim__src__lib.rs": "pub fn a() {}\n"})
 
+    def test_content_is_not_a_build_input(self):
+        # Spec 0130 (3b.1) R6: content is read at start, so the binary is re-packaged.
+        self.assert_changes_key(False, **{"content__room.json5": "{ fills: [] }\n"})
+
     def test_a_crate_the_game_depends_on_changes_it(self):
         repo = Repository(self, game_manifest=GAME_WITH_SIM)
         before = repo.commit()
@@ -123,6 +127,13 @@ class ThisRepository(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
 
         self.assertIn(f"run: {build_key.BUILD_COMMAND}\n", workflow)
+
+    def test_the_release_plan_builds_the_zips_when_content_changes(self):
+        # Spec 0130 (3b.1) R6: a content change is a game change, so its PR builds the zips.
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        plan = workflow[workflow.index("changed() {"):workflow.index("if [ \"$GITHUB_EVENT_NAME\"")]
+
+        self.assertRegex(plan, r"git diff --quiet[^\n]*\n?[^\n]*\bcontent\b")
 
 
 if __name__ == "__main__":

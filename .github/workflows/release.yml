@@ -58,12 +58,12 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE: ${{ github.event.before }}
         run: |
-          # Whether the game's build inputs, the release or showcase tooling, or a scenario
-          # differ between $1 and HEAD.
+          # Whether the game's build inputs, its content, the release or showcase tooling, or
+          # a scenario differ between $1 and HEAD.
           changed() {
             [ "$(python3 ci/release/build_key.py any "$1")" != \
               "$(python3 ci/release/build_key.py any HEAD)" ] ||
-              ! git diff --quiet "$1" HEAD -- ci/release ci/showcase scenarios \
+              ! git diff --quiet "$1" HEAD -- content ci/release ci/showcase scenarios \
                 .github/workflows/release.yml
           }
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then

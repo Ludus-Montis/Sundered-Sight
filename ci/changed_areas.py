@@ -9,7 +9,8 @@ Writes `<area>=true|false` lines to $GITHUB_OUTPUT (or stdout outside Actions).
 An area is one root workspace member. A change needs an area when it touches the area's
 folder, the folder of a crate it depends on by `path` (found from its Cargo.toml, so a
 new dependency is picked up without editing this file), or a build input shared by the
-whole workspace. Docs, specs, Python tooling and the separate Fyrox workspace need none.
+whole workspace, or data a crate it reaches reads (`DATA`: `game`'s content, Decision
+0109-1). Docs, specs, Python tooling and the separate Fyrox workspace need none.
 """
 
 import os
@@ -36,6 +37,11 @@ AREAS = {
     "game": "apps/game",
     "client": "frontends/bevy-client",
     "app": "apps/sundered-sight",
+}
+
+# Data folders a crate reads, so a change to them needs every area that reaches the crate.
+DATA = {
+    "apps/game": ("content/",),
 }
 
 # Inputs every build reads. A folder ends with "/".
@@ -78,7 +84,8 @@ def areas_for(paths, root=ROOT):
     root = Path(root)
     needed = set()
     for name, folder in AREAS.items():
-        inputs = path_dependencies(root, folder)
+        crates = path_dependencies(root, folder)
+        inputs = crates | {data for crate in crates for data in DATA.get(crate, ())}
         for path in paths:
             if any(within(path, shared) for shared in SHARED) or any(
                 within(path, source) for source in inputs
