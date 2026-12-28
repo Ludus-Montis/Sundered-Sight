@@ -51,7 +51,6 @@ fn tops_beyond_the_range_are_shaded_as_its_ends() {
 /// 16 × 16 sample columns.
 fn floor() -> SampledVolume {
     let mut samples = Vec::new();
-    // 20 a side: its 16 and a two-sample apron each side (Decision 0117-1).
     for _x in 0..20 {
         for _y in 0..20 {
             for k in 0..20_u32 {

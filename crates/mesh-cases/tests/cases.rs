@@ -189,6 +189,20 @@ fn a_face_must_look_like_the_solid_beneath_it() {
 }
 
 #[test]
+fn a_face_across_two_looks_may_take_either() {
+    // On the room's outer west face, the earthy floor (below z = 0) meets the stony wall
+    // (above it) exactly at z = 0, so a face spanning the junction can rightly be either.
+    let across = |look| {
+        triangle(
+            [(0.0, 2.0, -0.125), (0.0, 2.25, -0.125), (0.0, 2.25, 0.125)],
+            look,
+        )
+    };
+    assert_eq!(wrong_looks(Case::Room, &[across(Look::Stony)]), 0);
+    assert_eq!(wrong_looks(Case::Room, &[across(Look::Earthy)]), 0);
+}
+
+#[test]
 fn the_room_names_its_sharp_corners_and_a_mesh_is_measured_to_them() {
     let corners = Case::Room.sharp_corners();
     assert!(
