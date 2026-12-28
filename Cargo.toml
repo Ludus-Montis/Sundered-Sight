@@ -36,9 +36,12 @@ must_use_candidate = "allow"
 # Integer overflow is a bug in the simulation, never a silent wrap.
 overflow-checks = true
 
-# Bevy is slow unoptimised; optimise dependencies but keep our own code debuggable.
+# Bevy is slow unoptimised; optimise dependencies but keep our own code debuggable. Their
+# debug info is dropped: all of Bevy's overflows MSVC's program database (LNK1140), and
+# nobody steps through it.
 [profile.dev.package."*"]
 opt-level = 3
+debug = false
 
 # CI builds from cold and only runs tests and lints: optimising Bevy's dependency tree, debug
 # info and incremental state would cost minutes and cache space for nothing.
