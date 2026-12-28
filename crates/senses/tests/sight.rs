@@ -3,10 +3,12 @@
 //! Written before the implementation. Every world here is a flat soil floor with its top at
 //! 0 m. Tests tell creatures apart by where they stand, never by their ids, as perception
 //! must; where a creature stands is read from `World::position_of`, the truth sight reports
-//! exactly until slice 4.
+//! exactly until slice 4. Sight also sees the terrain (3a.4); these tests read only the
+//! presences it reports, and its terrain is tested in `sight_of_terrain.rs`.
 #![expect(
     clippy::expect_used,
-    reason = "test helpers fail the test on invalid fixtures"
+    clippy::panic,
+    reason = "test helpers fail the test on invalid fixtures, or on a belief or observation of the wrong kind"
 )]
 
 use std::collections::BTreeSet;
@@ -16,7 +18,7 @@ use game_sim::{
     terrain::{Material, Terrain},
     world::{EntityId, Physique, World, WorldError},
 };
-use observation::{Observation, PerceivedPosition, PresenceNumber, SenseKind, Subject};
+use observation::{Noticed, Observation, PerceivedPosition, PresenceNumber, SenseKind};
 use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
@@ -48,7 +50,9 @@ fn floor_world() -> World {
     let mut terrain = Terrain::new(distance(0.5)).expect("test spacing is valid");
     let region = WorldBounds::new(at(-10.0, -10.0, -1.0), at(10.0, 10.0, 0.0))
         .expect("test bounds are ordered");
-    terrain.fill(region, Material::Soil);
+    terrain
+        .fill(region, Material::Soil)
+        .expect("test fills have volume");
     World::new(terrain)
 }
 
@@ -66,8 +70,14 @@ fn walk(world: &mut World, id: EntityId, x: f64, y: f64) {
         .expect("the creature exists");
 }
 
+/// What sight reports of presences, in the order reported.
 fn look(sight: &mut Sight, world: &World) -> Vec<Observation> {
-    sight.observe(world).expect("the observer exists")
+    sight
+        .observe(world)
+        .expect("the observer exists")
+        .into_iter()
+        .filter(|o| matches!(o.noticed, Noticed::Presence { .. }))
+        .collect()
 }
 
 fn truth(world: &World, id: EntityId) -> WorldPosition {
@@ -75,13 +85,18 @@ fn truth(world: &World, id: EntityId) -> WorldPosition {
 }
 
 fn number(observation: &Observation) -> PresenceNumber {
-    let Subject::Presence(number) = observation.noticed.subject;
+    let Noticed::Presence { number, .. } = observation.noticed else {
+        panic!("only presences are numbered");
+    };
     number
 }
 
 /// Where sight placed what it saw, and how far off that may be.
 fn placed(observation: &Observation) -> (WorldPosition, WorldDistance) {
-    let PerceivedPosition::At { at, precision } = observation.noticed.position;
+    let Noticed::Presence { position, .. } = observation.noticed else {
+        panic!("only presences are placed");
+    };
+    let PerceivedPosition::At { at, precision } = position;
     (at, precision)
 }
 
@@ -177,7 +192,10 @@ fn sight_is_exact_and_reports_no_features() {
 
     for observation in look(&mut Sight::new(observer), &world) {
         assert_eq!(placed(&observation).1, distance(0.0));
-        assert!(observation.noticed.features.is_empty());
+        let Noticed::Presence { features, .. } = &observation.noticed else {
+            panic!("only presences are looked at here");
+        };
+        assert!(features.is_empty());
     }
 }
 

@@ -5,9 +5,11 @@
 //! only believe what the senses report. Its outward view is `view::Belief`.
 
 mod belief_record;
+mod evidence;
 mod perception;
 mod sensed_presence;
 
 use belief_record::BeliefRecord;
+use evidence::Evidence;
 pub use perception::Perception;
 use sensed_presence::SensedPresence;

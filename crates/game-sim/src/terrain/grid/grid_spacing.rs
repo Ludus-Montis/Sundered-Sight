@@ -33,6 +33,11 @@ impl GridSpacing {
     }
 
     /// The spacing in metres, as a bare `f64` for grid arithmetic; always non-zero.
+    /// The spacing as a distance.
+    pub fn distance(self) -> WorldDistance {
+        self.distance
+    }
+
     pub fn metres(self) -> f64 {
         self.distance.metres()
     }

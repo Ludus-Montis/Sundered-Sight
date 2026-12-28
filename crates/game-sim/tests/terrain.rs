@@ -1,4 +1,5 @@
 //! Spec 0002: the terrain interface (`specs/0002-terrain-interface.md`).
+//! Also spec 0006 (3a.4) R1: the terrain reports itself to senses (`specs/0006-the-split.md`).
 //!
 //! Written before the implementation. Sections follow the spec's requirements (R1–R5).
 //! Fills span x and y from -5 m to 5 m and the checks stay near x = y = 0, so none falls
@@ -10,8 +11,10 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use game_sim::terrain::{Material, Surface, Terrain, TerrainError};
-use quantities::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
+use game_sim::terrain::{Material, Surface, Terrain, TerrainError, TerrainSample};
+use quantities::spatial::{
+    SurfaceDistance, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition,
+};
 
 fn metres(value: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(value).expect("test value is a valid coordinate")
@@ -79,7 +82,9 @@ fn new_terrain_is_empty() {
 #[test]
 fn filled_space_is_solid() {
     let mut terrain = terrain(1.0);
-    terrain.fill(slab(0.0, 2.0), Material::Rock);
+    terrain
+        .fill(slab(0.0, 2.0), Material::Rock)
+        .expect("test fills have volume");
 
     assert_eq!(terrain.sample(at(0.0, 0.0, 1.0)), Some(Material::Rock));
     assert_eq!(terrain.sample(at(1.5, -2.5, 0.5)), Some(Material::Rock));
@@ -88,7 +93,9 @@ fn filled_space_is_solid() {
 #[test]
 fn space_outside_a_fill_is_empty() {
     let mut terrain = terrain(1.0);
-    terrain.fill(slab(0.0, 2.0), Material::Rock);
+    terrain
+        .fill(slab(0.0, 2.0), Material::Rock)
+        .expect("test fills have volume");
 
     assert_eq!(terrain.sample(at(0.0, 0.0, 3.5)), None, "above");
     assert_eq!(terrain.sample(at(0.0, 0.0, -1.5)), None, "below");
@@ -98,10 +105,12 @@ fn space_outside_a_fill_is_empty() {
 #[test]
 fn sampling_works_in_negative_space() {
     let mut terrain = terrain(1.0);
-    terrain.fill(
-        region((-20.0, -20.0, -12.0), (-10.0, -10.0, -8.0)),
-        Material::Soil,
-    );
+    terrain
+        .fill(
+            region((-20.0, -20.0, -12.0), (-10.0, -10.0, -8.0)),
+            Material::Soil,
+        )
+        .expect("test fills have volume");
 
     assert_eq!(
         terrain.sample(at(-15.0, -15.0, -10.0)),
@@ -112,12 +121,22 @@ fn sampling_works_in_negative_space() {
 }
 
 #[test]
-fn a_fill_of_zero_thickness_changes_nothing() {
+fn a_fill_of_zero_thickness_is_refused() {
     let mut terrain = terrain(1.0);
-    terrain.fill(slab(3.0, 3.0), Material::Rock);
+    terrain
+        .fill(slab(-1.0, 0.0), Material::Soil)
+        .expect("test fills have volume");
+    let (extent, revision) = (terrain.extent(), terrain.revision());
 
-    assert_eq!(terrain.sample(at(0.0, 0.0, 3.0)), None);
-    assert!(surfaces(&terrain, 0.0, 0.0).is_empty());
+    assert_eq!(
+        terrain.fill(slab(3.0, 3.0), Material::Rock),
+        Err(TerrainError::NoVolume)
+    );
+
+    assert_eq!(terrain.sample(at(0.0, 0.0, 3.0)), None, "nothing is filled");
+    assert_eq!(surfaces(&terrain, 0.0, 0.0), [surface(0.0, Material::Soil)]);
+    assert_eq!(terrain.extent(), extent, "the extent doesn't grow");
+    assert_eq!(terrain.revision(), revision, "senses don't look again");
 }
 
 // R3: Terrain is smooth: faces between grid points stay where they were placed.
@@ -125,7 +144,9 @@ fn a_fill_of_zero_thickness_changes_nothing() {
 #[test]
 fn a_top_between_grid_points_is_not_snapped_to_the_grid() {
     let mut terrain = terrain(1.0);
-    terrain.fill(slab(0.0, 2.25), Material::Rock);
+    terrain
+        .fill(slab(0.0, 2.25), Material::Rock)
+        .expect("test fills have volume");
 
     assert_eq!(terrain.sample(at(0.0, 0.0, 2.2)), Some(Material::Rock));
     assert_eq!(terrain.sample(at(0.0, 0.0, 2.3)), None);
@@ -134,7 +155,9 @@ fn a_top_between_grid_points_is_not_snapped_to_the_grid() {
 #[test]
 fn a_side_between_grid_points_is_not_snapped_to_the_grid() {
     let mut terrain = terrain(1.0);
-    terrain.fill(region((-5.0, -5.0, 0.0), (4.25, 5.0, 4.0)), Material::Rock);
+    terrain
+        .fill(region((-5.0, -5.0, 0.0), (4.25, 5.0, 4.0)), Material::Rock)
+        .expect("test fills have volume");
 
     assert_eq!(terrain.sample(at(4.2, 0.0, 2.0)), Some(Material::Rock));
     assert_eq!(terrain.sample(at(4.3, 0.0, 2.0)), None);
@@ -143,7 +166,9 @@ fn a_side_between_grid_points_is_not_snapped_to_the_grid() {
 #[test]
 fn a_side_facing_along_y_is_not_snapped_to_the_grid() {
     let mut terrain = terrain(1.0);
-    terrain.fill(region((-5.0, -5.0, 0.0), (5.0, 4.25, 4.0)), Material::Rock);
+    terrain
+        .fill(region((-5.0, -5.0, 0.0), (5.0, 4.25, 4.0)), Material::Rock)
+        .expect("test fills have volume");
 
     assert_eq!(terrain.sample(at(0.0, 4.2, 2.0)), Some(Material::Rock));
     assert_eq!(terrain.sample(at(0.0, 4.3, 2.0)), None);
@@ -154,8 +179,12 @@ fn a_side_facing_along_y_is_not_snapped_to_the_grid() {
 #[test]
 fn materials_stack_vertically() {
     let mut terrain = terrain(1.0);
-    terrain.fill(slab(0.0, 4.0), Material::Rock);
-    terrain.fill(slab(4.0, 6.0), Material::Soil);
+    terrain
+        .fill(slab(0.0, 4.0), Material::Rock)
+        .expect("test fills have volume");
+    terrain
+        .fill(slab(4.0, 6.0), Material::Soil)
+        .expect("test fills have volume");
 
     assert_eq!(terrain.sample(at(0.0, 0.0, 1.0)), Some(Material::Rock));
     assert_eq!(terrain.sample(at(0.0, 0.0, 5.0)), Some(Material::Soil));
@@ -164,8 +193,12 @@ fn materials_stack_vertically() {
 #[test]
 fn a_later_fill_replaces_the_material_it_covers() {
     let mut terrain = terrain(0.5);
-    terrain.fill(slab(0.0, 6.0), Material::Rock);
-    terrain.fill(slab(1.0, 3.0), Material::Soil);
+    terrain
+        .fill(slab(0.0, 6.0), Material::Rock)
+        .expect("test fills have volume");
+    terrain
+        .fill(slab(1.0, 3.0), Material::Soil)
+        .expect("test fills have volume");
 
     assert_eq!(terrain.sample(at(0.0, 0.0, 0.25)), Some(Material::Rock));
     assert_eq!(terrain.sample(at(0.0, 0.0, 2.0)), Some(Material::Soil));
@@ -177,7 +210,9 @@ fn a_later_fill_replaces_the_material_it_covers() {
 #[test]
 fn flat_ground_has_one_surface_at_its_top() {
     let mut terrain = terrain(1.0);
-    terrain.fill(slab(0.0, 2.0), Material::Rock);
+    terrain
+        .fill(slab(0.0, 2.0), Material::Rock)
+        .expect("test fills have volume");
 
     assert_eq!(surfaces(&terrain, 0.0, 0.0), [surface(2.0, Material::Rock)]);
 }
@@ -185,7 +220,9 @@ fn flat_ground_has_one_surface_at_its_top() {
 #[test]
 fn a_top_between_grid_points_is_reported_exactly() {
     let mut terrain = terrain(1.0);
-    terrain.fill(slab(0.0, 2.25), Material::Rock);
+    terrain
+        .fill(slab(0.0, 2.25), Material::Rock)
+        .expect("test fills have volume");
 
     let expected = [surface(2.25, Material::Rock)];
     assert_eq!(surfaces(&terrain, 0.0, 0.0), expected, "on a grid column");
@@ -199,7 +236,9 @@ fn a_top_between_grid_points_is_reported_exactly() {
 #[test]
 fn finer_spacing_places_tops_as_exactly() {
     let mut terrain = terrain(0.25);
-    terrain.fill(slab(0.0, 1.125), Material::Soil);
+    terrain
+        .fill(slab(0.0, 1.125), Material::Soil)
+        .expect("test fills have volume");
 
     assert_eq!(
         surfaces(&terrain, 0.0, 0.0),
@@ -210,8 +249,12 @@ fn finer_spacing_places_tops_as_exactly() {
 #[test]
 fn the_top_material_names_the_surface() {
     let mut terrain = terrain(1.0);
-    terrain.fill(slab(0.0, 3.5), Material::Rock);
-    terrain.fill(slab(3.5, 5.0), Material::Soil);
+    terrain
+        .fill(slab(0.0, 3.5), Material::Rock)
+        .expect("test fills have volume");
+    terrain
+        .fill(slab(3.5, 5.0), Material::Soil)
+        .expect("test fills have volume");
 
     assert_eq!(surfaces(&terrain, 0.0, 0.0), [surface(5.0, Material::Soil)]);
 }
@@ -219,8 +262,12 @@ fn the_top_material_names_the_surface() {
 #[test]
 fn a_seam_between_fills_is_not_a_surface() {
     let mut terrain = terrain(1.0);
-    terrain.fill(slab(0.0, 2.0), Material::Rock);
-    terrain.fill(slab(2.0, 3.0), Material::Soil);
+    terrain
+        .fill(slab(0.0, 2.0), Material::Rock)
+        .expect("test fills have volume");
+    terrain
+        .fill(slab(2.0, 3.0), Material::Soil)
+        .expect("test fills have volume");
 
     assert_eq!(terrain.sample(at(0.0, 0.0, 2.5)), Some(Material::Soil));
     assert_eq!(surfaces(&terrain, 0.0, 0.0), [surface(3.0, Material::Soil)]);
@@ -229,8 +276,12 @@ fn a_seam_between_fills_is_not_a_surface() {
 #[test]
 fn stacked_surfaces_are_listed_highest_first() {
     let mut terrain = terrain(1.0);
-    terrain.fill(slab(0.0, 2.0), Material::Rock);
-    terrain.fill(slab(5.0, 6.5), Material::Soil);
+    terrain
+        .fill(slab(0.0, 2.0), Material::Rock)
+        .expect("test fills have volume");
+    terrain
+        .fill(slab(5.0, 6.5), Material::Soil)
+        .expect("test fills have volume");
 
     assert_eq!(
         surfaces(&terrain, 0.0, 0.0),
@@ -241,7 +292,9 @@ fn stacked_surfaces_are_listed_highest_first() {
 #[test]
 fn columns_beside_a_fill_have_no_surfaces() {
     let mut terrain = terrain(1.0);
-    terrain.fill(slab(0.0, 2.0), Material::Rock);
+    terrain
+        .fill(slab(0.0, 2.0), Material::Rock)
+        .expect("test fills have volume");
 
     assert!(surfaces(&terrain, 8.0, 0.0).is_empty());
 }
@@ -249,7 +302,9 @@ fn columns_beside_a_fill_have_no_surfaces() {
 #[test]
 fn a_column_just_past_a_side_has_no_surfaces() {
     let mut terrain = terrain(1.0);
-    terrain.fill(region((-5.0, -5.0, 0.0), (4.25, 4.25, 4.0)), Material::Rock);
+    terrain
+        .fill(region((-5.0, -5.0, 0.0), (4.25, 4.25, 4.0)), Material::Rock)
+        .expect("test fills have volume");
 
     // Just inside, the top is there, lowered where the edge rounds off.
     let materials = |x, y| -> Vec<Material> {
@@ -267,13 +322,168 @@ fn a_column_just_past_a_side_has_no_surfaces() {
 #[test]
 fn surfaces_work_in_negative_space() {
     let mut terrain = terrain(1.0);
-    terrain.fill(
-        region((-20.0, -20.0, -12.0), (-10.0, -10.0, -7.5)),
-        Material::Rock,
-    );
+    terrain
+        .fill(
+            region((-20.0, -20.0, -12.0), (-10.0, -10.0, -7.5)),
+            Material::Rock,
+        )
+        .expect("test fills have volume");
 
     assert_eq!(
         surfaces(&terrain, -15.0, -15.0),
         [surface(-7.5, Material::Rock)]
     );
+}
+
+// Spec 0006, 3a.4 R1: the terrain reports itself to senses. At 0.25 m spacing, on a soil
+// floor with its top at 0 m, quarter-metre distances are exact.
+
+/// Terrain at 0.25 m with a soil floor 1 m thick, its top at 0 m.
+fn floor() -> Terrain {
+    let mut terrain = terrain(0.25);
+    terrain
+        .fill(slab(-1.0, 0.0), Material::Soil)
+        .expect("test fills have volume");
+    terrain
+}
+
+fn read(terrain: &Terrain, bounds: WorldBounds) -> Vec<TerrainSample> {
+    let mut samples = Vec::new();
+    terrain
+        .read_block(bounds, &mut samples)
+        .expect("test bounds lie on sample points");
+    samples
+}
+
+fn distances(samples: &[TerrainSample]) -> Vec<f64> {
+    samples.iter().map(|s| s.distance.metres()).collect()
+}
+
+fn sample(distance: f64, material: Option<Material>) -> TerrainSample {
+    TerrainSample {
+        distance: SurfaceDistance::from_metres(distance).expect("test distance is finite"),
+        material,
+    }
+}
+
+#[test]
+fn a_block_read_gives_every_sample_in_its_bounds() {
+    // 3 sample points along x, 2 along y, 4 along z, edges included.
+    let samples = read(&floor(), region((0.0, 0.0, -0.25), (0.5, 0.25, 0.5)));
+    assert_eq!(samples.len(), 3 * 2 * 4);
+}
+
+#[test]
+fn a_block_read_replaces_what_the_buffer_held() {
+    let mut samples = vec![sample(9.0, None); 100];
+    floor()
+        .read_block(region((0.0, 0.0, 0.0), (0.0, 0.0, 0.25)), &mut samples)
+        .expect("test bounds lie on sample points");
+    assert_eq!(
+        samples,
+        [sample(0.0, Some(Material::Soil)), sample(0.25, None)]
+    );
+}
+
+#[test]
+fn a_block_read_lists_z_fastest_then_y_then_x() {
+    // A rock shelf from y = 0.25 m, with its top at 0.5 m: the column at y = 0.25 m reads
+    // differently from the one at y = 0, at both x.
+    let mut terrain = floor();
+    terrain
+        .fill(region((-5.0, 0.25, 0.0), (5.0, 5.0, 0.5)), Material::Rock)
+        .expect("test fills have volume");
+
+    let samples = read(&terrain, region((0.0, 0.0, -0.25), (0.25, 0.25, 0.5)));
+
+    let open = [-0.25, 0.0, 0.25, 0.25];
+    let shelf = [-0.25, 0.0, 0.0, 0.0];
+    let expected: Vec<f64> = [open, shelf, open, shelf].concat();
+    assert_eq!(distances(&samples), expected);
+}
+
+#[test]
+fn a_block_read_gives_signed_distances_and_materials() {
+    let samples = read(&floor(), region((0.0, 0.0, -0.25), (0.0, 0.0, 0.75)));
+    assert_eq!(
+        samples,
+        [
+            sample(-0.25, Some(Material::Soil)),
+            sample(0.0, Some(Material::Soil)),
+            sample(0.25, None),
+            sample(0.25, None),
+            sample(0.25, None),
+        ],
+        "a sample below, on and above the top; farther up, at most one spacing"
+    );
+}
+
+#[test]
+fn a_corner_that_rounding_puts_just_below_a_sample_point_is_on_it() {
+    // At 0.1 m spacing, 0.3 m is three samples along, but 0.3 / 0.1 is 2.9999999999999996:
+    // rounding puts it just below the point, which still counts as on it.
+    let mut terrain = terrain(0.1);
+    terrain
+        .fill(slab(-1.0, 0.0), Material::Soil)
+        .expect("test fills have volume");
+    let samples = read(&terrain, region((0.0, 0.0, 0.0), (0.3, 0.0, 0.0)));
+    assert_eq!(samples.len(), 4, "x at 0, 0.1, 0.2 and 0.3 m");
+}
+
+#[test]
+fn a_block_off_the_sample_points_is_refused() {
+    let mut samples = Vec::new();
+    assert_eq!(
+        floor().read_block(region((0.1, 0.0, 0.0), (0.5, 0.5, 0.5)), &mut samples),
+        Err(TerrainError::OffGrid)
+    );
+}
+
+#[test]
+fn each_fill_raises_the_revision() {
+    let mut terrain = terrain(0.25);
+    let first = terrain.revision();
+    terrain
+        .fill(slab(-1.0, 0.0), Material::Soil)
+        .expect("test fills have volume");
+    let second = terrain.revision();
+    terrain
+        .fill(slab(0.0, 1.0), Material::Rock)
+        .expect("test fills have volume");
+
+    assert!(second > first, "the first fill raises it");
+    assert!(terrain.revision() > second, "and so does the next");
+}
+
+#[test]
+fn reading_leaves_the_revision_alone() {
+    let terrain = floor();
+    let before = terrain.revision();
+    read(&terrain, region((0.0, 0.0, -0.25), (0.5, 0.5, 0.5)));
+    let _ = terrain.sample(at(0.0, 0.0, -0.5));
+    let _ = terrain.surfaces_at(metres(0.0), metres(0.0));
+    assert_eq!(terrain.revision(), before);
+}
+
+#[test]
+fn the_extent_holds_every_fill() {
+    let mut terrain = floor();
+    terrain
+        .fill(region((2.0, -7.0, 0.0), (3.0, -6.0, 2.0)), Material::Rock)
+        .expect("test fills have volume");
+    assert_eq!(
+        terrain.extent(),
+        Some(region((-5.0, -7.0, -1.0), (5.0, 5.0, 2.0)))
+    );
+}
+
+#[test]
+fn empty_terrain_has_no_extent() {
+    assert_eq!(terrain(0.25).extent(), None);
+}
+
+#[test]
+fn terrain_reports_its_spacing() {
+    let spacing = WorldDistance::from_metres(0.25).expect("test spacing is a distance");
+    assert_eq!(terrain(0.25).spacing(), spacing);
 }

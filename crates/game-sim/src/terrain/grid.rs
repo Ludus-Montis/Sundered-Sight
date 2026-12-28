@@ -1,4 +1,3 @@
-mod box_distance;
 mod column;
 mod grid_index;
 mod grid_spacing;
@@ -8,10 +7,10 @@ use std::collections::{BTreeMap, BTreeSet};
 pub use column::Column;
 pub(super) use grid_index::GridIndex;
 pub use grid_spacing::GridSpacing;
+use quantities::progress::Progress;
 
-use super::{Material, Sample, Surface, TerrainError, point::Point};
-use crate::spatial::{WorldBounds, WorldCoordinate, WorldPosition};
-use box_distance::box_signed_distance;
+use super::{Material, Sample, Surface, TerrainError, point::Point, terrain_sample::TerrainSample};
+use crate::spatial::{SurfaceDistance, WorldBounds, WorldCoordinate, WorldPosition};
 use grid_index::axis_metres;
 
 /// The eight corners of a grid cube, as steps from its lowest corner.
@@ -29,8 +28,11 @@ const CORNERS: [(i32, i32, i32); 8] = [
 /// The four vertical edges of a grid cube, as steps from its lowest corner.
 const COLUMNS: [(i32, i32, i32); 4] = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)];
 
+const ON_GRID: f64 = 1e-9; // how close to a grid point, in spacings, counts as on it
+
 /// The terrain's storage: density samples at every grid point near something solid.
 /// Points with no sample are open air, one spacing from anything solid.
+#[derive(Debug)]
 pub(super) struct Grid {
     spacing: GridSpacing,
     samples: BTreeMap<GridIndex, Sample>,
@@ -49,14 +51,16 @@ impl Grid {
     /// smaller of its density and its distance to `region`, and points inside or on
     /// `region` take `material`. A region of zero thickness changes nothing.
     pub(super) fn fill(&mut self, region: WorldBounds, material: Material) {
-        let (min, max) = (region.min(), region.max());
         // `WorldBounds` already rules out min > max, but `>=` keeps fill safe if that
         // guarantee ever loosens: an empty or inverted region changes nothing.
-        if min.x >= max.x || min.y >= max.y || min.z >= max.z {
+        if !region.has_volume() {
             return;
         }
 
+        let (min, max) = (region.min(), region.max());
+
         let spacing = self.spacing;
+        let air = SurfaceDistance::outside(spacing.distance());
         // Every grid point within one spacing of the region, and possibly one more, which
         // the distance check below skips.
         let around =
@@ -71,17 +75,21 @@ impl Grid {
             for y in ys.clone() {
                 for z in zs.clone() {
                     let index = GridIndex::new(x, y, z);
-                    let distance = box_signed_distance(index.point(spacing), region);
-                    if distance > spacing.metres() {
+                    // A grid point past the world limit holds nothing: nothing is there.
+                    let Some(at) = index.position(spacing) else {
+                        continue;
+                    };
+                    let distance = region.signed_distance_to(at);
+                    if distance > air {
                         continue;
                     }
 
                     let sample = self.samples.entry(index).or_insert(Sample {
-                        density: spacing.metres(),
+                        density: air,
                         material: None,
                     });
                     sample.density = sample.density.min(distance);
-                    if distance <= 0.0 {
+                    if distance.is_solid() {
                         sample.material = Some(material);
                     }
                 }
@@ -101,7 +109,7 @@ impl Grid {
             self.column_density(bx, by, (tx, ty), bz + 1),
             tz,
         );
-        if density > 0.0 {
+        if !density.is_solid() {
             return None;
         }
         self.nearest_solid(GridIndex::new(bx, by, bz), &CORNERS, (tx, ty, tz))
@@ -110,6 +118,56 @@ impl Grid {
     /// The terrain in the vertical column through `x`, `y`.
     pub(super) fn column(&self, x: WorldCoordinate, y: WorldCoordinate) -> Column<'_> {
         Column::new(self, x, y)
+    }
+
+    pub(super) fn spacing(&self) -> GridSpacing {
+        self.spacing
+    }
+
+    pub(super) fn read_block(
+        &self,
+        bounds: WorldBounds,
+        out: &mut Vec<TerrainSample>,
+    ) -> Result<(), TerrainError> {
+        let (x0, y0, z0) = self.on_grid(bounds.min())?;
+        let (x1, y1, z1) = self.on_grid(bounds.max())?;
+        out.clear(); // only after both corners check out
+        for x in x0..=x1 {
+            for y in y0..=y1 {
+                self.read_column(x, y, (z0, z1), out);
+            }
+        }
+        Ok(())
+    }
+
+    /// Storage keeps a column's samples together, in z order, so one range walks them all.
+    fn read_column(&self, x: i64, y: i64, (z0, z1): (i64, i64), out: &mut Vec<TerrainSample>) {
+        let air = TerrainSample {
+            distance: SurfaceDistance::outside(self.spacing.distance()),
+            material: None,
+        };
+        let mut stored = self
+            .samples
+            .range(GridIndex::new(x, y, z0)..=GridIndex::new(x, y, z1))
+            .peekable();
+        for z in z0..=z1 {
+            let here = stored.next_if(|(index, _)| index.z() == z);
+            out.push(here.map_or(air, |(_, sample)| sample.report()));
+        }
+    }
+
+    fn on_grid(&self, position: WorldPosition) -> Result<(i64, i64, i64), TerrainError> {
+        let axis = |coordinate| {
+            let (index, across) = self.locate(coordinate);
+            if across < ON_GRID {
+                Ok(index)
+            } else if across > 1.0 - ON_GRID {
+                Ok(index + 1) // rounding put it just below the point
+            } else {
+                Err(TerrainError::OffGrid)
+            }
+        };
+        Ok((axis(position.x)?, axis(position.y)?, axis(position.z)?))
     }
 
     /// The grid index at or below `coordinate`, and how far `coordinate` is across the
@@ -123,7 +181,7 @@ impl Grid {
 
     /// The density at grid height `z`, interpolated between the four grid columns from
     /// `bx`, `by` to `bx + 1`, `by + 1`, `tx` and `ty` of the way across.
-    fn column_density(&self, bx: i64, by: i64, (tx, ty): (f64, f64), z: i64) -> f64 {
+    fn column_density(&self, bx: i64, by: i64, (tx, ty): (f64, f64), z: i64) -> SurfaceDistance {
         let at = |dx, dy| self.density_at(GridIndex::new(bx + dx, by + dy, z));
         Self::lerp(
             Self::lerp(at(0, 0), at(1, 0), tx),
@@ -148,9 +206,10 @@ impl Grid {
 
     /// How far up a grid cell the density crosses from solid to open air, from 0 to 1, or
     /// `None` unless `below` is solid (zero or below) and `above` is open air.
-    fn crossing(below: f64, above: f64) -> Option<f64> {
-        // `above - below` is positive here, so the division is safe.
-        (below <= 0.0 && above > 0.0).then(|| -below / (above - below))
+    fn crossing(below: SurfaceDistance, above: SurfaceDistance) -> Option<f64> {
+        let (b, a) = (below.metres(), above.metres());
+        // `a - b` is positive here, so the division is safe.
+        (below.is_solid() && !above.is_solid()).then(|| -b / (a - b))
     }
 
     /// The material of the solid grid point nearest `tx`, `ty`, `tz` (how far across the cube
@@ -167,7 +226,7 @@ impl Grid {
                 let sample = self
                     .samples
                     .get(&base.offset(dx.into(), dy.into(), dz.into()))?;
-                let material = sample.material.filter(|_| sample.density <= 0.0)?;
+                let material = sample.material.filter(|_| sample.density.is_solid())?;
                 let distance = (tx - f64::from(dx)).powi(2)
                     + (ty - f64::from(dy)).powi(2)
                     + (tz - f64::from(dz)).powi(2);
@@ -179,16 +238,21 @@ impl Grid {
 
     /// The density at a grid point: its stored sample's, or open air one spacing from
     /// anything solid where nothing is stored.
-    fn density_at(&self, index: GridIndex) -> f64 {
-        self.samples
-            .get(&index)
-            .map_or(self.spacing.metres(), |sample| sample.density)
+    fn density_at(&self, index: GridIndex) -> SurfaceDistance {
+        self.samples.get(&index).map_or(
+            SurfaceDistance::outside(self.spacing.distance()),
+            |sample| sample.density,
+        )
     }
 
-    /// Straight-line interpolation from `a` (at `t` = 0) to `b` (at `t` = 1). Written as
-    /// `a + t * (b - a)` so that equal ends give exactly that value.
-    fn lerp(a: f64, b: f64, t: f64) -> f64 {
-        a + t * (b - a)
+    /// Straight-line interpolation from `a` (at `t` = 0) to `b` (at `t` = 1); equal ends give
+    /// exactly that value. `t` is how far across a grid cell, which rounding may put a hair
+    /// outside 0 to 1, so it is held to that range.
+    fn lerp(a: SurfaceDistance, b: SurfaceDistance, t: f64) -> SurfaceDistance {
+        // `t` is never NaN (a coordinate's offset over a spacing above zero); were it, the
+        // blend would start from `a`.
+        let by = Progress::new(t.clamp(0.0, 1.0)).unwrap_or(Progress::NONE);
+        a.toward(b, by)
     }
 
     /// The sample stored at `index`, if any.

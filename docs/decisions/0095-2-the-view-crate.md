@@ -5,6 +5,8 @@
 - **Supersedes:** in part, Decision 0020-1 (its crate table: `api` depends only on
   `quantities`), as already refined by Decision 0086-1
 
+> Superseded in part by Decision 0108-2: a belief is an id and what it holds (`BeliefContent`), and by Decision 0108-3: `view` also depends on `form`.
+
 ## Decision
 A small `view` crate holds what the character's view is made of, as plain data: `Belief`
 (an id, where it is believed to be, and how precisely) and `BeliefId`. Terrain regions join

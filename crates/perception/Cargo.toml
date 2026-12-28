@@ -8,6 +8,7 @@ publish = false
 
 # Decision 0020-1: perception never sees the truth, so it never depends on game-sim or senses.
 [dependencies]
+form = { path = "../form" }
 observation = { path = "../observation" }
 quantities = { path = "../quantities" }
 view = { path = "../view" }

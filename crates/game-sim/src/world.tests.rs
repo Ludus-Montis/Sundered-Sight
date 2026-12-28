@@ -34,7 +34,9 @@ fn stepping(step_height: f64) -> Physique {
 fn layer(terrain: &mut Terrain, bottom: f64, top: f64) {
     let region = WorldBounds::new(at(-10.0, -10.0, bottom), at(10.0, 10.0, top))
         .expect("test bounds are ordered");
-    terrain.fill(region, Material::Soil);
+    terrain
+        .fill(region, Material::Soil)
+        .expect("test fills have volume");
 }
 
 /// A world whose floor's top is at 0 m, with a grid spacing of 0.25 m.

@@ -454,7 +454,7 @@ fn replay_the_rooms_walk() -> Vec<Leg> {
         holds,
         ..CaptureArgs::default()
     });
-    let mut world = game_sim::world::World::new(crate::terrain_view::dungeon_room().terrain);
+    let mut world = game_sim::world::World::new(crate::room::dungeon_room());
     let me = world
         .spawn_creature(crate::player::spawn_point(), crate::player::physique())
         .expect("the character spawns on the floor");

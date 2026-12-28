@@ -1,5 +1,5 @@
 use super::{Grid, GridIndex, GridSpacing, Material, Sample, Surface};
-use crate::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
+use crate::spatial::{SurfaceDistance, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 
 fn index_of(coordinate: f64, spacing: f64) -> i64 {
     let coordinate =
@@ -77,9 +77,13 @@ fn stored(grid: &Grid, x: i64, y: i64, z: i64) -> Option<Sample> {
     grid.sample_at(GridIndex::new(x, y, z))
 }
 
+fn surface_distance(metres: f64) -> SurfaceDistance {
+    SurfaceDistance::from_metres(metres).expect("test value is finite")
+}
+
 fn solid(density: f64, material: Material) -> Sample {
     Sample {
-        density,
+        density: surface_distance(density),
         material: Some(material),
     }
 }
@@ -107,7 +111,7 @@ fn fill_stores_a_band_one_spacing_outside_without_material() {
     grid.fill(two_metre_box(), Material::Rock);
 
     let band = Some(Sample {
-        density: 1.0,
+        density: surface_distance(1.0),
         material: None,
     });
     assert_eq!(stored(&grid, 1, 1, 3), band, "above");
@@ -153,14 +157,23 @@ fn fill_of_zero_thickness_stores_nothing() {
 
 #[test]
 fn lerp_gives_each_end_and_the_middle() {
-    assert_exact(Grid::lerp(-1.0, 3.0, 0.0), -1.0);
-    assert_exact(Grid::lerp(-1.0, 3.0, 1.0), 3.0);
-    assert_exact(Grid::lerp(-1.0, 3.0, 0.5), 1.0);
+    let lerp = |t| Grid::lerp(surface_distance(-1.0), surface_distance(3.0), t).metres();
+    assert_exact(lerp(0.0), -1.0);
+    assert_exact(lerp(1.0), 3.0);
+    assert_exact(lerp(0.5), 1.0);
 }
 
 #[test]
 fn lerp_between_equal_values_is_exactly_that_value() {
-    assert_exact(Grid::lerp(-0.25, -0.25, 0.3), -0.25);
+    let quarter = surface_distance(-0.25);
+    assert_exact(Grid::lerp(quarter, quarter, 0.3).metres(), -0.25);
+}
+
+#[test]
+fn lerp_holds_a_fraction_a_hair_outside_zero_to_one() {
+    let (a, b) = (surface_distance(-1.0), surface_distance(3.0));
+    assert_exact(Grid::lerp(a, b, -1e-17).metres(), -1.0);
+    assert_exact(Grid::lerp(a, b, 1.0 + 1e-15).metres(), 3.0);
 }
 
 // sample: interpolate the surrounding grid points; solid at zero or below.

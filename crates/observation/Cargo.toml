@@ -7,6 +7,7 @@ description = "Evidence from the senses: what sight or touch reports, never the 
 publish = false
 
 [dependencies]
+form = { path = "../form" }
 quantities = { path = "../quantities" }
 
 # A headless crate: game-sim's rules (Decision 0080). No panics, deterministic.

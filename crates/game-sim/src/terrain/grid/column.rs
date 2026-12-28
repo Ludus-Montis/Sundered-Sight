@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::{COLUMNS, Grid, GridIndex, Surface, axis_metres};
-use crate::spatial::WorldCoordinate;
+use crate::spatial::{SurfaceDistance, WorldCoordinate};
 
 /// The terrain in one vertical column, through a point's X and Y: its surfaces, and
 /// whether a stretch of it is open air.
@@ -86,16 +86,17 @@ impl<'t> Column<'t> {
         }
         let (low, _) = self.grid.locate(above);
         let (high, t_high) = self.grid.locate(up_to);
-        let open_at_top = Grid::lerp(self.density(high), self.density(high + 1), t_high) > 0.0;
+        let open_at_top =
+            !Grid::lerp(self.density(high), self.density(high + 1), t_high).is_solid();
         open_at_top
             && self
                 .heights
                 .range(low + 1..=high)
-                .all(|&z| self.density(z) > 0.0)
+                .all(|&z| !self.density(z).is_solid())
     }
 
     /// The column's density at grid height `z`.
-    fn density(&self, z: i64) -> f64 {
+    fn density(&self, z: i64) -> SurfaceDistance {
         let (bx, by) = self.base;
         self.grid.column_density(bx, by, self.across, z)
     }

@@ -31,7 +31,9 @@ fn terrain_with(layer: Option<(f64, f64)>) -> Terrain {
     let mut fill = |bottom, top| {
         let region = WorldBounds::new(at(-10.0, -10.0, bottom), at(10.0, 10.0, top))
             .expect("test bounds are ordered");
-        terrain.fill(region, Material::Soil);
+        terrain
+            .fill(region, Material::Soil)
+            .expect("test fills have volume");
     };
     fill(-1.0, 0.0);
     if let Some((bottom, top)) = layer {

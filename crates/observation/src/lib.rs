@@ -12,7 +12,6 @@ mod observer_id;
 mod perceived_position;
 mod presence_number;
 mod sense_kind;
-mod subject;
 
 pub use feature::Feature;
 pub use noticed::Noticed;
@@ -21,4 +20,3 @@ pub use observer_id::ObserverId;
 pub use perceived_position::PerceivedPosition;
 pub use presence_number::PresenceNumber;
 pub use sense_kind::SenseKind;
-pub use subject::Subject;

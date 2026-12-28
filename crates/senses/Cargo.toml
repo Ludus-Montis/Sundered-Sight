@@ -8,6 +8,7 @@ publish = false
 
 # Decision 0086-1: senses read game-sim's state from outside it.
 [dependencies]
+form = { path = "../form" }
 game-sim = { path = "../game-sim" }
 observation = { path = "../observation" }
 quantities = { path = "../quantities" }

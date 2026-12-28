@@ -4,6 +4,7 @@ members = [
   "crates/observation",
   "crates/quantities",
   "crates/senses",
+  "crates/form",
   "crates/view",
   "crates/perception",
   "crates/api",

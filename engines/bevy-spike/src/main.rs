@@ -1,17 +1,19 @@
 mod capture;
 mod player;
+mod room;
 mod screen;
-mod terrain_view;
+mod tiles;
 
 use std::collections::BTreeMap;
 
-use api::Session;
+use api::{Session, Update};
 use bevy::prelude::*;
+use form::PlaceForm;
 use game_sim::world::World;
 use host::PlaySession;
 use quantities::time::TICKS_PER_SECOND;
-use terrain_view::{ColumnGrid, Rgb, TILE_GAP, TILE_SIZE, dungeon_room, tile_colour, top_tiles};
-use view::{Belief, BeliefId, BeliefLocation};
+use tiles::{Layout, Rgb, TILE_GAP, TILE_SIZE, room_layout, tile_colour, tile_tops};
+use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
 fn main() {
     App::new()
@@ -21,7 +23,8 @@ fn main() {
         // a frame (Decision 0079-1).
         .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND as f64))
         .init_resource::<Drawn>()
-        .add_systems(Startup, (setup_camera, setup_room))
+        .insert_resource(Room(room_layout()))
+        .add_systems(Startup, (setup_camera, setup_session))
         .add_systems(Update, (play, draw).chain())
         .run();
 }
@@ -32,16 +35,14 @@ fn main() {
 #[derive(Resource)]
 struct Game(Box<dyn Session>);
 
-// THROWAWAY until 3a.4: the client draws terrain regions from updates (Decision 0020-2).
-/// The columns the room is drawn on.
+/// Where the room's tiles go on screen and how they are shaded: the client's own layout.
 #[derive(Resource)]
-struct Room {
-    grid: ColumnGrid,
-}
+struct Room(Layout);
 
-/// What the spike has drawn for each belief: its only state (Decision 0095-3).
+/// What the spike has drawn for each belief: its only state (Decision 0095-3). A presence is
+/// one marker; a place is its tiles.
 #[derive(Resource, Default)]
-struct Drawn(BTreeMap<BeliefId, Entity>);
+struct Drawn(BTreeMap<BeliefId, Vec<Entity>>);
 
 // --------------------------------------------------
 // PRESENTATION
@@ -53,38 +54,28 @@ fn setup_camera(mut commands: Commands) {
     commands.spawn(Camera2d);
 }
 
-fn tile_sprite(color: Color, position: Vec2) -> (Sprite, Transform) {
+/// A tile at `position` on screen, layered by `height` so a higher top is drawn over a lower
+/// one; the character's marker stays above every tile.
+fn tile_sprite(color: Color, position: Vec2, height: f32) -> (Sprite, Transform) {
     (
         Sprite::from_color(color, Vec2::splat(TILE_SIZE - TILE_GAP)),
-        Transform::from_xyz(position.x, position.y, 0.0),
+        Transform::from_xyz(position.x, position.y, height),
     )
 }
 
-// THROWAWAY until 3a.4: the client draws terrain regions from updates (Decision 0020-2).
 // THROWAWAY until 3a.5: `game` builds the room, spawns the character and builds the session
 // (Decision 0020-1).
-// Runs once at startup: draws the room's top surfaces through the throwaway adapter in
-// `terrain_view` (spec 0003), then moves its terrain into a `World`, spawns the character
-// and starts the player's session on it. The tiles come first: `World` keeps its terrain to
-// itself. The character's marker comes with the session's first updates.
-fn setup_room(mut commands: Commands) {
-    let room = dungeon_room();
-
-    for tile in top_tiles(&room.terrain, &room.grid) {
-        let Rgb { red, green, blue } = tile_colour(tile.top, room.shading);
-        let position = screen::tile_to_screen(&room.grid, &tile);
-
-        commands.spawn(tile_sprite(Color::srgb(red, green, blue), position));
-    }
-
-    let mut world = World::new(room.terrain);
+// Runs once at startup: builds a `World` on the room's terrain, spawns the character and
+// starts the player's session on it. Nothing is drawn here: the room's tiles and the
+// character's marker both come with the session's first updates (spec 0006, 3a.4).
+fn setup_session(mut commands: Commands) {
+    let mut world = World::new(room::dungeon_room());
     let character = world
         .spawn_creature(player::spawn_point(), player::physique())
         .expect("the spawn point is on the room's open floor");
     let session = PlaySession::new(world, character).expect("the character was just spawned");
 
     commands.insert_resource(Game(Box::new(session)));
-    commands.insert_resource(Room { grid: room.grid });
 }
 
 // THROWAWAY until 3a.5: `bevy-client` reads the keys and drives the session it is given.
@@ -96,9 +87,11 @@ fn play(keys: Res<ButtonInput<KeyCode>>, time: Res<Time>, mut game: ResMut<Game>
     game.0.advance(time.delta());
 }
 
-// THROWAWAY until 3a.6: every belief is drawn as the same 2D marker.
-// Every frame: does what the session's updates say, by belief id: adds a marker, moves one,
-// or removes one. Where a marker is comes only from the updates, never from the world.
+// THROWAWAY until 3a.6: every presence is drawn as the same 2D marker, and every place as 2D
+// tiles.
+// Every frame: does what the session's updates say, by belief id: draws a belief, moves a
+// presence's marker, redraws a place's tiles, or removes what was drawn. What is drawn comes
+// only from the updates, never from the world.
 fn draw(
     mut commands: Commands,
     mut game: ResMut<Game>,
@@ -108,31 +101,62 @@ fn draw(
 ) {
     for update in game.0.updates() {
         match update {
-            api::Update::Add(belief) => {
-                let marker = commands.spawn(marker_at(on_screen(&room, &belief))).id();
-                drawn.0.insert(belief.id, marker);
+            Update::Add(belief) => {
+                let entities = spawn_for(&mut commands, &room.0, &belief);
+                drawn.0.insert(belief.id, entities);
             }
-            api::Update::Change(belief) => {
-                let marker = drawn.0.get(&belief.id).copied();
-                if let Some(mut transform) = marker.and_then(|e| transforms.get_mut(e).ok()) {
-                    let at = on_screen(&room, &belief);
-                    transform.translation.x = at.x;
-                    transform.translation.y = at.y;
+            Update::Change(belief) => match &belief.content {
+                BeliefContent::Presence { location } => {
+                    let marker = drawn.0.get(&belief.id).and_then(|e| e.first().copied());
+                    if let Some(mut transform) = marker.and_then(|e| transforms.get_mut(e).ok()) {
+                        let at = on_screen(&room.0, *location);
+                        transform.translation.x = at.x;
+                        transform.translation.y = at.y;
+                    }
                 }
-            }
-            api::Update::Remove(id) => {
-                if let Some(marker) = drawn.0.remove(&id) {
-                    commands.entity(marker).despawn();
+                BeliefContent::Place(_) => {
+                    despawn_all(&mut commands, drawn.0.remove(&belief.id));
+                    let entities = spawn_for(&mut commands, &room.0, &belief);
+                    drawn.0.insert(belief.id, entities);
                 }
-            }
+            },
+            Update::Remove(id) => despawn_all(&mut commands, drawn.0.remove(&id)),
         }
     }
 }
 
-/// Where `belief` places its thing on screen.
-fn on_screen(room: &Room, belief: &Belief) -> Vec2 {
-    let BeliefLocation::At { at, .. } = belief.location;
-    screen::world_to_screen(&room.grid, at)
+/// Draws `belief`: a presence as its marker, a place as a tile for each of its tops at a tile
+/// centre, a higher top over a lower.
+fn spawn_for(commands: &mut Commands, layout: &Layout, belief: &Belief) -> Vec<Entity> {
+    match &belief.content {
+        BeliefContent::Presence { location } => {
+            vec![commands.spawn(marker_at(on_screen(layout, *location))).id()]
+        }
+        BeliefContent::Place(PlaceForm::Region(volume)) => tile_tops(volume, &layout.grid)
+            .iter()
+            .map(|top| {
+                let Rgb { red, green, blue } = tile_colour(top, layout.shading);
+                let at = screen::world_to_screen(&layout.grid, top.at);
+                let height = top.at.z.metres() as f32;
+                commands
+                    .spawn(tile_sprite(Color::srgb(red, green, blue), at, height))
+                    .id()
+            })
+            .collect(),
+    }
+}
+
+/// Removes everything drawn for one belief.
+fn despawn_all(commands: &mut Commands, entities: Option<Vec<Entity>>) {
+    for entity in entities.into_iter().flatten() {
+        commands.entity(entity).despawn();
+    }
+}
+
+/// Where a presence believed at `location` is drawn on screen.
+fn on_screen(layout: &Layout, location: BeliefLocation) -> Vec2 {
+    let BeliefLocation::At { at, .. } = location;
+    screen::world_to_screen(&layout.grid, at)
 }
 
 /// The marker for a belief, drawn above the tiles at `at`.

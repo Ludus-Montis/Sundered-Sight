@@ -24,7 +24,7 @@ import sys
 import shell_reader  # beside this hook
 
 SESSION_CRATES = {
-    "api", "game-sim", "observation", "perception", "host", "quantities", "senses", "view",
+    "api", "form", "game-sim", "observation", "perception", "host", "quantities", "senses", "view",
 }  # the headless crates (Decision 0080)
 COMPILING = {"build", "b", "check", "c", "clippy", "test", "t", "run", "r", "bench",
              "doc", "d", "nextest", "rustc", "llvm-cov", "mutants", "install"}

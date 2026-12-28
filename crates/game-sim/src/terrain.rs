@@ -10,11 +10,15 @@ mod point;
 mod sample;
 mod surface;
 mod terrain_error;
+mod terrain_revision;
+mod terrain_sample;
 
 pub use grid::Column;
 pub use material::Material;
 pub use surface::Surface;
 pub use terrain_error::TerrainError;
+pub use terrain_revision::TerrainRevision;
+pub use terrain_sample::TerrainSample;
 
 use crate::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 
@@ -24,6 +28,10 @@ use sample::Sample;
 /// The world's terrain, sampled at a regular spacing.
 pub struct Terrain {
     grid: Grid,
+    /// The smallest bounds holding every fill, or `None` before the first.
+    extent: Option<WorldBounds>,
+    /// Raised by each fill, so senses can tell when to look again.
+    revision: TerrainRevision,
 }
 
 impl Terrain {
@@ -36,6 +44,8 @@ impl Terrain {
     pub fn new(spacing: WorldDistance) -> Result<Self, TerrainError> {
         Ok(Self {
             grid: Grid::new(GridSpacing::new(spacing)?),
+            extent: None,
+            revision: TerrainRevision::FIRST,
         })
     }
 
@@ -45,8 +55,58 @@ impl Terrain {
     ///
     /// Faces land where `region` puts them, between grid points or on them; edges and corners
     /// round off within one grid spacing. Adjacent fills join into one solid, with no gap.
-    pub fn fill(&mut self, region: WorldBounds, material: Material) {
+    /// Each fill raises the [`revision`](Self::revision) and grows the
+    /// [`extent`](Self::extent).
+    ///
+    /// # Errors
+    /// - [`TerrainError::NoVolume`] if `region` has zero thickness on any axis: it holds
+    ///   nothing, so a flat fill is a mistake in what was written. The terrain, its extent and
+    ///   its revision are left as they were.
+    pub fn fill(&mut self, region: WorldBounds, material: Material) -> Result<(), TerrainError> {
+        if !region.has_volume() {
+            return Err(TerrainError::NoVolume);
+        }
+
         self.grid.fill(region, material);
+        self.extent = Some(
+            self.extent
+                .map_or(region, |extent| extent.enclosing(region)),
+        );
+        self.revision = self.revision.next();
+        Ok(())
+    }
+
+    /// How far apart the terrain's samples are.
+    pub fn spacing(&self) -> WorldDistance {
+        self.grid.spacing().distance()
+    }
+
+    /// The smallest bounds holding everything filled, or `None` if nothing is.
+    pub fn extent(&self) -> Option<WorldBounds> {
+        self.extent
+    }
+
+    /// The terrain's revision: raised by each fill, never by reading.
+    pub fn revision(&self) -> TerrainRevision {
+        self.revision
+    }
+
+    /// Replaces `out`'s contents with the terrain's samples at every sample point in `bounds`,
+    /// edges included: z fastest, then y, then x. Sight reads a region this way, into a
+    /// buffer it reuses (Decision 0108-4).
+    ///
+    /// Cost: linear in the samples read, plus one range lookup in storage per column of
+    /// them. Allocates only if `out` must grow.
+    ///
+    /// # Errors
+    /// - [`TerrainError::OffGrid`] if a corner of `bounds` isn't a sample point; `out` is
+    ///   then left as it was.
+    pub fn read_block(
+        &self,
+        bounds: WorldBounds,
+        out: &mut Vec<TerrainSample>,
+    ) -> Result<(), TerrainError> {
+        self.grid.read_block(bounds, out)
     }
 
     /// The material at `position`, or `None` if nothing solid is there (open air).

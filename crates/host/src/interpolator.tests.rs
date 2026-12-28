@@ -1,8 +1,11 @@
+use std::sync::Arc;
+
+use form::{PlaceForm, RegionIndex, SampledVolume, VolumeSample};
 use quantities::{
     progress::Progress,
-    spatial::{WorldCoordinate, WorldDistance, WorldPosition},
+    spatial::{SurfaceDistance, WorldCoordinate, WorldDistance, WorldPosition},
 };
-use view::{Belief, BeliefId, BeliefLocation};
+use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
 use super::Interpolator;
 
@@ -12,11 +15,31 @@ fn belief(id: u64, x: f64) -> Belief {
         |metres| WorldCoordinate::from_metres(metres).expect("test value is a coordinate");
     Belief {
         id: BeliefId::new(id),
-        location: BeliefLocation::At {
-            at: WorldPosition::new(coordinate(x), coordinate(0.0), coordinate(0.0)),
-            precision: WorldDistance::ZERO,
+        content: BeliefContent::Presence {
+            location: BeliefLocation::At {
+                at: WorldPosition::new(coordinate(x), coordinate(0.0), coordinate(0.0)),
+                precision: WorldDistance::ZERO,
+            },
         },
     }
+}
+
+/// Belief `id` of region (0, 0, 0), as `volume`.
+fn place(id: u64, volume: &Arc<SampledVolume>) -> Belief {
+    Belief {
+        id: BeliefId::new(id),
+        content: BeliefContent::Place(PlaceForm::Region(Arc::clone(volume))),
+    }
+}
+
+/// Region (0, 0, 0) seen as open air throughout, behind its own `Arc`.
+fn open_air() -> Arc<SampledVolume> {
+    let air = VolumeSample {
+        distance: SurfaceDistance::from_metres(0.25).expect("test value is finite"),
+        look: None,
+    };
+    let region = RegionIndex { x: 0, y: 0, z: 0 };
+    Arc::new(SampledVolume::new(region, vec![air; 18 * 18 * 18]).expect("every sample"))
 }
 
 fn halfway() -> Progress {
@@ -81,4 +104,30 @@ fn many_records_reuse_the_buffers() {
     }
 
     assert_eq!(between(&interpolator, halfway()), [belief(1, 2.5)]);
+}
+
+#[test]
+fn a_place_passes_through_unblended_as_its_latest_form() {
+    let mut interpolator = Interpolator::default();
+    let (first, latest) = (open_air(), open_air());
+    interpolator.record([place(1, &first)].into_iter());
+
+    interpolator.record([place(1, &latest)].into_iter());
+
+    for progress in [Progress::NONE, halfway(), Progress::COMPLETE] {
+        let shown = between(&interpolator, progress);
+        let [
+            Belief {
+                content: BeliefContent::Place(PlaceForm::Region(volume)),
+                ..
+            },
+        ] = shown.as_slice()
+        else {
+            panic!("expected the place, got {shown:?}");
+        };
+        assert!(
+            Arc::ptr_eq(volume, &latest),
+            "its latest form, shared, not copied"
+        );
+    }
 }

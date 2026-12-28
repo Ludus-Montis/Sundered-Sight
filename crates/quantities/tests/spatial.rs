@@ -1,6 +1,6 @@
 //! Spec 0001: continuous spatial primitives (`specs/0001-spatial-primitives.md`).
 //! Also spec 0006: (3a.1) R2, raising an elevation; (3a.3) R8, progress from one position
-//! toward another (`specs/0006-the-split.md`).
+//! toward another; (3a.4) R2, a signed distance to a surface (`specs/0006-the-split.md`).
 //!
 //! Written before the implementation. Sections follow the spec's requirements (R1–R5).
 //! Every expected value is exactly representable in f64 (halves, quarters, whole numbers,
@@ -16,8 +16,8 @@
 
 use quantities::progress::Progress;
 use quantities::spatial::{
-    BoundsError, CoordinateError, DistanceError, WorldBounds, WorldCoordinate, WorldDistance,
-    WorldPosition,
+    BoundsError, CoordinateError, DistanceError, SurfaceDistance, WorldBounds, WorldCoordinate,
+    WorldDistance, WorldPosition,
 };
 
 const LIMIT: f64 = WorldCoordinate::LIMIT_METRES;
@@ -329,6 +329,45 @@ fn raising_past_the_world_limit_fails() {
     );
 }
 
+// Spec 0006, 3a.4 R2: lowering a coordinate, first needed by sight growing the terrain's extent
+// by one sample on its low side (3a.1 said `lower_by` would arrive with the first lowering).
+
+#[test]
+fn lowering_a_coordinate_subtracts_the_distance() {
+    assert_eq!(
+        coordinate(1.75).lower_by(distance(0.5)),
+        Ok(coordinate(1.25))
+    );
+    assert_eq!(
+        coordinate(0.75).lower_by(distance(2.25)),
+        Ok(coordinate(-1.5))
+    );
+}
+
+#[test]
+fn lowering_by_zero_changes_nothing() {
+    assert_eq!(
+        coordinate(-3.5).lower_by(distance(0.0)),
+        Ok(coordinate(-3.5))
+    );
+}
+
+#[test]
+fn lowering_onto_the_world_limit_is_allowed() {
+    assert_eq!(
+        coordinate(1.0 - LIMIT).lower_by(distance(1.0)),
+        Ok(coordinate(-LIMIT))
+    );
+}
+
+#[test]
+fn lowering_past_the_world_limit_fails() {
+    assert_eq!(
+        coordinate(1.0 - LIMIT).lower_by(distance(2.0)),
+        Err(CoordinateError::OutOfRange)
+    );
+}
+
 // R8 (spec 0006, 3a.3): Progress from one position toward another.
 
 fn progress(value: f64) -> Progress {
@@ -353,4 +392,120 @@ fn toward_at_zero_and_one_gives_the_ends() {
 
     assert_eq!(from.toward(to, Progress::NONE), from);
     assert_eq!(from.toward(to, Progress::COMPLETE), to);
+}
+
+// Spec 0006, 3a.4 R2: a signed distance to a surface.
+
+fn surface_distance(metres: f64) -> SurfaceDistance {
+    SurfaceDistance::from_metres(metres).expect("test value is finite")
+}
+
+#[test]
+fn a_surface_distance_keeps_its_sign() {
+    assert_eq!(surface_distance(-0.25).metres(), -0.25);
+    assert_eq!(surface_distance(1.5).metres(), 1.5);
+    assert_eq!(surface_distance(0.0).metres(), 0.0);
+}
+
+#[test]
+fn a_surface_distance_must_be_finite() {
+    for metres in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(
+            SurfaceDistance::from_metres(metres),
+            Err(DistanceError::NotFinite),
+            "{metres}"
+        );
+    }
+}
+
+#[test]
+fn a_surface_distance_is_solid_at_zero_and_below() {
+    assert!(surface_distance(-0.25).is_solid(), "inside solid");
+    assert!(
+        surface_distance(0.0).is_solid(),
+        "on the surface (Decision 0005)"
+    );
+    assert!(!surface_distance(0.25).is_solid(), "in open air");
+}
+
+// Spec 0006, 3a.4 R2: operations on a surface distance that can't fail, so the terrain never
+// handles a `Result` for a value it computed.
+
+#[test]
+fn outside_a_length_is_that_far_into_the_air() {
+    assert_eq!(SurfaceDistance::outside(distance(0.25)).metres(), 0.25);
+    assert!(!SurfaceDistance::outside(distance(0.25)).is_solid());
+    assert!(
+        SurfaceDistance::outside(WorldDistance::ZERO).is_solid(),
+        "zero away is on the surface"
+    );
+}
+
+#[test]
+fn the_smaller_of_two_surface_distances_is_kept() {
+    let inside = surface_distance(-0.25);
+    let outside = surface_distance(0.5);
+    assert_eq!(inside.min(outside), inside);
+    assert_eq!(outside.min(inside), inside);
+}
+
+#[test]
+fn toward_blends_two_surface_distances() {
+    let (from, to) = (surface_distance(-0.5), surface_distance(0.5));
+    let quarter = Progress::new(0.25).expect("test value is a progress");
+    assert_eq!(from.toward(to, quarter).metres(), -0.25);
+    assert_eq!(from.toward(to, Progress::NONE), from);
+    assert_eq!(from.toward(to, Progress::COMPLETE), to);
+}
+
+#[test]
+fn toward_stays_finite_between_the_largest_distances() {
+    let (low, high) = (surface_distance(-f64::MAX), surface_distance(f64::MAX));
+    let half = Progress::new(0.5).expect("test value is a progress");
+    assert_eq!(low.toward(high, half).metres(), 0.0);
+    assert_eq!(high.toward(high, half).metres(), f64::MAX);
+}
+
+#[test]
+fn a_box_is_a_signed_distance_from_its_surface() {
+    let cube = bounds((0.0, 0.0, 0.0), (2.0, 2.0, 2.0));
+    let from = |x, y, z| cube.signed_distance_to(at(x, y, z)).metres();
+    assert_eq!(from(1.0, 1.0, 0.5), -0.5, "inside: to the nearest face");
+    assert_eq!(from(1.0, 1.0, 2.0), 0.0, "on a face");
+    assert_eq!(from(1.0, 1.0, 3.0), 1.0, "outside a face");
+    assert_eq!(from(5.0, 6.0, 1.0), 5.0, "outside an edge: 3 and 4 make 5");
+    assert_eq!(from(-1.0, 1.0, 1.0), 1.0, "in negative space");
+}
+
+#[test]
+fn a_box_distance_between_world_extremes_is_finite() {
+    let corner = bounds((-LIMIT, -LIMIT, -LIMIT), (-LIMIT, -LIMIT, -LIMIT));
+    let far = corner.signed_distance_to(at(LIMIT, LIMIT, LIMIT)).metres();
+    assert!(far.is_finite() && far > 0.0, "{far}");
+}
+
+// Bounds enclosing two others, so a change's region can grow to cover the next.
+
+#[test]
+fn bounds_enclosing_both_take_the_lowest_and_highest_corners() {
+    // Each box holds the lowest or highest value on some axes but not others, so a result
+    // that copied either box's corner whole would be wrong on at least one axis.
+    let a = bounds((-2.0, 1.0, 0.5), (3.0, 4.0, 6.0));
+    let b = bounds((0.0, -1.5, 2.0), (5.0, 2.5, 6.25));
+    let both = bounds((-2.0, -1.5, 0.5), (5.0, 4.0, 6.25));
+
+    assert_eq!(a.enclosing(b), both);
+    assert_eq!(b.enclosing(a), both, "order doesn't matter");
+}
+
+#[test]
+fn bounds_have_volume_only_when_thicker_than_zero_on_every_axis() {
+    assert!(bounds((0.0, 0.0, 0.0), (1.0, 1.0, 1.0)).has_volume());
+    for flat in [
+        bounds((0.0, 0.0, 0.0), (0.0, 1.0, 1.0)),
+        bounds((0.0, 0.0, 0.0), (1.0, 0.0, 1.0)),
+        bounds((0.0, 0.0, 0.0), (1.0, 1.0, 0.0)),
+    ] {
+        assert!(!flat.has_volume(), "{flat:?}");
+    }
 }

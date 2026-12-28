@@ -6,12 +6,20 @@
 //! `TOLERANCE`. Shown positions are blended between the last two ticks, so they trail the
 //! newest tick: the tests compare how far the character is shown to move between two
 //! moments, not where it is.
+//!
+//! Since 3a.4 the session sends only what changed, so the tests watch it as a frontend
+//! does (`Watched`), keeping what each belief was last drawn as, and they follow the
+//! character's own belief: presences, never places. Terrain is tested in `terrain.rs`.
 #![expect(
     clippy::expect_used,
-    reason = "test helpers fail the test on invalid fixtures"
+    clippy::panic,
+    reason = "test helpers fail the test on invalid fixtures, or on a belief or observation of the wrong kind"
 )]
 
-use std::{collections::BTreeSet, time::Duration};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    time::Duration,
+};
 
 use api::{Command, Session, Update};
 use game_sim::{
@@ -23,7 +31,7 @@ use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
-use view::{Belief, BeliefId, BeliefLocation};
+use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
 const TOLERANCE: f64 = 1e-9;
 const SECOND: Duration = Duration::from_secs(1);
@@ -56,7 +64,9 @@ fn floor_world() -> World {
         at(10.0, 10.0),
     )
     .expect("test bounds are ordered");
-    terrain.fill(region, Material::Soil);
+    terrain
+        .fill(region, Material::Soil)
+        .expect("test fills have volume");
     World::new(terrain)
 }
 
@@ -66,37 +76,92 @@ fn spawn(world: &mut World, x: f64, y: f64) -> EntityId {
         .expect("the floor is within reach")
 }
 
-/// A session driving a character at the origin, alone on the floor.
-fn session() -> PlaySession {
+/// A session watched as a frontend watches it: it does what each update says, and keeps
+/// what it last drew for each belief.
+struct Watched {
+    session: PlaySession,
+    drawn: BTreeMap<BeliefId, Belief>,
+}
+
+impl Watched {
+    fn new(world: World, character: EntityId) -> Self {
+        Self {
+            session: PlaySession::new(world, character).expect("the character is a creature"),
+            drawn: BTreeMap::new(),
+        }
+    }
+
+    fn command(&mut self, command: Command) {
+        self.session.command(command);
+    }
+
+    fn advance(&mut self, elapsed: Duration) {
+        self.session.advance(elapsed);
+    }
+
+    /// The session's updates, done as a frontend would do them.
+    fn updates(&mut self) -> Vec<Update> {
+        let updates = self.session.updates();
+        for update in &updates {
+            match update {
+                Update::Add(belief) | Update::Change(belief) => {
+                    self.drawn.insert(belief.id, belief.clone());
+                }
+                Update::Remove(id) => {
+                    self.drawn.remove(id);
+                }
+            }
+        }
+        updates
+    }
+}
+
+fn play_session() -> PlaySession {
     let mut world = floor_world();
     let character = spawn(&mut world, 0.0, 0.0);
     PlaySession::new(world, character).expect("the character is a creature")
+}
+
+/// A session driving a character at the origin, alone on the floor.
+fn session() -> Watched {
+    let mut world = floor_world();
+    let character = spawn(&mut world, 0.0, 0.0);
+    Watched::new(world, character)
 }
 
 fn east() -> Command {
     Command::Move(Direction::from_components(1.0, 0.0, 0.0).expect("test value is a direction"))
 }
 
-/// The belief each update carries; removals carry none.
-fn beliefs(updates: &[Update]) -> Vec<Belief> {
+fn is_presence(belief: &Belief) -> bool {
+    matches!(belief.content, BeliefContent::Presence { .. })
+}
+
+/// The beliefs of presences the updates carry; removals carry none.
+fn presences(updates: &[Update]) -> Vec<Belief> {
     updates
         .iter()
         .filter_map(|update| match update {
-            Update::Add(belief) | Update::Change(belief) => Some(*belief),
+            Update::Add(belief) | Update::Change(belief) => Some(belief),
             Update::Remove(_) => None,
         })
+        .filter(|belief| is_presence(belief))
+        .cloned()
         .collect()
 }
 
 /// Where a belief places its thing, and how precisely.
 fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
-    let BeliefLocation::At { at, precision } = belief.location;
+    let BeliefContent::Presence { location } = belief.content else {
+        panic!("only presences are placed: {belief:?}");
+    };
+    let BeliefLocation::At { at, precision } = location;
     (at, precision)
 }
 
 /// Lets `time` of real time pass in calls of at most `MAX_ADVANCE`, as a frontend's frames
 /// would, so none of it is capped away.
-fn play(session: &mut PlaySession, time: Duration) {
+fn play(session: &mut Watched, time: Duration) {
     let mut left = time;
     while !left.is_zero() {
         let frame = left.min(MAX_ADVANCE);
@@ -105,13 +170,14 @@ fn play(session: &mut PlaySession, time: Duration) {
     }
 }
 
-/// Where the session shows the only thing the character believes in, now.
-fn shown(session: &mut PlaySession) -> (f64, f64) {
-    let believed = beliefs(&session.updates());
+/// Where the session shows the only presence the character believes in, now.
+fn shown(session: &mut Watched) -> (f64, f64) {
+    session.updates();
+    let believed: Vec<&Belief> = session.drawn.values().filter(|b| is_presence(b)).collect();
     assert_eq!(
         believed.len(),
         1,
-        "the character believes in one thing: itself"
+        "the character believes in one presence: itself"
     );
     let (at, _) = placed(believed.first().expect("asserted one belief"));
     (at.x.metres(), at.y.metres())
@@ -236,32 +302,36 @@ fn the_first_updates_add_the_character_where_it_stands() {
     let mut world = floor_world();
     let character = spawn(&mut world, 1.5, -2.0);
     let stands = world.position_of(character).expect("the character exists");
-    let mut session = PlaySession::new(world, character).expect("the character is a creature");
+    let mut session = Watched::new(world, character);
 
     let updates = session.updates();
 
-    assert_eq!(updates.len(), 1);
-    let Update::Add(belief) = updates[0] else {
-        panic!("expected the character to be added, got {:?}", updates[0]);
-    };
-    assert_eq!(placed(&belief), (stands, WorldDistance::ZERO));
+    assert!(
+        updates
+            .iter()
+            .all(|update| matches!(update, Update::Add(_)))
+    );
+    let added = presences(&updates);
+    assert_eq!(added.len(), 1);
+    assert_eq!(placed(&added[0]), (stands, WorldDistance::ZERO));
 }
 
 #[test]
 fn later_updates_change_the_same_belief() {
     let mut session = session();
     session.command(east());
-    let Update::Add(first) = session.updates()[0] else {
-        panic!("the first update adds the character");
+    let updates = session.updates();
+    let Some(Update::Add(first)) = updates.first() else {
+        panic!("the first update adds the character, got {updates:?}");
     };
 
     for _ in 0..3 {
         play(&mut session, SECOND);
         let updates = session.updates();
 
-        assert_eq!(updates.len(), 1);
-        let Update::Change(belief) = updates[0] else {
-            panic!("expected a change, got {:?}", updates[0]);
+        assert_eq!(updates.len(), 1, "only the walking character changed");
+        let Some(Update::Change(belief)) = updates.first() else {
+            panic!("expected a change, got {updates:?}");
         };
         assert_eq!(belief.id, first.id);
     }
@@ -274,7 +344,7 @@ fn every_creature_in_the_room_is_reported() {
     let other = spawn(&mut world, 3.0, 1.0);
     let stands = |id| world.position_of(id).expect("the creature exists");
     let expected = [stands(character), stands(other)];
-    let mut session = PlaySession::new(world, character).expect("the character is a creature");
+    let mut session = Watched::new(world, character);
 
     let updates = session.updates();
 
@@ -283,7 +353,7 @@ fn every_creature_in_the_room_is_reported() {
             .iter()
             .all(|update| matches!(update, Update::Add(_)))
     );
-    let added = beliefs(&updates);
+    let added = presences(&updates);
     assert_eq!(added.len(), 2);
     for position in expected {
         assert_eq!(
@@ -341,7 +411,7 @@ fn the_same_play_gives_the_same_updates() {
 fn a_play_session_is_a_thread_safe_session() {
     fn thread_safe<T: Send + Sync + ?Sized>(_: &T) {}
 
-    let held: Box<dyn Session> = Box::new(session());
+    let held: Box<dyn Session> = Box::new(play_session());
 
     thread_safe(&*held);
 }
