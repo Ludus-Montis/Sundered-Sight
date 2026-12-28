@@ -9,3 +9,7 @@ pub(crate) fn look_colour(look: Look) -> [f32; 3] {
         Look::Stony => [0.78, 0.78, 0.74],
     }
 }
+
+#[cfg(test)]
+#[path = "looks.tests.rs"]
+mod tests;

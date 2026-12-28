@@ -957,7 +957,7 @@ of checks fit both:
 
 | Item | Shape |
 |---|---|
-| `bevy_client::terrain_mesh(&SampledVolume) -> bevy::mesh::Mesh` | The region's whole surface (Decision 0117-1): `POSITION` in Bevy's axes (world x, z, −y; Y up) in metres, as `f32`; `NORMAL`, each face's own; `COLOR`, the look's colour (`Earthy` 0.62, 0.42, 0.24; `Stony` 0.78, 0.78, 0.74; alpha 1); four vertices a quad, their own, and `u32` indices, two triangles a quad. A region with no surface gives a mesh with no vertices. |
+| `bevy_client::terrain_mesh(&SampledVolume) -> bevy::mesh::Mesh` | The region's whole surface (Decision 0117-1): `POSITION` in Bevy's axes (world x, z, −y; Y up) in metres, as `f32`; `NORMAL`, each face's own; `COLOR`, the look's colour as linear light (`Earthy` sRGB 0.62, 0.42, 0.24, linear 0.342, 0.147, 0.047; `Stony` sRGB 0.78, 0.78, 0.74, linear 0.571, 0.571, 0.507; alpha 1); four vertices a quad, their own, and `u32` indices, two triangles a quad. A region with no surface gives a mesh with no vertices. |
 
 A spike's tests turn that mesh back into `mesh_cases::Triangle`s (world axes, the look its
 colour names) and check every case with `mesh-cases`.

@@ -23,11 +23,13 @@ fn world(x: f32, y: f32, z: f32) -> WorldPosition {
     WorldPosition::new(c(x), c(y), c(z))
 }
 
+/// The look a vertex's linear colour names: soil's sRGB (0.62, 0.42, 0.24) and rock's
+/// (0.78, 0.78, 0.74), each as linear light.
 fn look_of([red, green, blue, _]: [f32; 4]) -> Look {
     let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
-    if near(red, 0.62) && near(green, 0.42) && near(blue, 0.24) {
+    if near(red, 0.3424) && near(green, 0.1473) && near(blue, 0.0470) {
         Look::Earthy
-    } else if near(red, 0.78) && near(green, 0.78) && near(blue, 0.74) {
+    } else if near(red, 0.5705) && near(green, 0.5705) && near(blue, 0.5071) {
         Look::Stony
     } else {
         panic!("{red}, {green}, {blue} is no look's colour")
