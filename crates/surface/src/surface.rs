@@ -44,9 +44,10 @@ impl Surface {
     /// never draw the same face, and their seams close. Empty for a region of only air or
     /// only solid, or one past the world's limit.
     ///
-    /// Cost: linear in the volume's 20³ samples. Allocates its distances (64 KB), a table of
-    /// its cells (32 KB) and their vertices, all freed before it returns, and the surface's
-    /// own buffers.
+    /// Cost: linear in the volume's 20³ samples. Allocates its distances (64 KB), and, if
+    /// it holds a surface, a table of its cells (32 KB) and their vertices, all freed before
+    /// it returns, and the surface's own buffers. A region of only air or only solid stops
+    /// after reading its samples.
     pub fn of(volume: &SampledVolume) -> Self {
         let Ok(bounds) = volume.region().sampled_bounds() else {
             return Self::default();
@@ -54,6 +55,9 @@ impl Surface {
         let min = bounds.min();
         let min = [min.x.metres(), min.y.metres(), min.z.metres()];
         let field = Field::new(volume);
+        if !field.has_surface() {
+            return Self::default();
+        }
         let cells = CellVertices::of(&field, min, sample_spacing().metres());
         // About as many quads as cells crossed, on a closed surface.
         let mut surface = Self::with_capacity(cells.len());

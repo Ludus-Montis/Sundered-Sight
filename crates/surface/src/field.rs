@@ -30,22 +30,38 @@ pub(crate) fn flat([i, j, k]: Index) -> Flat {
 pub(crate) struct Field<'a> {
     volume: &'a SampledVolume,
     distances: Vec<f64>,
+    /// Whether it holds both a solid sample and an open one: without both, no edge crosses.
+    surface: bool,
 }
 
 impl<'a> Field<'a> {
     /// Cost: one pass over the volume's 20³ samples, and their distances allocated (64 KB).
     pub(crate) fn new(volume: &'a SampledVolume) -> Self {
         let mut distances = Vec::with_capacity(SIDE * SIDE * SIDE);
+        let (mut solid, mut open) = (false, false);
         for i in 0..SIDE {
             for j in 0..SIDE {
                 for k in 0..SIDE {
                     // Never missing: a volume holds every sample. Air, were it so.
                     let sample = volume.get(i, j, k).map(|s| s.distance.metres());
-                    distances.push(sample.unwrap_or(f64::MAX));
+                    let distance = sample.unwrap_or(f64::MAX);
+                    solid |= distance <= 0.0;
+                    open |= distance > 0.0;
+                    distances.push(distance);
                 }
             }
         }
-        Self { volume, distances }
+        Self {
+            volume,
+            distances,
+            surface: solid && open,
+        }
+    }
+
+    /// Whether any edge could cross the surface: false for a region of only air or only
+    /// solid, which then needs no pass over its cells.
+    pub(crate) fn has_surface(&self) -> bool {
+        self.surface
     }
 
     /// The signed distance at `at` in metres, negative or zero inside solid; `None` past the

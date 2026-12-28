@@ -27,8 +27,14 @@ fn a_field_of_only_air_or_only_solid_has_no_surface() {
 
 #[test]
 fn one_sample_of_the_other_kind_gives_it_a_surface() {
-    assert!(Field::new(&volume(0.25, Some(-0.1))).has_surface(), "one solid in air");
-    assert!(Field::new(&volume(-0.25, Some(0.1))).has_surface(), "one air in solid");
+    assert!(
+        Field::new(&volume(0.25, Some(-0.1))).has_surface(),
+        "one solid in air"
+    );
+    assert!(
+        Field::new(&volume(-0.25, Some(0.1))).has_surface(),
+        "one air in solid"
+    );
     assert!(
         Field::new(&volume(0.25, Some(0.0))).has_surface(),
         "zero is solid"
