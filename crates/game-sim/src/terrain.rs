@@ -5,7 +5,6 @@
 //! positions. How terrain is stored stays private to this module.
 
 mod grid;
-mod material;
 mod point;
 mod sample;
 mod surface;
@@ -14,12 +13,12 @@ mod terrain_revision;
 mod terrain_sample;
 
 pub use grid::Column;
-pub use material::Material;
 pub use surface::Surface;
 pub use terrain_error::TerrainError;
 pub use terrain_revision::TerrainRevision;
 pub use terrain_sample::TerrainSample;
 
+use crate::materials::MaterialId;
 use crate::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 
 use grid::{Grid, GridSpacing};
@@ -62,7 +61,7 @@ impl Terrain {
     /// - [`TerrainError::NoVolume`] if `region` has zero thickness on any axis: it holds
     ///   nothing, so a flat fill is a mistake in what was written. The terrain, its extent and
     ///   its revision are left as they were.
-    pub fn fill(&mut self, region: WorldBounds, material: Material) -> Result<(), TerrainError> {
+    pub fn fill(&mut self, region: WorldBounds, material: MaterialId) -> Result<(), TerrainError> {
         if !region.has_volume() {
             return Err(TerrainError::NoVolume);
         }
@@ -113,7 +112,7 @@ impl Terrain {
     ///
     /// `position` is continuous: the answer interpolates the grid points around it, so faces
     /// between grid points are honoured rather than snapped to the grid.
-    pub fn sample(&self, position: WorldPosition) -> Option<Material> {
+    pub fn sample(&self, position: WorldPosition) -> Option<MaterialId> {
         self.grid.sample(position)
     }
 

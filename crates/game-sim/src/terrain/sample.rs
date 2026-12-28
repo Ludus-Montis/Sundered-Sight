@@ -1,4 +1,5 @@
-use super::{Material, TerrainSample};
+use super::TerrainSample;
+use crate::materials::MaterialId;
 
 use crate::spatial::SurfaceDistance;
 
@@ -7,7 +8,7 @@ use crate::spatial::SurfaceDistance;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Sample {
     pub(super) density: SurfaceDistance,
-    pub(super) material: Option<Material>,
+    pub(super) material: Option<MaterialId>,
 }
 
 impl Sample {

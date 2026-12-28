@@ -4,6 +4,7 @@
 //! directly; they will receive observations through a separate API layer.
 
 pub mod intent;
+pub mod materials;
 pub mod terrain;
 pub mod world;
 
