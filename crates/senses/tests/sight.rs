@@ -11,11 +11,12 @@
     reason = "test helpers fail the test on invalid fixtures, or on a belief or observation of the wrong kind"
 )]
 
+use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
 use std::collections::BTreeSet;
 
 use game_sim::{
     intent::Intent,
-    terrain::{Material, Terrain},
+    terrain::Terrain,
     world::{EntityId, Physique, World, WorldError},
 };
 use observation::{Noticed, Observation, PerceivedPosition, PresenceNumber, SenseKind};
@@ -24,6 +25,35 @@ use quantities::{
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use senses::{Sense, Sight, observer_of};
+
+/// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2).
+fn materials() -> Materials {
+    let appearance = |red, green, blue| Appearance {
+        colour: SrgbColour { red, green, blue },
+    };
+    let entry = |scale, appearance: &str| MaterialEntry {
+        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+        appearance: appearance.to_owned(),
+    };
+    Materials::new(
+        vec![
+            ("earth".to_owned(), appearance(0x9e, 0x6b, 0x3d)),
+            ("grey-stone".to_owned(), appearance(0xc7, 0xc7, 0xbd)),
+        ],
+        vec![
+            ("soil".to_owned(), entry(0.5, "earth")),
+            ("rock".to_owned(), entry(6.0, "grey-stone")),
+        ],
+    )
+    .expect("the test materials are valid")
+}
+
+/// Soil's id: the same in every table built from the same content.
+fn soil() -> MaterialId {
+    materials()
+        .material_named("soil")
+        .expect("the test materials have soil")
+}
 
 fn coordinate(metres: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(metres).expect("test value is a coordinate")
@@ -51,9 +81,9 @@ fn floor_world() -> World {
     let region = WorldBounds::new(at(-10.0, -10.0, -1.0), at(10.0, 10.0, 0.0))
         .expect("test bounds are ordered");
     terrain
-        .fill(region, Material::Soil)
+        .fill(region, soil())
         .expect("test fills have volume");
-    World::new(terrain)
+    World::new(terrain, materials())
 }
 
 /// Spawns a creature standing on the floor at `x`, `y`.

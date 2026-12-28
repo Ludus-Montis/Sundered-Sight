@@ -1,7 +1,10 @@
 //! Spec 0006, 3a.5 R7: the binary picks its frontend at launch (`specs/0006-the-split.md`).
+//! Spec 0130, 3b.1 R5: it takes the folder to read content from (Decision 0109-1).
 //!
 //! Written before the implementation. The arguments come as `std::env::args()` gives them,
 //! program name first.
+
+use std::path::PathBuf;
 
 use sundered_sight::{FrontendName, Launch};
 
@@ -80,6 +83,48 @@ fn a_missing_or_repeated_frontend_is_an_error() {
         };
         assert!(
             error.to_string().contains("--frontend"),
+            "{error} names the flag"
+        );
+    }
+}
+
+#[test]
+fn a_content_folder_is_read_from_the_command_line() {
+    let rest = ["--still", "30:room.png"];
+    for words in [
+        &["--content", "my-content", "--still", "30:room.png"][..],
+        &["--still", "30:room.png", "--content", "my-content"],
+        &[
+            "--frontend",
+            "bevy",
+            "--content",
+            "my-content",
+            "--still",
+            "30:room.png",
+        ],
+    ] {
+        let launch = Launch::from_args(args(words)).expect("a content folder is read");
+        assert_eq!(
+            launch.content,
+            Some(PathBuf::from("my-content")),
+            "for {words:?}"
+        );
+        assert_eq!(launch.frontend, FrontendName::Bevy, "for {words:?}");
+        assert_eq!(launch.args, rest, "not passed on, for {words:?}");
+    }
+    let launch = Launch::from_args(args(&rest)).expect("no folder is fine");
+    assert_eq!(launch.content, None, "none given");
+}
+
+#[test]
+fn a_missing_or_repeated_content_folder_is_an_error() {
+    for words in [&["--content"][..], &["--content", "a", "--content", "b"]] {
+        let read = Launch::from_args(args(words));
+        let Err(error) = read else {
+            panic!("{words:?} was read as a launch");
+        };
+        assert!(
+            error.to_string().contains("--content"),
             "{error} names the flag"
         );
     }

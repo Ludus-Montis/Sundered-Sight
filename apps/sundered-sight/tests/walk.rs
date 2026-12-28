@@ -1,4 +1,5 @@
 //! Spec 0006, 3a.5 R6: the walk is seen as the scenario plays it (`specs/0006-the-split.md`).
+//! Spec 0130, 3b.1 R4: in the world built from the repository's content.
 //!
 //! Written before the implementation. `scenarios/the-room.json` is replayed frame by frame
 //! as a capture plays it: the client's capture plan holds the keys, the client's keys turn
@@ -12,7 +13,7 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
 use api::{Session, Update};
 use bevy::input::{ButtonInput, keyboard::KeyCode};
@@ -176,7 +177,8 @@ fn metres(location: BeliefLocation) -> (f64, f64, f64) {
 /// is seen before the first frame and after each, with one frame more to show the last tick.
 fn replay_the_rooms_walk_as_seen(inputs: &[(Vec<String>, u32)]) -> Vec<(f64, f64, f64)> {
     let mut plan = plan_for(inputs);
-    let mut session: Box<dyn Session> = game::session().expect("the session starts");
+    let content = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
+    let mut session: Box<dyn Session> = game::session(&content).expect("the session starts");
     let mut seen = Seen {
         id: None,
         at: (0.0, 0.0, 0.0),

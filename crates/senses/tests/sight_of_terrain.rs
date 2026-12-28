@@ -10,11 +10,12 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
 use std::sync::Arc;
 
 use form::{Look, PlaceForm, RegionIndex, SampledVolume};
 use game_sim::{
-    terrain::{Material, Terrain, TerrainSample},
+    terrain::{Terrain, TerrainSample},
     world::{EntityId, Physique, World},
 };
 use observation::{Noticed, Observation};
@@ -23,6 +24,42 @@ use quantities::{
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use senses::{Sense, Sight};
+
+/// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2).
+fn materials() -> Materials {
+    let appearance = |red, green, blue| Appearance {
+        colour: SrgbColour { red, green, blue },
+    };
+    let entry = |scale, appearance: &str| MaterialEntry {
+        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+        appearance: appearance.to_owned(),
+    };
+    Materials::new(
+        vec![
+            ("earth".to_owned(), appearance(0x9e, 0x6b, 0x3d)),
+            ("grey-stone".to_owned(), appearance(0xc7, 0xc7, 0xbd)),
+        ],
+        vec![
+            ("soil".to_owned(), entry(0.5, "earth")),
+            ("rock".to_owned(), entry(6.0, "grey-stone")),
+        ],
+    )
+    .expect("the test materials are valid")
+}
+
+/// Soil's id: the same in every table built from the same content.
+fn soil() -> MaterialId {
+    materials()
+        .material_named("soil")
+        .expect("the test materials have soil")
+}
+
+/// Rock's id.
+fn rock() -> MaterialId {
+    materials()
+        .material_named("rock")
+        .expect("the test materials have rock")
+}
 
 const SPACING: f64 = 0.25;
 /// Samples along each axis of a region's sampled bounds: 16 and two apron samples each side
@@ -58,12 +95,12 @@ fn physique() -> Physique {
 fn room_at(spacing: f64) -> (World, EntityId) {
     let mut terrain = Terrain::new(distance(spacing)).expect("test spacing is valid");
     terrain
-        .fill(bounds((0.0, 0.0, -0.5), (6.0, 3.0, 0.0)), Material::Soil)
+        .fill(bounds((0.0, 0.0, -0.5), (6.0, 3.0, 0.0)), soil())
         .expect("test fills have volume");
     terrain
-        .fill(bounds((5.0, 0.0, 0.0), (6.0, 3.0, 2.0)), Material::Rock)
+        .fill(bounds((5.0, 0.0, 0.0), (6.0, 3.0, 2.0)), rock())
         .expect("test fills have volume");
-    let mut world = World::new(terrain);
+    let mut world = World::new(terrain, materials());
     let creature = world
         .spawn_creature(at(1.0, 1.0, 0.0), physique())
         .expect("the floor is within reach");
@@ -155,13 +192,11 @@ fn truth(world: &World, region: RegionIndex) -> Vec<TerrainSample> {
     samples
 }
 
-/// How each material looks, until 3b.1's appearance.
-fn look_of(material: Option<Material>) -> Option<Look> {
-    match material {
-        Some(Material::Soil) => Some(Look::Earthy),
-        Some(Material::Rock) => Some(Look::Stony),
-        None => None,
-    }
+/// How each material looks until 3b.1's third PR (spec 0130, R7): the `earth` appearance
+/// looks `Earthy`, any other `Stony`.
+fn look_of(material: Option<MaterialId>) -> Option<Look> {
+    let earthy = material? == soil();
+    Some(if earthy { Look::Earthy } else { Look::Stony })
 }
 
 #[test]
@@ -254,7 +289,7 @@ fn terrain_is_seen_again_after_it_changes() {
     look(&mut sight, &world);
 
     world
-        .fill(bounds((2.0, 2.0, 0.0), (3.0, 3.0, 1.0)), Material::Rock)
+        .fill(bounds((2.0, 2.0, 0.0), (3.0, 3.0, 1.0)), rock())
         .expect("test fills have volume");
     let seen = look(&mut sight, &world);
 

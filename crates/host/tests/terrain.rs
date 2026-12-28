@@ -11,12 +11,13 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use game_sim::materials::{Appearance, Hardness, MaterialEntry, Materials, SrgbColour};
 use std::{sync::Arc, time::Duration};
 
 use api::{Command, Session, Update};
 use form::{Look, PlaceForm, RegionIndex, SampledVolume};
 use game_sim::{
-    terrain::{Material, Terrain},
+    terrain::Terrain,
     world::{Physique, World},
 };
 use host::PlaySession;
@@ -26,21 +27,43 @@ use quantities::{
 };
 use view::{Belief, BeliefContent};
 
+/// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2).
+fn materials() -> Materials {
+    let appearance = |red, green, blue| Appearance {
+        colour: SrgbColour { red, green, blue },
+    };
+    let entry = |scale, appearance: &str| MaterialEntry {
+        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+        appearance: appearance.to_owned(),
+    };
+    Materials::new(
+        vec![
+            ("earth".to_owned(), appearance(0x9e, 0x6b, 0x3d)),
+            ("grey-stone".to_owned(), appearance(0xc7, 0xc7, 0xbd)),
+        ],
+        vec![
+            ("soil".to_owned(), entry(0.5, "earth")),
+            ("rock".to_owned(), entry(6.0, "grey-stone")),
+        ],
+    )
+    .expect("the test materials are valid")
+}
+
 const TOLERANCE: f64 = 1e-9;
 const SECOND: Duration = Duration::from_secs(1);
 /// A frame at 60 frames a second.
 const FRAME: Duration = Duration::from_micros(16_667);
 
-/// Spec 0003's room, as `(min, max, material)` corners in metres.
-const FILLS: [([f64; 3], [f64; 3], Material); 8] = [
-    ([0.0, 0.0, -0.5], [10.0, 8.0, 0.0], Material::Soil),
-    ([0.0, 0.0, 0.0], [10.0, 1.0, 2.0], Material::Rock),
-    ([0.0, 7.0, 0.0], [10.0, 8.0, 2.0], Material::Rock),
-    ([0.0, 1.0, 0.0], [1.0, 7.0, 2.0], Material::Rock),
-    ([9.0, 1.0, 0.0], [10.0, 7.0, 2.0], Material::Rock),
-    ([6.0, 1.0, 0.0], [9.0, 4.0, 0.5], Material::Rock),
-    ([7.0, 1.0, 0.0], [9.0, 2.0, 1.0], Material::Rock),
-    ([2.0, 5.0, 0.0], [4.0, 6.0, 0.25], Material::Soil),
+/// Spec 0003's room, as `(min, max, material)`: corners in metres and the material's label.
+const FILLS: [([f64; 3], [f64; 3], &str); 8] = [
+    ([0.0, 0.0, -0.5], [10.0, 8.0, 0.0], "soil"),
+    ([0.0, 0.0, 0.0], [10.0, 1.0, 2.0], "rock"),
+    ([0.0, 7.0, 0.0], [10.0, 8.0, 2.0], "rock"),
+    ([0.0, 1.0, 0.0], [1.0, 7.0, 2.0], "rock"),
+    ([9.0, 1.0, 0.0], [10.0, 7.0, 2.0], "rock"),
+    ([6.0, 1.0, 0.0], [9.0, 4.0, 0.5], "rock"),
+    ([7.0, 1.0, 0.0], [9.0, 2.0, 1.0], "rock"),
+    ([2.0, 5.0, 0.0], [4.0, 6.0, 0.25], "soil"),
 ];
 
 fn coordinate(metres: f64) -> WorldCoordinate {
@@ -56,15 +79,17 @@ fn distance(metres: f64) -> WorldDistance {
 }
 
 fn room() -> World {
+    let materials = materials();
     let mut terrain = Terrain::new(distance(0.25)).expect("test spacing is valid");
-    for ([x0, y0, z0], [x1, y1, z1], material) in FILLS {
+    for ([x0, y0, z0], [x1, y1, z1], label) in FILLS {
+        let material = materials.material_named(label).expect("a test material");
         let bounds = WorldBounds::new(at(x0, y0, z0), at(x1, y1, z1))
             .expect("the room's fills have ordered corners");
         terrain
             .fill(bounds, material)
             .expect("test fills have volume");
     }
-    World::new(terrain)
+    World::new(terrain, materials)
 }
 
 /// A session driving a character standing in the room's corridor.

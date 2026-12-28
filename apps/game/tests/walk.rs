@@ -1,4 +1,5 @@
 //! Spec 0006, 3a.5 R5: the walk is right in the world (`specs/0006-the-split.md`).
+//! Spec 0130, 3b.1 R4: the world, spawn point and body come from the repository's content.
 //!
 //! Written before the implementation. `game`'s room, spawn point and body build a world that
 //! the tests walk a tick at a time with intents they write, checking spec 0004's rules
@@ -11,6 +12,9 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use std::path::Path;
+
+use game::{Content, ContentParts};
 use game_sim::{
     intent::Intent,
     world::{EntityId, World},
@@ -31,9 +35,16 @@ struct Walker {
 impl Walker {
     /// The room's world, with the character at its spawn point.
     fn in_the_room() -> Self {
-        let mut world = World::new(game::dungeon_room());
+        let content = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
+        let ContentParts {
+            mut world,
+            spawn_point,
+            physique,
+        } = Content::load(&content)
+            .expect("the repository's content loads")
+            .into_parts();
         let me = world
-            .spawn_creature(game::spawn_point(), game::physique())
+            .spawn_creature(spawn_point, physique)
             .expect("the character spawns on the floor");
         Self { world, me }
     }

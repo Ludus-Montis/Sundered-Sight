@@ -206,7 +206,7 @@ spec 0002's and 0006's terrain tests take a material id from a table where they 
 ##### R3: Content loads from JSON5 (`apps/game/tests/content.rs`)
 - The repository's `content/` loads, and gives the room spec 0006 built: the same
   samples everywhere but the chalk stretch, the same spawn point and body.
-  [`the_repositorys_content_loads`, `the_content_is_spec_0006s_room`]
+  [`the_content_in_the_repository_loads`, `the_content_is_spec_0006s_room`]
 - The north wall from x 2 to 4 m is chalk, and rock on either side; chalk is softer than
   rock and shares its appearance. [`chalk_is_in_the_north_wall`,
   `chalk_is_softer_and_looks_like_rock`]
