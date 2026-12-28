@@ -29,6 +29,7 @@ jobs:
       senses: ${{ steps.areas.outputs.senses }}
       form: ${{ steps.areas.outputs.form }}
       cases: ${{ steps.areas.outputs.cases }}
+      surface: ${{ steps.areas.outputs.surface }}
       view: ${{ steps.areas.outputs.view }}
       perception: ${{ steps.areas.outputs.perception }}
       api: ${{ steps.areas.outputs.api }}
@@ -220,6 +221,27 @@ jobs:
           restore-keys: cases-${{ hashFiles('rust-toolchain.toml') }}-
       - run: cargo clippy -p mesh-cases --all-targets --profile ci --locked -- -D warnings
       - run: cargo test -p mesh-cases --profile ci --locked
+      - if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  surface:
+    needs: changes
+    if: needs.changes.outputs.surface == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-cache
+          key: surface-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: surface-${{ hashFiles('rust-toolchain.toml') }}-
+      - run: cargo clippy -p surface --all-targets --profile ci --locked -- -D warnings
+      - run: cargo test -p surface --profile ci --locked
       - if: always() && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

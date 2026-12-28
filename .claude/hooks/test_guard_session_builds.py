@@ -42,6 +42,8 @@ class CloudSession(unittest.TestCase):
         self.assert_allowed("cargo test -p form")
         self.assert_allowed("cargo test -p game")
         self.assert_allowed("cargo bench -p mesh-cases")
+        self.assert_allowed("cargo test -p surface")
+        self.assert_allowed("cargo bench -p surface")
         self.assert_allowed("cargo clippy -p game-sim -p quantities --all-targets -- -D warnings")
 
     def test_a_frontend_is_blocked_beside_a_headless_crate(self):

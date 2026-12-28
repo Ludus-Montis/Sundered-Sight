@@ -63,6 +63,24 @@ class Boundaries(unittest.TestCase):
 
             self.assertEqual(len(problems(workspace, {"sim": set(), "client": set()})), 1)
 
+    def test_a_dev_only_crate_may_not_be_a_normal_dependency(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Workspace(tmp).crate("cases").crate("mesher", ["cases"])
+
+            found = crate_boundaries.problems(
+                workspace.root, {"cases": set(), "mesher": {"cases"}}, {"cases"})
+
+            self.assertEqual(found, ["mesher may use cases only as a dev-dependency"])
+
+    def test_a_dev_only_crate_may_be_a_dev_dependency(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Workspace(tmp).crate("cases").crate("mesher", dev_depends_on=["cases"])
+
+            found = crate_boundaries.problems(
+                workspace.root, {"cases": set(), "mesher": {"cases"}}, {"cases"})
+
+            self.assertEqual(found, [])
+
     def test_an_unlisted_crate_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Workspace(tmp).crate("units").crate("newcomer")

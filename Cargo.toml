@@ -6,6 +6,7 @@ members = [
   "crates/senses",
   "crates/form",
   "crates/mesh-cases",
+  "crates/surface",
   "crates/view",
   "crates/perception",
   "crates/api",
