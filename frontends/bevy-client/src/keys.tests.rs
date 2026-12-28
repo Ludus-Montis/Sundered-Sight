@@ -1,0 +1,53 @@
+use super::*;
+
+const DIAGONAL: f64 = std::f64::consts::FRAC_1_SQRT_2;
+
+fn held(keys: &[KeyCode]) -> ButtonInput<KeyCode> {
+    let mut input = ButtonInput::default();
+    for &key in keys {
+        input.press(key);
+    }
+    input
+}
+
+/// The horizontal parts of the direction the keys move in, or `None` for stopping.
+fn heading(keys: &[KeyCode]) -> Option<(f64, f64)> {
+    match command_from(&held(keys)) {
+        Command::Stop => None,
+        Command::Move(direction) => Some((direction.x(), direction.y())),
+    }
+}
+
+#[test]
+fn no_keys_stop() {
+    assert_eq!(heading(&[]), None);
+}
+
+#[test]
+fn each_key_moves_its_way() {
+    assert_eq!(heading(&[KeyCode::KeyW]), Some((0.0, 1.0)));
+    assert_eq!(heading(&[KeyCode::KeyS]), Some((0.0, -1.0)));
+    assert_eq!(heading(&[KeyCode::KeyD]), Some((1.0, 0.0)));
+    assert_eq!(heading(&[KeyCode::KeyA]), Some((-1.0, 0.0)));
+}
+
+#[test]
+fn the_arrows_match_wasd() {
+    assert_eq!(heading(&[KeyCode::ArrowUp]), heading(&[KeyCode::KeyW]));
+    assert_eq!(heading(&[KeyCode::ArrowDown]), heading(&[KeyCode::KeyS]));
+    assert_eq!(heading(&[KeyCode::ArrowRight]), heading(&[KeyCode::KeyD]));
+    assert_eq!(heading(&[KeyCode::ArrowLeft]), heading(&[KeyCode::KeyA]));
+}
+
+#[test]
+fn two_keys_move_diagonally() {
+    let (x, y) = heading(&[KeyCode::KeyW, KeyCode::KeyD]).unwrap();
+    assert!((x - DIAGONAL).abs() < 1e-12 && (y - DIAGONAL).abs() < 1e-12);
+}
+
+#[test]
+fn opposite_keys_cancel() {
+    assert_eq!(heading(&[KeyCode::KeyA, KeyCode::KeyD]), None);
+    assert_eq!(heading(&[KeyCode::KeyW, KeyCode::ArrowDown]), None);
+}
+

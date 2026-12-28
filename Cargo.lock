@@ -468,6 +468,7 @@ version = "0.1.0"
 dependencies = [
  "api",
  "bevy",
+ "bevy-client",
  "form",
  "game-sim",
  "host",

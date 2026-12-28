@@ -40,7 +40,7 @@ ALLOWED = {
     "sundered-sight": {"game", "api", "bevy-client", "view", "quantities"},
     # THROWAWAY until 3a.5: bevy-client may use only quantities, view, form and api; game
     # builds the session.
-    "bevy-spike": {"quantities", "game-sim", "view", "form", "api", "host"},
+    "bevy-spike": {"quantities", "game-sim", "view", "form", "api", "host", "bevy-client"},
 }
 
 TABLES = ("dependencies", "dev-dependencies", "build-dependencies")

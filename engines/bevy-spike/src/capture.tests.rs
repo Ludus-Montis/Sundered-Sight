@@ -267,7 +267,7 @@ fn a_held_key_steers_like_a_pressed_one() {
     let mut input = ButtonInput::default();
     plan.next_frame();
     plan.hold_keys(&mut input);
-    let Command::Move(direction) = crate::player::command_from(&input) else {
+    let Command::Move(direction) = bevy_client::keys::command_from(&input) else {
         panic!("holding d didn't move the character");
     };
     assert_eq!((direction.x(), direction.y()), (1.0, 0.0));
@@ -480,7 +480,7 @@ fn replay_the_rooms_walk() -> Vec<Leg> {
             // Bevy's first update starts the clock and runs no tick.
             if frame >= 2 {
                 world
-                    .set_intent(me, intent_of(crate::player::command_from(&input)))
+                    .set_intent(me, intent_of(bevy_client::keys::command_from(&input)))
                     .expect("the character exists");
                 world.step();
             }

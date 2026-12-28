@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 api = { path = "../../crates/api" }
 bevy = "=0.20.1"
+bevy-client = { path = "../../frontends/bevy-client" }
 # THROWAWAY until 3a.5: `game` builds the world and the session; `bevy-client` uses only
 # `api`, `view`, `form` and `quantities` (spec 0006).
 form = { path = "../../crates/form" }

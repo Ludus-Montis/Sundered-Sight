@@ -1,18 +1,20 @@
 mod capture;
 mod player;
 mod room;
-mod screen;
-mod tiles;
 
 use std::collections::BTreeMap;
 
 use api::{Session, Update};
 use bevy::prelude::*;
+use bevy_client::{
+    keys::command_from,
+    screen,
+    tiles::{Layout, Rgb, TILE_GAP, TILE_SIZE, room_layout, tile_colour, tile_tops},
+};
 use form::PlaceForm;
 use game_sim::world::World;
 use host::PlaySession;
 use quantities::time::TICKS_PER_SECOND;
-use tiles::{Layout, Rgb, TILE_GAP, TILE_SIZE, room_layout, tile_colour, tile_tops};
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
 fn main() {
@@ -83,7 +85,7 @@ fn setup_session(mut commands: Commands) {
 // The command comes first, so the ticks this frame runs act on this frame's keys. Virtual
 // time is real time while playing, and one fixed timestep a frame while capturing.
 fn play(keys: Res<ButtonInput<KeyCode>>, time: Res<Time>, mut game: ResMut<Game>) {
-    game.0.command(player::command_from(&keys));
+    game.0.command(command_from(&keys));
     game.0.advance(time.delta());
 }
 

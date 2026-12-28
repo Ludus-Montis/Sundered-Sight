@@ -23,7 +23,7 @@ OPTIONAL_KEYS = {"inputs", "clip"}
 STILL_KEYS = {"name", "after_frames"}
 SEGMENT_KEYS = {"hold", "frames"}
 CLIP_KEYS = {"from_frame", "frames"}
-# The keys the spike maps to an intent (engines/bevy-spike/src/player.rs).
+# The keys the client maps to a command (frontends/bevy-client/src/keys.rs).
 KEYS = {"w", "a", "s", "d", "up", "down", "left", "right"}
 MAX_CLIP_FRAMES = 600
 

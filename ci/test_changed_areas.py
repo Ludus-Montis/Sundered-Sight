@@ -54,7 +54,10 @@ class OwnFiles(unittest.TestCase):
         )
 
     def test_a_client_change_needs_the_client_and_the_binary(self):
-        self.assertEqual(areas("frontends/bevy-client/src/lib.rs"), {"client", "app"})
+        # THROWAWAY until 3a.5: the spike draws with the client until it goes ("bevy").
+        self.assertEqual(
+            areas("frontends/bevy-client/src/lib.rs"), {"client", "app", "bevy"}
+        )
 
     def test_a_game_change_needs_the_game_and_the_binary(self):
         self.assertEqual(areas("apps/game/src/lib.rs"), {"game", "app"})

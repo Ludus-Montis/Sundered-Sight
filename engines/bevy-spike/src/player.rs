@@ -1,13 +1,11 @@
-//! The character the keys steer: where it starts, its body, and what the keys ask of it.
+//! The character the keys steer: where it starts, and its body.
 //!
-//! THROWAWAY until 3a.5: the spawn point and body move to `game`, which builds the session,
-//! and the keys are read in `bevy-client` (Decision 0020-1, spec 0006).
-use api::Command;
-use bevy::input::{ButtonInput, keyboard::KeyCode};
+//! THROWAWAY until 3a.5: `game` has the spawn point and body, and builds the session
+//! (Decision 0020-1, spec 0006).
 use game_sim::world::Physique;
 use quantities::{
     motion::Speed,
-    spatial::{Direction, WorldCoordinate, WorldDistance, WorldPosition},
+    spatial::{WorldCoordinate, WorldDistance, WorldPosition},
 };
 
 /// Where the character is spawned: on the room's open floor, west of the steps.
@@ -26,24 +24,6 @@ pub fn physique() -> Physique {
         step_height: distance(0.6),
         walking_speed: Speed::from_metres_per_second(1.5).expect("the walking speed is valid"),
     }
-}
-
-/// What the held keys tell the character: WASD or the arrows move that way, two together
-/// move diagonally, and none (or opposite keys cancelling) stops. North is +Y.
-pub fn command_from(keys: &ButtonInput<KeyCode>) -> Command {
-    let axis = |positive: [KeyCode; 2], negative: [KeyCode; 2]| {
-        f64::from(u8::from(keys.any_pressed(positive)))
-            - f64::from(u8::from(keys.any_pressed(negative)))
-    };
-    let east = axis(
-        [KeyCode::KeyD, KeyCode::ArrowRight],
-        [KeyCode::KeyA, KeyCode::ArrowLeft],
-    );
-    let north = axis(
-        [KeyCode::KeyW, KeyCode::ArrowUp],
-        [KeyCode::KeyS, KeyCode::ArrowDown],
-    );
-    Direction::from_components(east, north, 0.0).map_or(Command::Stop, Command::Move)
 }
 
 #[cfg(test)]
