@@ -46,16 +46,21 @@ const MARKER_LENGTH: f32 = 1.25;
 const MARKER_CENTRE: f32 = MARKER_RADIUS + MARKER_LENGTH / 2.0;
 
 // Runs once at startup: the camera everything is seen through, placed each frame by
-// `camera::follow`, and a light from the south-west, high up.
+// `camera::follow`, and the room's one light.
 fn setup_scene(mut commands: Commands) {
     commands.spawn((Camera3d::default(), Transform::default()));
+    // THROWAWAY until slice 4: light becomes part of the world, and sight is limited by it.
+    // One fixed light from the south-west, low enough (about 35 degrees up) that walls and
+    // steps face it at different angles, and casting shadows so a step stands out from the
+    // floor and the wall behind it.
     commands.spawn((
         DirectionalLight {
-            illuminance: 8_000.0,
+            illuminance: 5_000.0,
+            shadows_enabled: true,
             ..default()
         },
-        // From the world's (-6, -9, 14) toward the origin, in Bevy's axes.
-        Transform::from_xyz(-6.0, 14.0, 9.0).looking_at(Vec3::ZERO, Vec3::Y),
+        // From the world's (-6, -9, 7.5) toward the origin, in Bevy's axes.
+        Transform::from_xyz(-6.0, 7.5, 9.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 }
 
