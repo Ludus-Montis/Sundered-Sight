@@ -777,6 +777,7 @@ The game plays exactly as before, run with `cargo run -p sundered-sight`. `engin
 |---|---|
 | `play(Box<dyn Frontend>) -> Result<(), GameError>` | Builds the room, the character and the session, then runs the frontend on it |
 | `session() -> Result<Box<dyn Session>, GameError>` | The session `play` hands a frontend: the room, with the character at its spawn point; its errors are `play`'s first two |
+| `dungeon_room() -> Terrain`, `spawn_point() -> WorldPosition`, `physique() -> Physique` | The room, where the character starts, and its body: the content `game` builds its world from, public so its walk test builds the same world. `THROWAWAY until 3b.1` with the rest of the content (#109) |
 | `GameError` | `Debug`, `Display`, `std::error::Error` (its `source()` is the wrapped error); `Spawn(SpawnError)` if the character can't be placed, `Session(WorldError)` if its session can't be made, `Frontend(FrontendError)` if the frontend stopped on a failure |
 
 #### `bevy_client` (new, `frontends/bevy-client`; moved from the spike)
@@ -793,9 +794,9 @@ point 8):
 
 | Item | Shape |
 |---|---|
-| `FrontendName` | Enum of the frontends the binary can run: `Bevy` (the default) |
+| `FrontendName` | `Debug`, `PartialEq`; enum of the frontends the binary can run: `Bevy` (the default) |
 | `Launch::from_args(impl IntoIterator<Item = String>) -> Result<Launch, LaunchError>` | Reads the arguments, program name included: `--frontend <name>` anywhere picks the frontend |
-| `Launch` | Plain data: `frontend: FrontendName`, `args: Vec<String>` (the rest, in order, without the program name), for the frontend to read |
+| `Launch` | Plain data, `Debug`: `frontend: FrontendName`, `args: Vec<String>` (the rest, in order, without the program name), for the frontend to read |
 | `LaunchError` | `Debug`, `Display`, `std::error::Error`, `PartialEq`; why the arguments can't pick a frontend |
 
 `main` reads a `Launch`, builds the frontend it names from its `args`, and passes it to
@@ -835,7 +836,8 @@ The walk replay becomes two tests, R5 and R6 (settled point 7).
 - The crate boundaries allow:
   - `bevy-client`: only `api`, `view`, `form` and `quantities`;
   - `game`: only headless crates;
-  - `sundered-sight`: `game`, `api` and `bevy-client`.
+  - `sundered-sight`: `game`, `api` and `bevy-client`, and for its walk test what a
+    frontend sees (`view`, `quantities`), never `game-sim`.
 - `game` keeps the headless rules (the size check, mutation testing, pre-commit and cloud
   builds), and the session guard still blocks building the client and the binary.
 - The release, build key, packaging and showcase name the `sundered-sight` binary.

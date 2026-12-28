@@ -35,8 +35,9 @@ ALLOWED = {
     "game": HEADLESS | {"host"},
     # The client never sees the world.
     "bevy-client": {"quantities", "view", "form", "api"},
-    # The one package that names a frontend.
-    "sundered-sight": {"game", "api", "bevy-client"},
+    # The one package that names a frontend. Its walk test (spec 0006, 3a.5 R6) reads what a
+    # frontend sees, never the world.
+    "sundered-sight": {"game", "api", "bevy-client", "view", "quantities"},
     # THROWAWAY until 3a.5: bevy-client may use only quantities, view, form and api; game
     # builds the session.
     "bevy-spike": {"quantities", "game-sim", "view", "form", "api", "host"},
