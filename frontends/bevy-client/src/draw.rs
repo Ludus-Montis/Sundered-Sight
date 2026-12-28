@@ -27,12 +27,12 @@ impl Plugin for DrawPlugin {
 
 /// Where the room's tiles go on screen and how they are shaded: the client's own layout.
 #[derive(Resource)]
-struct Room(Layout);
+pub(crate) struct Room(Layout);
 
 /// What the client has drawn for each belief: its only state (Decision 0095-3). A presence is
 /// one marker; a place is its tiles.
 #[derive(Resource, Default)]
-struct Drawn(BTreeMap<BeliefId, Vec<Entity>>);
+pub(crate) struct Drawn(BTreeMap<BeliefId, Vec<Entity>>);
 
 // Runs once at startup: the 2D camera everything is drawn through.
 fn setup_camera(mut commands: Commands) {
