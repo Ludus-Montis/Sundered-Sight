@@ -7,6 +7,7 @@ mod draw;
 pub mod keys;
 mod play;
 mod screen;
+mod terrain_mesh;
 mod tiles;
 
 use api::{Frontend, FrontendError, Session};
@@ -14,6 +15,7 @@ use bevy::prelude::*;
 use quantities::time::TICKS_PER_SECOND;
 
 use capture::CapturePlugin;
+pub use terrain_mesh::terrain_mesh;
 
 /// The Bevy client, ready to run a session.
 pub struct BevyClient {
