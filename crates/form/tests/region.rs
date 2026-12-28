@@ -28,9 +28,9 @@ fn region(x: i64, y: i64, z: i64) -> RegionIndex {
 }
 
 #[test]
-fn a_region_is_sixteen_samples_of_a_quarter_metre_with_a_one_sample_apron() {
+fn a_region_is_sixteen_samples_of_a_quarter_metre_with_a_two_sample_apron() {
     assert_eq!(SAMPLES_PER_SIDE, 16);
-    assert_eq!(APRON, 1);
+    assert_eq!(APRON, 2);
     assert_eq!(
         sample_spacing(),
         WorldDistance::from_metres(0.25).expect("test value is a distance")
@@ -57,14 +57,14 @@ fn a_region_owns_four_metres_a_side() {
 }
 
 #[test]
-fn a_region_is_sampled_with_a_one_sample_apron() {
+fn a_region_is_sampled_with_a_two_sample_apron() {
     assert_eq!(
         region(0, 0, 0).sampled_bounds(),
-        Ok(bounds((-0.25, -0.25, -0.25), (4.0, 4.0, 4.0)))
+        Ok(bounds((-0.5, -0.5, -0.5), (4.25, 4.25, 4.25)))
     );
     assert_eq!(
         region(1, -1, 0).sampled_bounds(),
-        Ok(bounds((3.75, -4.25, -0.25), (8.0, 0.0, 4.0)))
+        Ok(bounds((3.5, -4.5, -0.5), (8.25, 0.25, 4.25)))
     );
 }
 

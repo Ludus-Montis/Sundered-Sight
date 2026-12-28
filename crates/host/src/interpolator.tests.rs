@@ -39,7 +39,7 @@ fn open_air() -> Arc<SampledVolume> {
         look: None,
     };
     let region = RegionIndex { x: 0, y: 0, z: 0 };
-    Arc::new(SampledVolume::new(region, vec![air; 18 * 18 * 18]).expect("every sample"))
+    Arc::new(SampledVolume::new(region, vec![air; 20 * 20 * 20]).expect("every sample"))
 }
 
 fn halfway() -> Progress {

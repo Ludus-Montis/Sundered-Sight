@@ -25,8 +25,9 @@ use quantities::{
 use senses::{Sense, Sight};
 
 const SPACING: f64 = 0.25;
-/// Samples along each axis of a region's sampled bounds: 16 and an apron sample each side.
-const SIDE: usize = 18;
+/// Samples along each axis of a region's sampled bounds: 16 and two apron samples each side
+/// (Decision 0117-1).
+const SIDE: usize = 20;
 
 fn coordinate(metres: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(metres).expect("test value is a coordinate")
@@ -126,7 +127,7 @@ fn sample_points(region: RegionIndex) -> Vec<WorldPosition> {
         .expect("test regions are in the world")
         .min();
     let along = |start: WorldCoordinate, i: usize| {
-        #[expect(clippy::cast_precision_loss, reason = "i is below 18")]
+        #[expect(clippy::cast_precision_loss, reason = "i is below 20")]
         let step = i as f64;
         start.metres() + step * SPACING
     };
