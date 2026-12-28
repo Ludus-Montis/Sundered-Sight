@@ -25,6 +25,7 @@ AREAS = {
     "sim": "crates/game-sim",
     "quantities": "crates/quantities",
     "form": "crates/form",
+    "cases": "crates/mesh-cases",
     "observation": "crates/observation",
     "senses": "crates/senses",
     "view": "crates/view",
