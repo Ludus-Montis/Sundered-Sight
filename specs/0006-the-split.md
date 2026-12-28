@@ -875,6 +875,11 @@ presence belief.
 - `--frontend` with no name, or given twice, is an error.
   [`a_missing_or_repeated_frontend_is_an_error`]
 
+#### R8: The world's errors say why (`crates/game-sim/tests/world.rs`)
+`SpawnError` and `WorldError` are `std::error::Error`s whose message says why, so `game`
+shows them as words, not as their `Debug` form (owner, 2026-12-28, from this step's review).
+[`the_worlds_errors_say_why`]
+
 ### Done when
 - The tests of every headless crate and the tooling pass, and clippy is clean.
 - CI builds and tests the client and the binary.

@@ -451,3 +451,21 @@ fn filling_the_world_changes_its_terrain() {
     );
     assert!(world.terrain().revision() > before);
 }
+
+// --- Spec 0006 (3a.5) R8: the world's errors say why ---
+
+/// What an error says, through `std::error::Error` as a caller holds it.
+fn reason(error: &dyn std::error::Error) -> String {
+    error.to_string()
+}
+
+#[test]
+fn the_worlds_errors_say_why() {
+    for (error, says) in [
+        (reason(&SpawnError::NoGround), "ground"),
+        (reason(&SpawnError::NoIdsLeft), "ids"),
+        (reason(&WorldError::UnknownEntity), "entity"),
+    ] {
+        assert!(error.contains(says), "{error:?} says {says:?}");
+    }
+}
