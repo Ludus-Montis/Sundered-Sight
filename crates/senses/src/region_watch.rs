@@ -91,6 +91,9 @@ impl RegionWatch {
 
 /// The entry of `palette` that `material` is seen as: one already found in this region, or
 /// the entry for what `made_out_of` makes of it, remembered in `known`.
+///
+/// `None` only if the palette is full, which a region can't reach: it holds one entry per
+/// distinct material among its 20³ samples, and nothing made out, far below 65,536.
 fn seen_as(
     known: &mut Vec<(Option<MaterialId>, SeenIndex)>,
     palette: &mut Palette,

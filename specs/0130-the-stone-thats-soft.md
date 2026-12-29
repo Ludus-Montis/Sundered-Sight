@@ -48,6 +48,10 @@ first feature being colour. The client colours each face from that palette:
 content → world → region watcher → sight's features → palette → perception → update →
 mesh → colour. The stand-in `Look`, the client's `looks.rs` and the room in code go.
 
+**Done** (2026-12-29): #131 (this spec and its Decisions), #132 (content as data), #133
+(content packs) and #135 (sight by appearance). Nothing is marked `THROWAWAY until 3b.1`,
+and the chalk stretch can't be told from rock (the showcase's `at-the-north-wall` still).
+
 ### Settled at its start (owner, 2026-12-28)
 1. **Who writes what:** as in 3a.5 and 3a.6. The agent writes this section, the Decisions,
    the red tests and the tooling; the owner writes the code unless they ask the agent to.

@@ -32,10 +32,14 @@ impl Palette {
     /// # Errors
     /// - [`PaletteError::Full`] if the entry is new and the palette has no index left.
     pub fn entry_for(&mut self, features: &[Feature]) -> Result<SeenIndex, PaletteError> {
-        if let Some(found) = self.entries.iter().position(|entry| entry == features) {
-            return Ok(SeenIndex(
-                u16::try_from(found).map_err(|_| PaletteError::Full)?,
-            ));
+        // Numbered as they are searched: a palette never holds more than 65,536 entries, so
+        // every entry it has comes with its index.
+        let numbered = self.entries.iter().zip(0..=u16::MAX);
+        if let Some((_, index)) = numbered
+            .into_iter()
+            .find(|(entry, _)| entry.as_slice() == features)
+        {
+            return Ok(SeenIndex(index));
         }
         let index = u16::try_from(self.entries.len()).map_err(|_| PaletteError::Full)?;
         self.entries.push(features.to_vec());
