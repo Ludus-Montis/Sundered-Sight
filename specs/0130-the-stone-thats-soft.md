@@ -388,12 +388,13 @@ Decision 0130-3 holds these with their premortem.
 ##### `game_sim`
 | Item | Shape |
 |---|---|
-| `world::TouchAcuity` | `Copy`, `Debug`, `PartialEq`, `Eq`. `new(bands: NonZeroU16) -> TouchAcuity`; `bands(self) -> NonZeroU16`: how many bands touch tells apart on the hardness scale |
-| `Physique` | Gains public fields `radius: WorldDistance` and `touch: TouchAcuity` |
+| `world::Acuity` | `Copy`, `Debug`, `PartialEq`, `Eq`. `new(bands: NonZeroU16) -> Acuity`; `bands(self) -> NonZeroU16`: how many bands a sense tells apart in a property, any sense |
+| `world::SenseAbility` | `Copy`, `Debug`, `PartialEq`, `Eq`; public field `acuity: Acuity`. One creature's sense (Decision 0018-2): range and the rest join as a rule reads them; with anatomy it moves onto the part that senses (#141) |
+| `Physique` | Gains public fields `radius: WorldDistance` and `touch: SenseAbility` |
 | `world::Contact` | `Copy`, `Debug`, `PartialEq`; public fields `at: WorldPosition`, `material: MaterialId` (plain data) |
 | `world::Contacts` | `Copy`, `Debug`, `PartialEq`, `Default`; public fields `underfoot: Option<Contact>`, `pressed: Option<Contact>` (plain data) |
 | `World::contacts_of(&self, EntityId) -> Option<Contacts>` | What the body met on the last step, or at spawn: the solid just below its feet, and the first solid point of a refused move. `None` for an unknown id |
-| `World::touch_of(&self, EntityId) -> Option<TouchAcuity>` | The creature's effective touch: the one place every rule asks (Decision 0018-2) |
+| `World::touch_of(&self, EntityId) -> Option<SenseAbility>` | The creature's effective touch: the one place every rule asks (Decision 0018-2) |
 
 ##### `form`
 | Item | Shape |
@@ -424,7 +425,7 @@ The character's actor runs `Touch` after `Sight` each tick; felt patches reach t
 `Update::Add`.
 
 ##### `game` and the content
-The `character` in `room.json5` gains `radius` (metres) and `touch_acuity` (a whole count of bands, at least 1), each
+The `character` in `room.json5` gains `radius` (metres) and `touch: { acuity }` (a whole count of bands, at least 1), each
 checked (`each_invalid_value_is_refused_with_its_file` gains both).
 
 ##### `bevy-client`
