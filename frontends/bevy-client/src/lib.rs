@@ -6,8 +6,8 @@ mod axes;
 mod camera;
 pub mod capture;
 mod draw;
+mod face_colours;
 pub mod keys;
-mod looks;
 mod play;
 mod terrain_mesh;
 

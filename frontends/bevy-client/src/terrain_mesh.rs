@@ -3,24 +3,26 @@
 //!
 //! Cost a region: the points' and normals' buffers are moved, and turned into Bevy's axes
 //! in place (same size and alignment, so `collect` reuses them); the indices are moved. The
-//! colours are the one buffer allocated here, 16 bytes a vertex.
+//! colours are the one buffer allocated here, 16 bytes a vertex, each palette entry's colour
+//! worked out once.
 
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
 use form::SampledVolume;
 use surface::{Surface, SurfaceParts};
 
-use crate::{axes::bevy_axes, looks::vertex_colour};
+use crate::{axes::bevy_axes, face_colours::FaceColours};
 
 /// The whole surface of `volume`'s region (Decision 0117-1): `POSITION` in Bevy's axes
-/// (world x, z, -y; Y up) in metres; `NORMAL`, each face's own; `COLOR`, the look's colour,
-/// linear; four vertices a quad, their own, and `u32` indices, two triangles a quad. A
-/// region with no surface gives a mesh with no vertices.
+/// (world x, z, -y; Y up) in metres; `NORMAL`, each face's own; `COLOR`, the colour the
+/// region's palette gives the face, linear, or magenta for nothing made out (spec 0130); four
+/// vertices a quad, their own, and `u32` indices, two triangles a quad. A region with no
+/// surface gives a mesh with no vertices.
 pub fn terrain_mesh(volume: &SampledVolume) -> Mesh {
     let SurfaceParts {
         points,
         normals,
-        looks,
+        seen,
         indices,
     } = Surface::of(volume).into_parts();
     let positions: Vec<[f32; 3]> = points.into_iter().map(|p| bevy_axes(p.metres())).collect();
@@ -28,9 +30,10 @@ pub fn terrain_mesh(volume: &SampledVolume) -> Mesh {
         .into_iter()
         .map(|n| bevy_axes(n.components()))
         .collect();
+    let mut faces = FaceColours::of(volume.palette());
     let mut colours = Vec::with_capacity(positions.len());
-    for &look in &looks {
-        colours.extend([vertex_colour(look); 4]);
+    for &entry in &seen {
+        colours.extend([faces.colour(entry); 4]);
     }
     Mesh::new(
         PrimitiveTopology::TriangleList,
