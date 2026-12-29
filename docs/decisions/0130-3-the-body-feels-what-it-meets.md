@@ -88,7 +88,7 @@ Six months on, this has failed. Why?
   readings.
 
 ## Consequences
-- `game-sim`: a body radius and a touch acuity (a band count) in `Physique`, each creature's contacts as
+- `game-sim`: a body radius and a touch ability, with its acuity (a band count), in `Physique`, each creature's contacts as
   state, and movement that refuses overlap. Slice 2's walking tests stop a radius short of
   walls.
 - `senses` gains `Touch`; `observation` gains `SenseKind::Touch` and a contact; `form` a
