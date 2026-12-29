@@ -42,11 +42,11 @@ impl Materials {
                     appearance: entry.appearance,
                 },
             )?;
-            let hardness = entry.hardness;
             Ok((
                 label,
                 Material {
-                    hardness,
+                    hardness: entry.hardness,
+                    texture: entry.texture,
                     appearance,
                 },
             ))
