@@ -426,7 +426,7 @@ checked (`each_invalid_value_is_refused_with_its_file` gains both).
 | Item | Shape |
 |---|---|
 | `felt_reading(felt: &[Feature]) -> &'static str` | "felt soft", "felt firm" or "felt hard" by the hardness band's middle; "felt nothing" with no hardness |
-| `FeltPatches` | The felt patches the client holds, by belief id, from updates. `nearest(&self, WorldPosition) -> Option<&[Feature]>`: the felt of the nearest patch within 0.5 m |
+| `FeltPatches` | `Default`. The felt patches the client holds, by belief id: `apply(&mut self, &Update)` follows `Add`, `Change` and `Remove`, ignoring other beliefs; `nearest(&self, WorldPosition) -> Option<&[Feature]>` gives the felt of the nearest patch within 0.5 m |
 
 ### Requirements and acceptance criteria
 Test names in brackets.
@@ -437,7 +437,7 @@ Test names in brackets.
 - A creature's effective touch is the acuity it was spawned with; an unknown id has none.
   [`a_creature_touches_with_its_acuity`]
 
-##### R2: The body has a radius (`game-sim/tests/movement.rs`)
+##### R2: The body has a radius (`game-sim/tests/world.rs`)
 - Walking at a wall stops the body's surface at the wall: its centre never comes nearer than
   its radius. [`the_body_stops_at_a_wall_by_its_radius`]
 - A gap at least as wide as the body is walked through; a narrower one isn't.
@@ -463,8 +463,10 @@ Test names in brackets.
 - A fine touch tells apart what a coarse one confuses: width 1 feels 0.5 and 1.5 differently;
   width 4 alike (Decision 0018-2). [`a_fine_touch_tells_apart_what_a_coarse_one_confuses`]
 - The top band ends at 10. [`the_top_band_ends_at_ten`]
-- Touch reports one contact per contact the body has, underfoot and pressed; none for an
-  observer with none. [`touch_reports_every_contact`]
+- Touch reports one contact per contact the body has, the ground underfoot first, then what
+  it presses against. [`touch_reports_every_contact`]
+- Touch for an observer the world doesn't hold is refused.
+  [`touch_of_an_unknown_observer_is_refused`]
 - Touch reports only touch's features: no colour. [`touch_reports_no_colour`]
 - A material the table doesn't hold is a contact with nothing felt.
   [`an_unknown_material_is_felt_as_nothing`]
