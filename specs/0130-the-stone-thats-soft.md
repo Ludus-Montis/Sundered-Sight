@@ -359,7 +359,7 @@ Decision 0130-3 holds these with their premortem.
    block (warning sign: stuck at a doorway walked through before).
 3. **An acuity is a count of bands** splitting the hardness scale evenly, in content: 4 for
    the character, each 2.5 wide, so soil (0.5) and chalk (1) feel alike, in band 0 [0, 2.5),
-   and rock (6) in band 2 [5, 7.5). A felt band is bands *i* to *j* of *n*, in lowest terms;
+   and rock (6) in band 2 [5, 7.5). What is felt is bands *i* to *j* of *n*, in lowest terms;
    within a quarter of a band of an edge between two bands, both are reported as one. One
    acuity per creature (#141). *Risk:* a count picked to dodge one material's edge (then a
    content check, as #139).
@@ -375,7 +375,8 @@ Decision 0130-3 holds these with their premortem.
    there for about a second.
 7. **The probe comes forward from 3b.3.** Holding E shows it at the mouse cursor; the client
    finds the drawn surface there and the nearest felt patch within 0.5 m, and says "felt
-   soft", "felt firm" or "felt hard" by the band's middle (below 3, below 5.5, else), or "not
+   soft", "felt firm" or "felt hard" by the middle of its hardness bands (below 0.3 of the
+   scale, below 0.55, else), or "not
    touched". *Risk:* the client's lookup outgrows itself in 3b.3 (then perception sends
    readings).
 8. **Two PRs:** this section and Decision 0130-3, then `feature/touch` with the red tests and
@@ -397,8 +398,8 @@ Decision 0130-3 holds these with their premortem.
 ##### `form`
 | Item | Shape |
 |---|---|
-| `FeltHardness` | `Copy`, `Debug`, `Eq`, `Hash`. Bands `from` up to `to` of `of` even bands on the hardness scale, in lowest terms. `bands(from: u16, to: u16, of: NonZeroU16) -> Option<FeltHardness>`: `None` unless from < to ≤ of; `from(self)`, `to(self)`, `middle(self) -> f64` on the scale, for wording |
-| `Feature::Hardness(FeltHardness)` | How hard something felt |
+| `Bands` | `Copy`, `Debug`, `Eq`, `Hash`. Where a sense placed a property: bands `from` up to `to` of `of` even bands of its range, in lowest terms; for any sense and any banded property (owner, 2026-12-29). `new(from: u16, to: u16, of: NonZeroU16) -> Option<Bands>`: `None` unless from < to ≤ of; `from(self)`, `to(self)`, `middle(self) -> f64` as fractions of the range, 0 to 1 |
+| `Feature::Hardness(Bands)` | How hard something is, as the bands of the hardness scale a sense placed it in |
 
 ##### `observation`
 | Item | Shape |
@@ -429,7 +430,7 @@ checked (`each_invalid_value_is_refused_with_its_file` gains both).
 ##### `bevy-client`
 | Item | Shape |
 |---|---|
-| `felt_reading(felt: &[Feature]) -> &'static str` | "felt soft", "felt firm" or "felt hard" by the hardness band's middle; "felt nothing" with no hardness |
+| `felt_reading(felt: &[Feature]) -> &'static str` | "felt soft", "felt firm" or "felt hard" by the middle of the hardness bands (below 0.3, below 0.55, else); "felt nothing" with no hardness |
 | `FeltPatches` | `Default`. The felt patches the client holds, by belief id: `apply(&mut self, &Update)` follows `Add`, `Change` and `Remove`, ignoring other beliefs; `nearest(&self, WorldPosition) -> Option<&[Feature]>` gives the felt of the nearest patch within 0.5 m |
 
 ### Requirements and acceptance criteria
@@ -474,11 +475,11 @@ Test names in brackets.
 - A material the table doesn't hold is a contact with nothing felt.
   [`an_unknown_material_is_felt_as_nothing`]
 
-##### R5: Felt bands (`form/tests/felt_hardness.rs`)
-- A band is bands of a count, in lowest terms: band 0 of 4 is bands 0 to 2 of 8; its
-  bounds and middle are on the scale; bands past the count, empty or reversed are refused.
-  [`a_band_is_bands_of_a_count`, `equal_bands_are_equal_in_any_count`,
-  `a_band_past_its_count_or_empty_is_refused`, `a_bands_middle_is_halfway`]
+##### R5: Bands (`form/tests/bands.rs`)
+- Bands are some of a count, in lowest terms: band 0 of 4 is bands 0 to 2 of 8; their
+  bounds and middle are fractions of the range; bands past the count, empty or reversed are
+  refused. [`bands_are_some_of_a_count`, `equal_bands_are_equal_in_any_count`,
+  `bands_past_their_count_or_empty_are_refused`, `the_middle_is_halfway`]
 
 ##### R6: Perception keeps felt patches (`perception/tests/touch.rs`)
 - A first contact becomes a felt patch, standing out. [`a_first_contact_is_a_patch_that_stands_out`]
@@ -508,7 +509,7 @@ Test names in brackets.
   surprise. [`the_chalk_feels_like_the_floor_and_the_rock_stands_out`]
 
 ##### R9: The client words and finds felt patches (`bevy-client/tests/felt.rs`)
-- The wording follows the band's middle. [`felt_reading_follows_the_band`]
+- The wording follows the middle of the hardness bands. [`felt_reading_follows_the_band`]
 - The nearest patch within 0.5 m is found; none beyond. [`the_nearest_patch_is_found`]
 - Patches follow `Add`, `Change` and `Remove`. [`patches_follow_updates`]
 
