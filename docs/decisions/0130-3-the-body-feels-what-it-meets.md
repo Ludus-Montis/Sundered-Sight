@@ -19,8 +19,9 @@
 3. **An acuity is how many bands a sense tells apart in a property** (owner): touch's
    hardness a few, sight's texture perhaps 3, a measuring tool thousands. It is fixed per
    creature in content and answered by one place in `game-sim` (Decision 0018-2). The bands
-   split the scale evenly from 0 to 10, and a felt band is held as bands of that count, in
-   lowest terms, so no acuity is capped and touches of different acuity compare exactly.
+   split the property's range evenly, and what a sense makes out is held as bands of that
+   count (`form::Bands`, the same for any sense and property), in lowest terms, so no acuity
+   is capped and reports of different acuity compare exactly.
    Within a quarter of a band of the edge between two bands, touch can't tell which side and
    reports both as one, so values either side of an edge never feel markedly different.
    Acuity per body part, dulled by what covers it (a steel boot), waits for anatomy (#141).
