@@ -44,9 +44,12 @@ fn triangle(corners: [(f64, f64, f64); 3], colour: PerceivedColour) -> Triangle 
 /// The colour `volume`'s palette says `sample` was seen in, if any.
 fn colour_of(volume: &SampledVolume, sample: VolumeSample) -> Option<PerceivedColour> {
     let features = volume.palette().features(sample.seen)?;
-    features.iter().find_map(|feature| match feature {
-        Feature::Colour(colour) => Some(*colour),
-    })
+    features
+        .iter()
+        .map(|feature| match feature {
+            Feature::Colour(colour) => *colour,
+        })
+        .next()
 }
 
 /// A closed tetrahedron, its faces all `colour`.
@@ -103,20 +106,20 @@ fn a_case_is_sampled_as_the_world_samples_it() {
         (floor.distance.metres() + 0.25).abs() < TOLERANCE,
         "0.25 m into the floor"
     );
-    assert_eq!(colour_of(&volume, floor), Some(earth()));
+    assert_eq!(colour_of(volume, floor), Some(earth()));
     let air = sample(2.5, 2.5, 1.0);
     assert!(
         (air.distance.metres() - 0.25).abs() < TOLERANCE,
         "air clamped at one spacing"
     );
-    assert_eq!(colour_of(&volume, air), None);
+    assert_eq!(colour_of(volume, air), None);
     assert_eq!(
-        colour_of(&volume, sample(0.5, 2.5, 1.0)),
+        colour_of(volume, sample(0.5, 2.5, 1.0)),
         Some(stone()),
         "the west wall"
     );
     assert_eq!(
-        colour_of(&volume, sample(2.5, 2.5, 0.0)),
+        colour_of(volume, sample(2.5, 2.5, 0.0)),
         Some(earth()),
         "the floor's top is solid"
     );
