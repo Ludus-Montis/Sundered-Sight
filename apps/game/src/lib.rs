@@ -10,18 +10,7 @@ mod file_error;
 mod game_error;
 mod labelled;
 mod materials_file;
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "wired into loading by part 3 of the pack loader, which removes this"
-    )
-)]
 mod naming;
-#[expect(
-    dead_code,
-    reason = "wired into loading by part 3 of the pack loader, which removes this"
-)]
 mod pack;
 mod room_file;
 
