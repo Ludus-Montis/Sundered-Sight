@@ -12,7 +12,7 @@ use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 use crate::{
     axes::bevy_position,
     cue::{self, CueMesh},
-    patches::Patches,
+    patches::{Patches, Pinged},
     play::Game,
     terrain_mesh,
 };
@@ -33,9 +33,9 @@ impl Plugin for DrawPlugin {
 #[derive(Resource, Default)]
 pub(crate) struct Drawn(BTreeMap<BeliefId, Vec<Entity>>);
 
-/// Marks a mesh of the terrain: what the probe aims at.
+/// Marks a mesh drawn for a belief with what a ping that hits it has hit.
 #[derive(Component)]
-pub(crate) struct TerrainSurface;
+pub(crate) struct Pingable(pub(crate) Pinged);
 
 /// Marks the character's marker, which the camera follows. Its transform is at the feet.
 // THROWAWAY until slice 4: the only presence is the character's own (spec 0006, 3a.6).
@@ -178,6 +178,7 @@ fn spawn_for(
                 ))
                 .with_children(|parent| {
                     parent.spawn((
+                        Pingable(Pinged::Creature),
                         Mesh3d(assets.marker.clone()),
                         MeshMaterial3d(assets.marker_material.clone()),
                         Transform::from_xyz(0.0, MARKER_CENTRE, 0.0),
@@ -193,7 +194,7 @@ fn spawn_for(
             }
             let terrain = commands
                 .spawn((
-                    TerrainSurface,
+                    Pingable(Pinged::Surface),
                     Mesh3d(meshes.add(mesh)),
                     MeshMaterial3d(assets.terrain.clone()),
                 ))

@@ -19,7 +19,7 @@ use bevy::prelude::*;
 use quantities::time::TICKS_PER_SECOND;
 
 use capture::CapturePlugin;
-pub use patches::{Patches, patch_reading};
+pub use patches::{Patches, Pinged, patch_reading, reading};
 pub use terrain_mesh::terrain_mesh;
 
 /// The Bevy client, ready to run a session.

@@ -1,19 +1,22 @@
-//! The probe (Decisions 0130-1, 0130-3): while E is held, a label beside the mouse cursor says
-//! what the character holds of the patch it points at, read from the beliefs the client has
-//! been sent. It aims at the drawn terrain, the believed world, and gathers no evidence.
+//! The probe (Decisions 0130-1, 0130-3): pressing Q pings whatever belief is drawn under the
+//! mouse cursor, a surface or a creature, and a label pinned to the point pinged says what the
+//! character holds of it, fading over two seconds. It is read from the beliefs the client has
+//! been sent, aimed at what the client drew, the believed world, and gathers no evidence.
 
 use bevy::{prelude::*, window::PrimaryWindow};
 
 use crate::{
     axes::world_position,
-    draw::TerrainSurface,
-    patches::{Patches, patch_reading},
+    draw::Pingable,
+    patches::{Patches, reading},
 };
 
-/// Where the label sits from the cursor, in pixels.
-const BESIDE_CURSOR: f32 = 16.0;
+/// How long a ping's label shows, in seconds.
+const PING_SECONDS: f32 = 2.0;
+/// Where the label sits from the point pinged, on screen, in pixels.
+const BESIDE_POINT: f32 = 12.0;
 
-/// Sets up the probe's label; [`probe`] shows it.
+/// Sets up the probe's label; [`probe`] pings and shows it.
 pub(crate) struct ProbePlugin;
 
 impl Plugin for ProbePlugin {
@@ -22,14 +25,21 @@ impl Plugin for ProbePlugin {
     }
 }
 
-/// Marks the probe's label.
+/// The probe's label: where the last ping struck, in Bevy's space, and how long it has left.
 #[derive(Component)]
-pub(crate) struct ProbeLabel;
+pub(crate) struct ProbeLabel {
+    at: Vec3,
+    left: f32,
+}
 
 fn setup(mut commands: Commands) {
     commands.spawn((
-        ProbeLabel,
+        ProbeLabel {
+            at: Vec3::ZERO,
+            left: 0.0,
+        },
         Text::new(""),
+        TextColor(Color::WHITE),
         Node {
             position_type: PositionType::Absolute,
             ..default()
@@ -38,45 +48,71 @@ fn setup(mut commands: Commands) {
     ));
 }
 
-/// What the probe aims through: the window's cursor and the camera's view of the terrain.
+/// What a ping aims through: the window's cursor, the camera, and what was drawn for beliefs.
 type Aim<'w, 's> = (
     Query<'w, 's, &'static Window, With<PrimaryWindow>>,
     Query<'w, 's, (&'static Camera, &'static GlobalTransform), With<Camera3d>>,
-    Query<'w, 's, (), With<TerrainSurface>>,
+    Query<'w, 's, &'static Pingable>,
     MeshRayCast<'w, 's>,
 );
 
-// Every frame: while E is held, the label beside the cursor reads the patch held nearest the
-// terrain under it: how it felt, "not touched" if none is near, or "nothing there" off the
-// terrain. Hidden otherwise.
+/// The probe's label, as it is drawn.
+type Label<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static mut ProbeLabel,
+        &'static mut Text,
+        &'static mut TextColor,
+        &'static mut Node,
+        &'static mut Visibility,
+    ),
+>;
+
+// Every frame: a press of Q pings under the cursor and the label takes the reading; then the
+// label, while it lasts, is placed beside the point pinged and fades. Hidden once faded, or
+// while the point is out of view.
 pub(crate) fn probe(
     keys: Res<ButtonInput<KeyCode>>,
+    time: Res<Time>,
     patches: Res<Patches>,
-    (windows, cameras, surfaces, mut ray_cast): Aim,
-    mut labels: Query<(&mut Text, &mut Node, &mut Visibility), With<ProbeLabel>>,
+    (windows, cameras, pingable, mut ray_cast): Aim,
+    mut labels: Label,
 ) {
-    let Ok((mut text, mut node, mut visibility)) = labels.single_mut() else {
+    let Ok((mut label, mut text, mut colour, mut node, mut visibility)) = labels.single_mut()
+    else {
         return;
     };
-    let cursor = windows.single().ok().and_then(Window::cursor_position);
-    let Some(cursor) = cursor.filter(|_| keys.pressed(KeyCode::KeyE)) else {
+    let Ok((camera, eye)) = cameras.single() else {
+        return;
+    };
+    if keys.just_pressed(KeyCode::KeyQ) {
+        let cursor = windows.single().ok().and_then(Window::cursor_position);
+        let hit = cursor.and_then(|cursor| {
+            let ray = camera.viewport_to_world(eye, cursor).ok()?;
+            let drawn = |entity| pingable.contains(entity);
+            let settings = MeshRayCastSettings::default().with_filter(&drawn);
+            let (entity, hit) = ray_cast.cast_ray(ray, &settings).first()?;
+            Some((pingable.get(*entity).ok()?.0, hit.point))
+        });
+        if let Some((pinged, point)) = hit {
+            let words =
+                world_position(point).map_or("nothing there", |at| reading(pinged, at, &patches));
+            words.clone_into(&mut text.0);
+            *label = ProbeLabel {
+                at: point,
+                left: PING_SECONDS,
+            };
+        }
+    }
+    label.left = (label.left - time.delta_secs()).max(0.0);
+    let on_screen = camera.world_to_viewport(eye, label.at).ok();
+    let Some(spot) = on_screen.filter(|_| label.left > 0.0) else {
         *visibility = Visibility::Hidden;
         return;
     };
-    let aimed = cameras.single().ok().and_then(|(camera, eye)| {
-        let ray = camera.viewport_to_world(eye, cursor).ok()?;
-        let on_terrain = |entity| surfaces.contains(entity);
-        let settings = MeshRayCastSettings::default().with_filter(&on_terrain);
-        let (_, hit) = ray_cast.cast_ray(ray, &settings).first()?;
-        world_position(hit.point)
-    });
-    let reading = aimed.map_or("nothing there", |at| {
-        patches.nearest(at).map_or("not touched", patch_reading)
-    });
-    if text.0 != reading {
-        reading.clone_into(&mut text.0);
-    }
-    node.left = Val::Px(cursor.x + BESIDE_CURSOR);
-    node.top = Val::Px(cursor.y + BESIDE_CURSOR);
+    node.left = Val::Px(spot.x + BESIDE_POINT);
+    node.top = Val::Px(spot.y - BESIDE_POINT);
+    colour.0 = Color::WHITE.with_alpha(label.left / PING_SECONDS);
     *visibility = Visibility::Visible;
 }

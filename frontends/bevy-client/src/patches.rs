@@ -1,5 +1,6 @@
-//! The patches the client holds, for the probe, and how one is worded (spec 0130, 3b.2;
-//! Decisions 0130-1, 0130-3). Read from the beliefs the session sends, never the world.
+//! The patches the client holds, for the probe, how one is worded, and what a ping reads
+//! (spec 0130, 3b.2; Decisions 0130-1, 0130-3). Read from the beliefs the session sends,
+//! never the world.
 
 use std::collections::BTreeMap;
 
@@ -11,6 +12,24 @@ use view::{BeliefContent, BeliefId, BeliefLocation, KnownFeature};
 
 /// How far the probe looks for a patch from where it points.
 const PATCH_METRES: f64 = 0.5;
+
+/// What a ping hit: the kind of belief drawn where it struck.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pinged {
+    /// The terrain a place is drawn as.
+    Surface,
+    /// A creature's marker, which a presence is drawn as.
+    Creature,
+}
+
+/// What a ping that hit `pinged` at `at` says: a surface by the patch held nearest there, or
+/// "not touched" if none is near; a creature as one, until slice 4 makes out more of it.
+pub fn reading(pinged: Pinged, at: WorldPosition, patches: &Patches) -> &'static str {
+    match pinged {
+        Pinged::Surface => patches.nearest(at).map_or("not touched", patch_reading),
+        Pinged::Creature => "a creature",
+    }
+}
 
 /// How a patch is worded: its hardness, by how it is known and the middle of its bands, as a
 /// fraction of the scale (below 0.3 soft, below 0.55 firm, else hard); "felt nothing" with no
