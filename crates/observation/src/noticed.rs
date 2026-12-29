@@ -18,7 +18,7 @@ pub enum Noticed {
     },
     /// A part of space, in the form the sense saw it: a terrain region's volume.
     Place(PlaceForm),
-    /// Where a part of the observer's body met something, and what it felt there.
+    /// Where a part of the observer's body met something, and what was made out there.
     Contact {
         /// Which part of the body met it.
         part: ContactPart,

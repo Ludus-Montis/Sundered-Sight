@@ -90,13 +90,13 @@ fn patches(perception: &Perception) -> Vec<(WorldPosition, Vec<Feature>, bool)> 
                     features.iter().all(|known| known.by == SenseKind::Touch),
                     "known by touch: {features:?}"
                 );
-                let felt = features.iter().map(|known| known.feature).collect();
+                let made_out = features.iter().map(|known| known.feature).collect();
                 assert_eq!(
                     precision,
                     WorldDistance::from_metres(PATCH).expect("test value is a distance"),
                     "a patch is held within its size"
                 );
-                (at, felt, stood_out)
+                (at, made_out, stood_out)
             }
             other => panic!("expected a patch, got {other:?}"),
         })

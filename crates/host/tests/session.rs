@@ -384,11 +384,11 @@ fn later_updates_change_the_same_belief() {
         let updates = session.updates();
 
         // Walking also feels new ground underfoot (spec 0130, 3b.2): those patches are added.
-        let (felt, changed): (Vec<&Update>, Vec<&Update>) = updates.iter().partition(|update| {
+        let (patches, changed): (Vec<&Update>, Vec<&Update>) = updates.iter().partition(|update| {
             matches!(update, Update::Add(belief) if matches!(belief.content, BeliefContent::Patch { .. }))
         });
         assert!(
-            !felt.is_empty(),
+            !patches.is_empty(),
             "new ground is felt as the character walks"
         );
         assert_eq!(changed.len(), 1, "only the walking character changed");

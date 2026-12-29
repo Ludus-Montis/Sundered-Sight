@@ -155,7 +155,7 @@ fn of_four(from: u16, to: u16) -> Bands {
 }
 
 /// Each feature, known by touch.
-fn felt(features: &[Feature]) -> Vec<KnownFeature> {
+fn known_by_touch(features: &[Feature]) -> Vec<KnownFeature> {
     features
         .iter()
         .map(|&feature| KnownFeature {
@@ -205,7 +205,7 @@ fn a_ping_reads_what_it_hit() {
 #[test]
 fn the_reading_words_every_axis() {
     assert_eq!(
-        patch_reading(&felt(&[
+        patch_reading(&known_by_touch(&[
             Feature::Hardness(of_four(0, 1)),
             Feature::Roughness(of_four(1, 2)),
             Feature::Coarseness(of_four(0, 1)),
@@ -215,7 +215,7 @@ fn the_reading_words_every_axis() {
         "chalk, as the character feels it"
     );
     assert_eq!(
-        patch_reading(&felt(&[
+        patch_reading(&known_by_touch(&[
             Feature::Hardness(of_four(3, 4)),
             Feature::Roughness(of_four(2, 3)),
             Feature::Coarseness(of_four(3, 4)),
@@ -224,7 +224,7 @@ fn the_reading_words_every_axis() {
         "felt hard, rough, coarse, slick"
     );
     assert_eq!(
-        patch_reading(&felt(&[
+        patch_reading(&known_by_touch(&[
             Feature::Hardness(of_four(0, 1)),
             Feature::Roughness(of_four(1, 3)),
         ])),

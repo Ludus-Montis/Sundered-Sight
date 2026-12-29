@@ -140,8 +140,8 @@ fn features(observation: &Observation) -> &[Feature] {
     }
 }
 
-/// The hardness a touch of `bands` feels standing on a floor of hardness `scale`.
-fn felt(scale: f64, bands: u16) -> Vec<Feature> {
+/// The hardness a touch of `bands` makes out standing on a floor of hardness `scale`.
+fn hardness_underfoot(scale: f64, bands: u16) -> Vec<Feature> {
     let all = features_underfoot(&table(&[("floor", scale)]), bands);
     all.into_iter()
         .filter(|feature| matches!(feature, Feature::Hardness(_)))
@@ -174,43 +174,59 @@ fn band(from: u16, to: u16, of: u16) -> Vec<Feature> {
 #[test]
 fn touch_reports_the_band_it_felt() {
     // 4 bands, each 2.5 wide: [0, 2.5), [2.5, 5), [5, 7.5), [7.5, 10].
-    assert_eq!(felt(1.0, 4), band(0, 1, 4));
-    assert_eq!(felt(6.0, 4), band(2, 3, 4));
+    assert_eq!(hardness_underfoot(1.0, 4), band(0, 1, 4));
+    assert_eq!(hardness_underfoot(6.0, 4), band(2, 3, 4));
 }
 
 #[test]
 fn near_an_edge_both_bands_are_felt() {
     // A quarter of a band is 0.625: 4.5 and 5.5 are both within it of the edge at 5.
-    assert_eq!(felt(4.5, 4), band(1, 3, 4));
-    assert_eq!(felt(5.5, 4), band(1, 3, 4));
+    assert_eq!(hardness_underfoot(4.5, 4), band(1, 3, 4));
+    assert_eq!(hardness_underfoot(5.5, 4), band(1, 3, 4));
     assert_eq!(
-        felt(4.3, 4),
+        hardness_underfoot(4.3, 4),
         band(1, 2, 4),
         "0.7 from the edge is clear of it"
     );
     // Exactly a quarter of a band from the edge at 5 is clear of it, either side: 4.375 and
     // 5.625 lie at 1.75 and 2.25 bands, exactly.
-    assert_eq!(felt(4.375, 4), band(1, 2, 4), "a quarter below the edge");
-    assert_eq!(felt(5.625, 4), band(2, 3, 4), "a quarter above the edge");
+    assert_eq!(
+        hardness_underfoot(4.375, 4),
+        band(1, 2, 4),
+        "a quarter below the edge"
+    );
+    assert_eq!(
+        hardness_underfoot(5.625, 4),
+        band(2, 3, 4),
+        "a quarter above the edge"
+    );
 }
 
 #[test]
 fn a_fine_touch_tells_apart_what_a_coarse_one_confuses() {
-    assert_eq!(felt(0.5, 4), felt(1.5, 4), "a coarse touch confuses them");
-    assert_eq!(felt(0.5, 10), band(0, 1, 10));
-    assert_eq!(felt(1.5, 10), band(1, 2, 10));
+    assert_eq!(
+        hardness_underfoot(0.5, 4),
+        hardness_underfoot(1.5, 4),
+        "a coarse touch confuses them"
+    );
+    assert_eq!(hardness_underfoot(0.5, 10), band(0, 1, 10));
+    assert_eq!(hardness_underfoot(1.5, 10), band(1, 2, 10));
     assert_ne!(
-        felt(6.02, 1000),
-        felt(6.07, 1000),
+        hardness_underfoot(6.02, 1000),
+        hardness_underfoot(6.07, 1000),
         "a measuring touch tells hundredths apart"
     );
 }
 
 #[test]
 fn the_top_band_ends_at_ten() {
-    assert_eq!(felt(9.5, 4), band(3, 4, 4));
-    assert_eq!(felt(10.0, 4), band(3, 4, 4));
-    assert_eq!(felt(0.0, 4), band(0, 1, 4), "and the bottom starts at 0");
+    assert_eq!(hardness_underfoot(9.5, 4), band(3, 4, 4));
+    assert_eq!(hardness_underfoot(10.0, 4), band(3, 4, 4));
+    assert_eq!(
+        hardness_underfoot(0.0, 4),
+        band(0, 1, 4),
+        "and the bottom starts at 0"
+    );
 }
 
 /// A creature on a soft floor (1.0) that has walked east into a hard wall (6.0) at x = 2 m.

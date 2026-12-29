@@ -4,7 +4,7 @@
 use super::{BodyExtent, Contact, Terrain};
 use crate::spatial::{Direction, WorldDisplacement, WorldDistance, WorldPosition};
 
-/// How far below the feet the ground underfoot is felt.
+/// How far below the feet the ground underfoot is met.
 const BELOW_FEET: f64 = 0.05;
 
 /// The cosine of a sixteenth of a turn (22.5 degrees).

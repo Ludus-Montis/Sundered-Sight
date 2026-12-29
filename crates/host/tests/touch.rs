@@ -201,7 +201,7 @@ fn walking_into_a_wall_is_felt() {
     assert!(
         patches
             .iter()
-            .all(|(felt, stood_out)| felt != &band(0, 1, 4) || !stood_out),
+            .all(|(features, stood_out)| features != &band(0, 1, 4) || !stood_out),
         "new soil underfoot feels like the soil before it: {patches:?}"
     );
 }

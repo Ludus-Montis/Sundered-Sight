@@ -332,7 +332,7 @@ fn the_chalk_and_the_rock_both_stand_out_against_the_floor() {
 
 /// Where along x each patch on a wall was felt, and how, after walking from the spawn point
 /// towards `x`, `y` for `seconds`.
-fn felt_along_walls(x: f64, y: f64, seconds: u64) -> Vec<(f64, Vec<form::Feature>)> {
+fn patches_along_walls(x: f64, y: f64, seconds: u64) -> Vec<(f64, Vec<form::Feature>)> {
     let seen = Rc::new(RefCell::new(Seen::default()));
     let towards = Direction::from_components(x, y, 0.0).expect("a direction");
     let frontend = Box::new(Fake {
@@ -364,24 +364,26 @@ fn felt_along_walls(x: f64, y: f64, seconds: u64) -> Vec<(f64, Vec<form::Feature
 fn sliding_along_the_north_wall_feels_it() {
     // From (2.5, 2.5), a little east of north: it meets the chalk at about x = 3.4 m within
     // 3 s, then slides east along the wall at about 0.3 m/s, past the chalk's end at 4 m.
-    let felt = felt_along_walls(0.2, 1.0, 12);
+    let patches = patches_along_walls(0.2, 1.0, 12);
 
     assert!(
-        felt.len() >= 3,
-        "patch after patch along the wall: {felt:?}"
+        patches.len() >= 3,
+        "patch after patch along the wall: {patches:?}"
     );
     assert!(
-        felt.windows(2).all(|pair| pair[0].0 < pair[1].0),
-        "each farther east than the last: {felt:?}"
+        patches.windows(2).all(|pair| pair[0].0 < pair[1].0),
+        "each farther east than the last: {patches:?}"
     );
     assert!(
-        felt.iter()
+        patches
+            .iter()
             .any(|(x, features)| *x < 4.0 && *features == chalk()),
-        "the chalk felt soft: {felt:?}"
+        "the chalk felt soft: {patches:?}"
     );
     assert!(
-        felt.iter()
+        patches
+            .iter()
             .any(|(x, features)| *x > 4.0 && *features == rock()),
-        "then the rock felt hard: {felt:?}"
+        "then the rock felt hard: {patches:?}"
     );
 }

@@ -6,7 +6,7 @@ use game_sim::{
     world::Acuity,
 };
 
-/// How near an edge between two bands, as a share of a band, a value is felt as both
+/// How near an edge between two bands, as a share of a band, a value is placed in both
 /// (Decision 0130-3).
 const BLURRED: f64 = 0.25;
 

@@ -2,13 +2,13 @@ use form::Feature;
 use observation::ContactPart;
 use quantities::spatial::{WorldDistance, WorldPosition};
 
-/// How far a patch reaches: a contact by the same part within it, felt the same, is that patch
-/// (Decision 0130-3).
+/// How far a patch reaches: a contact by the same part within it, made out the same, is that
+/// patch (Decision 0130-3).
 pub(crate) const PATCH: WorldDistance = WorldDistance::from_centimetres(50);
 
 /// The patches of surfaces a character has made out, as perception judges what is new: where
-/// each is, which part of the body felt it and what it felt. Touch makes them in 3b.2. Private
-/// to perception; each patch's belief is kept beside its other beliefs.
+/// each is, which part of the body met it and what was made out there. Touch makes them in
+/// 3b.2. Private to perception; each patch's belief is kept beside its other beliefs.
 #[derive(Default)]
 pub(crate) struct Patches {
     held: Vec<Held>,
@@ -22,11 +22,11 @@ struct Held {
 }
 
 impl Patches {
-    /// Whether a contact by `part` at `at`, felt as `features`, is a new patch, and if so whether it
-    /// stands out; `None` if it is a patch already held. It is held if the nearest patch the same
-    /// part felt is within a patch's size and felt the same. A new patch stands out if it feels
-    /// different from the nearest patch the same part felt, or, while that part has felt nothing,
-    /// from the nearest of any part; the very first stands out.
+    /// Whether a contact by `part` at `at`, made out as `features`, is a new patch, and if so
+    /// whether it stands out; `None` if it is a patch already held. It is held if the nearest
+    /// patch the same part met is within a patch's size and made out the same. A new patch stands
+    /// out if it was made out differently from the nearest patch the same part met, or, while
+    /// that part has met nothing, from the nearest of any part; the very first stands out.
     ///
     /// Cost: O(n) in n patches held, for two walks over them; no allocation. A room's patches
     /// are a few hundred at most; past that they are indexed by place (Decision 0130-3).
