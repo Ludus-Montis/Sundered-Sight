@@ -15,16 +15,21 @@
 2. **A manifest holds the pack's name and nothing else yet:** `{ name: "sundered_sight" }`.
    The name is the pack's namespace and identity; the folder's name is free. A version,
    dependencies and load order arrive with the saves or the second pack that read them.
-3. **A label's full name is `pack::label`:** `sundered_sight::chalk`. Inside a pack's files a
+3. **A label's full name is `pack:label`:** `sundered_sight:chalk`, one colon, as Minecraft
+   writes `minecraft:stone`, and never to be read as a Rust path. Inside a pack's files a
    bare label (`"chalk"`) means the pack's own entry; another pack's is written in full. An
-   entry's own label is bare: it may not contain `::`.
+   entry's own label is bare: it may not contain `:`.
 4. **Names are unique at every level:** a label once within a pack's section (Decision
    0109-2's labelled pairs), and a pack's name once among the packs. Either repeat is refused,
-   naming what was repeated and where. A pack name is lower-case letters, digits and `_`.
-5. **Loading** reads every folder under `content/` that has a `pack.json5`, in folder-name
+   naming what was repeated and where.
+5. **Pack names and labels follow one rule** (owner, 2026-12-29): lower-case words of
+   letters and digits joined by single underscores, starting with a letter: `light_stone`,
+   `sundered_sight`, `pack_2`. No `-`, no leading or trailing `_`, no `__`, and no `_`
+   alone, which describes nothing.
+6. **Loading** reads every folder under `content/` that has a `pack.json5`, in folder-name
    order, so the same content gives the same ids. Materials from every pack form one table
    under their full names. Exactly one pack gives the room; none or two is refused.
-6. **Content stays files, never built into the binary,** unlike frontends, which are code:
+7. **Content stays files, never built into the binary,** unlike frontends, which are code:
    tuning without a rebuild was #109's point (Decision 0109-1).
 
 ## Rationale
@@ -53,7 +58,7 @@ Six months on, this has failed. Why?
   identity.
 - **Two packs claim one name.** *Guard:* refused, naming both folders.
 - **Bare and full labels get mixed up** (a bare label meant for another pack). *Warning sign:*
-  a content error "no material sundered_sight::marble" where marble lives elsewhere.
+  a content error "no material sundered_sight:marble" where marble lives elsewhere.
   *Accepted:* the message names the full label it looked for.
 - **A second pack wants to change the first's entries** (a mod rebalancing chalk). *Then:*
   overrides and load order, by a new Decision, with that pack.

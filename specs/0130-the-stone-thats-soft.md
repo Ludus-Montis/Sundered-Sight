@@ -72,7 +72,7 @@ mesh → colour. The stand-in `Look`, the client's `looks.rs` and the room in co
    `content/base/` holds `pack.json5` (`name: "sundered_sight"`), `materials.json5` and
    `room.json5`. The content folder is found by `--content`, beside the executable, or in
    the working directory, and shipped in every zip. Labels are unique within a pack's
-   section and namespaced by pack (`sundered_sight::chalk`), and numeric ids last one run
+   section and namespaced by pack (`sundered_sight:chalk`), and numeric ids last one run
    (Decision 0109-2). *Risks:* a zip without its content; mistakes found only at launch
    (guard: `game`'s tests load the repository's content); manifest fields with no reader
    (guard: only `name`).
@@ -131,13 +131,13 @@ markers.
   // Appearances: what sight can make out. Shared by every material that looks the same.
   appearances: {
     earth: { colour: "#9e6b3d" },
-    "grey-stone": { colour: "#c7c7bd" },
+    grey_stone: { colour: "#c7c7bd" },
   },
   // Materials: what things are. Hardness on our 0–10 scale (Decision 0094-3).
   materials: {
     soil: { hardness: 0.5, appearance: "earth" },
-    rock: { hardness: 6.0, appearance: "grey-stone" },
-    chalk: { hardness: 1.0, appearance: "grey-stone" },
+    rock: { hardness: 6.0, appearance: "grey_stone" },
+    chalk: { hardness: 1.0, appearance: "grey_stone" },
   },
 }
 ```
@@ -226,14 +226,15 @@ spec 0002's and 0006's terrain tests take a material id from a table where they 
 
 ##### R3b: Content comes in packs (`apps/game/tests/content.rs`; Decision 0109-3)
 - The repository's content is one pack, `sundered_sight`, and its materials are known by
-  their full names (`sundered_sight::chalk`); a bare label finds nothing.
+  their full names (`sundered_sight:chalk`); a bare label finds nothing.
   [`materials_are_known_by_their_packs_name`]
 - Within a pack a bare label means its own entry; another pack's is written in full, and a
   pack's materials reach the one table. [`a_pack_refers_to_another_by_full_name`]
 - Two packs with one name are refused, naming both folders; so is a pack name that isn't
-  lower-case letters, digits and `_`, and an entry whose own label contains `::`.
+  lower-case words of letters and digits joined by single `_`, starting with a letter, and
+  an entry whose own label contains `:` or breaks the same rule.
   [`two_packs_with_one_name_are_refused`, `an_invalid_pack_name_is_refused`,
-  `a_label_with_a_namespace_is_refused`]
+  `a_label_with_a_namespace_is_refused`, `an_invalid_label_is_refused`]
 - A folder without `pack.json5` is not a pack and is passed over; no pack at all is refused.
   [`a_folder_without_a_manifest_is_passed_over`, `no_pack_is_refused`]
 - A pack's files for each kind are optional, but exactly one pack gives the room: none or two

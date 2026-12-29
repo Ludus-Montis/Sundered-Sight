@@ -5,10 +5,10 @@
 - **Supersedes:** none. It settles how Decision 0021-3's material ids, and every later
   content table's, are kept stable across runs.
 
-> Superseded in part by Decision 0109-3: labels are namespaced by pack now (`sundered_sight::chalk`).
+> Superseded in part by Decision 0109-3: labels are namespaced by pack now (`sundered_sight:chalk`).
 
 ## Decision
-1. **A label is a content entry's identity:** `chalk`, `grey-stone`, and later creature
+1. **A label is a content entry's identity:** `chalk`, `grey_stone`, and later creature
    kinds and grounds. Content refers to other entries by label, and so does anything stored
    across runs.
 2. **A numeric id lasts one run.** A table numbers its entries densely when it is built
