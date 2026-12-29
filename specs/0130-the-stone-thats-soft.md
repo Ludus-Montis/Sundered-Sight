@@ -27,7 +27,7 @@ when it starts.
 | Step | What the player sees | New pieces |
 |---|---|---|
 | **3b.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Content as data (JSON5, Decision 0109-1); materials with a true hardness and a shared appearance (Decisions 0021-3, 0094-1, 0094-3); chalk in the north wall; colour as sRGB, seen as OKLab (0094-2); terrain sensing apart from sight, and samples as a distance and a palette entry (0110-1) |
-| **3b.2 Touch** | Walking into a wall feels it; what stands out is cued, and a probe says how a felt patch felt | Touch from collision, with a body radius, and acuity as a band width (0018-2, 0130-3); felt patches in `perception`; the probe (0130-1) and the cue |
+| **3b.2 Touch** | Walking into a wall feels it; what stands out is cued, and a probe says how a felt patch felt | Touch from collision, with a body radius, and acuity as a count of bands (0018-2, 0130-3); felt patches in `perception`; the probe (0130-1) and the cue |
 | **3b.3 Touch teaches** | The touched patch shown as soft; other stone-looking patches still look like stone, and the probe tells the character's doubt about them | Knowledge (concepts) and beliefs (candidate sets per remembered place, with a working guess) in `perception`, built on felt patches (0018-1); the probe reads doubt back (0130-1) |
 
 ## Settled
@@ -357,17 +357,21 @@ Decision 0130-3 holds these with their premortem.
    refused where the upright cylinder between step height and head would overlap solid; the
    first solid point it would overlap is the contact. *Risk:* gaps narrower than the body now
    block (warning sign: stuck at a doorway walked through before).
-3. **Acuity is a band width** on the hardness scale, in content: 4 for the character, so soil
-   (0.5) and chalk (1) feel alike, in [0, 4), and rock (6) in [4, 8). Bands are anchored at 0;
-   within a quarter of a width of an edge between two bands, both are reported as one. One
-   acuity per creature (#141). *Risk:* a material on an edge always feels blurred (accepted).
+3. **An acuity is a count of bands** splitting the hardness scale evenly, in content: 4 for
+   the character, each 2.5 wide, so soil (0.5) and chalk (1) feel alike, in band 0 [0, 2.5),
+   and rock (6) in band 2 [5, 7.5). A felt band is bands *i* to *j* of *n*, in lowest terms;
+   within a quarter of a band of an edge between two bands, both are reported as one. One
+   acuity per creature (#141). *Risk:* a count picked to dodge one material's edge (then a
+   content check, as #139).
 4. **Touch reports every property it can reach,** hardness alone for now (#142); texture is
    the first question of 3b.3.
-5. **Every contact, every tick;** perception keeps only what is new: a contact farther than
-   0.5 m from every felt patch it holds, or felt differently from the nearest. *Risk:* the
+5. **Every contact, every tick, and by which part** (underfoot or body); perception keeps
+   only what is new: a contact farther than 0.5 m from every patch the same part felt, or
+   felt differently from the nearest of them. *Risk:* the
    floor floods the beliefs (warning sign: hundreds of patches after one lap).
 6. **Felt patches are beliefs; one that stands out is cued.** A patch stands out when it feels
-   different from the nearest patch held, or is the first. The client shows a fading cue
+   different from the nearest patch the same part felt, or, while that part has felt
+   nothing, from the nearest of any part; the very first patch stands out. The client shows a fading cue
    there for about a second.
 7. **The probe comes forward from 3b.3.** Holding E shows it at the mouse cursor; the client
    finds the drawn surface there and the nearest felt patch within 0.5 m, and says "felt
@@ -383,8 +387,7 @@ Decision 0130-3 holds these with their premortem.
 ##### `game_sim`
 | Item | Shape |
 |---|---|
-| `world::TouchAcuity` | `Copy`, `Debug`, `PartialEq`. `from_width(f64) -> Result<TouchAcuity, TouchAcuityError>`: `NotFinite`, or `OutOfRange` unless above 0 and at most 10; `width(self) -> f64` |
-| `world::TouchAcuityError` | `Debug`, `PartialEq`, `Display`, `Error`; `NotFinite`, `OutOfRange` |
+| `world::TouchAcuity` | `Copy`, `Debug`, `PartialEq`, `Eq`. `new(bands: NonZeroU16) -> TouchAcuity`; `bands(self) -> NonZeroU16`: how many bands touch tells apart on the hardness scale |
 | `Physique` | Gains public fields `radius: WorldDistance` and `touch: TouchAcuity` |
 | `world::Contact` | `Copy`, `Debug`, `PartialEq`; public fields `at: WorldPosition`, `material: MaterialId` (plain data) |
 | `world::Contacts` | `Copy`, `Debug`, `PartialEq`, `Default`; public fields `underfoot: Option<Contact>`, `pressed: Option<Contact>` (plain data) |
@@ -394,14 +397,15 @@ Decision 0130-3 holds these with their premortem.
 ##### `form`
 | Item | Shape |
 |---|---|
-| `FeltHardness` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`. A band on the hardness scale, held in tenths. `between(from: f64, to: f64) -> Option<FeltHardness>`: `None` unless 0 ≤ from < to ≤ 10 once rounded to tenths; `from(self)`, `to(self)`, `middle(self) -> f64` |
+| `FeltHardness` | `Copy`, `Debug`, `Eq`, `Hash`. Bands `from` up to `to` of `of` even bands on the hardness scale, in lowest terms. `bands(from: u16, to: u16, of: NonZeroU16) -> Option<FeltHardness>`: `None` unless from < to ≤ of; `from(self)`, `to(self)`, `middle(self) -> f64` on the scale, for wording |
 | `Feature::Hardness(FeltHardness)` | How hard something felt |
 
 ##### `observation`
 | Item | Shape |
 |---|---|
 | `SenseKind::Touch` | Touching |
-| `Noticed::Contact { position: PerceivedPosition, features: Vec<Feature> }` | Where the body met something, exactly (`precision` zero), and what it felt there |
+| `ContactPart` | `Copy`, `Debug`, `Eq`, `Ord`: `Underfoot` or `Body`, which part of the body made a contact |
+| `Noticed::Contact { part: ContactPart, position: PerceivedPosition, features: Vec<Feature> }` | Which part met something, where, exactly (`precision` zero), and what it felt there |
 
 ##### `senses`
 | Item | Shape |
@@ -412,14 +416,14 @@ Decision 0130-3 holds these with their premortem.
 | Item | Shape |
 |---|---|
 | `BeliefContent::FeltPatch { location: BeliefLocation, felt: Vec<Feature>, stood_out: bool }` | A patch the character has felt: where (within 0.5 m), how it felt, and whether it stood out when felt |
-| `Perception::believe` | A touch contact becomes a new felt patch only when farther than 0.5 m from every patch held, or felt differently from the nearest; otherwise nothing changes |
+| `Perception::believe` | A touch contact becomes a new felt patch only when farther than 0.5 m from every patch the same part felt, or felt differently from the nearest of them; otherwise nothing changes. The part stays in perception |
 
 ##### `host`
 The character's actor runs `Touch` after `Sight` each tick; felt patches reach the frontend as
 `Update::Add`.
 
 ##### `game` and the content
-The `character` in `room.json5` gains `radius` (metres) and `touch_acuity` (a band width), each
+The `character` in `room.json5` gains `radius` (metres) and `touch_acuity` (a whole count of bands, at least 1), each
 checked (`each_invalid_value_is_refused_with_its_file` gains both).
 
 ##### `bevy-client`
@@ -431,9 +435,7 @@ checked (`each_invalid_value_is_refused_with_its_file` gains both).
 ### Requirements and acceptance criteria
 Test names in brackets.
 
-##### R1: A touch acuity is a width on the scale (`game-sim/tests/touch.rs`)
-- A width above 0 and at most 10 is an acuity; 0, negatives, above 10 and non-finite widths
-  are refused. [`an_acuity_is_a_width_on_the_scale`, `an_acuity_off_the_scale_is_refused`]
+##### R1: A creature touches with its acuity (`game-sim/tests/touch.rs`)
 - A creature's effective touch is the acuity it was spawned with; an unknown id has none.
   [`a_creature_touches_with_its_acuity`]
 
@@ -457,14 +459,15 @@ Test names in brackets.
 
 ##### R4: Touch bands hardness by acuity (`senses/tests/touch.rs`)
 - A contact reports `Touch`, where it was, and the hardness band at the observer's acuity:
-  width 4 feels 1.0 as [0, 4) and 6.0 as [4, 8). [`touch_reports_the_band_it_felt`]
-- Within a quarter width of an edge, both bands are reported as one: width 4 feels 3.5 and
-  4.5 both as [0, 8). [`near_an_edge_both_bands_are_felt`]
-- A fine touch tells apart what a coarse one confuses: width 1 feels 0.5 and 1.5 differently;
-  width 4 alike (Decision 0018-2). [`a_fine_touch_tells_apart_what_a_coarse_one_confuses`]
-- The top band ends at 10. [`the_top_band_ends_at_ten`]
-- Touch reports one contact per contact the body has, the ground underfoot first, then what
-  it presses against. [`touch_reports_every_contact`]
+  4 bands feel 1.0 as band 0 and 6.0 as band 2. [`touch_reports_the_band_it_felt`]
+- Within a quarter of a band of an edge, both bands are reported as one: 4 bands feel 4.5
+  and 5.5 both as bands 1 to 3; 4.3 is clear of the edge. [`near_an_edge_both_bands_are_felt`]
+- A fine touch tells apart what a coarse one confuses: 10 bands feel 0.5 and 1.5
+  differently, 4 bands alike (Decision 0018-2); 1,000 bands tell 6.02 from 6.07.
+  [`a_fine_touch_tells_apart_what_a_coarse_one_confuses`]
+- The top band ends at 10, the bottom starts at 0. [`the_top_band_ends_at_ten`]
+- Touch reports one contact per contact the body has, the ground underfoot first (part
+  `Underfoot`), then what it presses against (part `Body`). [`touch_reports_every_contact`]
 - Touch for an observer the world doesn't hold is refused.
   [`touch_of_an_unknown_observer_is_refused`]
 - Touch reports only touch's features: no colour. [`touch_reports_no_colour`]
@@ -472,9 +475,10 @@ Test names in brackets.
   [`an_unknown_material_is_felt_as_nothing`]
 
 ##### R5: Felt bands (`form/tests/felt_hardness.rs`)
-- A band holds its bounds in tenths; bands off the scale, empty or reversed are refused;
-  its middle is halfway. [`a_band_is_between_two_points_on_the_scale`,
-  `a_band_off_the_scale_or_empty_is_refused`, `a_bands_middle_is_halfway`]
+- A band is bands of a count, in lowest terms: band 0 of 4 is bands 0 to 2 of 8; its
+  bounds and middle are on the scale; bands past the count, empty or reversed are refused.
+  [`a_band_is_bands_of_a_count`, `equal_bands_are_equal_in_any_count`,
+  `a_band_past_its_count_or_empty_is_refused`, `a_bands_middle_is_halfway`]
 
 ##### R6: Perception keeps felt patches (`perception/tests/touch.rs`)
 - A first contact becomes a felt patch, standing out. [`a_first_contact_is_a_patch_that_stands_out`]
@@ -485,16 +489,22 @@ Test names in brackets.
   `a_new_patch_stands_out_when_it_feels_different`]
 - A contact within 0.5 m felt differently is a new patch that stands out.
   [`a_nearby_contact_felt_differently_stands_out`]
+- A patch is compared with the nearest patch felt by the same part.
+  [`a_patch_is_compared_with_its_own_part`]
+- A part's first contact is compared with the nearest patch of any part: a first wall
+  felt like the floor doesn't stand out, one felt harder does.
+  [`a_parts_first_contact_is_compared_with_any`]
 
 ##### R7: The session sends felt patches (`host/tests/touch.rs`)
 - The first updates include the patch underfoot. [`the_ground_underfoot_is_felt_at_once`]
 - Standing still adds no more patches. [`standing_still_adds_nothing`]
 - Walking into a wall adds a patch on the wall. [`walking_into_a_wall_is_felt`]
 
-##### R8: In the room (`apps/sundered-sight/tests/play.rs`)
+##### R8: In the room (`apps/game/tests/play.rs`)
 - Walking north from the start into the chalk adds a patch there that doesn't stand out: to
-  the character's touch it feels like the soil underfoot, both in [0, 4). Walking into the
-  rock beside it adds one that does. 3b.3's expectation of stone is what makes the chalk the
+  the character's touch it feels like the soil underfoot, both in band 0 of 4, and it is the
+  body's first contact, so it is judged against the floor. Walking into the rock adds one
+  that does. 3b.3's expectation of stone is what makes the chalk the
   surprise. [`the_chalk_feels_like_the_floor_and_the_rock_stands_out`]
 
 ##### R9: The client words and finds felt patches (`bevy-client/tests/felt.rs`)
