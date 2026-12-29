@@ -141,7 +141,7 @@ fn places(observations: &[Observation]) -> Vec<Arc<SampledVolume>> {
         .iter()
         .filter_map(|o| match &o.noticed {
             Noticed::Place(PlaceForm::Region(volume)) => Some(Arc::clone(volume)),
-            Noticed::Presence { .. } => None,
+            Noticed::Presence { .. } | Noticed::Contact { .. } => None,
         })
         .collect()
 }

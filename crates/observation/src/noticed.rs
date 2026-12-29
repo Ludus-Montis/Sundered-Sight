@@ -1,6 +1,6 @@
 use form::PlaceForm;
 
-use super::{Feature, PerceivedPosition, PresenceNumber};
+use super::{ContactPart, Feature, PerceivedPosition, PresenceNumber};
 
 /// What a sense makes out of one thing: the part of an observation that is the sense's own.
 /// It comes in kinds, each carrying exactly what it has (Decision 0108-2); an occurrence joins
@@ -18,4 +18,13 @@ pub enum Noticed {
     },
     /// A part of space, in the form the sense saw it: a terrain region's volume.
     Place(PlaceForm),
+    /// Where a part of the observer's body met something, and what it felt there.
+    Contact {
+        /// Which part of the body met it.
+        part: ContactPart,
+        /// Where they met.
+        position: PerceivedPosition,
+        /// The cues the sense made out there: one per property it reaches.
+        features: Vec<Feature>,
+    },
 }

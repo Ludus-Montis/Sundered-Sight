@@ -170,16 +170,12 @@ fn the_top_band_ends_at_ten() {
     assert_eq!(felt(0.0, 4), band(0, 1, 4), "and the bottom starts at 0");
 }
 
-#[test]
-fn touch_reports_every_contact() {
+/// A creature on a soft floor (1.0) that has walked east into a hard wall (6.0) at x = 2 m.
+fn pressed_against_a_wall() -> (World, EntityId) {
     let materials = table(&[("soft", 1.0), ("hard", 6.0)]);
     let mut terrain = floor_of(id(&materials, "soft"));
-    fill(
-        &mut terrain,
-        (2.0, -3.0, 0.0),
-        (3.0, 3.0, 2.0),
-        id(&materials, "hard"),
-    );
+    let hard = id(&materials, "hard");
+    fill(&mut terrain, (2.0, -3.0, 0.0), (3.0, 3.0, 2.0), hard);
     let mut world = World::new(terrain, materials);
     let creature = spawned(&mut world, 4);
     let east = Direction::from_components(1.0, 0.0, 0.0).expect("test value is a direction");
@@ -189,6 +185,12 @@ fn touch_reports_every_contact() {
     for _ in 0..100 {
         world.step();
     }
+    (world, creature)
+}
+
+#[test]
+fn touch_reports_every_contact() {
+    let (world, creature) = pressed_against_a_wall();
 
     let observations = Touch::new(creature)
         .observe(&world)

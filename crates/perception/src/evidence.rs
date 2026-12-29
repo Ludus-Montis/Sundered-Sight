@@ -15,13 +15,16 @@ pub(crate) enum Evidence {
 }
 
 impl Evidence {
-    /// What `observation` is evidence of.
-    pub(crate) fn of(observation: &Observation) -> Self {
+    /// What `observation` is evidence of, if a belief is keyed by it: a presence or a place.
+    /// `None` for a contact, which perception judges by where it is instead (Decision 0130-3).
+    pub(crate) fn of(observation: &Observation) -> Option<Self> {
         match &observation.noticed {
-            Noticed::Presence { number, .. } => {
-                Self::Presence(SensedPresence::new(observation.sense, *number))
-            }
-            Noticed::Place(PlaceForm::Region(volume)) => Self::Region(volume.region()),
+            Noticed::Presence { number, .. } => Some(Self::Presence(SensedPresence::new(
+                observation.sense,
+                *number,
+            ))),
+            Noticed::Place(PlaceForm::Region(volume)) => Some(Self::Region(volume.region())),
+            Noticed::Contact { .. } => None,
         }
     }
 }

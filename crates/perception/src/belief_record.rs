@@ -12,19 +12,22 @@ pub(crate) struct BeliefRecord {
 }
 
 impl BeliefRecord {
-    /// A record from a first observation.
-    pub(crate) fn from_observation(observation: &Observation) -> Self {
-        Self {
-            content: Self::content_of(&observation.noticed),
+    /// A record from a first observation of a presence or a place; `None` for a contact.
+    pub(crate) fn from_observation(observation: &Observation) -> Option<Self> {
+        Some(Self {
+            content: Self::content_of(&observation.noticed)?,
             when: observation.when,
-        }
+        })
     }
 
     /// Revises it with `observation`, unless the record already rests on a later one. A place's
     /// new form replaces the old one, whose shared volume is never changed.
     pub(crate) fn revise(&mut self, observation: &Observation) {
-        if observation.when >= self.when {
-            *self = Self::from_observation(observation);
+        if observation.when < self.when {
+            return;
+        }
+        if let Some(revised) = Self::from_observation(observation) {
+            *self = revised;
         }
     }
 
@@ -36,13 +39,15 @@ impl BeliefRecord {
         }
     }
 
-    /// What a sense noticed, as a belief's content: in 3a, exactly what the sense reported.
-    fn content_of(noticed: &Noticed) -> BeliefContent {
+    /// What a sense noticed of a presence or a place, as a belief's content: in 3a, exactly
+    /// what the sense reported. `None` for a contact.
+    fn content_of(noticed: &Noticed) -> Option<BeliefContent> {
         match noticed {
-            Noticed::Presence { position, .. } => BeliefContent::Presence {
+            Noticed::Presence { position, .. } => Some(BeliefContent::Presence {
                 location: Self::location_of(*position),
-            },
-            Noticed::Place(form) => BeliefContent::Place(form.clone()),
+            }),
+            Noticed::Place(form) => Some(BeliefContent::Place(form.clone())),
+            Noticed::Contact { .. } => None,
         }
     }
 

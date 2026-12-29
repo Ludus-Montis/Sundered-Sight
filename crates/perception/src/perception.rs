@@ -31,7 +31,10 @@ impl Perception {
     ///
     /// Cost: O(log n) in n beliefs, for two map lookups.
     pub fn believe(&mut self, observation: &Observation) {
-        let evidence = Evidence::of(observation);
+        // Contacts become felt patches in 3b.2's next step (Decision 0130-3).
+        let Some(evidence) = Evidence::of(observation) else {
+            return;
+        };
         match self.beliefs_by_evidence.get(&evidence) {
             Some(id) => {
                 if let Some(record) = self.records.get_mut(id) {
@@ -58,10 +61,12 @@ impl Perception {
     /// After `u64::MAX` beliefs, later ones share the last number: a known limit, far beyond
     /// any game.
     fn form(&mut self, evidence: Evidence, observation: &Observation) {
+        let Some(record) = BeliefRecord::from_observation(observation) else {
+            return;
+        };
         let id = BeliefId::new(self.next);
         self.next = self.next.saturating_add(1);
         self.beliefs_by_evidence.insert(evidence, id);
-        self.records
-            .insert(id, BeliefRecord::from_observation(observation));
+        self.records.insert(id, record);
     }
 }

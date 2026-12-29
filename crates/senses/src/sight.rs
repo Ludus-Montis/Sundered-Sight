@@ -32,7 +32,8 @@ impl Sight {
     }
 
     // THROWAWAY until 4: sight sees every creature in the world, exactly; slice 4 makes out
-    // by apparent size within a vision cone (Decision 0023-1, #84).
+    // by apparent size within a vision cone (Decision 0023-1, #84), its range and precision
+    // from the creature's sight `SenseAbility`.
     //
     // Cost: O(n log n) time in n creatures (a presence-number lookup each), O(n) space for
     // what is noticed. Creatures come in id order, which is also presence-number order until

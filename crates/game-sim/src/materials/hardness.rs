@@ -31,6 +31,12 @@ impl Hardness {
     pub fn scale(self) -> f64 {
         self.scale
     }
+
+    /// Where it lies on the scale, from 0 (softest) to 1 (hardest): what a sense bands
+    /// (Decision 0130-3).
+    pub fn fraction(self) -> f64 {
+        (self.scale - SOFTEST) / (HARDEST - SOFTEST)
+    }
 }
 
 /// Why a value isn't a hardness.
