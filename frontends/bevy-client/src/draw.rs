@@ -9,7 +9,13 @@ use bevy::prelude::*;
 use form::PlaceForm;
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
-use crate::{axes::bevy_position, play::Game, terrain_mesh};
+use crate::{
+    axes::bevy_position,
+    cue::{self, CueMesh},
+    patches::Patches,
+    play::Game,
+    terrain_mesh,
+};
 
 /// The camera, the light, what everything is drawn with, and what has been drawn; `draw`
 /// does the drawing.
@@ -26,6 +32,10 @@ impl Plugin for DrawPlugin {
 /// one marker; a place is its region's mesh, or nothing if the region holds no surface.
 #[derive(Resource, Default)]
 pub(crate) struct Drawn(BTreeMap<BeliefId, Vec<Entity>>);
+
+/// Marks a mesh of the terrain: what the probe aims at.
+#[derive(Component)]
+pub(crate) struct TerrainSurface;
 
 /// Marks the character's marker, which the camera follows. Its transform is at the feet.
 // THROWAWAY until slice 4: the only presence is the character's own (spec 0006, 3a.6).
@@ -90,9 +100,18 @@ fn setup_assets(
     });
 }
 
+/// What `draw` keeps up to date besides what it draws: the patches the probe reads, and what a
+/// cue is drawn with.
+type Patching<'w> = (
+    ResMut<'w, Patches>,
+    Res<'w, CueMesh>,
+    ResMut<'w, Assets<StandardMaterial>>,
+);
+
 // Every frame: does what the session's updates say, by belief id: draws a belief, moves a
-// presence's marker, redraws a place's mesh, or removes what was drawn. What is drawn comes
-// only from the updates, never from the world.
+// presence's marker, redraws a place's mesh, or removes what was drawn; holds each patch for
+// the probe, and cues one that stood out. What is drawn comes only from the updates, never
+// from the world.
 pub(crate) fn draw(
     mut commands: Commands,
     mut game: ResMut<Game>,
@@ -100,10 +119,20 @@ pub(crate) fn draw(
     assets: Res<DrawAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut markers: Query<&mut Transform, With<Character>>,
+    (mut patches, cue_mesh, mut materials): Patching,
 ) {
     for update in game.0.updates() {
+        patches.apply(&update);
         match update {
             Update::Add(belief) => {
+                if let BeliefContent::Patch {
+                    location: BeliefLocation::At { at, .. },
+                    stood_out: true,
+                    ..
+                } = &belief.content
+                {
+                    cue::show(&mut commands, &cue_mesh, &mut materials, *at);
+                }
                 let entities = spawn_for(&mut commands, &assets, &mut meshes, &belief);
                 drawn.0.insert(belief.id, entities);
             }
@@ -164,6 +193,7 @@ fn spawn_for(
             }
             let terrain = commands
                 .spawn((
+                    TerrainSurface,
                     Mesh3d(meshes.add(mesh)),
                     MeshMaterial3d(assets.terrain.clone()),
                 ))
