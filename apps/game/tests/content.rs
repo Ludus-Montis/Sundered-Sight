@@ -44,10 +44,10 @@ const ROOM: [([f64; 3], [f64; 3], &str); 9] = [
 
 /// Valid content, small: one appearance, two materials, one fill.
 const MATERIALS: &str = r##"{
-  appearances: { "grey-stone": { colour: "#c7c7bd" } },
+  appearances: { "grey_stone": { colour: "#c7c7bd" } },
   materials: {
-    rock: { hardness: 6.0, appearance: "grey-stone" },
-    chalk: { hardness: 1.0, appearance: "grey-stone" },
+    rock: { hardness: 6.0, appearance: "grey_stone" },
+    chalk: { hardness: 1.0, appearance: "grey_stone" },
   },
 }"##;
 const ROOM_FILE: &str = r#"{
@@ -81,7 +81,7 @@ fn distance(metres: f64) -> WorldDistance {
 /// The repository's pack's material `label`, by its full name.
 fn id(materials: &Materials, label: &str) -> MaterialId {
     materials
-        .material_named(&format!("sundered_sight::{label}"))
+        .material_named(&format!("sundered_sight:{label}"))
         .expect("the content has the material")
 }
 
@@ -238,7 +238,7 @@ fn json5_is_read() {
         parts
             .world
             .materials()
-            .material_named("test_pack::chalk")
+            .material_named("test_pack:chalk")
             .is_some()
     );
     assert_eq!(parts.spawn_point, at([1.0, 1.0, 0.0]));
@@ -294,7 +294,7 @@ fn each_invalid_value_is_refused_with_its_file() {
         (
             "unknown_appearance",
             MATERIALS.replace(
-                "appearance: \"grey-stone\" },\n    chalk",
+                "appearance: \"grey_stone\" },\n    chalk",
                 "appearance: \"marble\" },\n    chalk",
             ),
             "marble",
@@ -333,7 +333,7 @@ fn a_label_listed_twice_is_refused() {
     // JSON5 itself allows a key twice, keeping the last; content mustn't drop an entry.
     let twice = MATERIALS.replace(
         "    chalk: { hardness: 1.0",
-        "    rock: { hardness: 7.0, appearance: \"grey-stone\" },\n    chalk: { hardness: 1.0",
+        "    rock: { hardness: 7.0, appearance: \"grey_stone\" },\n    chalk: { hardness: 1.0",
     );
     let dir = folder("a_label_listed_twice_is_refused", &twice, ROOM_FILE);
 
@@ -372,8 +372,8 @@ fn content_is_found_in_order() {
 
 /// A pack's materials: `marble`, looking like white stone, and nothing else.
 const MARBLE: &str = r##"{
-  appearances: { "white-stone": { colour: "#f0f0ec" } },
-  materials: { marble: { hardness: 3.0, appearance: "white-stone" } },
+  appearances: { "white_stone": { colour: "#f0f0ec" } },
+  materials: { marble: { hardness: 3.0, appearance: "white_stone" } },
 }"##;
 
 #[test]
@@ -382,7 +382,7 @@ fn materials_are_known_by_their_packs_name() {
     let materials = world.materials();
 
     for label in ["soil", "rock", "chalk"] {
-        let full = format!("sundered_sight::{label}");
+        let full = format!("sundered_sight:{label}");
         assert!(materials.material_named(&full).is_some(), "{full}");
         assert_eq!(
             materials.material_named(label),
@@ -398,7 +398,7 @@ fn a_pack_refers_to_another_by_full_name() {
     // The room's pack names its own rock bare, and marble by the other pack's name.
     let room = ROOM_FILE.replace(
         r#"material: "rock" }]"#,
-        r#"material: "rock" }, { min: [0.0, 0.0, -2.0], max: [4.0, 4.0, -1.0], material: "marble_pack::marble" }]"#,
+        r#"material: "rock" }, { min: [0.0, 0.0, -2.0], max: [4.0, 4.0, -1.0], material: "marble_pack:marble" }]"#,
     );
     pack(
         &content,
@@ -420,17 +420,17 @@ fn a_pack_refers_to_another_by_full_name() {
     let (terrain, materials) = (world.terrain(), world.materials());
     let named = |full: &str| materials.material_named(full);
     assert!(
-        named("stone::chalk").is_some(),
+        named("stone:chalk").is_some(),
         "the room's pack's materials"
     );
     assert!(
-        named("marble_pack::marble").is_some(),
+        named("marble_pack:marble").is_some(),
         "the other pack's, in one table"
     );
-    assert_eq!(terrain.sample(at([1.0, 1.0, -0.5])), named("stone::rock"));
+    assert_eq!(terrain.sample(at([1.0, 1.0, -0.5])), named("stone:rock"));
     assert_eq!(
         terrain.sample(at([1.0, 1.0, -1.5])),
-        named("marble_pack::marble")
+        named("marble_pack:marble")
     );
 }
 
@@ -457,7 +457,16 @@ fn two_packs_with_one_name_are_refused() {
 
 #[test]
 fn an_invalid_pack_name_is_refused() {
-    for name in ["Stone", "stone pack", "stone::pack", ""] {
+    for name in [
+        "Stone",
+        "stone pack",
+        "stone:pack",
+        "",
+        "_",
+        "_stone",
+        "stone_",
+        "light-stone",
+    ] {
         let content = fresh("an_invalid_pack_name_is_refused");
         let files = [("materials.json5", MATERIALS), ("room.json5", ROOM_FILE)];
         pack(&content, "base", name, &files);
@@ -468,10 +477,20 @@ fn an_invalid_pack_name_is_refused() {
 
 #[test]
 fn a_label_with_a_namespace_is_refused() {
-    let materials = MATERIALS.replace("    chalk:", "    \"other::chalk\":");
+    let materials = MATERIALS.replace("    chalk:", "    \"other:chalk\":");
     let dir = folder("a_label_with_a_namespace_is_refused", &materials, ROOM_FILE);
 
-    assert_invalid(&refusal(&dir), "materials.json5", "other::chalk");
+    assert_invalid(&refusal(&dir), "materials.json5", "other:chalk");
+}
+
+#[test]
+fn an_invalid_label_is_refused() {
+    for label in ["grey-stone", "_chalk", "chalk_", "Chalk", "soft__chalk"] {
+        let materials = MATERIALS.replace("    chalk:", &format!("    \"{label}\":"));
+        let dir = folder("an_invalid_label_is_refused", &materials, ROOM_FILE);
+
+        assert_invalid(&refusal(&dir), "materials.json5", label);
+    }
 }
 
 #[test]

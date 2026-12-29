@@ -1,5 +1,5 @@
 // What things are and how they look (Decisions 0021-3, 0094-1, 0109-1). Labels here are
-// this pack's own: `chalk` is `sundered_sight::chalk` to the game (Decision 0109-3).
+// this pack's own: `chalk` is `sundered_sight:chalk` to the game (Decision 0109-3).
 // Labels are for developers only: the player never sees them, and what a character calls a
 // material is knowledge (Decision 0018-1).
 {
@@ -7,15 +7,15 @@
   // Colours are sRGB, as a colour picker gives them (Decision 0094-2).
   appearances: {
     earth: { colour: "#9e6b3d" },
-    "grey-stone": { colour: "#c7c7bd" },
+    grey_stone: { colour: "#c7c7bd" },
   },
 
   // Materials: what things are. Hardness is our own scale from 0 to 10, ordered like Mohs
   // (Decision 0094-3); touch reads it, sight never does.
   materials: {
     soil: { hardness: 0.5, appearance: "earth" },
-    rock: { hardness: 6.0, appearance: "grey-stone" },
+    rock: { hardness: 6.0, appearance: "grey_stone" },
     // The stone that's soft (spec 0130): looks like rock, feels like chalk.
-    chalk: { hardness: 1.0, appearance: "grey-stone" },
+    chalk: { hardness: 1.0, appearance: "grey_stone" },
   },
 }

@@ -1,5 +1,5 @@
 // The game's own content: the first pack, in the same format as any other (Decision 0109-3).
-// Its name is the namespace of every label in it: `rock` here is `sundered_sight::rock`.
+// Its name is the namespace of every label in it: `rock` here is `sundered_sight:rock`.
 {
   name: "sundered_sight",
 }
