@@ -153,9 +153,10 @@ fn looks_follow_the_mesh() {
             let drawn = triangles_of(&terrain_mesh(&volume));
             let looks = Looks::of(&volume);
             for (index, triangle) in drawn.iter().enumerate() {
-                let colour = looks.at(index).iter().find_map(|feature| {
+                let features: &[form::Feature] = looks.at(index);
+                let colour = features.iter().find_map(|&feature| {
                     if let form::Feature::Colour(colour) = feature {
-                        Some(*colour)
+                        Some(colour)
                     } else {
                         None
                     }
