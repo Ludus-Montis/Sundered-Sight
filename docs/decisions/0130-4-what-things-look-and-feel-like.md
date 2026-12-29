@@ -3,7 +3,8 @@
 - **Status:** accepted
 - **Date:** 2026-12-29
 - **Supersedes:** in part, Decision 0094-1 point 5 (sight reports colour only in 3b.1) and
-  spec 0004 R7 (a wall stops a walker dead; it doesn't slide along)
+  spec 0004's known limit that a walker meeting a
+  wall at an angle stops dead
 
 ## Decision
 1. **Texture is three axes** (owner, 2026-12-29), each a value from 0 to 1 in content,

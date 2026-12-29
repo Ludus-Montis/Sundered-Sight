@@ -7,6 +7,10 @@
   shared appearance as data).
 
 > Superseded in part by Decision 0130-2: point 3, sight reports hardness as it looks, from the appearance, and texture is one feature kind for every sense.
+>
+> Superseded in part by Decision 0130-4: point 5, sight reports apparent hardness and texture as well as colour.
+>
+> Superseded in part by Decision 0130-6: point 2, a property kind arrives with a settled step, before a rule reads it.
 
 ## Decision
 1. **Two layers, two words.**
