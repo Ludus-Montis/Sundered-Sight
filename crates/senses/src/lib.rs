@@ -5,13 +5,14 @@
 //! observer makes of it. Nothing here changes the world.
 
 mod observer;
+mod region_watch;
 mod sense;
 mod sight;
-mod terrain_sight;
+mod sight_colour;
 mod tracker;
 
 pub use observer::observer_of;
+use region_watch::RegionWatch;
 pub use sense::Sense;
 pub use sight::Sight;
-use terrain_sight::TerrainSight;
 use tracker::Tracker;

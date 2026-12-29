@@ -1,5 +1,6 @@
-use super::{Sense, TerrainSight, Tracker};
+use super::{RegionWatch, Sense, Tracker, sight_colour::colour_of};
 
+use form::sample_spacing;
 use game_sim::world::{EntityId, World};
 use observation::{Noticed, PerceivedPosition, SenseKind};
 use quantities::spatial::WorldDistance;
@@ -17,7 +18,7 @@ pub struct Sight {
     /// given by first sighting.
     tracker: Tracker,
     /// What these eyes have seen of the terrain, so they look again only when it changes.
-    terrain: TerrainSight,
+    terrain: RegionWatch,
 }
 
 impl Sight {
@@ -26,7 +27,7 @@ impl Sight {
         Self {
             observer,
             tracker: Tracker::new(),
-            terrain: TerrainSight::new(),
+            terrain: RegionWatch::new(),
         }
     }
 
@@ -64,7 +65,13 @@ impl Sense for Sight {
     /// terrain is new to these eyes.
     fn notice(&mut self, world: &World) -> Vec<Noticed> {
         let mut noticed = self.presences(world);
-        noticed.extend(self.terrain.places(world.terrain(), world.materials()));
+        // THROWAWAY until 4: sight sees terrain only at its own spacing; slice 4 resamples at
+        // its acuity.
+        if world.terrain().spacing() == sample_spacing() {
+            let materials = world.materials();
+            let colour = |material| colour_of(materials, material);
+            noticed.extend(self.terrain.places(world.terrain(), colour));
+        }
         noticed
     }
 }
