@@ -12,7 +12,7 @@ pub enum MaterialsError {
         /// The appearance it named.
         appearance: String,
     },
-    /// More entries of one kind than an id can number (65,536).
+    /// More entries of one kind than an id can number (65,535).
     TooMany,
 }
 
@@ -27,7 +27,7 @@ impl fmt::Display for MaterialsError {
                 f,
                 "{material} looks like {appearance}, which isn't an appearance"
             ),
-            Self::TooMany => f.write_str("more than 65,536 entries of one kind"),
+            Self::TooMany => f.write_str("more than 65,535 entries of one kind"),
         }
     }
 }

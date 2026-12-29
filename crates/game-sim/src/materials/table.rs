@@ -1,6 +1,10 @@
 use std::collections::BTreeMap;
 
-use super::{Appearance, AppearanceId, Material, MaterialEntry, MaterialId, MaterialsError};
+use super::{
+    Appearance, AppearanceId, Material, MaterialEntry, MaterialId, MaterialsError,
+    ids::{index, number},
+};
+use std::num::NonZeroU16;
 
 /// The materials and appearances a world is made of (Decision 0021-3). Each entry has a
 /// label for content and developers, never for the player. Ids follow the labels' order, so
@@ -25,7 +29,7 @@ impl Materials {
     /// # Errors
     /// - [`MaterialsError::DuplicateLabel`] if two appearances, or two materials, share a label.
     /// - [`MaterialsError::UnknownAppearance`] if a material names an appearance not listed.
-    /// - [`MaterialsError::TooMany`] past 65,536 entries of one kind.
+    /// - [`MaterialsError::TooMany`] past 65,535 entries of one kind.
     pub fn new(
         appearances: Vec<(String, Appearance)>,
         materials: Vec<(String, MaterialEntry)>,
@@ -62,12 +66,12 @@ impl Materials {
 
     /// The material `id` names, or `None` if this table didn't issue it.
     pub fn material(&self, id: MaterialId) -> Option<Material> {
-        self.definitions.get(usize::from(id.0)).copied()
+        self.definitions.get(index(id.0)).copied()
     }
 
     /// The appearance `id` names, or `None` if this table didn't issue it.
     pub fn appearance(&self, id: AppearanceId) -> Option<Appearance> {
-        self.appearances.get(usize::from(id.0)).copied()
+        self.appearances.get(index(id.0)).copied()
     }
 
     /// The material labelled `label`, for content's references and for tests.
@@ -85,7 +89,7 @@ impl Materials {
 /// indexed by id.
 fn numbered<T, Id: Copy>(
     entries: Vec<(String, T)>,
-    id: fn(u16) -> Id,
+    id: fn(NonZeroU16) -> Id,
 ) -> Result<(BTreeMap<String, Id>, Vec<T>), MaterialsError> {
     let mut by_label = BTreeMap::new();
     for (label, value) in entries {
@@ -97,8 +101,8 @@ fn numbered<T, Id: Copy>(
     let mut ids = BTreeMap::new();
     let mut values = Vec::with_capacity(by_label.len());
     for (index, (label, value)) in by_label.into_iter().enumerate() {
-        let number = u16::try_from(index).map_err(|_| MaterialsError::TooMany)?;
-        ids.insert(label, id(number));
+        let numbered = number(index).ok_or(MaterialsError::TooMany)?;
+        ids.insert(label, id(numbered));
         values.push(value);
     }
     Ok((ids, values))

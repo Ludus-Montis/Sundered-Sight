@@ -217,5 +217,5 @@ fn errors_say_why() {
         unknown.contains("glass") && unknown.contains("clear"),
         "{unknown}"
     );
-    assert!(message(&MaterialsError::TooMany).contains("65,536"));
+    assert!(message(&MaterialsError::TooMany).contains("65,535"));
 }
