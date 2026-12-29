@@ -27,6 +27,7 @@ use quantities::{
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
     time::{SimDuration, SimTime},
 };
+use std::num::NonZeroU16;
 
 /// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2).
 fn materials() -> Materials {
@@ -95,7 +96,7 @@ fn physique() -> Physique {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(RADIUS),
-        touch: TouchAcuity::from_width(4.0).expect("test width is an acuity"),
+        touch: TouchAcuity::new(NonZeroU16::new(4).expect("4 is not zero")),
     }
 }
 

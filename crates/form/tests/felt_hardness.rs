@@ -1,61 +1,71 @@
-//! Spec 0130, 3b.2 R5: a felt hardness is a band on the hardness scale
-//! (`specs/0130-the-stone-thats-soft.md`).
+//! Spec 0130, 3b.2 R5: a felt hardness is bands of a count, splitting the hardness scale
+//! evenly (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3).
 //!
-//! Written before the implementation. A band is held in tenths of the scale, so bounds that
-//! round to the same tenth are the same band, and are compared exactly.
+//! Written before the implementation. A band is held in lowest terms, so the same stretch of
+//! the scale is one band in any count; its bounds and middle are on the scale from 0 to 10,
+//! for wording.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use std::num::NonZeroU16;
+
 use form::{Feature, FeltHardness};
 
-fn band(from: f64, to: f64) -> FeltHardness {
-    FeltHardness::between(from, to).expect("test band is on the scale")
+fn count(of: u16) -> NonZeroU16 {
+    NonZeroU16::new(of).expect("test count is not zero")
+}
+
+fn bands(from: u16, to: u16, of: u16) -> FeltHardness {
+    FeltHardness::bands(from, to, count(of)).expect("test bands are within their count")
+}
+
+fn assert_on_scale(found: f64, expected: f64) {
+    assert!(
+        (found - expected).abs() < 1e-9,
+        "expected {expected}, got {found}"
+    );
 }
 
 #[test]
-fn a_band_is_between_two_points_on_the_scale() {
-    let felt = band(4.0, 8.0);
+fn a_band_is_bands_of_a_count() {
+    let felt = bands(2, 3, 4);
 
-    assert!((felt.from() - 4.0).abs() < 1e-9, "from {}", felt.from());
-    assert!((felt.to() - 8.0).abs() < 1e-9, "to {}", felt.to());
+    assert_on_scale(felt.from(), 5.0);
+    assert_on_scale(felt.to(), 7.5);
+    assert_on_scale(bands(0, 1, 1).to(), 10.0);
+    assert_on_scale(bands(601, 602, 1000).from(), 6.01);
     assert_eq!(
-        band(0.0, 10.0),
-        band(0.0, 10.0),
-        "the whole scale is one band"
-    );
-    assert_eq!(band(1.04, 2.0), band(1.0, 2.0), "bounds are held in tenths");
-    assert_ne!(band(0.0, 4.0), band(0.0, 8.0));
-    assert_eq!(
-        Feature::Hardness(band(0.0, 4.0)),
-        Feature::Hardness(band(0.0, 4.0)),
+        Feature::Hardness(bands(0, 1, 4)),
+        Feature::Hardness(bands(0, 1, 4)),
         "a felt hardness is a feature"
     );
+    assert_ne!(bands(0, 1, 4), bands(0, 2, 4));
 }
 
 #[test]
-fn a_band_off_the_scale_or_empty_is_refused() {
-    assert_eq!(FeltHardness::between(-0.5, 4.0), None, "below the scale");
-    assert_eq!(FeltHardness::between(8.0, 10.5), None, "above the scale");
-    assert_eq!(FeltHardness::between(4.0, 4.0), None, "empty");
+fn equal_bands_are_equal_in_any_count() {
+    assert_eq!(bands(0, 1, 4), bands(0, 2, 8), "[0, 2.5) either way");
     assert_eq!(
-        FeltHardness::between(4.0, 4.01),
-        None,
-        "empty once in tenths"
+        bands(1, 3, 4),
+        bands(250, 750, 1000),
+        "[2.5, 7.5) either way"
     );
-    assert_eq!(FeltHardness::between(8.0, 4.0), None, "reversed");
-    assert_eq!(FeltHardness::between(f64::NAN, 4.0), None, "not a number");
-    assert_eq!(
-        FeltHardness::between(0.0, f64::INFINITY),
-        None,
-        "not finite"
-    );
+    assert_eq!(bands(0, 2, 2), bands(0, 1, 1), "the whole scale");
+    assert_ne!(bands(0, 1, 4), bands(0, 1, 5));
+}
+
+#[test]
+fn a_band_past_its_count_or_empty_is_refused() {
+    assert_eq!(FeltHardness::bands(3, 5, count(4)), None, "past the count");
+    assert_eq!(FeltHardness::bands(2, 2, count(4)), None, "empty");
+    assert_eq!(FeltHardness::bands(3, 1, count(4)), None, "reversed");
 }
 
 #[test]
 fn a_bands_middle_is_halfway() {
-    assert!((band(4.0, 8.0).middle() - 6.0).abs() < 1e-9);
-    assert!((band(0.0, 10.0).middle() - 5.0).abs() < 1e-9);
-    assert!((band(8.0, 10.0).middle() - 9.0).abs() < 1e-9);
+    assert_on_scale(bands(0, 1, 4).middle(), 1.25);
+    assert_on_scale(bands(1, 4, 4).middle(), 6.25);
+    assert_on_scale(bands(0, 1, 1).middle(), 5.0);
 }

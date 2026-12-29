@@ -12,6 +12,7 @@
 )]
 
 use game_sim::materials::{Appearance, Hardness, MaterialEntry, Materials, SrgbColour};
+use std::num::NonZeroU16;
 use std::{sync::Arc, time::Duration};
 
 use api::{Command, Session, Update};
@@ -106,7 +107,7 @@ fn session() -> PlaySession {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
-        touch: TouchAcuity::from_width(4.0).expect("test width is an acuity"),
+        touch: TouchAcuity::new(NonZeroU16::new(4).expect("4 is not zero")),
     };
     let character = world
         .spawn_creature(at(2.5, 2.5, 0.0), physique)

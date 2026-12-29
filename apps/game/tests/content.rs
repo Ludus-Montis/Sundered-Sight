@@ -12,6 +12,7 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use std::num::NonZeroU16;
 use std::{
     error::Error,
     fs,
@@ -55,7 +56,7 @@ const ROOM_FILE: &str = r#"{
   fills: [{ min: [0.0, 0.0, -1.0], max: [4.0, 4.0, 0.0], material: "rock" }],
   character: {
     spawn: [1.0, 1.0, 0.0], height: 1.8, step_height: 0.6, walking_speed: 1.5,
-    radius: 0.25, touch_acuity: 4.0,
+    radius: 0.25, touch_acuity: 4,
   },
 }"#;
 
@@ -192,7 +193,7 @@ fn the_content_is_spec_0006s_room() {
             step_height: distance(0.6),
             walking_speed: Speed::from_metres_per_second(1.5).expect("a speed"),
             radius: distance(0.25),
-            touch: TouchAcuity::from_width(4.0).expect("an acuity"),
+            touch: TouchAcuity::new(NonZeroU16::new(4).expect("4 is not zero")),
         }
     );
 }
@@ -332,8 +333,13 @@ fn each_invalid_value_is_refused_with_its_file() {
             "radius",
         ),
         (
-            "touch_acuity_off_the_scale",
-            ROOM_FILE.replace("touch_acuity: 4.0", "touch_acuity: 0.0"),
+            "touch_acuity_of_no_bands",
+            ROOM_FILE.replace("touch_acuity: 4", "touch_acuity: 0"),
+            "touch acuity",
+        ),
+        (
+            "touch_acuity_not_whole",
+            ROOM_FILE.replace("touch_acuity: 4", "touch_acuity: 2.5"),
             "touch acuity",
         ),
     ];

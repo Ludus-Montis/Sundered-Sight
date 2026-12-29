@@ -2,24 +2,29 @@
 //! (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3).
 //!
 //! Written before the implementation. Observations are built by hand, as touch would make
-//! them: exact, of one observer. A contact is the same patch as one held when within 0.5 m
-//! of it and felt the same; a new patch stands out when it feels different from the nearest
-//! patch held, or is the first. Positions are exactly representable, so they are compared
-//! exactly.
+//! them: exact, of one observer, each made by the feet or the body. A contact is the same
+//! patch as one the same part felt when within 0.5 m of it and felt the same. A new patch
+//! stands out when it feels different from the nearest patch the same part felt, or, while
+//! that part has felt nothing, from the nearest of any part; the very first stands out.
+//! Positions are exactly representable, so they are compared exactly.
 #![expect(
     clippy::expect_used,
     clippy::panic,
     reason = "test helpers fail the test on invalid fixtures, or on a belief of the wrong kind"
 )]
 
+use std::num::NonZeroU16;
+
 use form::{Feature, FeltHardness};
-use observation::{Noticed, Observation, ObserverId, PerceivedPosition, SenseKind};
+use observation::{ContactPart, Noticed, Observation, ObserverId, PerceivedPosition, SenseKind};
 use perception::Perception;
 use quantities::{
     spatial::{WorldCoordinate, WorldDistance, WorldPosition},
     time::{SimDuration, SimTime},
 };
 use view::{BeliefContent, BeliefLocation};
+
+use ContactPart::{Body, Underfoot};
 
 /// How far a felt patch reaches: a contact within it, felt the same, is that patch.
 const PATCH: f64 = 0.5;
@@ -30,27 +35,36 @@ fn at(x: f64, y: f64, z: f64) -> WorldPosition {
     WorldPosition::new(coordinate(x), coordinate(y), coordinate(z))
 }
 
+/// Band 0 of 4, as soil and chalk feel to the character.
 fn soft() -> Vec<Feature> {
-    felt(0.0, 4.0)
+    band(0)
 }
 
+/// Band 2 of 4, as rock feels.
 fn hard() -> Vec<Feature> {
-    felt(4.0, 8.0)
+    band(2)
 }
 
-fn felt(from: f64, to: f64) -> Vec<Feature> {
+fn band(index: u16) -> Vec<Feature> {
+    let four = NonZeroU16::new(4).expect("4 is not zero");
     vec![Feature::Hardness(
-        FeltHardness::between(from, to).expect("test band is on the scale"),
+        FeltHardness::bands(index, index + 1, four).expect("test band is within 4"),
     )]
 }
 
-/// Touch's report, on `tick`, of a contact at `place` that felt like `features`.
-fn touched(place: WorldPosition, features: Vec<Feature>, tick: u64) -> Observation {
+/// Touch's report, on `tick`, of a contact by `part` at `place` that felt like `features`.
+fn touched(
+    part: ContactPart,
+    place: WorldPosition,
+    features: Vec<Feature>,
+    tick: u64,
+) -> Observation {
     Observation {
         observer: ObserverId::new(0),
         sense: SenseKind::Touch,
         when: SimTime::START + SimDuration::from_ticks(tick),
         noticed: Noticed::Contact {
+            part,
             position: PerceivedPosition::At {
                 at: place,
                 precision: WorldDistance::ZERO,
@@ -83,17 +97,17 @@ fn patches(perception: &Perception) -> Vec<(WorldPosition, Vec<Feature>, bool)> 
 }
 
 /// A perception that has believed each contact in turn, a tick apart.
-fn after(contacts: Vec<(WorldPosition, Vec<Feature>)>) -> Perception {
+fn after(contacts: Vec<(ContactPart, WorldPosition, Vec<Feature>)>) -> Perception {
     let mut perception = Perception::new();
-    for (tick, (place, features)) in (1..).zip(contacts) {
-        perception.believe(&touched(place, features, tick));
+    for (tick, (part, place, features)) in (1..).zip(contacts) {
+        perception.believe(&touched(part, place, features, tick));
     }
     perception
 }
 
 #[test]
 fn a_first_contact_is_a_patch_that_stands_out() {
-    let perception = after(vec![(at(0.0, 0.0, 0.0), soft())]);
+    let perception = after(vec![(Underfoot, at(0.0, 0.0, 0.0), soft())]);
 
     assert_eq!(
         patches(&perception),
@@ -104,10 +118,10 @@ fn a_first_contact_is_a_patch_that_stands_out() {
 #[test]
 fn a_contact_near_a_patch_felt_the_same_changes_nothing() {
     let perception = after(vec![
-        (at(0.0, 0.0, 0.0), soft()),
-        (at(0.0, 0.0, 0.0), soft()),
-        (at(0.25, 0.0, 0.0), soft()),
-        (at(0.0, 0.25, -0.25), soft()),
+        (Underfoot, at(0.0, 0.0, 0.0), soft()),
+        (Underfoot, at(0.0, 0.0, 0.0), soft()),
+        (Underfoot, at(0.25, 0.0, 0.0), soft()),
+        (Underfoot, at(0.0, 0.25, -0.25), soft()),
     ]);
 
     assert_eq!(
@@ -120,9 +134,9 @@ fn a_contact_near_a_patch_felt_the_same_changes_nothing() {
 #[test]
 fn a_contact_farther_off_is_a_new_patch() {
     let perception = after(vec![
-        (at(0.0, 0.0, 0.0), soft()),
-        (at(1.0, 0.0, 0.0), soft()),
-        (at(1.0, 0.0, 1.0), soft()),
+        (Underfoot, at(0.0, 0.0, 0.0), soft()),
+        (Underfoot, at(1.0, 0.0, 0.0), soft()),
+        (Underfoot, at(2.0, 0.0, 0.0), soft()),
     ]);
 
     assert_eq!(
@@ -130,7 +144,7 @@ fn a_contact_farther_off_is_a_new_patch() {
         vec![
             (at(0.0, 0.0, 0.0), soft(), true),
             (at(1.0, 0.0, 0.0), soft(), false),
-            (at(1.0, 0.0, 1.0), soft(), false),
+            (at(2.0, 0.0, 0.0), soft(), false),
         ],
         "felt like their nearest, so they don't stand out"
     );
@@ -139,11 +153,11 @@ fn a_contact_farther_off_is_a_new_patch() {
 #[test]
 fn a_new_patch_stands_out_when_it_feels_different() {
     let perception = after(vec![
-        (at(0.0, 0.0, 0.0), soft()),
-        (at(3.0, 0.0, 0.0), hard()),
+        (Underfoot, at(0.0, 0.0, 0.0), soft()),
+        (Underfoot, at(3.0, 0.0, 0.0), hard()),
         // A soft patch exists, but the nearest is the hard one.
-        (at(2.25, 0.0, 0.0), soft()),
-        (at(1.0, 0.0, 0.0), soft()),
+        (Underfoot, at(2.25, 0.0, 0.0), soft()),
+        (Underfoot, at(1.0, 0.0, 0.0), soft()),
     ]);
 
     assert_eq!(
@@ -160,8 +174,8 @@ fn a_new_patch_stands_out_when_it_feels_different() {
 #[test]
 fn a_nearby_contact_felt_differently_stands_out() {
     let perception = after(vec![
-        (at(0.0, 0.0, 0.0), soft()),
-        (at(0.25, 0.0, 0.0), hard()),
+        (Underfoot, at(0.0, 0.0, 0.0), soft()),
+        (Underfoot, at(0.25, 0.0, 0.0), hard()),
     ]);
 
     assert_eq!(
@@ -170,5 +184,56 @@ fn a_nearby_contact_felt_differently_stands_out() {
             (at(0.0, 0.0, 0.0), soft(), true),
             (at(0.25, 0.0, 0.0), hard(), true),
         ]
+    );
+}
+
+#[test]
+fn a_patch_is_compared_with_its_own_part() {
+    let perception = after(vec![
+        (Underfoot, at(0.0, 0.0, 0.0), soft()),
+        (Body, at(1.0, 0.0, 0.75), hard()),
+        // Nearest of any part is the hard wall, but the nearest the feet felt is soft.
+        (Underfoot, at(1.0, 0.0, 0.0), soft()),
+        // Nearest of any part is the soft floor, but the nearest the body felt is hard.
+        (Body, at(2.0, 0.0, 0.25), soft()),
+    ]);
+
+    assert_eq!(
+        patches(&perception),
+        vec![
+            (at(0.0, 0.0, 0.0), soft(), true),
+            (at(1.0, 0.0, 0.75), hard(), true),
+            (at(1.0, 0.0, 0.0), soft(), false),
+            (at(2.0, 0.0, 0.25), soft(), true),
+        ]
+    );
+}
+
+#[test]
+fn a_parts_first_contact_is_compared_with_any() {
+    let like_the_floor = after(vec![
+        (Underfoot, at(0.0, 0.0, 0.0), soft()),
+        (Body, at(1.0, 0.0, 1.0), soft()),
+    ]);
+    assert_eq!(
+        patches(&like_the_floor),
+        vec![
+            (at(0.0, 0.0, 0.0), soft(), true),
+            (at(1.0, 0.0, 1.0), soft(), false),
+        ],
+        "the body's first wall feels like the floor"
+    );
+
+    let harder = after(vec![
+        (Underfoot, at(0.0, 0.0, 0.0), soft()),
+        (Body, at(1.0, 0.0, 1.0), hard()),
+    ]);
+    assert_eq!(
+        patches(&harder),
+        vec![
+            (at(0.0, 0.0, 0.0), soft(), true),
+            (at(1.0, 0.0, 1.0), hard(), true),
+        ],
+        "the body's first wall feels harder than the floor"
     );
 }

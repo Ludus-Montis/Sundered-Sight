@@ -287,12 +287,14 @@ fn walk_into_a_wall(x: f64, y: f64) -> Vec<(Vec<form::Feature>, bool)> {
 
 #[test]
 fn the_chalk_feels_like_the_floor_and_the_rock_stands_out() {
-    let soft = vec![form::Feature::Hardness(
-        form::FeltHardness::between(0.0, 4.0).expect("a band"),
-    )];
-    let hard = vec![form::Feature::Hardness(
-        form::FeltHardness::between(4.0, 8.0).expect("a band"),
-    )];
+    // The character's touch tells 4 bands apart: soil and chalk feel band 0, rock band 2.
+    let four = std::num::NonZeroU16::new(4).expect("4 is not zero");
+    let band = |index| {
+        vec![form::Feature::Hardness(
+            form::FeltHardness::bands(index, index + 1, four).expect("a band of 4"),
+        )]
+    };
+    let (soft, hard) = (band(0), band(2));
 
     // North from (2.5, 2.5), into the chalk stretch of the north wall.
     assert_eq!(

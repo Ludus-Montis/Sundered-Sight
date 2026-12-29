@@ -3,12 +3,13 @@
 //!
 //! Written before the implementation. A soil floor (hardness 0.5) with its top at 0 m, and
 //! a rock wall (6) 2 m high from x = 2 m to 3 m. The character stands at the origin, 0.25 m
-//! round, with a touch of width 4: soil feels [0, 4), rock [4, 8).
+//! round, with a touch of 4 bands: soil feels band 0, [0, 2.5); rock band 2, [5, 7.5).
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use std::num::NonZeroU16;
 use std::time::Duration;
 
 use api::{Command, Session, Update};
@@ -94,7 +95,7 @@ fn session() -> PlaySession {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
-        touch: TouchAcuity::from_width(4.0).expect("test width is an acuity"),
+        touch: TouchAcuity::new(NonZeroU16::new(4).expect("4 is not zero")),
     };
     let character = world
         .spawn_creature(at(0.0, 0.0, 0.0), physique)
@@ -118,9 +119,11 @@ fn felt_patches(updates: &[Update]) -> Vec<(Vec<Feature>, bool)> {
         .collect()
 }
 
-fn band(from: f64, to: f64) -> Vec<Feature> {
+/// Bands `from` up to `to` of `of`, as touch reports them.
+fn band(from: u16, to: u16, of: u16) -> Vec<Feature> {
+    let of = NonZeroU16::new(of).expect("test count is not zero");
     vec![Feature::Hardness(
-        FeltHardness::between(from, to).expect("test band is on the scale"),
+        FeltHardness::bands(from, to, of).expect("test bands are within their count"),
     )]
 }
 
@@ -142,7 +145,7 @@ fn the_ground_underfoot_is_felt_at_once() {
 
     assert_eq!(
         felt_patches(&first),
-        vec![(band(0.0, 4.0), true)],
+        vec![(band(0, 1, 4), true)],
         "the soil underfoot, the first thing felt"
     );
 }
@@ -168,13 +171,13 @@ fn walking_into_a_wall_is_felt() {
 
     let patches = felt_patches(&walked);
     assert!(
-        patches.contains(&(band(4.0, 8.0), true)),
+        patches.contains(&(band(2, 3, 4), true)),
         "the rock wall is felt, and stands out from the soil: {patches:?}"
     );
     assert!(
         patches
             .iter()
-            .all(|(felt, stood_out)| felt != &band(0.0, 4.0) || !stood_out),
+            .all(|(felt, stood_out)| felt != &band(0, 1, 4) || !stood_out),
         "new soil underfoot feels like the soil before it: {patches:?}"
     );
 }

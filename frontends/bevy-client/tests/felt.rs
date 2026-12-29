@@ -9,6 +9,8 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use std::num::NonZeroU16;
+
 use api::Update;
 use bevy_client::{FeltPatches, felt_reading};
 use form::{Feature, FeltHardness};
@@ -20,9 +22,11 @@ fn at(x: f64, y: f64, z: f64) -> WorldPosition {
     WorldPosition::new(c(x), c(y), c(z))
 }
 
-fn band(from: f64, to: f64) -> Vec<Feature> {
+/// Bands `from` up to `to` of `of`.
+fn band(from: u16, to: u16, of: u16) -> Vec<Feature> {
+    let of = NonZeroU16::new(of).expect("a count");
     vec![Feature::Hardness(
-        FeltHardness::between(from, to).expect("a band"),
+        FeltHardness::bands(from, to, of).expect("bands within their count"),
     )]
 }
 
@@ -50,32 +54,42 @@ fn holding(updates: &[Update]) -> FeltPatches {
 
 #[test]
 fn felt_reading_follows_the_band() {
-    assert_eq!(felt_reading(&band(0.0, 4.0)), "felt soft");
     assert_eq!(
-        felt_reading(&band(2.0, 4.0)),
+        felt_reading(&band(0, 1, 4)),
+        "felt soft",
+        "a middle of 1.25"
+    );
+    assert_eq!(felt_reading(&band(0, 2, 4)), "felt soft", "a middle of 2.5");
+    assert_eq!(
+        felt_reading(&band(2, 4, 10)),
         "felt firm",
         "a middle of 3 is firm"
     );
-    assert_eq!(felt_reading(&band(0.0, 8.0)), "felt firm");
-    assert_eq!(felt_reading(&band(4.0, 8.0)), "felt hard");
-    assert_eq!(felt_reading(&band(8.0, 10.0)), "felt hard");
+    assert_eq!(felt_reading(&band(1, 3, 4)), "felt firm", "a middle of 5");
+    assert_eq!(
+        felt_reading(&band(5, 6, 10)),
+        "felt hard",
+        "a middle of 5.5 is hard"
+    );
+    assert_eq!(felt_reading(&band(2, 3, 4)), "felt hard");
+    assert_eq!(felt_reading(&band(3, 4, 4)), "felt hard");
     assert_eq!(felt_reading(&[]), "felt nothing");
 }
 
 #[test]
 fn the_nearest_patch_is_found() {
     let patches = holding(&[
-        Update::Add(patch(1, at(0.0, 0.0, 0.0), band(0.0, 4.0))),
-        Update::Add(patch(2, at(1.0, 0.0, 0.0), band(4.0, 8.0))),
+        Update::Add(patch(1, at(0.0, 0.0, 0.0), band(0, 1, 4))),
+        Update::Add(patch(2, at(1.0, 0.0, 0.0), band(2, 3, 4))),
     ]);
 
     assert_eq!(
         patches.nearest(at(0.25, 0.0, 0.0)),
-        Some(band(0.0, 4.0).as_slice())
+        Some(band(0, 1, 4).as_slice())
     );
     assert_eq!(
         patches.nearest(at(0.75, 0.25, 0.0)),
-        Some(band(4.0, 8.0).as_slice())
+        Some(band(2, 3, 4).as_slice())
     );
     assert_eq!(
         patches.nearest(at(3.0, 0.0, 0.0)),
@@ -96,19 +110,19 @@ fn patches_follow_updates() {
         },
     };
     let mut patches = holding(&[
-        Update::Add(patch(1, at(0.0, 0.0, 0.0), band(0.0, 4.0))),
+        Update::Add(patch(1, at(0.0, 0.0, 0.0), band(0, 1, 4))),
         Update::Add(presence),
     ]);
     assert_eq!(
         patches.nearest(at(0.0, 0.0, 0.0)),
-        Some(band(0.0, 4.0).as_slice()),
+        Some(band(0, 1, 4).as_slice()),
         "a presence is not a patch"
     );
 
-    patches.apply(&Update::Change(patch(1, at(0.0, 0.0, 0.0), band(4.0, 8.0))));
+    patches.apply(&Update::Change(patch(1, at(0.0, 0.0, 0.0), band(2, 3, 4))));
     assert_eq!(
         patches.nearest(at(0.0, 0.0, 0.0)),
-        Some(band(4.0, 8.0).as_slice())
+        Some(band(2, 3, 4).as_slice())
     );
 
     patches.apply(&Update::Remove(BeliefId::new(1)));

@@ -2,14 +2,16 @@
 //! (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3).
 //!
 //! Written before the implementation. Each hardness case stands a creature on a floor of one
-//! material, its top at 0 m on a 0.25 m grid, and reads the contact underfoot. Bands are
-//! anchored at 0; within a quarter of a width of the edge between two bands, both are felt as
-//! one.
+//! material, its top at 0 m on a 0.25 m grid, and reads the contact underfoot. An acuity of
+//! n bands splits the scale from 0 to 10 evenly; within a quarter of a band of the edge
+//! between two bands, both are felt as one.
 #![expect(
     clippy::expect_used,
     clippy::panic,
     reason = "test helpers fail the test on invalid fixtures, or on an observation of the wrong kind"
 )]
+
+use std::num::NonZeroU16;
 
 use form::{Feature, FeltHardness};
 use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
@@ -18,7 +20,7 @@ use game_sim::{
     terrain::Terrain,
     world::{EntityId, Physique, TouchAcuity, World, WorldError},
 };
-use observation::{Noticed, Observation, PerceivedPosition, SenseKind};
+use observation::{ContactPart, Noticed, Observation, PerceivedPosition, SenseKind};
 use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
@@ -63,13 +65,13 @@ fn distance(metres: f64) -> WorldDistance {
     WorldDistance::from_metres(metres).expect("test value is a distance")
 }
 
-fn physique(width: f64) -> Physique {
+fn physique(bands: u16) -> Physique {
     Physique {
         height: distance(1.8),
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
-        touch: TouchAcuity::from_width(width).expect("test width is an acuity"),
+        touch: TouchAcuity::new(NonZeroU16::new(bands).expect("test count is not zero")),
     }
 }
 
@@ -92,9 +94,9 @@ fn floor_of(material: MaterialId) -> Terrain {
     terrain
 }
 
-fn spawned(world: &mut World, width: f64) -> EntityId {
+fn spawned(world: &mut World, bands: u16) -> EntityId {
     world
-        .spawn_creature(at(0.0, 0.0, 0.0), physique(width))
+        .spawn_creature(at(0.0, 0.0, 0.0), physique(bands))
         .expect("the origin has ground")
 }
 
@@ -105,11 +107,11 @@ fn features(observation: &Observation) -> &[Feature] {
     }
 }
 
-/// What a touch of `width` feels standing on a floor of hardness `scale`.
-fn felt(scale: f64, width: f64) -> Vec<Feature> {
+/// What a touch of `bands` feels standing on a floor of hardness `scale`.
+fn felt(scale: f64, bands: u16) -> Vec<Feature> {
     let materials = table(&[("floor", scale)]);
     let mut world = World::new(floor_of(id(&materials, "floor")), materials);
-    let creature = spawned(&mut world, width);
+    let creature = spawned(&mut world, bands);
 
     let observations = Touch::new(creature)
         .observe(&world)
@@ -120,46 +122,50 @@ fn felt(scale: f64, width: f64) -> Vec<Feature> {
     features(underfoot).to_vec()
 }
 
-fn band(from: f64, to: f64) -> Vec<Feature> {
+/// Bands `from` up to `to` of `of`, as touch reports them.
+fn band(from: u16, to: u16, of: u16) -> Vec<Feature> {
+    let of = NonZeroU16::new(of).expect("test count is not zero");
     vec![Feature::Hardness(
-        FeltHardness::between(from, to).expect("test band is on the scale"),
+        FeltHardness::bands(from, to, of).expect("test bands are within their count"),
     )]
 }
 
 #[test]
 fn touch_reports_the_band_it_felt() {
-    assert_eq!(felt(1.0, 4.0), band(0.0, 4.0));
-    assert_eq!(felt(6.0, 4.0), band(4.0, 8.0));
+    // 4 bands, each 2.5 wide: [0, 2.5), [2.5, 5), [5, 7.5), [7.5, 10].
+    assert_eq!(felt(1.0, 4), band(0, 1, 4));
+    assert_eq!(felt(6.0, 4), band(2, 3, 4));
 }
 
 #[test]
 fn near_an_edge_both_bands_are_felt() {
-    // A quarter of 4 is 1: 3.5 and 4.5 are both within it of the edge at 4.
-    assert_eq!(felt(3.5, 4.0), band(0.0, 8.0));
-    assert_eq!(felt(4.5, 4.0), band(0.0, 8.0));
+    // A quarter of a band is 0.625: 4.5 and 5.5 are both within it of the edge at 5.
+    assert_eq!(felt(4.5, 4), band(1, 3, 4));
+    assert_eq!(felt(5.5, 4), band(1, 3, 4));
     assert_eq!(
-        felt(2.9, 4.0),
-        band(0.0, 4.0),
-        "1.1 from the edge is clear of it"
+        felt(4.3, 4),
+        band(1, 2, 4),
+        "0.7 from the edge is clear of it"
     );
 }
 
 #[test]
 fn a_fine_touch_tells_apart_what_a_coarse_one_confuses() {
-    assert_eq!(
-        felt(0.5, 4.0),
-        felt(1.5, 4.0),
-        "a coarse touch confuses them"
+    assert_eq!(felt(0.5, 4), felt(1.5, 4), "a coarse touch confuses them");
+    assert_eq!(felt(0.5, 10), band(0, 1, 10));
+    assert_eq!(felt(1.5, 10), band(1, 2, 10));
+    assert_ne!(
+        felt(6.02, 1000),
+        felt(6.07, 1000),
+        "a measuring touch tells hundredths apart"
     );
-    assert_eq!(felt(0.5, 1.0), band(0.0, 1.0));
-    assert_eq!(felt(1.5, 1.0), band(1.0, 2.0));
 }
 
 #[test]
 fn the_top_band_ends_at_ten() {
-    assert_eq!(felt(9.5, 4.0), band(8.0, 10.0));
-    assert_eq!(felt(10.0, 4.0), band(8.0, 10.0));
-    assert_eq!(felt(0.0, 4.0), band(0.0, 4.0), "and the bottom starts at 0");
+    assert_eq!(felt(9.5, 4), band(3, 4, 4));
+    assert_eq!(felt(10.0, 4), band(3, 4, 4));
+    assert_eq!(felt(0.0, 4), band(0, 1, 4), "and the bottom starts at 0");
 }
 
 #[test]
@@ -173,7 +179,7 @@ fn touch_reports_every_contact() {
         id(&materials, "hard"),
     );
     let mut world = World::new(terrain, materials);
-    let creature = spawned(&mut world, 4.0);
+    let creature = spawned(&mut world, 4);
     let east = Direction::from_components(1.0, 0.0, 0.0).expect("test value is a direction");
     world
         .set_intent(creature, Intent::Move(east))
@@ -193,13 +199,16 @@ fn touch_reports_every_contact() {
         .map(|contact| contact.at)
         .collect();
     assert_eq!(places.len(), 2, "the floor underfoot and the wall pressed");
-    for (observation, place) in observations.iter().zip(&places) {
+    let parts = [ContactPart::Underfoot, ContactPart::Body];
+    assert_eq!(observations.len(), 2);
+    for ((observation, place), expected_part) in observations.iter().zip(&places).zip(parts) {
         assert_eq!(observation.sense, SenseKind::Touch);
         assert_eq!(observation.observer, observer_of(creature));
         assert_eq!(observation.when, world.now());
-        let Noticed::Contact { position, .. } = &observation.noticed else {
+        let Noticed::Contact { part, position, .. } = &observation.noticed else {
             panic!("expected a contact, got {:?}", observation.noticed);
         };
+        assert_eq!(*part, expected_part, "the feet, then the body");
         assert_eq!(
             *position,
             PerceivedPosition::At {
@@ -212,7 +221,7 @@ fn touch_reports_every_contact() {
     let felt: Vec<&[Feature]> = observations.iter().map(features).collect();
     assert_eq!(
         felt,
-        vec![band(0.0, 4.0).as_slice(), band(4.0, 8.0).as_slice()],
+        vec![band(0, 1, 4).as_slice(), band(2, 3, 4).as_slice()],
         "the floor underfoot first, then the wall"
     );
 }
@@ -221,10 +230,10 @@ fn touch_reports_every_contact() {
 fn touch_of_an_unknown_observer_is_refused() {
     let materials = table(&[("floor", 1.0)]);
     let mut elsewhere = World::new(floor_of(id(&materials, "floor")), materials.clone());
-    spawned(&mut elsewhere, 4.0);
-    let unknown = spawned(&mut elsewhere, 4.0);
+    spawned(&mut elsewhere, 4);
+    let unknown = spawned(&mut elsewhere, 4);
     let mut world = World::new(floor_of(id(&materials, "floor")), materials);
-    spawned(&mut world, 4.0);
+    spawned(&mut world, 4);
 
     assert_eq!(
         Touch::new(unknown).observe(&world),
@@ -234,7 +243,7 @@ fn touch_of_an_unknown_observer_is_refused() {
 
 #[test]
 fn touch_reports_no_colour() {
-    for feature in felt(6.0, 4.0) {
+    for feature in felt(6.0, 4) {
         assert!(
             matches!(feature, Feature::Hardness(_)),
             "touch can't make out {feature:?}"
@@ -248,7 +257,7 @@ fn an_unknown_material_is_felt_as_nothing() {
     let larger = table(&[("a", 1.0), ("b", 6.0)]);
     let smaller = table(&[("a", 1.0)]);
     let mut world = World::new(floor_of(id(&larger, "b")), smaller);
-    let creature = spawned(&mut world, 4.0);
+    let creature = spawned(&mut world, 4);
 
     let observations = Touch::new(creature)
         .observe(&world)

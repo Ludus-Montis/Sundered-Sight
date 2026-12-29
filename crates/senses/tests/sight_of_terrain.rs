@@ -14,6 +14,7 @@
 )]
 
 use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
+use std::num::NonZeroU16;
 use std::sync::Arc;
 
 use form::{Feature, PerceivedColour, PlaceForm, RegionIndex, SampledVolume, SeenIndex};
@@ -101,7 +102,7 @@ fn physique() -> Physique {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
-        touch: TouchAcuity::from_width(4.0).expect("test width is an acuity"),
+        touch: TouchAcuity::new(NonZeroU16::new(4).expect("4 is not zero")),
     }
 }
 

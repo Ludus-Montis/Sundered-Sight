@@ -1,20 +1,23 @@
-//! Spec 0130, 3b.2 R1 and R3: a creature's touch acuity, and what its body meets
+//! Spec 0130, 3b.2 R1 and R3: a creature's touch acuity (a count of bands), and what its body
+//! meets
 //! (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3).
 //!
 //! Written before the implementation. A soil floor with its top at 0 m spans x and y from
 //! -10 m to 10 m, on a grid of 0.25 m. The creature starts at the origin, 1.8 m tall, 0.25 m
-//! round, stepping up to 0.5 m and walking 1.5 m/s: 0.05 m a tick. Each test puts its
+//! round, stepping up to 0.5 m and walking 1.5 m/s: 0.05 m a tick, with a touch of 4 bands. Each test puts its
 //! feature from x = 2 m, ahead of it along +x.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use std::num::NonZeroU16;
+
 use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{Contact, EntityId, Physique, TouchAcuity, TouchAcuityError, World},
+    world::{Contact, EntityId, Physique, TouchAcuity, World},
 };
 use quantities::{
     motion::Speed,
@@ -68,8 +71,8 @@ fn distance(metres: f64) -> WorldDistance {
     WorldDistance::from_metres(metres).expect("test value is a distance")
 }
 
-fn acuity(width: f64) -> TouchAcuity {
-    TouchAcuity::from_width(width).expect("test width is an acuity")
+fn acuity(bands: u16) -> TouchAcuity {
+    TouchAcuity::new(NonZeroU16::new(bands).expect("test count is not zero"))
 }
 
 fn physique() -> Physique {
@@ -78,7 +81,7 @@ fn physique() -> Physique {
         step_height: distance(STEP_HEIGHT),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(RADIUS),
-        touch: acuity(4.0),
+        touch: acuity(4),
     }
 }
 
@@ -157,40 +160,13 @@ fn unknown_id_and_world() -> (EntityId, World) {
     (unknown, world)
 }
 
-// R1: a touch acuity is a width on the hardness scale.
-
-#[test]
-fn an_acuity_is_a_width_on_the_scale() {
-    for width in [0.1, 1.0, 4.0, 10.0] {
-        let acuity = acuity(width);
-        assert!(
-            (acuity.width() - width).abs() < TOLERANCE,
-            "width {width} came back as {}",
-            acuity.width()
-        );
-    }
-}
-
-#[test]
-fn an_acuity_off_the_scale_is_refused() {
-    let refused = |width: f64| TouchAcuity::from_width(width).err();
-
-    assert_eq!(refused(0.0), Some(TouchAcuityError::OutOfRange));
-    assert_eq!(refused(-1.0), Some(TouchAcuityError::OutOfRange));
-    assert_eq!(refused(10.5), Some(TouchAcuityError::OutOfRange));
-    assert_eq!(refused(f64::NAN), Some(TouchAcuityError::NotFinite));
-    assert_eq!(refused(f64::INFINITY), Some(TouchAcuityError::NotFinite));
-    assert_ne!(
-        TouchAcuityError::OutOfRange.to_string(),
-        TouchAcuityError::NotFinite.to_string(),
-        "each error says why"
-    );
-}
+// R1: a creature touches with its acuity.
 
 #[test]
 fn a_creature_touches_with_its_acuity() {
     let (world, creature) = world_with_creature(floor_to(10.0));
-    assert_eq!(world.touch_of(creature), Some(acuity(4.0)));
+    assert_eq!(world.touch_of(creature), Some(acuity(4)));
+    assert_eq!(acuity(4).bands().get(), 4);
 
     let (unknown, world) = unknown_id_and_world();
     assert_eq!(world.touch_of(unknown), None);
