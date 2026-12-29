@@ -6,6 +6,8 @@
   evidence by ability), 0021-1 (an open `Feature` vocabulary) and 0021-3 (materials and a
   shared appearance as data).
 
+> Superseded in part by Decision 0130-2: point 3, sight reports hardness as it looks, from the appearance, and texture is one feature kind for every sense.
+
 ## Decision
 1. **Two layers, two words.**
    - A **property** is truth: a value held by the simulation and read by its rules, such
