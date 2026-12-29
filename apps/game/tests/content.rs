@@ -1,6 +1,6 @@
 //! Spec 0130 (3b.1) R3: content loads from JSON5 (`specs/0130-the-stone-thats-soft.md`,
 //! Decision 0109-1); R3b: in packs, each named by a manifest (Decision 0109-3). 3b.3a R16:
-//! materials and appearances give their feel, an appearance's apparent, and the
+//! materials and appearances give their substance, an appearance's apparent, and the
 //! character a sight acuity (Decision 0130-4).
 //!
 //! Written before the implementation. The repository's `content/` must hold one pack,
@@ -23,7 +23,7 @@ use std::{
 
 use game::{Content, ContentError, ContentParts, content_dir};
 use game_sim::{
-    materials::{Feel, Hardness, MaterialId, Materials},
+    materials::{Hardness, MaterialId, Materials, Substance},
     terrain::{Terrain, TerrainSample},
     world::{Acuity, Physique, SenseAbility},
 };
@@ -49,16 +49,16 @@ const ROOM: [([f64; 3], [f64; 3], &str); 9] = [
 const MATERIALS: &str = r##"{
   appearances: {
     "grey_stone": {
-      colour: "#c7c7bd", feel: { hardness: 6.5, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },
+      colour: "#c7c7bd", substance: { hardness: 6.5, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },
     },
   },
   materials: {
     rock: {
-      feel: { hardness: 6.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },
+      substance: { hardness: 6.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },
       appearance: "grey_stone",
     },
     chalk: {
-      feel: { hardness: 1.0, roughness: 0.4, coarseness: 0.1, slipperiness: 0.35 },
+      substance: { hardness: 1.0, roughness: 0.4, coarseness: 0.1, slipperiness: 0.35 },
       appearance: "grey_stone",
     },
   },
@@ -241,9 +241,12 @@ fn chalk_is_softer_and_looks_like_rock() {
     };
     let (chalk, rock) = (material("chalk"), material("rock"));
 
-    assert!(chalk.feel.hardness < rock.feel.hardness, "chalk is softer");
     assert!(
-        chalk.feel.hardness <= Hardness::from_scale(3.0).expect("on the scale"),
+        chalk.substance.hardness < rock.substance.hardness,
+        "chalk is softer"
+    );
+    assert!(
+        chalk.substance.hardness <= Hardness::from_scale(3.0).expect("on the scale"),
         "soft to any touch (Decision 0094-3)"
     );
     assert_eq!(chalk.appearance, rock.appearance, "one shared appearance");
@@ -251,18 +254,18 @@ fn chalk_is_softer_and_looks_like_rock() {
 
 // 3b.3a R16: the repository's content gives texture and apparent values (settled point 1).
 
-/// A feel's roughness, coarseness and slipperiness.
-fn values(feel: Feel) -> [f64; 3] {
+/// A substance's roughness, coarseness and slipperiness.
+fn values(substance: Substance) -> [f64; 3] {
     [
-        feel.roughness.value(),
-        feel.coarseness.value(),
-        feel.slipperiness.value(),
+        substance.roughness.value(),
+        substance.coarseness.value(),
+        substance.slipperiness.value(),
     ]
 }
 
 /// Asserts `texture` holds `expected`, each within rounding.
-fn assert_texture(feel: Feel, expected: [f64; 3], what: &str) {
-    let found = values(feel);
+fn assert_texture(substance: Substance, expected: [f64; 3], what: &str) {
+    let found = values(substance);
     let near = found
         .iter()
         .zip(expected)
@@ -285,21 +288,25 @@ fn the_content_gives_texture() {
             .expect("its appearance")
     };
 
-    assert_texture(material("chalk").feel, [0.4, 0.1, 0.35], "chalk");
-    assert_texture(material("rock").feel, [0.6, 0.35, 0.15], "rock");
-    assert_texture(material("soil").feel, [0.6, 0.65, 0.15], "soil");
+    assert_texture(material("chalk").substance, [0.4, 0.1, 0.35], "chalk");
+    assert_texture(material("rock").substance, [0.6, 0.35, 0.15], "rock");
+    assert_texture(material("soil").substance, [0.6, 0.65, 0.15], "soil");
 
     let grey_stone = appearance_of("chalk");
     let on_the_scale = |scale| Hardness::from_scale(scale).expect("on the scale");
     assert_eq!(
-        grey_stone.feel.hardness,
+        grey_stone.substance.hardness,
         on_the_scale(6.0),
         "chalk looks as hard as rock"
     );
-    assert_texture(grey_stone.feel, [0.6, 0.35, 0.15], "grey stone");
+    assert_texture(grey_stone.substance, [0.6, 0.35, 0.15], "grey stone");
     let earth = appearance_of("soil");
-    assert_eq!(earth.feel.hardness, on_the_scale(1.0), "soil looks soft");
-    assert_texture(earth.feel, [0.6, 0.65, 0.15], "earth");
+    assert_eq!(
+        earth.substance.hardness,
+        on_the_scale(1.0),
+        "soil looks soft"
+    );
+    assert_texture(earth.substance, [0.6, 0.65, 0.15], "earth");
 }
 
 // R3: JSON5's comments, trailing commas and unquoted keys are read.
@@ -487,7 +494,7 @@ fn a_label_listed_twice_is_refused() {
     // JSON5 itself allows a key twice, keeping the last; content mustn't drop an entry.
     let twice = MATERIALS.replace(
         "    chalk: {",
-        "    rock: {\n      feel: { hardness: 7.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },\n      appearance: \"grey_stone\",\n    },\n    chalk: {",
+        "    rock: {\n      substance: { hardness: 7.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },\n      appearance: \"grey_stone\",\n    },\n    chalk: {",
     );
     let dir = folder("a_label_listed_twice_is_refused", &twice, ROOM_FILE);
 
@@ -528,12 +535,12 @@ fn content_is_found_in_order() {
 const MARBLE: &str = r##"{
   appearances: {
     "white_stone": {
-      colour: "#f0f0ec", feel: { hardness: 3.0, roughness: 0.2, coarseness: 0.2, slipperiness: 0.4 },
+      colour: "#f0f0ec", substance: { hardness: 3.0, roughness: 0.2, coarseness: 0.2, slipperiness: 0.4 },
     },
   },
   materials: {
     marble: {
-      feel: { hardness: 3.0, roughness: 0.2, coarseness: 0.2, slipperiness: 0.4 },
+      substance: { hardness: 3.0, roughness: 0.2, coarseness: 0.2, slipperiness: 0.4 },
       appearance: "white_stone",
     },
   },

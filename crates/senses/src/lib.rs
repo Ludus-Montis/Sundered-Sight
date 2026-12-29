@@ -4,12 +4,12 @@
 //! `game-sim` is the physical world and only reports its state; a sense decides what an
 //! observer makes of it. Nothing here changes the world.
 
+mod appearance_features;
 mod banding;
 mod observer;
 mod region_watch;
 mod sense;
 mod sight;
-mod sight_look;
 mod touch;
 mod tracker;
 

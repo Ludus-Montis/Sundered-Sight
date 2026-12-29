@@ -1,8 +1,9 @@
 use crate::{Bands, PerceivedColour};
 
 /// A cue a sense reports of what it perceives, never an interpretation of it (Decisions
-/// 0021-1, 0094-1). Each sense reports only the kinds it can reach: sight, colour and how a
-/// thing looks as if it would feel; touch, how it feels (Decisions 0130-3, 0130-4).
+/// 0021-1, 0094-1). Each sense reports only the kinds it can reach: one that makes out
+/// appearances, colour and an apparent substance; one that reaches a material, its own
+/// substance (Decisions 0130-3, 0130-4).
 /// Kept in `form` beside the palette that lists features (Decision 0110-1); `observation`
 /// re-exports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

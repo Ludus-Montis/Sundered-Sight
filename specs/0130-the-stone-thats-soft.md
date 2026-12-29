@@ -600,9 +600,9 @@ its belief. The cue is drawn so it shows, and the ping on an untouched surface r
 |---|---|
 | `materials::Fraction` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`. A value from 0 to 1, both allowed: `new(f64) -> Result<Fraction, FractionError>`, refusing NaN, infinities and values outside; `value(self) -> f64` |
 | `materials::FractionError` | `NotFinite` or `OutOfRange`, with `Display` and `Error` |
-| `materials::Feel` | `Copy`, `Debug`, `PartialEq`; public fields `hardness: Hardness` and `roughness`, `coarseness`, `slipperiness`, each a `Fraction`: everything touch reads (owner, 2026-12-29; plain data, each type holds its range). Only what a material always is; what the surroundings change, such as wetness, stays out |
-| `Material`, `MaterialEntry` | `hardness` becomes public field `feel: Feel` |
-| `Appearance` | Gains public field `feel: Feel`, apparent: how it looks as if it would feel |
+| `materials::Substance` | `Copy`, `Debug`, `PartialEq`; public fields `hardness: Hardness` and `roughness`, `coarseness`, `slipperiness`, each a `Fraction`: what a thing is made like, named for no sense, since other senses will make out these properties too (owner, 2026-12-29; plain data, each type holds its range). Only what a material always is; what the surroundings change, such as wetness, stays out |
+| `Material`, `MaterialEntry` | `hardness` becomes public field `substance: Substance` |
+| `Appearance` | Gains public field `substance: Substance`, apparent: it can differ from the material's own |
 | `Hardness::fraction` | Returns a `Fraction`, so every property is banded from one type (owner) |
 | `Physique` | Gains public field `sight: SenseAbility` |
 | `World::sight_of(&self, EntityId) -> Option<SenseAbility>` | The creature's effective sight, as `touch_of` |
@@ -626,7 +626,7 @@ otherwise.
 
 ##### `game` and the content
 - `materials.json5`: each appearance and each material gives
-  `feel: { hardness, roughness, coarseness, slipperiness }`, a material's in place of its
+  `substance: { hardness, roughness, coarseness, slipperiness }`, a material's in place of its
   `hardness`. Values as settled point 1.
 - `room.json5`: the `character` gains `sight: { acuity }`, 4, read as touch's is (the
   reader's `SenseFile` becomes `SenseAbilityFile`, after what it holds).
@@ -650,8 +650,8 @@ Test names in brackets.
 ##### R10: Fractions (`game-sim/tests/materials.rs`)
 - 0 and 1 are fractions, and what is given comes back; NaN, infinities and values outside are
   refused. [`a_fraction_lies_from_nought_to_one`, `a_value_outside_is_not_a_fraction`]
-- A material holds its feel and an appearance its apparent feel, as given.
-  [`materials_and_appearances_hold_their_feel`]
+- A material holds its substance and an appearance its apparent substance, as given.
+  [`materials_and_appearances_hold_their_substance`]
 
 ##### R11: Sight has an acuity (`game-sim/tests/world.rs`)
 - A creature's effective sight is the acuity it was spawned with; an unknown id has none.

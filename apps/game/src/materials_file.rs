@@ -1,6 +1,6 @@
 //! `materials.json5`: appearances and the materials that name them (Decisions 0094-1, 0109-1).
 
-use game_sim::materials::{Appearance, Feel, Fraction, Hardness, MaterialEntry, SrgbColour};
+use game_sim::materials::{Appearance, Fraction, Hardness, MaterialEntry, SrgbColour, Substance};
 use serde::Deserialize;
 
 use crate::{
@@ -24,21 +24,21 @@ struct MaterialsFile {
 #[serde(deny_unknown_fields)]
 struct AppearanceFile {
     colour: String,
-    /// How it looks as if it would feel (Decision 0130-4).
-    feel: FeelFile,
+    /// Its apparent substance (Decision 0130-4).
+    substance: SubstanceFile,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MaterialFile {
-    feel: FeelFile,
+    substance: SubstanceFile,
     appearance: String,
 }
 
-/// How something feels: hardness on its scale from 0 to 10, the rest each from 0 to 1.
+/// A substance: hardness on its scale from 0 to 10, the rest each from 0 to 1.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct FeelFile {
+struct SubstanceFile {
     hardness: f64,
     roughness: f64,
     coarseness: f64,
@@ -99,7 +99,7 @@ fn appearance(
         full,
         Appearance {
             colour,
-            feel: feel(label, &entry.feel)?,
+            substance: substance(label, &entry.substance)?,
         },
     ))
 }
@@ -119,20 +119,20 @@ fn material(
     Ok((
         full,
         MaterialEntry {
-            feel: feel(label, &entry.feel)?,
+            substance: substance(label, &entry.substance)?,
             appearance,
         },
     ))
 }
 
-/// Entry `label`'s feel, or an error naming the value that is off its scale.
-fn feel(label: &str, entry: &FeelFile) -> Result<Feel, FileError> {
+/// Entry `label`'s substance, or an error naming the value that is off its scale.
+fn substance(label: &str, entry: &SubstanceFile) -> Result<Substance, FileError> {
     let invalid = |name: &str, value: f64, error: &dyn std::error::Error| {
         FileError::Invalid(format!("{label}: {name} {value}: {error}"))
     };
     let axis =
         |name: &str, value: f64| Fraction::new(value).map_err(|error| invalid(name, value, &error));
-    Ok(Feel {
+    Ok(Substance {
         hardness: Hardness::from_scale(entry.hardness)
             .map_err(|error| invalid("hardness", entry.hardness, &error))?,
         roughness: axis("roughness", entry.roughness)?,

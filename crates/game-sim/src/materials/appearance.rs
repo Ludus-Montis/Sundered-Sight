@@ -1,4 +1,4 @@
-use super::{Feel, SrgbColour};
+use super::{SrgbColour, Substance};
 
 /// How a material looks: the visual properties sight can make out (Decision 0094-1).
 /// Materials that look alike share one appearance.
@@ -6,7 +6,7 @@ use super::{Feel, SrgbColour};
 pub struct Appearance {
     /// Its colour.
     pub colour: SrgbColour,
-    /// How it looks as if it would feel: apparent, so it can differ from a material's own
-    /// (Decision 0130-4). Chalk looks as hard and as rough as the rock it looks like.
-    pub feel: Feel,
+    /// Its apparent substance, which can differ from a material's own (Decision 0130-4):
+    /// chalk appears as hard and as rough as the rock it looks like.
+    pub substance: Substance,
 }

@@ -4,37 +4,37 @@
 // material is knowledge (Decision 0018-1).
 {
   // Appearances: what sight can make out of a material. Materials that look alike share one.
-  // Colours are sRGB, as a colour picker gives them (Decision 0094-2). Its feel is how it
-  // looks as if it would feel, which can differ from what it is (Decision 0130-4).
+  // Colours are sRGB, as a colour picker gives them (Decision 0094-2). Its substance is
+  // apparent, and can differ from what the material is (Decision 0130-4).
   appearances: {
     earth: {
       colour: "#9e6b3d",
-      feel: { hardness: 1.0, roughness: 0.6, coarseness: 0.65, slipperiness: 0.15 },
+      substance: { hardness: 1.0, roughness: 0.6, coarseness: 0.65, slipperiness: 0.15 },
     },
     grey_stone: {
       colour: "#c7c7bd",
-      feel: { hardness: 6.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },
+      substance: { hardness: 6.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },
     },
   },
 
-  // Materials: what things are. In its feel, hardness is our own scale from 0 to 10, ordered
-  // like Mohs (Decision 0094-3); roughness, coarseness and slipperiness each run from 0 to 1
-  // (smooth, fine, grippy to rough, coarse, slick). Touch reads it; sight reads the
-  // appearance's.
+  // Materials: what things are. In a substance, hardness is our own scale from 0 to 10,
+  // ordered like Mohs (Decision 0094-3); roughness, coarseness and slipperiness each run from
+  // 0 to 1 (smooth, fine, grippy to rough, coarse, slick). A sense that reaches the material
+  // reads its own; one that reaches only how it looks reads the appearance's.
   // Each value sits clear of the edges between bands at acuity 4 (spec 0130, 3b.3a).
   materials: {
     soil: {
-      feel: { hardness: 0.5, roughness: 0.6, coarseness: 0.65, slipperiness: 0.15 },
+      substance: { hardness: 0.5, roughness: 0.6, coarseness: 0.65, slipperiness: 0.15 },
       appearance: "earth",
     },
     rock: {
-      feel: { hardness: 6.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },
+      substance: { hardness: 6.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },
       appearance: "grey_stone",
     },
     // The stone that's soft (spec 0130): looks like rock; feels soft, smoother, finer and a
     // little slicker.
     chalk: {
-      feel: { hardness: 1.0, roughness: 0.4, coarseness: 0.1, slipperiness: 0.35 },
+      substance: { hardness: 1.0, roughness: 0.4, coarseness: 0.1, slipperiness: 0.35 },
       appearance: "grey_stone",
     },
   },

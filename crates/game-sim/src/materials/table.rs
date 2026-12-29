@@ -45,7 +45,7 @@ impl Materials {
             Ok((
                 label,
                 Material {
-                    feel: entry.feel,
+                    substance: entry.substance,
                     appearance,
                 },
             ))

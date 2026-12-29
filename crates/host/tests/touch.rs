@@ -15,7 +15,7 @@ use std::time::Duration;
 use api::{Command, Session, Update};
 use form::{Bands, Feature};
 use game_sim::materials::{
-    Appearance, Feel, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour,
+    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
 };
 use game_sim::{
     terrain::Terrain,
@@ -32,7 +32,7 @@ use view::BeliefContent;
 const STEP: Duration = Duration::from_millis(100);
 
 fn materials() -> Materials {
-    let feel = |hardness, roughness, coarseness, slipperiness| Feel {
+    let substance = |hardness, roughness, coarseness, slipperiness| Substance {
         hardness: Hardness::from_scale(hardness).expect("test hardness is on the scale"),
         roughness: Fraction::new(roughness).expect("test fraction lies from 0 to 1"),
         coarseness: Fraction::new(coarseness).expect("test fraction lies from 0 to 1"),
@@ -40,10 +40,10 @@ fn materials() -> Materials {
     };
     let appearance = |red, green, blue| Appearance {
         colour: SrgbColour { red, green, blue },
-        feel: feel(6.0, 0.6, 0.35, 0.15),
+        substance: substance(6.0, 0.6, 0.35, 0.15),
     };
     let entry = |scale, appearance: &str| MaterialEntry {
-        feel: feel(scale, 0.6, 0.35, 0.15),
+        substance: substance(scale, 0.6, 0.35, 0.15),
         appearance: appearance.to_owned(),
     };
     Materials::new(

@@ -2,7 +2,7 @@ use std::num::NonZeroU16;
 
 use form::{Bands, Feature};
 use game_sim::{
-    materials::{Feel, Fraction},
+    materials::{Fraction, Substance},
     world::Acuity,
 };
 
@@ -10,19 +10,19 @@ use game_sim::{
 /// (Decision 0130-3).
 const BLURRED: f64 = 0.25;
 
-/// What a sense of `acuity` makes of `feel`: its hardness, roughness, coarseness and
-/// slipperiness, each banded, in that order. The one place that lists the properties of a
-/// feel a sense reports, for touch (a material's own) and sight (an appearance's apparent).
+/// The features a sense of `acuity` makes out of `substance`: its hardness, roughness,
+/// coarseness and slipperiness, each banded, in that order. The one place that lists them,
+/// for a material's own substance and an appearance's apparent one alike.
 ///
 /// Cost: constant, four bandings; the caller collects them.
-pub(crate) fn felt_as(feel: Feel, acuity: Acuity) -> impl Iterator<Item = Feature> {
+pub(crate) fn features_of(substance: Substance, acuity: Acuity) -> impl Iterator<Item = Feature> {
     let banding =
         move |fraction, feature: fn(Bands) -> Feature| banded(fraction, acuity).map(feature);
     [
-        banding(feel.hardness.fraction(), Feature::Hardness),
-        banding(feel.roughness, Feature::Roughness),
-        banding(feel.coarseness, Feature::Coarseness),
-        banding(feel.slipperiness, Feature::Slipperiness),
+        banding(substance.hardness.fraction(), Feature::Hardness),
+        banding(substance.roughness, Feature::Roughness),
+        banding(substance.coarseness, Feature::Coarseness),
+        banding(substance.slipperiness, Feature::Slipperiness),
     ]
     .into_iter()
     .flatten()

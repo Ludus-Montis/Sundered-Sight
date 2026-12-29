@@ -16,7 +16,7 @@ use std::num::NonZeroU16;
 
 use form::{Bands, Feature};
 use game_sim::materials::{
-    Appearance, Feel, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour,
+    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
 };
 use game_sim::{
     intent::Intent,
@@ -30,9 +30,9 @@ use quantities::{
 };
 use senses::{Sense, Touch, observer_of};
 
-fn feel(scale: f64, (roughness, coarseness, slipperiness): (f64, f64, f64)) -> Feel {
+fn substance(scale: f64, (roughness, coarseness, slipperiness): (f64, f64, f64)) -> Substance {
     let fraction = |value| Fraction::new(value).expect("test fraction lies from 0 to 1");
-    Feel {
+    Substance {
         hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
         roughness: fraction(roughness),
         coarseness: fraction(coarseness),
@@ -61,17 +61,17 @@ fn table_of(materials: &[(&str, f64, (f64, f64, f64))]) -> Materials {
             green: 0xc7,
             blue: 0xbd,
         },
-        feel: feel(6.0, (0.6, 0.35, 0.15)),
+        substance: substance(6.0, (0.6, 0.35, 0.15)),
     };
     let entry = |scale, texture| MaterialEntry {
-        feel: feel(scale, texture),
+        substance: substance(scale, texture),
         appearance: "grey_stone".to_owned(),
     };
     Materials::new(
         vec![("grey_stone".to_owned(), grey)],
         materials
             .iter()
-            .map(|&(label, scale, feel)| (label.to_owned(), entry(scale, feel)))
+            .map(|&(label, scale, substance)| (label.to_owned(), entry(scale, substance)))
             .collect(),
     )
     .expect("the test materials are valid")
@@ -142,14 +142,14 @@ fn features(observation: &Observation) -> &[Feature] {
 
 /// The hardness a touch of `bands` feels standing on a floor of hardness `scale`.
 fn felt(scale: f64, bands: u16) -> Vec<Feature> {
-    let all = felt_all(&table(&[("floor", scale)]), bands);
+    let all = features_underfoot(&table(&[("floor", scale)]), bands);
     all.into_iter()
         .filter(|feature| matches!(feature, Feature::Hardness(_)))
         .collect()
 }
 
 /// Everything a touch of `bands` feels standing on a floor of the table's material "floor".
-fn felt_all(materials: &Materials, bands: u16) -> Vec<Feature> {
+fn features_underfoot(materials: &Materials, bands: u16) -> Vec<Feature> {
     let materials = materials.clone();
     let mut world = World::new(floor_of(id(&materials, "floor")), materials);
     let creature = spawned(&mut world, bands);
@@ -293,7 +293,7 @@ fn touch_of_an_unknown_observer_is_refused() {
 
 #[test]
 fn touch_reports_no_colour() {
-    for feature in felt_all(&table(&[("floor", 6.0)]), 4) {
+    for feature in features_underfoot(&table(&[("floor", 6.0)]), 4) {
         assert!(
             !matches!(feature, Feature::Colour(_)),
             "touch can't make out {feature:?}"
@@ -315,7 +315,7 @@ fn touch_reports_texture() {
     // 0.35; at 4 bands each 0.25 wide.
     let chalk = table_of(&[("floor", 1.0, (0.4, 0.1, 0.35))]);
     assert_eq!(
-        felt_all(&chalk, 4),
+        features_underfoot(&chalk, 4),
         vec![
             Feature::Hardness(of_four(0, 1)),
             Feature::Roughness(of_four(1, 2)),
@@ -325,7 +325,7 @@ fn touch_reports_texture() {
     );
     let rough = table_of(&[("floor", 6.0, (0.9, 0.65, 0.15))]);
     assert_eq!(
-        felt_all(&rough, 4),
+        features_underfoot(&rough, 4),
         vec![
             Feature::Hardness(of_four(2, 3)),
             Feature::Roughness(of_four(3, 4)),
@@ -340,7 +340,7 @@ fn texture_near_an_edge_is_blurred() {
     // A quarter of a band is 0.0625: 0.45, 0.3 and 0.55 are within it of an edge.
     let near = table_of(&[("floor", 1.0, (0.45, 0.3, 0.55))]);
     assert_eq!(
-        felt_all(&near, 4),
+        features_underfoot(&near, 4),
         vec![
             Feature::Hardness(of_four(0, 1)),
             Feature::Roughness(of_four(1, 3)),
