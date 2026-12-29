@@ -28,7 +28,7 @@ when it starts.
 |---|---|---|
 | **3b.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Content as data (JSON5, Decision 0109-1); materials with a true hardness and a shared appearance (Decisions 0021-3, 0094-1, 0094-3); chalk in the north wall; colour as sRGB, seen as OKLab (0094-2); terrain sensing apart from sight, and samples as a distance and a palette entry (0110-1) |
 | **3b.2 Touch** | Walking into a wall feels it; what stands out is cued, and a probe says how a patch felt | Touch from collision, with a body radius, and acuity as a count of bands (0018-2, 0130-3); patches in `perception`, each feature known by its sense; the probe (0130-1) and the cue |
-| **3b.3 Touch teaches** | The touched patch shown as soft; other stone-looking patches still look like stone, and the probe tells the character's doubt about them | Knowledge (concepts) and beliefs (candidate sets per remembered place, with a working guess) in `perception`, built on patches (0018-1); the probe reads doubt back (0130-1) |
+| **3b.3 Touch teaches** | 3b.3a: surfaces look and feel rough, fine or slick; the body slides along walls; the ping reads an untouched surface's look. 3b.3b: the touched patch shown as soft; other stone-looking patches still look like stone, and the probe tells the character's doubt about them | 3b.3a: texture axes and apparent values (0130-4), sight's acuity, sliding, patches by region (#146). 3b.3b: kinds from a background, expectation, surprise, the working guess and readings in `perception` (0130-5); hardness drawn in the bumps |
 
 ## Settled
 1. **A new spec for slice 3b** (owner, 2026-12-28), numbered after #130. Spec 0006 covers
@@ -531,10 +531,192 @@ The tests of every headless crate and the client pass, clippy is clean, and in
 pressing Q over a patch says how it felt.
 
 ## 3b.3 Touch teaches
-Settled at its start.
+
+### Settled at its start (owner, 2026-12-29)
+Decisions 0130-4, 0130-5 and 0130-6 hold these with their premortems.
+1. **Texture is three axes,** roughness, coarseness and slipperiness, each 0 to 1 in content
+   and banded by a sense's acuity as hardness is (0130-4 point 1). *Risk:* roughness and
+   coarseness confused in play (then merge them; content is data).
+2. **True on materials, apparent on appearances** (0130-4 point 2). A material holds its
+   hardness and three texture values, which touch reads; an appearance holds its colour, an
+   apparent hardness and three apparent texture values, which sight reads. *Risk:* authoring
+   cost (guard: content refuses a missing value).
+3. **Sight has an acuity,** 4 for the character, as touch has (0130-4 point 3).
+4. **Wetness waits for weather** (0130-4 point 4); the spike's findings are in 0130-5's notes.
+5. **The body slides along what it meets** (0130-4 point 5). *Risk:* jitter in corners
+   (guard: a refused slide stays put).
+6. **Kinds, backgrounds, expectation, surprise, the working guess and readings** are 0130-5's
+   points 1 to 9. *Risk:* looks matching too many kinds or none (then the reading says so).
+7. **Hardness is drawn through the bumps' shape,** crisp for hard and rounded for soft; a dent
+   is #150 (0130-5 point 10).
+8. **Settled is not speculative** (Decision 0130-6): what these points name is in scope.
+9. **Three PRs, as 3b.2 split in two** (owner): this section and its Decisions; then
+   **3b.3a, look and feel** (`feature/look-and-feel`): points 1 to 5, #146, the cue's fix and
+   a stand-in reading for untouched surfaces; then **3b.3b, touch teaches**
+   (`feature/touch-teaches`): points 6 and 7. Each is red tests first, then the code step by
+   step for the owner's review. 3b.3b's API and requirements are added at its start.
+
+### 3b.3a Look and feel
+Materials and appearances gain texture, and appearances an apparent hardness. Touch feels
+all four properties; sight sees their apparent values, at its own acuity. The body slides
+along a wall instead of stopping dead, so a hand run along it feels patch after patch.
+Perception finds nearby patches by region (#146), and the client reads each patch's size from
+its belief. The cue is drawn so it shows, and the ping on an untouched surface reads its look.
+
+#### Settled for 3b.3a
+1. **The content's values,** as suggested while settling, each moved clear of a band's edge
+   at acuity 4 (more than a quarter of a band, 0.0625, from 0.25, 0.5 and 0.75):
+
+   | | Hardness | Roughness | Coarseness | Slipperiness |
+   |---|---|---|---|---|
+   | appearance `earth` | 1.0 | 0.6 | 0.65 | 0.15 |
+   | appearance `grey_stone` | 6.0 | 0.6 | 0.35 | 0.15 |
+   | material `soil` | 0.5 | 0.6 | 0.65 | 0.15 |
+   | material `rock` | 6.0 | 0.6 | 0.35 | 0.15 |
+   | material `chalk` | 1.0 | 0.4 | 0.1 | 0.35 |
+
+   Chalk looks like rock and feels soft, smoother, finer and a little slicker.
+2. **The probe reads every axis,** by the middle of its bands: hardness as "soft", "firm" or
+   "hard" (below 0.3, below 0.55, else, as in 3b.2); roughness "smooth" or "rough",
+   coarseness "fine" or "coarse", slipperiness "grippy" or "slick", by whether the middle is
+   below or above 0.5, and left out when it is exactly 0.5 (bands blurred across the middle).
+   A touched patch reads "felt soft, smooth, fine, grippy"; an untouched surface reads its
+   look, "looks hard, rough, fine, grippy". THROWAWAY until 3b.3b, when perception sends
+   readings.
+3. **One acuity per sense,** for every property it reads (0130-3 point 3).
+4. **#146's fallback stays nearby** (proposed): a part's first contact is compared with the
+   nearest patch of any part in the contact's region and its neighbours, and with none beyond.
+   The ground underfoot is always felt first, under the body, so in play the fallback always
+   finds it. *Risk:* a creature spawned in the air (warning sign: a first wall contact with
+   nothing nearby; accepted, it stands out, as a first patch does).
+5. **3b.2's R8 changes:** with texture, the chalk no longer feels like the soil (finer and
+   smoother), so both the chalk and the rock stand out against the floor. 3b.3b's expectation
+   makes the chalk stand out for the right reason.
+
+#### Public API the tests assume
+
+##### `game_sim`
+| Item | Shape |
+|---|---|
+| `materials::Fraction` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`. A value from 0 to 1, both allowed: `new(f64) -> Result<Fraction, FractionError>`, refusing NaN, infinities and values outside; `value(self) -> f64` |
+| `materials::FractionError` | `NotFinite` or `OutOfRange`, with `Display` and `Error` |
+| `materials::Texture` | `Copy`, `Debug`, `PartialEq`; public fields `roughness`, `coarseness`, `slipperiness`, each a `Fraction` (plain data: `Fraction` holds the range) |
+| `Material`, `MaterialEntry` | Gain public field `texture: Texture` |
+| `Appearance` | Gains public fields `hardness: Hardness` (apparent) and `texture: Texture` (apparent) |
+| `Physique` | Gains public field `sight: SenseAbility` |
+| `World::sight_of(&self, EntityId) -> Option<SenseAbility>` | The creature's effective sight, as `touch_of` |
+| Walking | A move whose body would overlap solid slides: its heading with the part into the wall taken out, at the speed that part leaves. The contact stays pressed. Head-on, or where the slide is refused too, the body stays |
+
+##### `form`
+| Item | Shape |
+|---|---|
+| `Feature::Roughness(Bands)`, `Feature::Coarseness(Bands)`, `Feature::Slipperiness(Bands)` | Each a texture axis, as the bands a sense placed it in, 0 smooth, fine or grippy to 1 rough, coarse or slick |
+
+##### `senses`
+| Item | Shape |
+|---|---|
+| `Touch` | Each contact's features are hardness, roughness, coarseness and slipperiness, in that order, at the observer's touch acuity |
+| `Sight` | Each palette entry is the appearance's colour, apparent hardness, roughness, coarseness and slipperiness, in that order, the last four at the observer's sight acuity; nothing made out is still the empty entry |
+
+##### `perception`
+`Patches` keeps each patch under the terrain region it lies in (`form::RegionIndex`) and
+searches only the contact's region and its neighbours (#146). Behaviour is unchanged
+otherwise.
+
+##### `game` and the content
+- `materials.json5`: each appearance gains `hardness`, `roughness`, `coarseness` and
+  `slipperiness`; each material gains `roughness`, `coarseness` and `slipperiness`. Values as
+  settled point 1.
+- `room.json5`: the `character` gains `sight: { acuity }`, 4.
+- `each_invalid_value_is_refused_with_its_file` gains a texture value outside 0 to 1, an
+  appearance's hardness outside 0 to 10, and a sight acuity of 0; a missing value is refused
+  as a missing field is today.
+
+##### `bevy-client`
+| Item | Shape |
+|---|---|
+| `patch_reading(features: &[KnownFeature]) -> String` | "felt …" with each axis worded as settled point 2; "felt nothing" with none |
+| `look_reading(features: &[Feature]) -> String` | "looks …" worded the same; "nothing made out" with none. THROWAWAY until 3b.3b |
+| `reading(pinged: Pinged, at: WorldPosition, patches: &Patches, look: &[Feature]) -> String` | A surface: its nearest patch's `patch_reading`, else `look_reading(look)`; a creature: "a creature" |
+| `Patches::nearest` | Looks as far as each patch's own `location.precision`, not a constant of its own (#146) |
+| `Looks` | A region's palette and the palette entry of each triangle of its mesh, in the mesh's order: `of(volume: &SampledVolume) -> Looks` and `at(&self, triangle: usize) -> &[Feature]`, empty past the end. The ping reads the triangle it hit |
+| The cue | Emissive, so it shows as a glow and not a black disc. Checked by eye |
+
+#### Requirements and acceptance criteria
+Test names in brackets.
+
+##### R10: Fractions (`game-sim/tests/materials.rs`)
+- 0 and 1 are fractions, and what is given comes back; NaN, infinities and values outside are
+  refused. [`a_fraction_lies_from_nought_to_one`, `a_value_outside_is_not_a_fraction`]
+- A material holds its texture and an appearance its apparent hardness and texture, as
+  given. [`materials_and_appearances_hold_texture`]
+
+##### R11: Sight has an acuity (`game-sim/tests/world.rs`)
+- A creature's effective sight is the acuity it was spawned with; an unknown id has none.
+  [`a_creature_sees_with_its_acuity`]
+
+##### R12: The body slides along a wall (`game-sim/tests/world.rs`, `touch.rs`)
+- Walking at a wall at 45° slides along it: the body moves along the wall at about cos 45° of
+  walking speed, and never nearer than its radius. [`walking_at_an_angle_slides_along_a_wall`]
+- Walking straight at a wall stops at it. [`walking_straight_at_a_wall_stops`]
+- While sliding, the body stays pressed against the wall: each tick's contacts have a pressed
+  point on it. [`a_sliding_body_stays_pressed`]
+- In a corner, where the slide is refused too, the body stays.
+  [`in_a_corner_the_body_stays`]
+- Slice 2's walking tests still pass: steps climbed, drops refused.
+
+##### R13: Touch feels texture (`senses/tests/touch.rs`)
+- A contact reports hardness, roughness, coarseness and slipperiness, each banded at the
+  observer's touch acuity. [`touch_reports_texture`]
+- Near an edge, a texture axis is blurred as hardness is. [`texture_near_an_edge_is_blurred`]
+- 3b.2's R4 tests keep checking hardness, now the first of four features.
+
+##### R14: Sight sees the apparent values (`senses/tests/sight_of_terrain.rs`)
+- A region's palette entry is the appearance's colour, apparent hardness and texture, banded
+  at the observer's sight acuity. [`sight_reports_the_apparent_values`]
+- Rock and chalk still share one entry, with grey stone's apparent values, not chalk's true
+  ones. [`rock_and_chalk_are_seen_alike`, changed]
+- Sight never reports a material's true value where it differs from its appearance's: chalk
+  looks hard. [`chalk_looks_hard`]
+- `sight_reports_only_colour` becomes `sight_reports_only_what_appears`: colour, and the four
+  banded properties, never solidity or identity.
+
+##### R15: Patches by region (`perception/tests/touch.rs`)
+- 3b.2's R6 tests pass unchanged.
+- A patch in a neighbouring region is found as near: a contact 0.3 m across a region's edge
+  from a patch felt the same changes nothing. [`a_patch_across_a_region_edge_is_near`]
+
+##### R16: In the room (`apps/game/tests/play.rs`)
+- `the_chalk_feels_like_the_floor_and_the_rock_stands_out` becomes
+  `the_chalk_and_the_rock_both_stand_out_against_the_floor` (settled point 5).
+- Walking into the north wall at an angle, starting at the chalk, slides along it and adds
+  patches on the wall as it goes, the chalk's felt soft and the rock's hard.
+  [`sliding_along_the_north_wall_feels_it`]
+- The content loads with the settled values: chalk's appearance is grey stone's, with
+  apparent hardness 6. [`the_content_gives_texture`]
+
+##### R17: The client words every axis (`bevy-client/tests/patches.rs`)
+- Each axis is worded by the middle of its bands, and left out at exactly 0.5.
+  [`the_reading_words_every_axis`]
+- A ping on a touched surface reads what was felt; on an untouched one, its look.
+  [`a_ping_reads_what_it_hit`, changed]
+- The nearest patch is looked for as far as its own precision.
+  [`a_patch_is_found_as_far_as_its_size`]
+- A region's looks give each triangle's palette entry, and nothing past the end.
+  [`looks_follow_the_mesh`]
+
+#### Done when
+The tests of every headless crate and the client pass, clippy is clean, and in
+`cargo run -p sundered-sight` walking diagonally into the north wall slides along it, the cue
+glows where the chalk and the rock stand out, and Q reads "felt soft, smooth, fine, grippy" on
+the chalk and "looks hard, rough, fine, grippy" on stone not yet touched.
+
+### 3b.3b Touch teaches
+Its public API and requirements are added at its start, from settled points 6 and 7.
 
 ## Throwaway, by step
 - **3b.1 PR 2:** sight's mapping from appearance label to the stand-in `Look`, until PR 3.
+- **3b.3a:** the client's `look_reading` and its wording of bands, until 3b.3b's readings.
 
 ## Showcase moments
 - **Still (3b.1):** the room from the start view, the chalk stretch ahead looking like the
