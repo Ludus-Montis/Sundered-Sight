@@ -15,7 +15,7 @@ import bevy_pbr::render::{
     mesh_functions::get_world_from_local,
 };
 
-// Field order must match SurfaceAxes in surface_axes.rs. 8 x f32 = 32 bytes.
+// Field order must match SurfaceAxes in surface_axes.rs. 9 x f32.
 struct SurfaceAxes {
     roughness: f32,
     coarseness: f32,
@@ -25,6 +25,8 @@ struct SurfaceAxes {
     grain_contrast: f32,
     bump_frequency: f32,
     seed: f32,
+    // Diagnostic: 1 shows the bent normal as colour instead of lighting it.
+    show_normals: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100)
@@ -47,18 +49,38 @@ fn value_noise(p: vec3<f32>) -> f32 {
     return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);
 }
 
-fn bump_height(p: vec3<f32>) -> f32 {
-    return value_noise(p) + 0.4 * value_noise(p * 2.1 + 17.0);
+// Value noise and its exact gradient: the same field as value_noise, with the slope taken
+// from its formula rather than by finite differences, so it is smooth everywhere.
+fn noise_gradient(p: vec3<f32>) -> vec3<f32> {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let du = 6.0 * f * (1.0 - f);
+    let a = hash31(i);
+    let b = hash31(i + vec3<f32>(1.0, 0.0, 0.0));
+    let c = hash31(i + vec3<f32>(0.0, 1.0, 0.0));
+    let d = hash31(i + vec3<f32>(1.0, 1.0, 0.0));
+    let e = hash31(i + vec3<f32>(0.0, 0.0, 1.0));
+    let f1 = hash31(i + vec3<f32>(1.0, 0.0, 1.0));
+    let g = hash31(i + vec3<f32>(0.0, 1.0, 1.0));
+    let h = hash31(i + vec3<f32>(1.0, 1.0, 1.0));
+    let k1 = b - a;
+    let k2 = c - a;
+    let k3 = e - a;
+    let k4 = a - b - c + d;
+    let k5 = a - c - e + g;
+    let k6 = a - b - e + f1;
+    let k7 = -a + b + c - d + e - f1 - g + h;
+    return du * vec3<f32>(
+        k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z,
+        k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x,
+        k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y,
+    );
 }
 
+// The slope of the relief: two octaves of value noise.
 fn bump_gradient(p: vec3<f32>) -> vec3<f32> {
-    let e = 0.05;
-    let h = bump_height(p);
-    return vec3<f32>(
-        bump_height(p + vec3<f32>(e, 0.0, 0.0)) - h,
-        bump_height(p + vec3<f32>(0.0, e, 0.0)) - h,
-        bump_height(p + vec3<f32>(0.0, 0.0, e)) - h,
-    ) / e;
+    return noise_gradient(p) + 0.4 * 2.1 * noise_gradient(p * 2.1 + 17.0);
 }
 
 @fragment
@@ -102,6 +124,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // --- Slipperiness: gloss. Bevy's perceptual_roughness is the inverse ---
     let dry_gloss = mix(0.9, 0.12, axes.slipperiness);
     pbr_input.material.perceptual_roughness = mix(dry_gloss, min(dry_gloss, 0.1), wet);
+
+    if axes.show_normals > 0.5 {
+        var shown: FragmentOutput;
+        shown.color = vec4<f32>(pbr_input.N * 0.5 + 0.5, 1.0);
+        return shown;
+    }
 
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,

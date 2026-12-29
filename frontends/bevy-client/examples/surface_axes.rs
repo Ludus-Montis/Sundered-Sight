@@ -6,7 +6,8 @@
 //! frontends/bevy-client/assets/shaders/surface_axes.wesl. Run it with:
 //! cargo run -p bevy-client --example surface_axes
 //!
-//! Hold SPACE to rain. Release to let the objects dry.
+//! Hold SPACE to rain. Release to let the objects dry. Press N to show the bent normals as
+//! colour (a diagnostic).
 //!
 //! Eight spheres, every low/high combination:
 //!   left pair / right pair   = slipperiness low / high
@@ -51,6 +52,9 @@ pub struct SurfaceAxes {
     /// Offsets the pattern so that identical materials do not look cloned.
     #[uniform(100)]
     pub seed: f32,
+    /// Diagnostic: 1 shows the bent normal as colour instead of lighting it (press N).
+    #[uniform(100)]
+    pub show_normals: f32,
 }
 
 impl Default for SurfaceAxes {
@@ -64,6 +68,7 @@ impl Default for SurfaceAxes {
             grain_contrast: 0.5,
             bump_frequency: 7.0,
             seed: 0.0,
+            show_normals: 0.0,
         }
     }
 }
@@ -98,7 +103,10 @@ fn main() {
         .add_plugins((DefaultPlugins, MaterialPlugin::<SurfaceMaterial>::default()))
         .init_resource::<Weather>()
         .add_systems(Startup, setup)
-        .add_systems(Update, (rain_input, update_wetness, spin).chain())
+        .add_systems(
+            Update,
+            (rain_input, update_wetness, toggle_normals, spin).chain(),
+        )
         .run();
 }
 
@@ -183,10 +191,26 @@ fn update_wetness(
         let next = step_wetness(current, &weather, 1.0, time.delta_secs());
         if next != current {
             // `mut` is needed where get_mut returns a guard, not a plain &mut.
-            #[allow(unused_mut)]
             if let Some(mut material) = materials.get_mut(&handle.0) {
                 material.extension.wetness = next;
             }
+        }
+    }
+}
+
+/// Diagnostic: N shows every sphere's bent normal as colour, or lights them again.
+fn toggle_normals(
+    keys: Res<ButtonInput<KeyCode>>,
+    surfaces: Query<&MeshMaterial3d<SurfaceMaterial>>,
+    mut materials: ResMut<Assets<SurfaceMaterial>>,
+) {
+    if !keys.just_pressed(KeyCode::KeyN) {
+        return;
+    }
+    for handle in &surfaces {
+        if let Some(mut material) = materials.get_mut(&handle.0) {
+            let shown = material.extension.show_normals;
+            material.extension.show_normals = 1.0 - shown;
         }
     }
 }
