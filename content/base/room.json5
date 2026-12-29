@@ -21,11 +21,14 @@
   ],
 
   // The player's character: where it starts on the floor, and its body. It climbs the
-  // 0.5 m steps with some margin and walks 1.5 m/s.
+  // 0.5 m steps with some margin and walks 1.5 m/s. It is 0.25 m round, as it is drawn, and
+  // its touch tells 4 bands of hardness apart: soil and chalk feel alike, rock harder.
   character: {
     spawn: [2.5, 2.5, 0.0],
     height: 1.8,
     step_height: 0.6,
     walking_speed: 1.5,
+    radius: 0.25,
+    touch_acuity: 4,
   },
 }

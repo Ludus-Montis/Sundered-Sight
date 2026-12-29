@@ -3,7 +3,7 @@
     reason = "every surface here lies on a grid point, so elevations are exact"
 )]
 
-use super::{EntityId, Physique, SpawnError, Terrain, World};
+use super::{EntityId, Physique, SpawnError, Terrain, TouchAcuity, World};
 use crate::{
     materials::test_table::soil,
     motion::Speed,
@@ -27,6 +27,8 @@ fn stepping(step_height: f64) -> Physique {
         height: distance(1.8),
         step_height: distance(step_height),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a valid speed"),
+        radius: distance(0.25),
+        touch: TouchAcuity::new(std::num::NonZeroU16::MIN),
     }
 }
 

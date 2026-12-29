@@ -294,29 +294,9 @@ fn a_file_that_does_not_parse_is_refused() {
     assert!(error.to_string().contains("materials.json5"), "{error}");
 }
 
-#[test]
-fn each_invalid_value_is_refused_with_its_file() {
-    let in_materials = [
-        (
-            "unknown_appearance",
-            MATERIALS.replace(
-                "appearance: \"grey_stone\" },\n    chalk",
-                "appearance: \"marble\" },\n    chalk",
-            ),
-            "marble",
-        ),
-        ("bad_colour", MATERIALS.replace("#c7c7bd", "grey"), "grey"),
-        (
-            "hardness_off_the_scale",
-            MATERIALS.replace("6.0", "11.0"),
-            "rock",
-        ),
-    ];
-    for (name, materials, what) in in_materials {
-        let dir = folder(&format!("invalid_{name}"), &materials, ROOM_FILE);
-        assert_invalid(&refusal(&dir), "materials.json5", what);
-    }
-    let in_room = [
+/// Room files each with one invalid value: a name, the file, and what its error names.
+fn invalid_rooms() -> [(&'static str, String, &'static str); 5] {
+    [
         (
             "unknown_material",
             ROOM_FILE.replace("\"rock\"", "\"granite\""),
@@ -342,8 +322,32 @@ fn each_invalid_value_is_refused_with_its_file() {
             ROOM_FILE.replace("touch_acuity: 4", "touch_acuity: 2.5"),
             "touch acuity",
         ),
+    ]
+}
+
+#[test]
+fn each_invalid_value_is_refused_with_its_file() {
+    let in_materials = [
+        (
+            "unknown_appearance",
+            MATERIALS.replace(
+                "appearance: \"grey_stone\" },\n    chalk",
+                "appearance: \"marble\" },\n    chalk",
+            ),
+            "marble",
+        ),
+        ("bad_colour", MATERIALS.replace("#c7c7bd", "grey"), "grey"),
+        (
+            "hardness_off_the_scale",
+            MATERIALS.replace("6.0", "11.0"),
+            "rock",
+        ),
     ];
-    for (name, room, what) in in_room {
+    for (name, materials, what) in in_materials {
+        let dir = folder(&format!("invalid_{name}"), &materials, ROOM_FILE);
+        assert_invalid(&refusal(&dir), "materials.json5", what);
+    }
+    for (name, room, what) in invalid_rooms() {
         let dir = folder(&format!("invalid_{name}"), MATERIALS, &room);
         assert_invalid(&refusal(&dir), "room.json5", what);
     }

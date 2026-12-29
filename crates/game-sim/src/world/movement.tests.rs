@@ -1,9 +1,9 @@
-use super::{Creature, Intent, Terrain, next_position};
+use super::{Creature, Intent, Terrain, next_stride};
 use crate::{
     materials::test_table::soil,
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
-    world::Physique,
+    world::{Contacts, Physique, TouchAcuity},
 };
 
 const LIMIT: f64 = WorldCoordinate::LIMIT_METRES;
@@ -32,8 +32,11 @@ fn walker(position: WorldPosition, intent: Intent) -> Creature {
             height: distance(1.8),
             step_height: distance(0.5),
             walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+            radius: distance(0.25),
+            touch: TouchAcuity::new(std::num::NonZeroU16::MIN),
         },
         intent,
+        contacts: Contacts::default(),
     }
 }
 
@@ -52,14 +55,14 @@ fn floor() -> Terrain {
 fn standing_stays_put() {
     let creature = walker(at(1.0, 2.0, 0.0), Intent::Stop);
 
-    assert_eq!(next_position(&floor(), &creature), at(1.0, 2.0, 0.0));
+    assert_eq!(next_stride(&floor(), &creature).position, at(1.0, 2.0, 0.0));
 }
 
 #[test]
 fn a_heading_straight_up_stays_put() {
     let creature = walker(at(1.0, 2.0, 0.0), Intent::Move(heading(0.0, 0.0, 1.0)));
 
-    assert_eq!(next_position(&floor(), &creature), at(1.0, 2.0, 0.0));
+    assert_eq!(next_stride(&floor(), &creature).position, at(1.0, 2.0, 0.0));
 }
 
 #[test]
@@ -68,14 +71,14 @@ fn a_move_past_the_edge_of_the_world_stays_put() {
     let edge = at(LIMIT, 0.0, 0.0);
     let creature = walker(edge, Intent::Move(heading(1.0, 0.0, 0.0)));
 
-    assert_eq!(next_position(&floor(), &creature), edge);
+    assert_eq!(next_stride(&floor(), &creature).position, edge);
 }
 
 #[test]
 fn one_tick_of_moving_east_goes_one_tick_of_travel() {
     let creature = walker(at(0.0, 0.0, 0.0), Intent::Move(heading(1.0, 0.0, 0.0)));
 
-    let next = next_position(&floor(), &creature);
+    let next = next_stride(&floor(), &creature).position;
 
     assert!((next.x.metres() - 0.05).abs() <= 1e-9, "moved to {next:?}");
     assert_eq!((next.y.metres(), next.z.metres()), (0.0, 0.0));

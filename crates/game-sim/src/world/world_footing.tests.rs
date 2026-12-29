@@ -21,6 +21,7 @@ fn body() -> BodyExtent {
     BodyExtent {
         height: distance(1.8),
         step_height: distance(0.5),
+        radius: distance(0.25),
     }
 }
 

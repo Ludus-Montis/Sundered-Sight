@@ -1,19 +1,24 @@
 //! The simulated game world and its entities.
 
+mod body_contact;
 mod body_extent;
+mod contact;
 mod creature;
 mod entity_id;
 mod movement;
 mod physique;
 mod spawn_error;
+mod touch_acuity;
 mod world_error;
 mod world_footing;
 
 use std::collections::BTreeMap;
 
+pub use contact::{Contact, Contacts};
 pub use entity_id::EntityId;
 pub use physique::Physique;
 pub use spawn_error::SpawnError;
+pub use touch_acuity::TouchAcuity;
 pub use world_error::WorldError;
 
 use super::{
@@ -61,7 +66,12 @@ impl World {
             terrain, creatures, ..
         } = self;
         for creature in creatures.values_mut() {
-            creature.position = movement::next_position(terrain, creature);
+            let stride = movement::next_stride(terrain, creature);
+            creature.position = stride.position;
+            creature.contacts = Contacts {
+                underfoot: body_contact::underfoot(terrain, stride.position),
+                pressed: stride.pressed,
+            };
         }
 
         self.now = self.now + SimDuration::from_ticks(1);
@@ -97,10 +107,29 @@ impl World {
                 position: standing,
                 physique,
                 intent: Intent::Stop,
+                contacts: Contacts {
+                    underfoot: body_contact::underfoot(&self.terrain, standing),
+                    pressed: None,
+                },
             },
         );
 
         Ok(creature_id)
+    }
+
+    /// What the body of the creature with `id` met on the last step, or when it was spawned:
+    /// state for touch to read (Decision 0130-3). `None` if no creature has `id`.
+    pub fn contacts_of(&self, id: EntityId) -> Option<Contacts> {
+        self.creatures.get(&id).map(|creature| creature.contacts)
+    }
+
+    /// The effective touch of the creature with `id`: the one place every rule asks how finely
+    /// it feels (Decision 0018-2), so modifiers and growth can arrive behind it. `None` if no
+    /// creature has `id`.
+    pub fn touch_of(&self, id: EntityId) -> Option<TouchAcuity> {
+        self.creatures
+            .get(&id)
+            .map(|creature| creature.physique.touch)
     }
 
     /// Every creature, with where it stands, in id order: read-only state for the senses
