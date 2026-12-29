@@ -14,6 +14,10 @@ const FAR: f64 = 0.382_683_432_365_089_8;
 /// The cosine and sine of an eighth of a turn.
 const HALF: f64 = std::f64::consts::FRAC_1_SQRT_2;
 
+/// How long the sum of the solid points' directions must be to say which way the solid lies;
+/// shorter, they cancelled out.
+const CANCELLED: f64 = 1e-9;
+
 /// Sixteen directions round the body, a sixteenth of a turn apart, as unit x and y: a fixed
 /// table rather than trigonometry at run time, so every platform probes the same points.
 const AROUND: [(f64, f64); 16] = [
@@ -42,9 +46,20 @@ pub(super) fn underfoot(terrain: &Terrain, feet: WorldPosition) -> Option<Contac
     terrain.sample(at).map(|material| Contact { at, material })
 }
 
-/// The first solid point the side of a body with `extent`, standing at `feet`, overlaps:
-/// round its edge, from its step height up to its head, the lowest level that meets any, and
-/// at that level the point most ahead along `heading`. `None` if its side is clear.
+/// What a body's side meets: the solid point it presses, and which way the solid lies.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Pressing {
+    /// The solid point most ahead along the heading (Decision 0130-3).
+    pub(super) contact: Contact,
+    /// The way into the solid, horizontal: the sum of the directions of every solid point
+    /// round the edge at that level, so a flat wall gives its normal however the sixteen
+    /// points fall against it. `None` if they cancel out, as when solid lies all round.
+    pub(super) into: Option<Direction>,
+}
+
+/// What the side of a body with `extent`, standing at `feet`, meets: round its edge, from its
+/// step height up to its head, the lowest level that meets any solid, and at that level the
+/// point most ahead along `heading`. `None` if its side is clear.
 ///
 /// Cost: 16 terrain samples a level, a level every grid spacing from step height to head:
 /// for the character, about 100 samples per move, a constant; no allocation.
@@ -53,34 +68,50 @@ pub(super) fn pressed_against(
     feet: WorldPosition,
     extent: BodyExtent,
     heading: Direction,
-) -> Option<Contact> {
+) -> Option<Pressing> {
     let spacing = terrain.spacing().metres();
     let (low, high) = (extent.step_height.metres(), extent.height.metres());
     let mut levels = (0_u32..)
         .map(|level| low + f64::from(level) * spacing)
         .take_while(|&up| up < high)
         .chain(std::iter::once(high));
-    levels.find_map(|up| most_ahead_at(terrain, feet, (extent.radius.metres(), up), heading))
+    levels.find_map(|up| pressing_at(terrain, feet, (extent.radius.metres(), up), heading))
 }
 
-/// Of the points round the body's edge, `radius` out and `up` above `feet`, the solid one
-/// most ahead along `heading`, if any is solid.
-fn most_ahead_at(
+/// What the points round the body's edge, `radius` out and `up` above `feet`, meet: the
+/// solid one most ahead along `heading`, and the way into the solid; `None` if none is solid.
+fn pressing_at(
     terrain: &Terrain,
     feet: WorldPosition,
     (radius, up): (f64, f64),
     heading: Direction,
-) -> Option<Contact> {
-    AROUND
-        .iter()
-        .filter_map(|&(x, y)| {
-            let offset = WorldDisplacement::from_metres(x * radius, y * radius, up).ok()?;
-            let at = feet.displaced_by(offset).ok()?;
-            let material = terrain.sample(at)?;
-            Some((x * heading.x() + y * heading.y(), Contact { at, material }))
-        })
-        .max_by(|(ahead, _), (other, _)| ahead.total_cmp(other))
-        .map(|(_, contact)| contact)
+) -> Option<Pressing> {
+    let mut most_ahead: Option<(f64, Contact)> = None;
+    let (mut into_x, mut into_y) = (0.0, 0.0);
+    for &(x, y) in &AROUND {
+        let Some(contact) = solid_at(terrain, feet, (x * radius, y * radius, up)) else {
+            continue;
+        };
+        (into_x, into_y) = (into_x + x, into_y + y);
+        let ahead = x * heading.x() + y * heading.y();
+        // The last of equals, as `max_by` gave before the way in was summed alongside.
+        if most_ahead.is_none_or(|(best, _)| ahead >= best) {
+            most_ahead = Some((ahead, contact));
+        }
+    }
+    // Directions that cancel leave only rounding, about 1e-16: no way at all.
+    let into = (into_x.hypot(into_y) > CANCELLED)
+        .then(|| Direction::from_components(into_x, into_y, 0.0).ok())
+        .flatten();
+    most_ahead.map(|(_, contact)| Pressing { contact, into })
+}
+
+/// The solid at `offset` metres from `feet`, as a contact, if it is solid.
+fn solid_at(terrain: &Terrain, feet: WorldPosition, (x, y, z): (f64, f64, f64)) -> Option<Contact> {
+    let at = feet
+        .displaced_by(WorldDisplacement::from_metres(x, y, z).ok()?)
+        .ok()?;
+    terrain.sample(at).map(|material| Contact { at, material })
 }
 
 #[cfg(test)]

@@ -59,7 +59,8 @@ fn the_side_is_probed_at_every_level_up_to_the_head() {
     let terrain = solid((0.1, -3.0, 0.9), (3.0, 3.0, 1.1));
 
     let contact = pressed_against(&terrain, at(0.0, 0.0, 0.0), body(), heading(1.0, 0.0))
-        .expect("the side meets the band");
+        .expect("the side meets the band")
+        .contact;
 
     assert!(
         (contact.at.z.metres() - 1.0).abs() < 1e-9,
@@ -75,12 +76,41 @@ fn of_a_level_the_point_most_ahead_is_pressed() {
     let feet = at(0.0, 0.0, 0.0);
 
     for ((x, y), (ahead_x, ahead_y)) in [((0.0, 1.0), (0.0, 0.25)), ((1.0, 0.0), (0.25, 0.0))] {
-        let contact =
-            pressed_against(&terrain, feet, body(), heading(x, y)).expect("the side meets solid");
+        let contact = pressed_against(&terrain, feet, body(), heading(x, y))
+            .expect("the side meets solid")
+            .contact;
         let found = (contact.at.x.metres(), contact.at.y.metres());
         assert!(
             (found.0 - ahead_x).abs() < 1e-9 && (found.1 - ahead_y).abs() < 1e-9,
             "heading ({x}, {y}), pressed at {found:?}, not ({ahead_x}, {ahead_y})"
         );
     }
+}
+
+#[test]
+fn a_flat_wall_lies_straight_ahead_whatever_the_heading() {
+    // A wall whose face is at x = 0.2 m: the points at 0 and plus or minus a sixteenth of a
+    // turn reach it, symmetric about +x.
+    let terrain = solid((0.2, -3.0, 0.0), (3.0, 3.0, 3.0));
+
+    for (x, y) in [(1.0, 0.0), (1.0, 1.0), (1.0, -0.3)] {
+        let into = pressed_against(&terrain, at(0.0, 0.0, 0.0), body(), heading(x, y))
+            .expect("the side meets the wall")
+            .into
+            .expect("the wall lies one way");
+        assert!(
+            (into.x() - 1.0).abs() < 1e-9 && into.y().abs() < 1e-9 && into.z().abs() < 1e-12,
+            "heading ({x}, {y}): into the wall is {into:?}, not +x"
+        );
+    }
+}
+
+#[test]
+fn solid_all_round_lies_no_one_way() {
+    let terrain = solid((-3.0, -3.0, 0.25), (3.0, 3.0, 3.0));
+
+    let pressing = pressed_against(&terrain, at(0.0, 0.0, 0.0), body(), heading(1.0, 0.0))
+        .expect("the side meets solid");
+
+    assert_eq!(pressing.into, None, "every way cancels out");
 }
