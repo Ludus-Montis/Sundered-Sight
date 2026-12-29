@@ -3,7 +3,8 @@
 //!
 //! Written before the implementation. The client holds the felt patches it is sent, by
 //! belief id, and the probe reads the nearest within 0.5 m of where it points. A patch is
-//! worded by its hardness band's middle: below 3 soft, below 5.5 firm, else hard.
+//! worded by the middle of its hardness bands, as a fraction of the scale: below 0.3 soft,
+//! below 0.55 firm, else hard.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -13,7 +14,7 @@ use std::num::NonZeroU16;
 
 use api::Update;
 use bevy_client::{FeltPatches, felt_reading};
-use form::{Feature, FeltHardness};
+use form::{Bands, Feature};
 use quantities::spatial::{WorldCoordinate, WorldDistance, WorldPosition};
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
@@ -26,7 +27,7 @@ fn at(x: f64, y: f64, z: f64) -> WorldPosition {
 fn band(from: u16, to: u16, of: u16) -> Vec<Feature> {
     let of = NonZeroU16::new(of).expect("a count");
     vec![Feature::Hardness(
-        FeltHardness::bands(from, to, of).expect("bands within their count"),
+        Bands::new(from, to, of).expect("bands within their count"),
     )]
 }
 
@@ -57,19 +58,23 @@ fn felt_reading_follows_the_band() {
     assert_eq!(
         felt_reading(&band(0, 1, 4)),
         "felt soft",
-        "a middle of 1.25"
+        "a middle of 0.125"
     );
-    assert_eq!(felt_reading(&band(0, 2, 4)), "felt soft", "a middle of 2.5");
+    assert_eq!(
+        felt_reading(&band(0, 2, 4)),
+        "felt soft",
+        "a middle of 0.25"
+    );
     assert_eq!(
         felt_reading(&band(2, 4, 10)),
         "felt firm",
-        "a middle of 3 is firm"
+        "a middle of 0.3 is firm"
     );
-    assert_eq!(felt_reading(&band(1, 3, 4)), "felt firm", "a middle of 5");
+    assert_eq!(felt_reading(&band(1, 3, 4)), "felt firm", "a middle of 0.5");
     assert_eq!(
         felt_reading(&band(5, 6, 10)),
         "felt hard",
-        "a middle of 5.5 is hard"
+        "a middle of 0.55 is hard"
     );
     assert_eq!(felt_reading(&band(2, 3, 4)), "felt hard");
     assert_eq!(felt_reading(&band(3, 4, 4)), "felt hard");

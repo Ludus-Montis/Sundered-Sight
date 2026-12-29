@@ -291,7 +291,7 @@ fn the_chalk_feels_like_the_floor_and_the_rock_stands_out() {
     let four = std::num::NonZeroU16::new(4).expect("4 is not zero");
     let band = |index| {
         vec![form::Feature::Hardness(
-            form::FeltHardness::bands(index, index + 1, four).expect("a band of 4"),
+            form::Bands::new(index, index + 1, four).expect("a band of 4"),
         )]
     };
     let (soft, hard) = (band(0), band(2));

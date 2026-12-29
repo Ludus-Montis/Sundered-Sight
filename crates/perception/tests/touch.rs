@@ -15,7 +15,7 @@
 
 use std::num::NonZeroU16;
 
-use form::{Feature, FeltHardness};
+use form::{Bands, Feature};
 use observation::{ContactPart, Noticed, Observation, ObserverId, PerceivedPosition, SenseKind};
 use perception::Perception;
 use quantities::{
@@ -48,7 +48,7 @@ fn hard() -> Vec<Feature> {
 fn band(index: u16) -> Vec<Feature> {
     let four = NonZeroU16::new(4).expect("4 is not zero");
     vec![Feature::Hardness(
-        FeltHardness::bands(index, index + 1, four).expect("test band is within 4"),
+        Bands::new(index, index + 1, four).expect("test band is within 4"),
     )]
 }
 

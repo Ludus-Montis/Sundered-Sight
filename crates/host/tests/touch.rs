@@ -13,7 +13,7 @@ use std::num::NonZeroU16;
 use std::time::Duration;
 
 use api::{Command, Session, Update};
-use form::{Feature, FeltHardness};
+use form::{Bands, Feature};
 use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
 use game_sim::{
     terrain::Terrain,
@@ -123,7 +123,7 @@ fn felt_patches(updates: &[Update]) -> Vec<(Vec<Feature>, bool)> {
 fn band(from: u16, to: u16, of: u16) -> Vec<Feature> {
     let of = NonZeroU16::new(of).expect("test count is not zero");
     vec![Feature::Hardness(
-        FeltHardness::bands(from, to, of).expect("test bands are within their count"),
+        Bands::new(from, to, of).expect("test bands are within their count"),
     )]
 }
 
