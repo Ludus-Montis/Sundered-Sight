@@ -4,10 +4,6 @@
 //! Written before the implementation. A region's samples each name an entry of its palette;
 //! entry 0, `SeenIndex::NOTHING`, is always "nothing made out", and equal feature sets share
 //! one entry, so lookalikes share an index by construction.
-#![expect(
-    clippy::expect_used,
-    reason = "test helpers fail the test on invalid fixtures"
-)]
 
 use form::{Feature, Palette, PerceivedColour, SeenIndex};
 

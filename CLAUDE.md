@@ -88,7 +88,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 |---|---|
 | `crates/game-sim` | Headless simulation: world truth and rules |
 | `crates/quantities` | Units and spatial types shared by the headless crates (Decision 0020-1) |
-| `crates/form` | The shapes of things and what is seen of them: terrain regions, sampled volumes, their tops (Decision 0108-3) |
+| `crates/form` | The shapes of things and what is seen of them: terrain regions, sampled volumes and their palettes of features, perceived colour (Decisions 0108-3, 0110-1) |
 | `crates/mesh-cases` | Benchmark terrain for the mesher, as sampled volumes, and the checks a mesh of them must pass; test and benchmark support only (spec 0006, 3a.6) |
 | `crates/surface` | The terrain mesher: a region's sampled volume as a plain, engine-free surface of quads, by Dual Contouring (Decision 0117-1; spec 0006, 3a.6 spike C) |
 | `crates/observation` | Evidence from the senses, between `game-sim` and perception (Decisions 0020-1, 0021-1) |

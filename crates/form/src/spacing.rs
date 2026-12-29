@@ -26,12 +26,3 @@ pub(crate) const APRON_METRES: f64 = APRON as f64 * SPACING_METRES; // 0.5 m
 pub fn sample_spacing() -> WorldDistance {
     WorldDistance::from_metres(SPACING_METRES).expect("0.25 m is a distance")
 }
-
-/// `steps` samples along from `start` metres.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "steps within a region (at most 20) convert to f64 exactly"
-)]
-pub(crate) fn along(start: f64, steps: usize) -> f64 {
-    start + steps as f64 * SPACING_METRES
-}
