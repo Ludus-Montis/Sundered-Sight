@@ -82,3 +82,7 @@ fn most_ahead_at(
         .max_by(|(ahead, _), (other, _)| ahead.total_cmp(other))
         .map(|(_, contact)| contact)
 }
+
+#[cfg(test)]
+#[path = "body_contact.tests.rs"]
+mod tests;

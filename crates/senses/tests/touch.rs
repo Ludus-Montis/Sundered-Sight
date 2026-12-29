@@ -149,6 +149,10 @@ fn near_an_edge_both_bands_are_felt() {
         band(1, 2, 4),
         "0.7 from the edge is clear of it"
     );
+    // Exactly a quarter of a band from the edge at 5 is clear of it, either side: 4.375 and
+    // 5.625 lie at 1.75 and 2.25 bands, exactly.
+    assert_eq!(felt(4.375, 4), band(1, 2, 4), "a quarter below the edge");
+    assert_eq!(felt(5.625, 4), band(2, 3, 4), "a quarter above the edge");
 }
 
 #[test]
