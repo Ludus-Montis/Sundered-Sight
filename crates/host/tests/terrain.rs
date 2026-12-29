@@ -18,7 +18,7 @@ use api::{Command, Session, Update};
 use form::{Feature, PerceivedColour, PlaceForm, RegionIndex, SampledVolume};
 use game_sim::{
     terrain::Terrain,
-    world::{Physique, World},
+    world::{Physique, TouchAcuity, World},
 };
 use host::PlaySession;
 use quantities::{
@@ -105,6 +105,8 @@ fn session() -> PlaySession {
         height: distance(1.8),
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+        radius: distance(0.25),
+        touch: TouchAcuity::from_width(4.0).expect("test width is an acuity"),
     };
     let character = world
         .spawn_creature(at(2.5, 2.5, 0.0), physique)
@@ -130,7 +132,7 @@ fn regions_sent(updates: &[Update]) -> Vec<Arc<SampledVolume>> {
         .filter_map(belief)
         .filter_map(|belief| match &belief.content {
             BeliefContent::Place(PlaceForm::Region(volume)) => Some(Arc::clone(volume)),
-            BeliefContent::Presence { .. } => None,
+            BeliefContent::Presence { .. } | BeliefContent::FeltPatch { .. } => None,
         })
         .collect()
 }

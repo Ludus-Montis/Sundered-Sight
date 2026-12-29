@@ -22,7 +22,7 @@ use game::{Content, ContentError, ContentParts, content_dir};
 use game_sim::{
     materials::{Hardness, MaterialId, Materials},
     terrain::{Terrain, TerrainSample},
-    world::Physique,
+    world::{Physique, TouchAcuity},
 };
 use quantities::{
     motion::Speed,
@@ -53,7 +53,10 @@ const MATERIALS: &str = r##"{
 const ROOM_FILE: &str = r#"{
   spacing: 0.25,
   fills: [{ min: [0.0, 0.0, -1.0], max: [4.0, 4.0, 0.0], material: "rock" }],
-  character: { spawn: [1.0, 1.0, 0.0], height: 1.8, step_height: 0.6, walking_speed: 1.5 },
+  character: {
+    spawn: [1.0, 1.0, 0.0], height: 1.8, step_height: 0.6, walking_speed: 1.5,
+    radius: 0.25, touch_acuity: 4.0,
+  },
 }"#;
 
 fn repository_content() -> PathBuf {
@@ -188,6 +191,8 @@ fn the_content_is_spec_0006s_room() {
             height: distance(1.8),
             step_height: distance(0.6),
             walking_speed: Speed::from_metres_per_second(1.5).expect("a speed"),
+            radius: distance(0.25),
+            touch: TouchAcuity::from_width(4.0).expect("an acuity"),
         }
     );
 }
@@ -320,6 +325,16 @@ fn each_invalid_value_is_refused_with_its_file() {
             "fill_with_no_volume",
             ROOM_FILE.replace("max: [4.0, 4.0, 0.0]", "max: [4.0, 4.0, -1.0]"),
             "fill",
+        ),
+        (
+            "radius_below_zero",
+            ROOM_FILE.replace("radius: 0.25", "radius: -0.25"),
+            "radius",
+        ),
+        (
+            "touch_acuity_off_the_scale",
+            ROOM_FILE.replace("touch_acuity: 4.0", "touch_acuity: 0.0"),
+            "touch acuity",
         ),
     ];
     for (name, room, what) in in_room {

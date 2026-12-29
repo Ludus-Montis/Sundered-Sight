@@ -1,0 +1,180 @@
+//! Spec 0130, 3b.2 R7: the session sends what the character's body felt, as felt patches
+//! (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3).
+//!
+//! Written before the implementation. A soil floor (hardness 0.5) with its top at 0 m, and
+//! a rock wall (6) 2 m high from x = 2 m to 3 m. The character stands at the origin, 0.25 m
+//! round, with a touch of width 4: soil feels [0, 4), rock [4, 8).
+#![expect(
+    clippy::expect_used,
+    reason = "test helpers fail the test on invalid fixtures"
+)]
+
+use std::time::Duration;
+
+use api::{Command, Session, Update};
+use form::{Feature, FeltHardness};
+use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
+use game_sim::{
+    terrain::Terrain,
+    world::{Physique, TouchAcuity, World},
+};
+use host::PlaySession;
+use quantities::{
+    motion::Speed,
+    spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
+};
+use view::BeliefContent;
+
+/// Advanced in steps no longer than the session's cap.
+const STEP: Duration = Duration::from_millis(100);
+
+fn materials() -> Materials {
+    let appearance = |red, green, blue| Appearance {
+        colour: SrgbColour { red, green, blue },
+    };
+    let entry = |scale, appearance: &str| MaterialEntry {
+        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+        appearance: appearance.to_owned(),
+    };
+    Materials::new(
+        vec![
+            (
+                "sundered_sight:earth".to_owned(),
+                appearance(0x9e, 0x6b, 0x3d),
+            ),
+            (
+                "sundered_sight:grey_stone".to_owned(),
+                appearance(0xc7, 0xc7, 0xbd),
+            ),
+        ],
+        vec![
+            ("soil".to_owned(), entry(0.5, "sundered_sight:earth")),
+            ("rock".to_owned(), entry(6.0, "sundered_sight:grey_stone")),
+        ],
+    )
+    .expect("the test materials are valid")
+}
+
+fn material(label: &str) -> MaterialId {
+    materials()
+        .material_named(label)
+        .expect("the test materials have it")
+}
+
+fn at(x: f64, y: f64, z: f64) -> WorldPosition {
+    let coordinate =
+        |metres| WorldCoordinate::from_metres(metres).expect("test value is a coordinate");
+    WorldPosition::new(coordinate(x), coordinate(y), coordinate(z))
+}
+
+fn distance(metres: f64) -> WorldDistance {
+    WorldDistance::from_metres(metres).expect("test value is a distance")
+}
+
+fn fill(terrain: &mut Terrain, min: (f64, f64, f64), max: (f64, f64, f64), label: &str) {
+    let region = WorldBounds::new(at(min.0, min.1, min.2), at(max.0, max.1, max.2))
+        .expect("test bounds are ordered");
+    terrain
+        .fill(region, material(label))
+        .expect("test fills have volume");
+}
+
+fn session() -> PlaySession {
+    let mut terrain = Terrain::new(distance(0.25)).expect("test spacing is valid");
+    fill(
+        &mut terrain,
+        (-10.0, -10.0, -1.0),
+        (10.0, 10.0, 0.0),
+        "soil",
+    );
+    fill(&mut terrain, (2.0, -3.0, 0.0), (3.0, 3.0, 2.0), "rock");
+    let mut world = World::new(terrain, materials());
+    let physique = Physique {
+        height: distance(1.8),
+        step_height: distance(0.5),
+        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+        radius: distance(0.25),
+        touch: TouchAcuity::from_width(4.0).expect("test width is an acuity"),
+    };
+    let character = world
+        .spawn_creature(at(0.0, 0.0, 0.0), physique)
+        .expect("the origin has ground");
+    PlaySession::new(world, character).expect("the character is a creature")
+}
+
+/// Each felt patch an update adds: how it felt, and whether it stood out.
+fn felt_patches(updates: &[Update]) -> Vec<(Vec<Feature>, bool)> {
+    updates
+        .iter()
+        .filter_map(|update| match update {
+            Update::Add(belief) => match &belief.content {
+                BeliefContent::FeltPatch {
+                    felt, stood_out, ..
+                } => Some((felt.clone(), *stood_out)),
+                BeliefContent::Presence { .. } | BeliefContent::Place(_) => None,
+            },
+            Update::Change(_) | Update::Remove(_) => None,
+        })
+        .collect()
+}
+
+fn band(from: f64, to: f64) -> Vec<Feature> {
+    vec![Feature::Hardness(
+        FeltHardness::between(from, to).expect("test band is on the scale"),
+    )]
+}
+
+/// Advances `session` by `seconds`, in steps, and gathers every update on the way.
+fn run(session: &mut PlaySession, seconds: u32) -> Vec<Update> {
+    let mut updates = Vec::new();
+    for _ in 0..seconds * 10 {
+        session.advance(STEP);
+        updates.extend(session.updates());
+    }
+    updates
+}
+
+#[test]
+fn the_ground_underfoot_is_felt_at_once() {
+    let mut session = session();
+
+    let first = session.updates();
+
+    assert_eq!(
+        felt_patches(&first),
+        vec![(band(0.0, 4.0), true)],
+        "the soil underfoot, the first thing felt"
+    );
+}
+
+#[test]
+fn standing_still_adds_nothing() {
+    let mut session = session();
+    session.updates();
+
+    let later = run(&mut session, 2);
+
+    assert_eq!(felt_patches(&later), Vec::new());
+}
+
+#[test]
+fn walking_into_a_wall_is_felt() {
+    let mut session = session();
+    session.updates();
+    let east = Direction::from_components(1.0, 0.0, 0.0).expect("test value is a direction");
+
+    session.command(Command::Move(east));
+    let walked = run(&mut session, 3);
+
+    let patches = felt_patches(&walked);
+    assert!(
+        patches.contains(&(band(4.0, 8.0), true)),
+        "the rock wall is felt, and stands out from the soil: {patches:?}"
+    );
+    assert!(
+        patches
+            .iter()
+            .all(|(felt, stood_out)| felt != &band(0.0, 4.0) || !stood_out),
+        "new soil underfoot feels like the soil before it: {patches:?}"
+    );
+}

@@ -17,7 +17,7 @@ use std::collections::BTreeSet;
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{EntityId, Physique, World, WorldError},
+    world::{EntityId, Physique, TouchAcuity, World, WorldError},
 };
 use observation::{Noticed, Observation, PerceivedPosition, PresenceNumber, SenseKind};
 use quantities::{
@@ -79,6 +79,8 @@ fn physique() -> Physique {
         height: distance(1.8),
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+        radius: distance(0.25),
+        touch: TouchAcuity::from_width(4.0).expect("test width is an acuity"),
     }
 }
 

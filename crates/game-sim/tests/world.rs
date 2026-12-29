@@ -7,6 +7,10 @@
 //! starts at the origin and walks along +x, where each test puts its feature from x = 2 m.
 //! The creature is 1.8 m tall, steps up to 0.5 m, and walks at 1.5 m/s: 0.05 m a tick.
 //! Positions are compared within `TOLERANCE`, except in the determinism test.
+//!
+//! Spec 0130, 3b.2 R2: the body has a radius, 0.25 m here (Decision 0130-3), so it stops
+//! a radius short of a wall; the gap tests use a wider body, so their gaps are well above the
+//! grid spacing.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -16,7 +20,7 @@ use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Mater
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{EntityId, Physique, SpawnError, World, WorldError},
+    world::{EntityId, Physique, SpawnError, TouchAcuity, World, WorldError},
 };
 use quantities::{
     motion::Speed,
@@ -66,6 +70,8 @@ const SPACING: f64 = 0.5;
 const TICK_TRAVEL: f64 = 0.05;
 /// Where each test's feature (step, wall, ledge, ceiling) begins.
 const FEATURE_X: f64 = 2.0;
+/// The body's radius: it never comes nearer a wall than this.
+const RADIUS: f64 = 0.25;
 
 fn coordinate(metres: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(metres).expect("test value is a coordinate")
@@ -88,6 +94,8 @@ fn physique() -> Physique {
         height: distance(1.8),
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+        radius: distance(RADIUS),
+        touch: TouchAcuity::from_width(4.0).expect("test width is an acuity"),
     }
 }
 
@@ -492,4 +500,72 @@ fn the_worlds_errors_say_why() {
     ] {
         assert!(error.contains(says), "{error:?} says {says:?}");
     }
+}
+
+// Spec 0130, 3b.2 R2: the body has a radius.
+
+/// The floor with a rock wall 2 m high across the path from x = 2 m to 3 m, open for `gap`
+/// metres either side of y = 0.
+fn floor_with_gap(gap: f64) -> Terrain {
+    let mut terrain = floor();
+    let half = gap / 2.0;
+    fill(&mut terrain, (FEATURE_X, -6.0, 0.0), (3.0, -half, 2.0), rock());
+    fill(&mut terrain, (FEATURE_X, half, 0.0), (3.0, 6.0, 2.0), rock());
+    terrain
+}
+
+/// A world on `terrain` with one creature at the origin, `radius` round.
+fn world_with_body(terrain: Terrain, radius: f64) -> (World, EntityId) {
+    let mut world = World::new(terrain, materials());
+    let creature = world
+        .spawn_creature(
+            at(0.0, 0.0, 0.0),
+            Physique {
+                radius: distance(radius),
+                ..physique()
+            },
+        )
+        .expect("the origin has ground");
+    (world, creature)
+}
+
+#[test]
+fn the_body_stops_at_a_wall_by_its_radius() {
+    let (mut world, creature) = world_with_creature(floor_with_block(3.0, 0.0, 1.0));
+
+    walk(&mut world, creature, east(), 100);
+
+    let (x, y, z) = position(&world, creature);
+    let farthest = FEATURE_X - RADIUS;
+    let nearest = farthest - TICK_TRAVEL - SPACING;
+    assert!(
+        (nearest..=farthest + TOLERANCE).contains(&x),
+        "expected its centre to stop between {nearest} and {farthest} m, stopped at {x} m"
+    );
+    assert_near((0.0, y, z), (0.0, 0.0, 0.0));
+}
+
+#[test]
+fn a_gap_as_wide_as_the_body_is_walked_through() {
+    // A body 1.2 m across, through a gap of 2 m.
+    let (mut world, creature) = world_with_body(floor_with_gap(2.0), 0.6);
+
+    walk(&mut world, creature, east(), 100);
+
+    let (x, _, _) = position(&world, creature);
+    assert!(x > 3.0, "expected to walk through the gap, stopped at {x} m");
+}
+
+#[test]
+fn a_gap_narrower_than_the_body_blocks() {
+    // A body 1.2 m across, at a gap of 1 m.
+    let (mut world, creature) = world_with_body(floor_with_gap(1.0), 0.6);
+
+    walk(&mut world, creature, east(), 100);
+
+    let (x, _, _) = position(&world, creature);
+    assert!(
+        x < FEATURE_X,
+        "expected the gap to block, walked to {x} m"
+    );
 }
