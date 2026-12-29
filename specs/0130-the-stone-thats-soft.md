@@ -83,6 +83,15 @@ mesh → colour. The stand-in `Look`, the client's `looks.rs` and the room in co
 8. **Ids follow label order.** A table issues ids to its entries in the order of their
    labels, so the same content always gives the same ids (tables are ordered maps, never
    hash maps).
+9. **Missing is an error in truth, and loud in the client** (owner, 2026-12-29). A fill
+   naming a material no pack defines stays a load error: the world never holds a material
+   nobody wrote. What a sense makes out nothing of (`NOTHING`, PR 3) the client draws in a
+   named, loud fallback colour, magenta as in Minecraft's missing texture, so it can't pass
+   for content. A later visual property (texture, sheen) is optional on an appearance, and
+   absent means nothing made out, never an invented default. *Risks:* magenta everywhere
+   once slice 4 has darkness (then tell "not seen yet" from "seen, nothing made out");
+   authors faking materials to get past a load error (then an explicit placeholder entry
+   in a development pack).
 
 ### Public API the tests assume
 
@@ -184,7 +193,8 @@ open air. The region watcher is the crate's own.
 
 ##### `bevy-client`
 `terrain_mesh` colours each quad from its region's palette: the entry's colour, converted
-by `PerceivedColour::linear_rgb`; an entry with no colour takes a named fallback colour.
+by `PerceivedColour::linear_rgb`; an entry with no colour takes the named fallback colour,
+magenta (settled point 9).
 `looks.rs` goes.
 
 ### Requirements and acceptance criteria
