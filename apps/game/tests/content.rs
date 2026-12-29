@@ -251,6 +251,25 @@ fn chalk_is_softer_and_looks_like_rock() {
 
 // 3b.3a R16: the repository's content gives texture and apparent values (settled point 1).
 
+/// A texture's roughness, coarseness and slipperiness.
+fn values(texture: Texture) -> [f64; 3] {
+    [
+        texture.roughness.value(),
+        texture.coarseness.value(),
+        texture.slipperiness.value(),
+    ]
+}
+
+/// Asserts `texture` holds `expected`, each within rounding.
+fn assert_texture(texture: Texture, expected: [f64; 3], what: &str) {
+    let found = values(texture);
+    let near = found
+        .iter()
+        .zip(expected)
+        .all(|(found, expected)| (found - expected).abs() < 1e-12);
+    assert!(near, "{what}: {found:?}, not {expected:?}");
+}
+
 #[test]
 fn the_content_gives_texture() {
     let world = parts().world;
@@ -260,45 +279,27 @@ fn the_content_gives_texture() {
             .material(id(materials, label))
             .expect("the id names a material")
     };
-    let values = |texture: Texture| {
-        [
-            texture.roughness.value(),
-            texture.coarseness.value(),
-            texture.slipperiness.value(),
-        ]
-    };
-    let near = |found: [f64; 3], expected: [f64; 3]| {
-        found
-            .iter()
-            .zip(expected)
-            .all(|(found, expected)| (found - expected).abs() < 1e-12)
+    let appearance_of = |label| {
+        materials
+            .appearance(material(label).appearance)
+            .expect("its appearance")
     };
 
-    let chalk = material("chalk");
-    assert!(
-        near(values(chalk.texture), [0.4, 0.1, 0.35]),
-        "chalk's texture"
-    );
-    assert!(near(values(material("rock").texture), [0.6, 0.35, 0.15]));
-    assert!(near(values(material("soil").texture), [0.6, 0.65, 0.15]));
+    assert_texture(material("chalk").texture, [0.4, 0.1, 0.35], "chalk");
+    assert_texture(material("rock").texture, [0.6, 0.35, 0.15], "rock");
+    assert_texture(material("soil").texture, [0.6, 0.65, 0.15], "soil");
 
-    let grey_stone = materials
-        .appearance(chalk.appearance)
-        .expect("chalk's appearance");
+    let grey_stone = appearance_of("chalk");
+    let on_the_scale = |scale| Hardness::from_scale(scale).expect("on the scale");
     assert_eq!(
         grey_stone.hardness,
-        Hardness::from_scale(6.0).expect("on the scale"),
+        on_the_scale(6.0),
         "chalk looks as hard as rock"
     );
-    assert!(near(values(grey_stone.texture), [0.6, 0.35, 0.15]));
-    let earth = materials
-        .appearance(material("soil").appearance)
-        .expect("soil's appearance");
-    assert_eq!(
-        earth.hardness,
-        Hardness::from_scale(1.0).expect("on the scale")
-    );
-    assert!(near(values(earth.texture), [0.6, 0.65, 0.15]));
+    assert_texture(grey_stone.texture, [0.6, 0.35, 0.15], "grey stone");
+    let earth = appearance_of("soil");
+    assert_eq!(earth.hardness, on_the_scale(1.0), "soil looks soft");
+    assert_texture(earth.texture, [0.6, 0.65, 0.15], "earth");
 }
 
 // R3: JSON5's comments, trailing commas and unquoted keys are read.
