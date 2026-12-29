@@ -17,6 +17,7 @@
 )]
 
 use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
+use std::num::NonZeroU16;
 use std::{
     collections::{BTreeMap, BTreeSet},
     time::Duration,
@@ -25,7 +26,7 @@ use std::{
 use api::{Command, Session, Update};
 use game_sim::{
     terrain::Terrain,
-    world::{EntityId, Physique, World, WorldError},
+    world::{Acuity, EntityId, Physique, SenseAbility, World, WorldError},
 };
 use host::{MAX_ADVANCE, PlaySession};
 use quantities::{
@@ -90,6 +91,10 @@ fn physique() -> Physique {
         height: distance(1.8),
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+        radius: distance(0.25),
+        touch: SenseAbility {
+            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        },
     }
 }
 
@@ -366,8 +371,16 @@ fn later_updates_change_the_same_belief() {
         play(&mut session, SECOND);
         let updates = session.updates();
 
-        assert_eq!(updates.len(), 1, "only the walking character changed");
-        let Some(Update::Change(belief)) = updates.first() else {
+        // Walking also feels new ground underfoot (spec 0130, 3b.2): those patches are added.
+        let (felt, changed): (Vec<&Update>, Vec<&Update>) = updates.iter().partition(|update| {
+            matches!(update, Update::Add(belief) if matches!(belief.content, BeliefContent::Patch { .. }))
+        });
+        assert!(
+            !felt.is_empty(),
+            "new ground is felt as the character walks"
+        );
+        assert_eq!(changed.len(), 1, "only the walking character changed");
+        let Some(Update::Change(belief)) = changed.first() else {
             panic!("expected a change, got {updates:?}");
         };
         assert_eq!(belief.id, first.id);

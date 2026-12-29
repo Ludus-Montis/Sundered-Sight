@@ -5,10 +5,13 @@
 mod axes;
 mod camera;
 pub mod capture;
+mod cue;
 mod draw;
 mod face_colours;
 pub mod keys;
+mod patches;
 mod play;
+mod probe;
 mod terrain_mesh;
 
 use api::{Frontend, FrontendError, Session};
@@ -16,6 +19,7 @@ use bevy::prelude::*;
 use quantities::time::TICKS_PER_SECOND;
 
 use capture::CapturePlugin;
+pub use patches::{Patches, Pinged, patch_reading, reading};
 pub use terrain_mesh::terrain_mesh;
 
 /// The Bevy client, ready to run a session.
@@ -44,10 +48,19 @@ impl Frontend for BevyClient {
             .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND as f64))
             .insert_resource(play::Game(session))
             .init_resource::<camera::OrbitCamera>()
-            .add_plugins(draw::DrawPlugin)
+            .init_resource::<Patches>()
+            .add_plugins((draw::DrawPlugin, cue::CuePlugin, probe::ProbePlugin))
             .add_systems(
                 Update,
-                (camera::steer, play::play, draw::draw, camera::follow).chain(),
+                (
+                    camera::steer,
+                    play::play,
+                    draw::draw,
+                    camera::follow,
+                    cue::fade,
+                    probe::probe,
+                )
+                    .chain(),
             )
             .run();
         match exit {

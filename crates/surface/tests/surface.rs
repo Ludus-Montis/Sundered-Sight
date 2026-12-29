@@ -37,10 +37,10 @@ fn colour_in(volume: &SampledVolume, seen: SeenIndex) -> PerceivedColour {
         .expect("an entry of its palette");
     features
         .iter()
-        .map(|feature| match feature {
-            Feature::Colour(colour) => *colour,
+        .find_map(|feature| match feature {
+            Feature::Colour(colour) => Some(*colour),
+            Feature::Hardness(_) => None,
         })
-        .next()
         .expect("a solid face was seen in a colour")
 }
 

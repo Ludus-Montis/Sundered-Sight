@@ -44,12 +44,10 @@ fn triangle(corners: [(f64, f64, f64); 3], colour: PerceivedColour) -> Triangle 
 /// The colour `volume`'s palette says `sample` was seen in, if any.
 fn colour_of(volume: &SampledVolume, sample: VolumeSample) -> Option<PerceivedColour> {
     let features = volume.palette().features(sample.seen)?;
-    features
-        .iter()
-        .map(|feature| match feature {
-            Feature::Colour(colour) => *colour,
-        })
-        .next()
+    features.iter().find_map(|feature| match feature {
+        Feature::Colour(colour) => Some(*colour),
+        Feature::Hardness(_) => None,
+    })
 }
 
 /// A closed tetrahedron, its faces all `colour`.

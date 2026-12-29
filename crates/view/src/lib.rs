@@ -8,8 +8,10 @@ mod belief;
 mod belief_content;
 mod belief_id;
 mod belief_location;
+mod known_feature;
 
 pub use belief::Belief;
 pub use belief_content::BeliefContent;
 pub use belief_id::BeliefId;
 pub use belief_location::BeliefLocation;
+pub use known_feature::KnownFeature;

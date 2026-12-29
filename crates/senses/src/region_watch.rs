@@ -37,7 +37,7 @@ impl RegionWatch {
     }
 
     // THROWAWAY until 4: every terrain sense reaches the whole terrain; slice 4 gives each its
-    // reach (sight's view, echolocation's range).
+    // reach (sight's view, echolocation's range), from the creature's `SenseAbility` for it.
     //
     /// Every region of the terrain, if it changed since the last report (or this is the first
     /// look); none otherwise. Each sample is seen as `made_out_of` its material: a sense's

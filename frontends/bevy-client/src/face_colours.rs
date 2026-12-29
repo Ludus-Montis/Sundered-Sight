@@ -40,12 +40,10 @@ impl<'a> FaceColours<'a> {
 /// The colour `palette` gives entry `seen`, or magenta if it holds none.
 fn colour_in(palette: &Palette, seen: SeenIndex) -> [f32; 4] {
     let colour = palette.features(seen).and_then(|features| {
-        features
-            .iter()
-            .map(|feature| match feature {
-                Feature::Colour(colour) => *colour,
-            })
-            .next()
+        features.iter().find_map(|feature| match feature {
+            Feature::Colour(colour) => Some(*colour),
+            Feature::Hardness(_) => None,
+        })
     });
     colour.map_or(NOTHING_SEEN, |colour| {
         let [red, green, blue] = colour.linear_rgb();

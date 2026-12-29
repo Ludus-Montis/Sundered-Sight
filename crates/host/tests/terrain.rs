@@ -12,13 +12,14 @@
 )]
 
 use game_sim::materials::{Appearance, Hardness, MaterialEntry, Materials, SrgbColour};
+use std::num::NonZeroU16;
 use std::{sync::Arc, time::Duration};
 
 use api::{Command, Session, Update};
 use form::{Feature, PerceivedColour, PlaceForm, RegionIndex, SampledVolume};
 use game_sim::{
     terrain::Terrain,
-    world::{Physique, World},
+    world::{Acuity, Physique, SenseAbility, World},
 };
 use host::PlaySession;
 use quantities::{
@@ -105,6 +106,10 @@ fn session() -> PlaySession {
         height: distance(1.8),
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+        radius: distance(0.25),
+        touch: SenseAbility {
+            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        },
     };
     let character = world
         .spawn_creature(at(2.5, 2.5, 0.0), physique)
@@ -130,7 +135,7 @@ fn regions_sent(updates: &[Update]) -> Vec<Arc<SampledVolume>> {
         .filter_map(belief)
         .filter_map(|belief| match &belief.content {
             BeliefContent::Place(PlaceForm::Region(volume)) => Some(Arc::clone(volume)),
-            BeliefContent::Presence { .. } => None,
+            BeliefContent::Presence { .. } | BeliefContent::Patch { .. } => None,
         })
         .collect()
 }
@@ -195,11 +200,12 @@ fn an_unchanged_region_is_never_sent_again() {
             regions_sent(&updates).is_empty(),
             "no region again: {updates:?}"
         );
-        assert_eq!(
-            updates.len(),
-            1,
-            "the walking character changes every frame"
-        );
+        let changes = updates
+            .iter()
+            .filter(|update| matches!(update, Update::Change(_)))
+            .count();
+        // Walking also adds new ground felt underfoot (spec 0130, 3b.2), never a region.
+        assert_eq!(changes, 1, "the walking character changes every frame");
     }
 }
 

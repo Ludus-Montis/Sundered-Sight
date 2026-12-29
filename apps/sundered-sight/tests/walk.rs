@@ -231,9 +231,11 @@ fn leg<'a>(legs: &'a [Leg], keys: &[&str], after: usize) -> &'a Leg {
         .unwrap_or_else(|| panic!("no leg {after} holding {keys:?}"))
 }
 
-/// Short of a wall's face by no more than a tick's travel and a grid spacing (spec 0004 R7).
+/// Short of a wall's face by the body's radius (spec 0130, 3b.2 R2), and no more than a tick's
+/// travel and a grid spacing besides (spec 0004 R7).
 fn against(wall: f64, at: f64) -> bool {
-    (wall - at).abs() <= 0.05 + 0.25 + TOLERANCE
+    let (radius, tick, spacing) = (0.25, 0.05, 0.25);
+    (wall - at).abs() <= radius + tick + spacing + TOLERANCE
 }
 
 #[test]

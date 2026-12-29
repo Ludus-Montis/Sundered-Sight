@@ -12,6 +12,7 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use std::num::NonZeroU16;
 use std::{
     error::Error,
     fs,
@@ -22,7 +23,7 @@ use game::{Content, ContentError, ContentParts, content_dir};
 use game_sim::{
     materials::{Hardness, MaterialId, Materials},
     terrain::{Terrain, TerrainSample},
-    world::Physique,
+    world::{Acuity, Physique, SenseAbility},
 };
 use quantities::{
     motion::Speed,
@@ -53,7 +54,10 @@ const MATERIALS: &str = r##"{
 const ROOM_FILE: &str = r#"{
   spacing: 0.25,
   fills: [{ min: [0.0, 0.0, -1.0], max: [4.0, 4.0, 0.0], material: "rock" }],
-  character: { spawn: [1.0, 1.0, 0.0], height: 1.8, step_height: 0.6, walking_speed: 1.5 },
+  character: {
+    spawn: [1.0, 1.0, 0.0], height: 1.8, step_height: 0.6, walking_speed: 1.5,
+    radius: 0.25, touch: { acuity: 4 },
+  },
 }"#;
 
 fn repository_content() -> PathBuf {
@@ -188,6 +192,10 @@ fn the_content_is_spec_0006s_room() {
             height: distance(1.8),
             step_height: distance(0.6),
             walking_speed: Speed::from_metres_per_second(1.5).expect("a speed"),
+            radius: distance(0.25),
+            touch: SenseAbility {
+                acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+            },
         }
     );
 }
@@ -288,6 +296,37 @@ fn a_file_that_does_not_parse_is_refused() {
     assert!(error.to_string().contains("materials.json5"), "{error}");
 }
 
+/// Room files each with one invalid value: a name, the file, and what its error names.
+fn invalid_rooms() -> [(&'static str, String, &'static str); 5] {
+    [
+        (
+            "unknown_material",
+            ROOM_FILE.replace("\"rock\"", "\"granite\""),
+            "granite",
+        ),
+        (
+            "fill_with_no_volume",
+            ROOM_FILE.replace("max: [4.0, 4.0, 0.0]", "max: [4.0, 4.0, -1.0]"),
+            "fill",
+        ),
+        (
+            "radius_below_zero",
+            ROOM_FILE.replace("radius: 0.25", "radius: -0.25"),
+            "radius",
+        ),
+        (
+            "touch_acuity_of_no_bands",
+            ROOM_FILE.replace("acuity: 4", "acuity: 0"),
+            "touch acuity",
+        ),
+        (
+            "touch_acuity_not_whole",
+            ROOM_FILE.replace("acuity: 4", "acuity: 2.5"),
+            "touch acuity",
+        ),
+    ]
+}
+
 #[test]
 fn each_invalid_value_is_refused_with_its_file() {
     let in_materials = [
@@ -310,19 +349,7 @@ fn each_invalid_value_is_refused_with_its_file() {
         let dir = folder(&format!("invalid_{name}"), &materials, ROOM_FILE);
         assert_invalid(&refusal(&dir), "materials.json5", what);
     }
-    let in_room = [
-        (
-            "unknown_material",
-            ROOM_FILE.replace("\"rock\"", "\"granite\""),
-            "granite",
-        ),
-        (
-            "fill_with_no_volume",
-            ROOM_FILE.replace("max: [4.0, 4.0, 0.0]", "max: [4.0, 4.0, -1.0]"),
-            "fill",
-        ),
-    ];
-    for (name, room, what) in in_room {
+    for (name, room, what) in invalid_rooms() {
         let dir = folder(&format!("invalid_{name}"), MATERIALS, &room);
         assert_invalid(&refusal(&dir), "room.json5", what);
     }

@@ -1,5 +1,6 @@
 //! Spec 0006, 3a.5 R2: `game` builds the session and hands it over (`specs/0006-the-split.md`).
-//! Spec 0130, 3b.1 R4: it builds it from the repository's content (`content/`).
+//! Spec 0130, 3b.1 R4: it builds it from the repository's content (`content/`); 3b.2 R8:
+//! walking into its walls is felt.
 //!
 //! Written before the implementation. Fake frontends stand in for the client: each records
 //! what the session sends it, and can drive the session, then ends as the test asks. The
@@ -89,7 +90,7 @@ fn character(updates: &[Update]) -> WorldPosition {
         BeliefContent::Presence {
             location: BeliefLocation::At { at, .. },
         } => Some(at),
-        BeliefContent::Place(_) => None,
+        BeliefContent::Place(_) | BeliefContent::Patch { .. } => None,
     });
     let at = presences.next().expect("the character is in the updates");
     assert!(
@@ -223,7 +224,7 @@ fn the_room_is_seen_by_its_contents_colours() {
                     .features(sample.seen)
                     .map(<[form::Feature]>::to_vec)
             }
-            BeliefContent::Presence { .. } => None,
+            BeliefContent::Presence { .. } | BeliefContent::Patch { .. } => None,
         })
     };
     let colour = |srgb| {
@@ -246,5 +247,68 @@ fn the_room_is_seen_by_its_contents_colours() {
         seen_at(3.0, 7.5, 1.0),
         colour([0xc7, 0xc7, 0xbd]),
         "the chalk, alike"
+    );
+}
+
+// Spec 0130, 3b.2 R8: in the room, walking into the walls is felt.
+
+/// The patches that `updates` add on a wall, at least 0.5 m above the floor: how each
+/// felt, and whether it stood out.
+fn felt_on_walls(updates: &[Update]) -> Vec<(Vec<form::Feature>, bool)> {
+    beliefs(updates)
+        .filter_map(|belief| match &belief.content {
+            BeliefContent::Patch {
+                location: BeliefLocation::At { at, .. },
+                features,
+                stood_out,
+            } if at.z.metres() >= 0.5 => Some((
+                features.iter().map(|known| known.feature).collect(),
+                *stood_out,
+            )),
+            BeliefContent::Patch { .. }
+            | BeliefContent::Presence { .. }
+            | BeliefContent::Place(_) => None,
+        })
+        .collect()
+}
+
+/// What the walls felt like after walking from the spawn point towards `x`, `y` for 6 s.
+fn walk_into_a_wall(x: f64, y: f64) -> Vec<(Vec<form::Feature>, bool)> {
+    let seen = Rc::new(RefCell::new(Seen::default()));
+    let towards = Direction::from_components(x, y, 0.0).expect("a direction");
+    let frontend = Box::new(Fake {
+        seen: Rc::clone(&seen),
+        drive: Some((Command::Move(towards), Duration::from_secs(6))),
+        ending: Ok(()),
+    });
+
+    play(frontend, &content()).expect("the game plays and ends");
+
+    let seen = seen.borrow();
+    felt_on_walls(&seen.after_driving)
+}
+
+#[test]
+fn the_chalk_feels_like_the_floor_and_the_rock_stands_out() {
+    // The character's touch tells 4 bands apart: soil and chalk feel band 0, rock band 2.
+    let four = std::num::NonZeroU16::new(4).expect("4 is not zero");
+    let band = |index| {
+        vec![form::Feature::Hardness(
+            form::Bands::new(index, index + 1, four).expect("a band of 4"),
+        )]
+    };
+    let (soft, hard) = (band(0), band(2));
+
+    // North from (2.5, 2.5), into the chalk stretch of the north wall.
+    assert_eq!(
+        walk_into_a_wall(0.0, 1.0),
+        vec![(soft, false)],
+        "the chalk feels like the soil underfoot, so it doesn't stand out"
+    );
+    // West, into the rock of the west wall.
+    assert_eq!(
+        walk_into_a_wall(-1.0, 0.0),
+        vec![(hard, true)],
+        "the rock feels harder than the soil, so it stands out"
     );
 }

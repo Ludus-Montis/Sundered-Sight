@@ -4,13 +4,14 @@
 use game_sim::{
     materials::Materials,
     terrain::{Terrain, TerrainError},
-    world::Physique,
+    world::{Acuity, Physique, SenseAbility},
 };
 use quantities::{
     motion::Speed,
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use serde::Deserialize;
+use std::num::NonZeroU16;
 
 use crate::{file_error::FileError, naming::reference};
 
@@ -38,6 +39,16 @@ struct CharacterFile {
     height: f64,
     step_height: f64,
     walking_speed: f64,
+    radius: f64,
+    touch: SenseFile,
+}
+
+/// One of the character's senses (Decision 0018-2).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SenseFile {
+    /// How many bands it tells apart: a whole number, at least 1 (Decision 0130-3).
+    acuity: f64,
 }
 
 /// The room a file describes: its terrain, and where and as what the character starts.
@@ -68,6 +79,10 @@ pub(crate) fn read(text: &str, pack: &str, materials: &Materials) -> Result<Room
             step_height: distance("the character's step height", character.step_height)?,
             walking_speed: Speed::from_metres_per_second(character.walking_speed)
                 .map_err(|error| invalid("the character's walking speed", error))?,
+            radius: distance("the character's radius", character.radius)?,
+            touch: SenseAbility {
+                acuity: acuity("the character's touch acuity", character.touch.acuity)?,
+            },
         },
     })
 }
@@ -107,6 +122,26 @@ fn position(what: &str, [x, y, z]: [f64; 3]) -> Result<WorldPosition, FileError>
         coordinate(y)?,
         coordinate(z)?,
     ))
+}
+
+/// An acuity of `bands` bands, if `bands` is a whole number from 1 to 65,535.
+fn acuity(what: &str, bands: f64) -> Result<Acuity, FileError> {
+    let refused = || {
+        FileError::Invalid(format!(
+            "{what}: {bands} isn't a whole number of bands from 1 to {}",
+            u16::MAX
+        ))
+    };
+    if bands.fract() != 0.0 || !(1.0..=f64::from(u16::MAX)).contains(&bands) {
+        return Err(refused());
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a whole number from 1 to u16::MAX, checked above"
+    )]
+    let whole = bands as u16;
+    NonZeroU16::new(whole).map(Acuity::new).ok_or_else(refused)
 }
 
 fn distance(what: &str, metres: f64) -> Result<WorldDistance, FileError> {

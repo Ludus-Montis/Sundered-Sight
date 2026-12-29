@@ -114,6 +114,22 @@ fn a_later_observation_moves_the_same_belief() {
 }
 
 #[test]
+fn an_observation_of_the_same_tick_replaces_the_belief() {
+    let mut perception = Perception::new();
+    perception.believe(&seen(0, 1.5, -2.0, 1));
+
+    perception.believe(&seen(0, 2.0, -2.0, 1));
+
+    let held = beliefs(&perception);
+    assert_eq!(held.len(), 1);
+    assert_eq!(
+        placed(&held[0]).0,
+        at(2.0, -2.0),
+        "the later report of a tick wins"
+    );
+}
+
+#[test]
 fn an_older_observation_does_not_replace_a_newer_one() {
     let mut perception = Perception::new();
     perception.believe(&seen(0, 2.0, -2.0, 5));
@@ -202,6 +218,7 @@ fn presences_and_places_share_one_id_sequence() {
         .map(|belief| match belief.content {
             BeliefContent::Presence { .. } => "presence",
             BeliefContent::Place(_) => "place",
+            BeliefContent::Patch { .. } => "patch",
         })
         .collect();
     assert_eq!(

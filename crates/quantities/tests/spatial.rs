@@ -114,6 +114,14 @@ fn distance_keeps_metres() {
 }
 
 #[test]
+fn whole_centimetres_are_a_distance_even_in_a_constant() {
+    const HALF_A_METRE: WorldDistance = WorldDistance::from_centimetres(50);
+    assert_eq!(HALF_A_METRE, distance(0.5));
+    assert_eq!(WorldDistance::from_centimetres(0), WorldDistance::ZERO);
+    assert_eq!(WorldDistance::from_centimetres(250), distance(2.5));
+}
+
+#[test]
 fn zero_is_a_distance() {
     assert_eq!(distance(0.0).metres(), 0.0);
 }

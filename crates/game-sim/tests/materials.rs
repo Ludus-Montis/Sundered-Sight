@@ -64,6 +64,18 @@ fn a_hardness_is_on_the_scale() {
     assert!(hardness(1.0) < hardness(6.0), "hardnesses are ordered");
 }
 
+// Spec 0130, 3b.2: a sense bands a hardness by where it lies on its scale (Decision 0130-3).
+#[test]
+fn a_hardness_is_a_fraction_of_its_scale() {
+    for (scale, fraction) in [(0.0, 0.0), (2.5, 0.25), (6.0, 0.6), (10.0, 1.0)] {
+        let found = hardness(scale).fraction();
+        assert!(
+            (found - fraction).abs() < 1e-12,
+            "{scale} lies {found} of the way along, not {fraction}"
+        );
+    }
+}
+
 #[test]
 fn a_hardness_off_the_scale_is_refused() {
     assert_eq!(

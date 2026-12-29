@@ -13,11 +13,12 @@
 
 use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
 use std::collections::BTreeSet;
+use std::num::NonZeroU16;
 
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{EntityId, Physique, World, WorldError},
+    world::{Acuity, EntityId, Physique, SenseAbility, World, WorldError},
 };
 use observation::{Noticed, Observation, PerceivedPosition, PresenceNumber, SenseKind};
 use quantities::{
@@ -79,6 +80,10 @@ fn physique() -> Physique {
         height: distance(1.8),
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+        radius: distance(0.25),
+        touch: SenseAbility {
+            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        },
     }
 }
 

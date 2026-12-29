@@ -13,3 +13,10 @@ fn a_world_position_is_placed_in_bevys_axes() {
     let at = WorldPosition::new(c(2.5), c(4.0), c(0.5));
     assert_eq!(bevy_position(at), Vec3::new(2.5, 0.5, -4.0));
 }
+
+#[test]
+fn a_picked_point_is_placed_back_in_the_world() {
+    let c = |m| WorldCoordinate::from_metres(m).expect("a coordinate");
+    let at = WorldPosition::new(c(2.5), c(4.0), c(0.5));
+    assert_eq!(world_position(bevy_position(at)), Some(at));
+}
