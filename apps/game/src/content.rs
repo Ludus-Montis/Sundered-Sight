@@ -1,7 +1,4 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::path::Path;
 
 use game_sim::{
     materials::{Materials, MaterialsError},
@@ -11,7 +8,7 @@ use quantities::spatial::WorldPosition;
 
 use crate::{
     ContentError,
-    file_error::FileError,
+    content_file::read_if_present,
     materials_file,
     naming::pack_of,
     pack::{self, Pack},
@@ -75,13 +72,11 @@ impl Content {
 /// Cost: each pack's file read once; the table orders every label, O(n log n), once.
 fn materials_of(packs: &[Pack], dir: &Path) -> Result<Materials, ContentError> {
     let (mut appearances, mut materials) = (Vec::new(), Vec::new());
-    for pack in packs
-        .iter()
-        .filter(|pack| pack.dir.join(MATERIALS).exists())
-    {
-        let found = read(&pack.dir, MATERIALS, |text| {
-            materials_file::read(text, &pack.name)
-        })?;
+    for pack in packs {
+        let read_pack = |text: &str| materials_file::read(text, &pack.name);
+        let Some(found) = read_if_present(&pack.dir, MATERIALS, read_pack)? else {
+            continue;
+        };
         appearances.extend(found.appearances);
         materials.extend(found.materials);
     }
@@ -106,48 +101,32 @@ fn in_pack(error: &MaterialsError, packs: &[Pack], dir: &Path) -> ContentError {
     }
 }
 
-/// The room, from the one pack that gives it.
+/// The room, from the one pack that gives it. Each pack's room file is read if it has one,
+/// so a second is refused only once it has been read; there is one in practice.
 fn room_of(packs: &[Pack], dir: &Path, materials: &Materials) -> Result<Room, ContentError> {
-    let mut giving = packs.iter().filter(|pack| pack.dir.join(ROOM).exists());
-    let Some(pack) = giving.next() else {
+    let mut rooms = Vec::new();
+    for pack in packs {
+        let read_pack = |text: &str| room_file::read(text, &pack.name, materials);
+        if let Some(room) = read_if_present(&pack.dir, ROOM, read_pack)? {
+            rooms.push((pack, room));
+        }
+    }
+    let mut rooms = rooms.into_iter();
+    let Some((first, room)) = rooms.next() else {
         let what = "no pack gives the room".to_owned();
         return Err(ContentError::Invalid {
             file: dir.to_path_buf(),
             what,
         });
     };
-    if let Some(second) = giving.next() {
+    if let Some((second, _)) = rooms.next() {
         return Err(ContentError::Invalid {
             file: second.dir.join(ROOM),
             what: format!(
                 "the room is given by {} too; exactly one pack gives it",
-                pack.dir.display()
+                first.dir.display()
             ),
         });
     }
-    read(&pack.dir, ROOM, |text| {
-        room_file::read(text, &pack.name, materials)
-    })
-}
-
-/// Reads the file `name` in `dir` and makes it into a `T` with `make`, naming the file in
-/// any error.
-pub(crate) fn read<T>(
-    dir: &Path,
-    name: &str,
-    make: impl FnOnce(&str) -> Result<T, FileError>,
-) -> Result<T, ContentError> {
-    let file = dir.join(name);
-    let text = match fs::read_to_string(&file) {
-        Ok(text) => text,
-        Err(error) => return Err(ContentError::Read { file, error }),
-    };
-    make(&text).map_err(|error| in_file(file, error))
-}
-
-fn in_file(file: PathBuf, error: FileError) -> ContentError {
-    match error {
-        FileError::Parse(message) => ContentError::Parse { file, message },
-        FileError::Invalid(what) => ContentError::Invalid { file, what },
-    }
+    Ok(room)
 }

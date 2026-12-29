@@ -9,7 +9,7 @@ use std::{
 
 use serde::Deserialize;
 
-use crate::{ContentError, content::read, file_error::FileError, naming::is_name};
+use crate::{ContentError, content_file::read, file_error::FileError, naming::is_name};
 
 /// The manifest that makes a folder a pack.
 pub(crate) const MANIFEST: &str = "pack.json5";

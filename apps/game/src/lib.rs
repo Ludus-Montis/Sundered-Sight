@@ -6,6 +6,7 @@
 mod content;
 mod content_dir;
 mod content_error;
+mod content_file;
 mod file_error;
 mod game_error;
 mod labelled;
