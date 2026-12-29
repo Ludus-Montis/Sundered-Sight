@@ -6,10 +6,13 @@
 mod content;
 mod content_dir;
 mod content_error;
+mod content_file;
 mod file_error;
 mod game_error;
 mod labelled;
 mod materials_file;
+mod naming;
+mod pack;
 mod room_file;
 
 use std::path::Path;

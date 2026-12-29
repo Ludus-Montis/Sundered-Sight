@@ -202,3 +202,39 @@ fn content_that_does_not_load_fails_play() {
     );
     assert!(seen.borrow().first.is_empty(), "no frontend was run");
 }
+
+/// Spec 0130, 3b.1 R7: the content's soil is still seen as earth, its rock and chalk as stone,
+/// with labels namespaced by pack (Decision 0109-3).
+#[test]
+fn the_floor_looks_earthy_and_the_walls_stony() {
+    let seen = Rc::new(RefCell::new(Seen::default()));
+    play(Box::new(Fake::quitting(&seen)), &content()).expect("the game plays and ends");
+
+    let first = &seen.borrow().first;
+    let look_at = |x: f64, y: f64, z: f64| {
+        let metres =
+            |m| quantities::spatial::WorldCoordinate::from_metres(m).expect("in the world");
+        let at = WorldPosition::new(metres(x), metres(y), metres(z));
+        beliefs(first).find_map(|belief| match &belief.content {
+            BeliefContent::Place(form::PlaceForm::Region(volume)) => {
+                volume.sample_at(at).and_then(|sample| sample.look)
+            }
+            BeliefContent::Presence { .. } => None,
+        })
+    };
+    assert_eq!(
+        look_at(2.5, 2.5, -0.25),
+        Some(form::Look::Earthy),
+        "the soil floor"
+    );
+    assert_eq!(
+        look_at(5.0, 7.5, 1.0),
+        Some(form::Look::Stony),
+        "the rock wall"
+    );
+    assert_eq!(
+        look_at(3.0, 7.5, 1.0),
+        Some(form::Look::Stony),
+        "the chalk, alike"
+    );
+}

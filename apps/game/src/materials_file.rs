@@ -1,9 +1,13 @@
 //! `materials.json5`: appearances and the materials that name them (Decisions 0094-1, 0109-1).
 
-use game_sim::materials::{Appearance, Hardness, MaterialEntry, Materials, SrgbColour};
+use game_sim::materials::{Appearance, Hardness, MaterialEntry, SrgbColour};
 use serde::Deserialize;
 
-use crate::{file_error::FileError, labelled};
+use crate::{
+    file_error::FileError,
+    labelled,
+    naming::{own, reference},
+};
 
 /// The file's shape. Unknown fields are refused, so a material can't carry a colour of its
 /// own (Decision 0094-1).
@@ -29,40 +33,76 @@ struct MaterialFile {
     appearance: String,
 }
 
-/// The materials table `text` describes.
-pub(crate) fn read(text: &str) -> Result<Materials, FileError> {
+/// One pack's appearances and materials, under their full labels (`pack:label`), its
+/// materials' appearances resolved to full labels too. They join every other pack's in one
+/// table, which refuses a repeated label (Decisions 0109-2, 0109-3).
+pub(crate) struct PackMaterials {
+    pub(crate) appearances: Vec<(String, Appearance)>,
+    pub(crate) materials: Vec<(String, MaterialEntry)>,
+}
+
+/// The appearances and materials `pack`'s `text` describes.
+pub(crate) fn read(text: &str, pack: &str) -> Result<PackMaterials, FileError> {
     let file: MaterialsFile =
         json5::from_str(text).map_err(|error| FileError::Parse(error.to_string()))?;
     let appearances = file
         .appearances
         .into_iter()
-        .map(|(label, entry)| appearance(label, &entry))
+        .map(|(label, entry)| appearance(pack, &label, &entry))
         .collect::<Result<Vec<_>, FileError>>()?;
     let materials = file
         .materials
         .into_iter()
-        .map(|(label, entry)| material(label, entry))
+        .map(|(label, entry)| material(pack, &label, &entry))
         .collect::<Result<Vec<_>, FileError>>()?;
-    Materials::new(appearances, materials).map_err(|error| FileError::Invalid(error.to_string()))
+    Ok(PackMaterials {
+        appearances,
+        materials,
+    })
 }
 
-fn appearance(label: String, entry: &AppearanceFile) -> Result<(String, Appearance), FileError> {
+/// `pack`'s full label for its entry `label`, or an error saying it isn't a name.
+fn full_label(pack: &str, label: &str) -> Result<String, FileError> {
+    own(pack, label).ok_or_else(|| {
+        FileError::Invalid(format!(
+            "{label:?} isn't a label: lower-case words of letters and digits joined by single \
+             underscores, starting with a letter"
+        ))
+    })
+}
+
+fn appearance(
+    pack: &str,
+    label: &str,
+    entry: &AppearanceFile,
+) -> Result<(String, Appearance), FileError> {
+    let full = full_label(pack, label)?;
     let colour = colour(&entry.colour).ok_or_else(|| {
         FileError::Invalid(format!(
             "{label}: colour {:?} isn't \"#rrggbb\"",
             entry.colour
         ))
     })?;
-    Ok((label, Appearance { colour }))
+    Ok((full, Appearance { colour }))
 }
 
-fn material(label: String, entry: MaterialFile) -> Result<(String, MaterialEntry), FileError> {
+fn material(
+    pack: &str,
+    label: &str,
+    entry: &MaterialFile,
+) -> Result<(String, MaterialEntry), FileError> {
+    let full = full_label(pack, label)?;
     let hardness = Hardness::from_scale(entry.hardness).map_err(|error| {
         FileError::Invalid(format!("{label}: hardness {}: {error}", entry.hardness))
     })?;
-    let appearance = entry.appearance;
+    let appearance = reference(pack, &entry.appearance).ok_or_else(|| {
+        FileError::Invalid(format!(
+            "{label}: appearance {:?} isn't a label",
+            entry.appearance
+        ))
+    })?;
     Ok((
-        label,
+        full,
         MaterialEntry {
             hardness,
             appearance,

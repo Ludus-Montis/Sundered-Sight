@@ -1,10 +1,11 @@
 //! Spec 0130 (3b.1) R3: content loads from JSON5 (`specs/0130-the-stone-thats-soft.md`,
-//! Decision 0109-1).
+//! Decision 0109-1); R3b: in packs, each named by a manifest (Decision 0109-3).
 //!
-//! Written before the implementation. The repository's `content/` must hold spec 0006's room
-//! (spec 0003's fills, the character at (2.5, 2.5) with its 1.8 m body), plus chalk in the
-//! north wall from x 2 to 4 m. Broken content is written to folders under Cargo's temporary
-//! folder for integration tests, one per test.
+//! Written before the implementation. The repository's `content/` must hold one pack,
+//! `sundered_sight`, with spec 0006's room (spec 0003's fills, the character at (2.5, 2.5)
+//! with its 1.8 m body), plus chalk in the north wall from x 2 to 4 m. Other content is
+//! written to a fresh folder per test under Cargo's temporary folder for integration tests;
+//! `folder` puts it in one pack, `test_pack`.
 #![expect(
     clippy::expect_used,
     clippy::panic,
@@ -43,10 +44,10 @@ const ROOM: [([f64; 3], [f64; 3], &str); 9] = [
 
 /// Valid content, small: one appearance, two materials, one fill.
 const MATERIALS: &str = r##"{
-  appearances: { "grey-stone": { colour: "#c7c7bd" } },
+  appearances: { "grey_stone": { colour: "#c7c7bd" } },
   materials: {
-    rock: { hardness: 6.0, appearance: "grey-stone" },
-    chalk: { hardness: 1.0, appearance: "grey-stone" },
+    rock: { hardness: 6.0, appearance: "grey_stone" },
+    chalk: { hardness: 1.0, appearance: "grey_stone" },
   },
 }"##;
 const ROOM_FILE: &str = r#"{
@@ -77,9 +78,10 @@ fn distance(metres: f64) -> WorldDistance {
     WorldDistance::from_metres(metres).expect("test value is a distance")
 }
 
+/// The repository's pack's material `label`, by its full name.
 fn id(materials: &Materials, label: &str) -> MaterialId {
     materials
-        .material_named(label)
+        .material_named(&format!("sundered_sight:{label}"))
         .expect("the content has the material")
 }
 
@@ -104,15 +106,36 @@ fn samples(terrain: &Terrain, bounds: WorldBounds) -> Vec<TerrainSample> {
     read
 }
 
-/// A folder of its own for `test`, holding `materials.json5` and `room.json5`.
-fn folder(test: &str, materials: &str, room: &str) -> PathBuf {
+/// An empty content folder of its own for `test`, emptied of any earlier run's packs.
+fn fresh(test: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("content")
         .join(test);
+    if dir.exists() {
+        fs::remove_dir_all(&dir).expect("an earlier run's folder removed");
+    }
     fs::create_dir_all(&dir).expect("a temporary folder");
-    fs::write(dir.join("materials.json5"), materials).expect("written");
-    fs::write(dir.join("room.json5"), room).expect("written");
     dir
+}
+
+/// Writes a pack into `content/<folder>`: a manifest naming it `name`, and each file given.
+fn pack(content: &Path, folder: &str, name: &str, files: &[(&str, &str)]) -> PathBuf {
+    let dir = content.join(folder);
+    fs::create_dir_all(&dir).expect("a pack folder");
+    fs::write(dir.join("pack.json5"), format!("{{ name: \"{name}\" }}")).expect("written");
+    for (file, text) in files {
+        fs::write(dir.join(file), text).expect("written");
+    }
+    dir
+}
+
+/// A content folder of its own for `test`: one pack, `test_pack`, in `base/`, holding
+/// `materials.json5` and `room.json5`.
+fn folder(test: &str, materials: &str, room: &str) -> PathBuf {
+    let content = fresh(test);
+    let files = [("materials.json5", materials), ("room.json5", room)];
+    pack(&content, "base", "test_pack", &files);
+    content
 }
 
 /// The error loading `dir` gives; the test fails if it loads.
@@ -211,16 +234,29 @@ fn json5_is_read() {
     let dir = folder("json5_is_read", &commented, ROOM_FILE);
 
     let parts = Content::load(&dir).expect("JSON5 loads").into_parts();
-    assert!(parts.world.materials().material_named("chalk").is_some());
+    assert!(
+        parts
+            .world
+            .materials()
+            .material_named("test_pack:chalk")
+            .is_some()
+    );
     assert_eq!(parts.spawn_point, at([1.0, 1.0, 0.0]));
 }
 
 // R3: Broken content is refused, each error naming its file.
 
 #[test]
-fn a_missing_file_is_refused() {
-    let dir = folder("a_missing_file_is_refused", MATERIALS, ROOM_FILE);
-    fs::remove_file(dir.join("room.json5")).expect("removed");
+fn a_file_that_cannot_be_read_is_refused() {
+    let dir = folder(
+        "a_file_that_cannot_be_read_is_refused",
+        MATERIALS,
+        ROOM_FILE,
+    );
+    // A folder where the file should be: it is there, but can't be read as text.
+    let room = dir.join("base/room.json5");
+    fs::remove_file(&room).expect("removed");
+    fs::create_dir(&room).expect("a folder in its place");
 
     let error = refusal(&dir);
     let ContentError::Read { file, .. } = &error else {
@@ -258,7 +294,7 @@ fn each_invalid_value_is_refused_with_its_file() {
         (
             "unknown_appearance",
             MATERIALS.replace(
-                "appearance: \"grey-stone\" },\n    chalk",
+                "appearance: \"grey_stone\" },\n    chalk",
                 "appearance: \"marble\" },\n    chalk",
             ),
             "marble",
@@ -297,7 +333,7 @@ fn a_label_listed_twice_is_refused() {
     // JSON5 itself allows a key twice, keeping the last; content mustn't drop an entry.
     let twice = MATERIALS.replace(
         "    chalk: { hardness: 1.0",
-        "    rock: { hardness: 7.0, appearance: \"grey-stone\" },\n    chalk: { hardness: 1.0",
+        "    rock: { hardness: 7.0, appearance: \"grey_stone\" },\n    chalk: { hardness: 1.0",
     );
     let dir = folder("a_label_listed_twice_is_refused", &twice, ROOM_FILE);
 
@@ -330,4 +366,184 @@ fn content_is_found_in_order() {
         "else content/ in the working directory"
     );
     assert_eq!(content_dir(None, None), PathBuf::from("content"));
+}
+
+// R3b: Content comes in packs, each named by its manifest; labels are namespaced by pack.
+
+/// A pack's materials: `marble`, looking like white stone, and nothing else.
+const MARBLE: &str = r##"{
+  appearances: { "white_stone": { colour: "#f0f0ec" } },
+  materials: { marble: { hardness: 3.0, appearance: "white_stone" } },
+}"##;
+
+#[test]
+fn materials_are_known_by_their_packs_name() {
+    let world = parts().world;
+    let materials = world.materials();
+
+    for label in ["soil", "rock", "chalk"] {
+        let full = format!("sundered_sight:{label}");
+        assert!(materials.material_named(&full).is_some(), "{full}");
+        assert_eq!(
+            materials.material_named(label),
+            None,
+            "not by {label} alone"
+        );
+    }
+}
+
+#[test]
+fn a_pack_refers_to_another_by_full_name() {
+    let content = fresh("a_pack_refers_to_another_by_full_name");
+    // The room's pack names its own rock bare, and marble by the other pack's name.
+    let room = ROOM_FILE.replace(
+        r#"material: "rock" }]"#,
+        r#"material: "rock" }, { min: [0.0, 0.0, -2.0], max: [4.0, 4.0, -1.0], material: "marble_pack:marble" }]"#,
+    );
+    pack(
+        &content,
+        "a_stone",
+        "stone",
+        &[("materials.json5", MATERIALS), ("room.json5", &room)],
+    );
+    pack(
+        &content,
+        "b_marble",
+        "marble_pack",
+        &[("materials.json5", MARBLE)],
+    );
+
+    let world = Content::load(&content)
+        .expect("both packs load")
+        .into_parts()
+        .world;
+    let (terrain, materials) = (world.terrain(), world.materials());
+    let named = |full: &str| materials.material_named(full);
+    assert!(
+        named("stone:chalk").is_some(),
+        "the room's pack's materials"
+    );
+    assert!(
+        named("marble_pack:marble").is_some(),
+        "the other pack's, in one table"
+    );
+    assert_eq!(terrain.sample(at([1.0, 1.0, -0.5])), named("stone:rock"));
+    assert_eq!(
+        terrain.sample(at([1.0, 1.0, -1.5])),
+        named("marble_pack:marble")
+    );
+}
+
+#[test]
+fn two_packs_with_one_name_are_refused() {
+    let content = fresh("two_packs_with_one_name_are_refused");
+    let files = [("materials.json5", MATERIALS), ("room.json5", ROOM_FILE)];
+    pack(&content, "first_folder", "stone", &files);
+    pack(
+        &content,
+        "second_folder",
+        "stone",
+        &[("materials.json5", MARBLE)],
+    );
+
+    let error = refusal(&content);
+    assert_invalid(&error, "pack.json5", "stone");
+    let message = error.to_string();
+    assert!(
+        message.contains("first_folder") && message.contains("second_folder"),
+        "names both folders: {message}"
+    );
+}
+
+#[test]
+fn an_invalid_pack_name_is_refused() {
+    for name in [
+        "Stone",
+        "stone pack",
+        "stone:pack",
+        "",
+        "_",
+        "_stone",
+        "stone_",
+        "light-stone",
+    ] {
+        let content = fresh("an_invalid_pack_name_is_refused");
+        let files = [("materials.json5", MATERIALS), ("room.json5", ROOM_FILE)];
+        pack(&content, "base", name, &files);
+
+        assert_invalid(&refusal(&content), "pack.json5", &format!("{name:?}"));
+    }
+}
+
+#[test]
+fn a_label_with_a_namespace_is_refused() {
+    let materials = MATERIALS.replace("    chalk:", "    \"other:chalk\":");
+    let dir = folder("a_label_with_a_namespace_is_refused", &materials, ROOM_FILE);
+
+    assert_invalid(&refusal(&dir), "materials.json5", "other:chalk");
+}
+
+#[test]
+fn an_invalid_label_is_refused() {
+    for label in ["grey-stone", "_chalk", "chalk_", "Chalk", "soft__chalk"] {
+        let materials = MATERIALS.replace("    chalk:", &format!("    \"{label}\":"));
+        let dir = folder("an_invalid_label_is_refused", &materials, ROOM_FILE);
+
+        assert_invalid(&refusal(&dir), "materials.json5", label);
+    }
+}
+
+#[test]
+fn a_folder_without_a_manifest_is_passed_over() {
+    let dir = folder(
+        "a_folder_without_a_manifest_is_passed_over",
+        MATERIALS,
+        ROOM_FILE,
+    );
+    let notes = dir.join("notes");
+    fs::create_dir_all(&notes).expect("a folder");
+    fs::write(notes.join("materials.json5"), "not JSON5 at all").expect("written");
+
+    assert!(
+        Content::load(&dir).is_ok(),
+        "only folders with a pack.json5 are packs"
+    );
+}
+
+#[test]
+fn no_pack_is_refused() {
+    let content = fresh("no_pack_is_refused");
+
+    let error = refusal(&content);
+    assert!(matches!(error, ContentError::Invalid { .. }), "{error:?}");
+    assert!(error.to_string().contains("no pack"), "{error}");
+}
+
+#[test]
+fn no_room_is_refused() {
+    let content = fresh("no_room_is_refused");
+    pack(&content, "base", "stone", &[("materials.json5", MATERIALS)]);
+
+    let error = refusal(&content);
+    assert!(matches!(error, ContentError::Invalid { .. }), "{error:?}");
+    assert!(
+        error.to_string().contains("no pack gives the room"),
+        "{error}"
+    );
+}
+
+#[test]
+fn two_rooms_are_refused() {
+    let content = fresh("two_rooms_are_refused");
+    let files = [("materials.json5", MATERIALS), ("room.json5", ROOM_FILE)];
+    pack(&content, "first_folder", "stone", &files);
+    pack(&content, "second_folder", "more_stone", &files);
+
+    let error = refusal(&content);
+    assert_invalid(&error, "room.json5", "room");
+    let message = error.to_string();
+    assert!(
+        message.contains("first_folder") && message.contains("second_folder"),
+        "names both packs' folders: {message}"
+    );
 }

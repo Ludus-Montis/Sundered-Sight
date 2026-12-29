@@ -12,7 +12,7 @@ use quantities::{
 };
 use serde::Deserialize;
 
-use crate::file_error::FileError;
+use crate::{file_error::FileError, naming::reference};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,16 +47,17 @@ pub(crate) struct Room {
     pub(crate) physique: Physique,
 }
 
-/// The room `text` describes, its fills naming materials in `materials`.
+/// The room `pack`'s `text` describes, its fills naming materials in `materials`: a bare
+/// label is `pack`'s own, `other:label` another pack's (Decision 0109-3).
 ///
 /// Cost: each fill as `Terrain::fill`; the room is read once, at start.
-pub(crate) fn read(text: &str, materials: &Materials) -> Result<Room, FileError> {
+pub(crate) fn read(text: &str, pack: &str, materials: &Materials) -> Result<Room, FileError> {
     let file: RoomFile =
         json5::from_str(text).map_err(|error| FileError::Parse(error.to_string()))?;
     let spacing = distance("spacing", file.spacing)?;
     let mut terrain = Terrain::new(spacing).map_err(|error| invalid("spacing", error))?;
     for (number, fill) in (1..).zip(&file.fills) {
-        add(&mut terrain, number, fill, materials)?;
+        add(&mut terrain, number, fill, (pack, materials))?;
     }
     let character = &file.character;
     Ok(Room {
@@ -76,12 +77,18 @@ fn add(
     terrain: &mut Terrain,
     number: usize,
     fill: &FillFile,
-    materials: &Materials,
+    (pack, materials): (&str, &Materials),
 ) -> Result<(), FileError> {
     let what = format!("fill {number}");
-    let material = materials.material_named(&fill.material).ok_or_else(|| {
-        FileError::Invalid(format!("{what}: no material is labelled {}", fill.material))
+    let label = reference(pack, &fill.material).ok_or_else(|| {
+        FileError::Invalid(format!(
+            "{what}: material {:?} isn't a label",
+            fill.material
+        ))
     })?;
+    let material = materials
+        .material_named(&label)
+        .ok_or_else(|| FileError::Invalid(format!("{what}: no material is labelled {label}")))?;
     let bounds = WorldBounds::new(position(&what, fill.min)?, position(&what, fill.max)?)
         .map_err(|error| invalid(&what, error))?;
     // Every variant named, so a new way for a fill to fail is a compile error here.

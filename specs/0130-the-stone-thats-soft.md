@@ -83,6 +83,15 @@ mesh → colour. The stand-in `Look`, the client's `looks.rs` and the room in co
 8. **Ids follow label order.** A table issues ids to its entries in the order of their
    labels, so the same content always gives the same ids (tables are ordered maps, never
    hash maps).
+9. **Missing is an error in truth, and loud in the client** (owner, 2026-12-29). A fill
+   naming a material no pack defines stays a load error: the world never holds a material
+   nobody wrote. What a sense makes out nothing of (`NOTHING`, PR 3) the client draws in a
+   named, loud fallback colour, magenta as in Minecraft's missing texture, so it can't pass
+   for content. A later visual property (texture, sheen) is optional on an appearance, and
+   absent means nothing made out, never an invented default. *Risks:* magenta everywhere
+   once slice 4 has darkness (then tell "not seen yet" from "seen, nothing made out");
+   authors faking materials to get past a load error (then an explicit placeholder entry
+   in a development pack).
 
 ### Public API the tests assume
 
@@ -184,7 +193,8 @@ open air. The region watcher is the crate's own.
 
 ##### `bevy-client`
 `terrain_mesh` colours each quad from its region's palette: the entry's colour, converted
-by `PerceivedColour::linear_rgb`; an entry with no colour takes a named fallback colour.
+by `PerceivedColour::linear_rgb`; an entry with no colour takes the named fallback colour,
+magenta (settled point 9).
 `looks.rs` goes.
 
 ### Requirements and acceptance criteria
@@ -254,10 +264,12 @@ spec 0002's and 0006's terrain tests take a material id from a table where they 
   [`test_content_is_a_game_change`, `test_content_is_not_a_build_input`]
 
 ##### R7: Sight is unchanged on screen
-Sight maps a material's appearance to the stand-in `Look` until PR 3: the appearance
-labelled `earth` looks `Earthy`, any other `Stony` (`appearance_named`, marked
-`THROWAWAY until 3b.1 PR 3`). Chalk therefore already looks like rock, and the
-showcase stills don't change.
+Sight maps a material's appearance to the stand-in `Look` until PR 3: the game's own
+earth appearance, `sundered_sight:earth`, looks `Earthy`, any other `Stony`
+(`appearance_named`, marked `THROWAWAY until 3b.1 PR 3`). Chalk therefore already looks
+like rock, and the showcase stills don't change. Checked through the game itself, from the
+repository's content: [`the_floor_looks_earthy_and_the_walls_stony`]
+(`apps/game/tests/play.rs`).
 
 #### PR 3: sight by appearance
 
