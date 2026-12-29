@@ -16,20 +16,25 @@
    step height and head would overlap solid, so the body stops at a wall's surface instead
    of sinking into it, and the first solid point it would overlap is the contact. `game-sim`
    reports each creature's contacts as state; it decides nothing about what they feel like.
-3. **Acuity is a band width on the hardness scale,** fixed per creature in content and
-   answered by one place in `game-sim` (Decision 0018-2). Bands are anchored at 0. Within a
-   quarter of a width of the edge between two bands, touch can't tell which side and reports
-   both as one wider band, so 2.9 and 3.1 never feel markedly different. Acuity per body
-   part, dulled by what covers it (a steel boot), waits for anatomy (#141).
+3. **An acuity is how many bands a sense tells apart in a property** (owner): touch's
+   hardness a few, sight's texture perhaps 3, a measuring tool thousands. It is fixed per
+   creature in content and answered by one place in `game-sim` (Decision 0018-2). The bands
+   split the scale evenly from 0 to 10, and a felt band is held as bands of that count, in
+   lowest terms, so no acuity is capped and touches of different acuity compare exactly.
+   Within a quarter of a band of the edge between two bands, touch can't tell which side and
+   reports both as one, so values either side of an edge never feel markedly different.
+   Acuity per body part, dulled by what covers it (a steel boot), waits for anatomy (#141).
 4. **Touch reports every property of what it meets that touch can reach,** each a typed
    feature at the toucher's acuity. In 3b.2 that is hardness alone; texture is settled at the
    start of 3b.3, temperature and weight later (#142).
-5. **Every contact, every tick.** Touch doesn't filter: it reports each contact the body has.
-   Perception decides what is new: a contact within a patch's size of a patch it already
-   holds, and felt the same, changes nothing.
+5. **Every contact, every tick, and by which part.** Touch doesn't filter: it reports each
+   contact the body has, and whether the feet or the body made it. Perception decides what
+   is new: a contact within a patch's size of a patch the same part felt, and felt the same,
+   changes nothing.
 6. **What is felt is held as felt patches,** beliefs of where and how it felt. A patch
-   **stands out** when it feels different from the nearest patch already held, or is the
-   first felt; the client shows a short, fading cue where it was felt. A cue can be missed,
+   **stands out** when it feels different from the nearest patch the same part felt, or,
+   while that part has felt nothing, from the nearest patch of any part (so the first wall
+   is judged against the floor, owner); the very first patch stands out; the client shows a short, fading cue where it was felt. A cue can be missed,
    as a creak underfoot can (owner): sounds join as other cues with hearing.
 7. **The probe comes forward to 3b.2.** It reads held beliefs back, as Decision 0130-1
    describes, and the client answers it from the beliefs it already holds: no query.
@@ -50,6 +55,8 @@ notice: one easily missed, one always there.
 | Touch running always, reporting only new contacts | Puts "new to whom" in the sense; novelty is the mind's |
 | The line body kept, contact at the refused target | The drawn capsule sinks into the wall it touches |
 | Named ladders of levels | Each acuity a hand-made table; growth needs in-between acuities |
+| Acuity as a band width, bands held in tenths | Caps the finest acuity at 100 bands: no room for a measuring tool |
+| A new patch compared with the nearest of any part | The wall is judged against the floor below it for good |
 | A band centred on the truth | Its centre is the true hardness: evidence would leak truth |
 | Seeded noise near edges | Repeated touches average to the truth; tests pin seeds |
 | A message per contact, or a mark per patch | The floor floods either one |
@@ -66,8 +73,13 @@ Six months on, this has failed. Why?
   perception's time per tick rising as you walk. *Then:* index patches by place.
 - **The floor floods the beliefs.** *Warning sign:* hundreds of patches after one lap.
   *Then:* larger patches underfoot, or patches merged by region.
-- **A material on a band's edge always feels blurred.** *Warning sign:* content values tuned
-  to dodge edges. *Then:* move the bands' anchor, a new Decision.
+- **A material on a band's edge always feels blurred.** *Warning sign:* a band count picked
+  to dodge an edge for one material. *Then:* a content check lists materials within a
+  quarter band of an edge, as #139 does for appearances.
+- **Equal bands compare unequal** because one wasn't reduced. *Warning sign:* band 0 of 4
+  and bands 0 to 1 of 8 differ in a test. *Guard:* the only way to build a band reduces it.
+- **The two parts become a fixed list** that anatomy must break apart. *Warning sign:* a
+  third case added for a hand or a tail. *Then:* replace them with a body-part id (#141).
 - **Missed cues leave players unaware they felt anything.** *Warning sign:* playtesters
   never using the probe. *Then:* a quiet log line beside the cue.
 - **The client's belief lookup outgrows itself** when 3b.3's beliefs carry candidates.
@@ -75,7 +87,7 @@ Six months on, this has failed. Why?
   readings.
 
 ## Consequences
-- `game-sim`: a body radius and a touch acuity in `Physique`, each creature's contacts as
+- `game-sim`: a body radius and a touch acuity (a band count) in `Physique`, each creature's contacts as
   state, and movement that refuses overlap. Slice 2's walking tests stop a radius short of
   walls.
 - `senses` gains `Touch`; `observation` gains `SenseKind::Touch` and a contact; `form` a
