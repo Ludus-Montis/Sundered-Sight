@@ -168,7 +168,7 @@ never rebuilt.
 | Item | Shape |
 |---|---|
 | `Feature` | Moved from `observation`, which re-exports it. `Clone`, `Debug`, `PartialEq`, `Eq`; first variant `Colour(PerceivedColour)` |
-| `PerceivedColour` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`: OKLab, banded (Decision 0094-2). `from_srgb([u8; 3]) -> PerceivedColour`; `linear_rgb(self) -> [f32; 3]`; `STEP: f64` |
+| `PerceivedColour` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`: OKLab, banded (Decision 0094-2). `from_srgb([u8; 3]) -> PerceivedColour`; `linear_rgb(self) -> [f32; 3]`; `oklab(self) -> [f64; 3]`, its band's centre (lightness, green to red, blue to yellow), for tests and slice 4's distances; `STEP: f64` |
 | `SeenIndex` | `Copy`, `Debug`, `Eq`, `Ord`; `NOTHING`, entry 0: nothing made out |
 | `Palette::new() -> Palette` | Only `NOTHING`, with no features |
 | `Palette::entry_for(&mut self, &[Feature]) -> Result<SeenIndex, PaletteError>` | The entry holding exactly those features, added if new; an empty list is `NOTHING`. `PaletteError::Full` past `u16::MAX` entries. Linear in the palette's entries |
