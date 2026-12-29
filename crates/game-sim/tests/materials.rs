@@ -198,3 +198,24 @@ fn the_world_reports_its_materials() {
         Some(hardness(1.0))
     );
 }
+
+// R1: Errors say why, naming the labels at fault (for content's messages, spec 0130 R3).
+
+#[test]
+fn errors_say_why() {
+    let message = |error: &dyn std::error::Error| error.to_string();
+    assert!(message(&HardnessError::NotFinite).contains("finite"));
+    assert!(message(&HardnessError::OutOfRange).contains("0 to 10"));
+
+    let duplicate = message(&MaterialsError::DuplicateLabel("rock".to_owned()));
+    assert!(duplicate.contains("rock"), "{duplicate}");
+    let unknown = message(&MaterialsError::UnknownAppearance {
+        material: "glass".to_owned(),
+        appearance: "clear".to_owned(),
+    });
+    assert!(
+        unknown.contains("glass") && unknown.contains("clear"),
+        "{unknown}"
+    );
+    assert!(message(&MaterialsError::TooMany).contains("65,536"));
+}
