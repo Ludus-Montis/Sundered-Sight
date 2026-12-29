@@ -1,4 +1,4 @@
-use super::{Sense, banding::banded};
+use super::{Sense, banding::felt_as};
 
 use form::Feature;
 use game_sim::{
@@ -71,14 +71,12 @@ fn noticed(
     }
 }
 
-/// Every property of `material` touch reaches, each at `touch`'s acuity: the one place that
-/// lists them (Decision 0130-3). Hardness now; texture, temperature and weight join here
-/// (#142). Nothing for a material the table doesn't hold.
+/// Every property of `material` touch reaches, each at `touch`'s acuity (Decisions 0130-3,
+/// 0130-4): its feel; temperature and weight join here (#142). Nothing for a material the
+/// table doesn't hold.
 fn felt(materials: &Materials, material: MaterialId, touch: SenseAbility) -> Vec<Feature> {
     materials
         .material(material)
-        .and_then(|material| banded(material.feel.hardness.fraction(), touch.acuity))
-        .map(Feature::Hardness)
-        .into_iter()
-        .collect()
+        .map(|material| felt_as(material.feel, touch.acuity).collect())
+        .unwrap_or_default()
 }

@@ -9,7 +9,7 @@ mod observer;
 mod region_watch;
 mod sense;
 mod sight;
-mod sight_colour;
+mod sight_look;
 mod touch;
 mod tracker;
 
