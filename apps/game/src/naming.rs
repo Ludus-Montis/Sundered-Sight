@@ -11,6 +11,9 @@ const JOIN: char = '_';
 /// Whether `name` can name a pack or an entry: lower-case words of letters and digits,
 /// joined by single underscores, starting with a letter. So `light_stone` and `pack_2`, but
 /// not `_`, `_stone`, `stone_`, `light__stone`, `light-stone`, `Stone` or `2pack`.
+///
+/// As a pattern, `^[a-z][a-z0-9]*(_[a-z0-9]+)*$`; checked by splitting on `_` instead, so
+/// it needs no regex crate, allocates nothing and reads each character once.
 pub(crate) fn is_name(name: &str) -> bool {
     let starts_with_a_letter = name.chars().next().is_some_and(|c| c.is_ascii_lowercase());
     starts_with_a_letter
