@@ -37,7 +37,10 @@ pub fn reading(pinged: Pinged, at: WorldPosition, patches: &Patches) -> &'static
 pub fn patch_reading(features: &[KnownFeature]) -> &'static str {
     let hardness = features.iter().find_map(|known| match known.feature {
         Feature::Hardness(bands) => Some((bands.middle(), known.by)),
-        Feature::Colour(_) => None,
+        Feature::Colour(_)
+        | Feature::Roughness(_)
+        | Feature::Coarseness(_)
+        | Feature::Slipperiness(_) => None,
     });
     let Some((middle, by)) = hardness else {
         return "felt nothing";
