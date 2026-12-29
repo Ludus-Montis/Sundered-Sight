@@ -27,8 +27,8 @@ when it starts.
 | Step | What the player sees | New pieces |
 |---|---|---|
 | **3b.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Content as data (JSON5, Decision 0109-1); materials with a true hardness and a shared appearance (Decisions 0021-3, 0094-1, 0094-3); chalk in the north wall; colour as sRGB, seen as OKLab (0094-2); terrain sensing apart from sight, and samples as a distance and a palette entry (0110-1) |
-| **3b.2 Touch** | Walking into a wall feels it; what stands out is cued, and a probe says how a felt patch felt | Touch from collision, with a body radius, and acuity as a count of bands (0018-2, 0130-3); felt patches in `perception`; the probe (0130-1) and the cue |
-| **3b.3 Touch teaches** | The touched patch shown as soft; other stone-looking patches still look like stone, and the probe tells the character's doubt about them | Knowledge (concepts) and beliefs (candidate sets per remembered place, with a working guess) in `perception`, built on felt patches (0018-1); the probe reads doubt back (0130-1) |
+| **3b.2 Touch** | Walking into a wall feels it; what stands out is cued, and a probe says how a patch felt | Touch from collision, with a body radius, and acuity as a count of bands (0018-2, 0130-3); patches in `perception`, each feature known by its sense; the probe (0130-1) and the cue |
+| **3b.3 Touch teaches** | The touched patch shown as soft; other stone-looking patches still look like stone, and the probe tells the character's doubt about them | Knowledge (concepts) and beliefs (candidate sets per remembered place, with a working guess) in `perception`, built on patches (0018-1); the probe reads doubt back (0130-1) |
 
 ## Settled
 1. **A new spec for slice 3b** (owner, 2026-12-28), numbered after #130. Spec 0006 covers
@@ -369,12 +369,13 @@ Decision 0130-3 holds these with their premortem.
    only what is new: a contact farther than 0.5 m from every patch the same part felt, or
    felt differently from the nearest of them. *Risk:* the
    floor floods the beliefs (warning sign: hundreds of patches after one lap).
-6. **Felt patches are beliefs; one that stands out is cued.** A patch stands out when it feels
+6. **Patches are beliefs, each feature known by the sense that made it out; one that
+   stands out is cued** (owner, 2026-12-29: sense-neutral, with provenance for the probe). A patch stands out when it feels
    different from the nearest patch the same part felt, or, while that part has felt
    nothing, from the nearest of any part; the very first patch stands out. The client shows a fading cue
    there for about a second.
 7. **The probe comes forward from 3b.3.** Holding E shows it at the mouse cursor; the client
-   finds the drawn surface there and the nearest felt patch within 0.5 m, and says "felt
+   finds the drawn surface there and the nearest patch within 0.5 m, and says "felt
    soft", "felt firm" or "felt hard" by the middle of its hardness bands (below 0.3 of the
    scale, below 0.55, else), or "not
    touched". *Risk:* the client's lookup outgrows itself in 3b.3 (then perception sends
@@ -417,11 +418,13 @@ Decision 0130-3 holds these with their premortem.
 ##### `view` and `perception`
 | Item | Shape |
 |---|---|
-| `BeliefContent::FeltPatch { location: BeliefLocation, felt: Vec<Feature>, stood_out: bool }` | A patch the character has felt: where (within 0.5 m), how it felt, and whether it stood out when felt |
-| `Perception::believe` | A touch contact becomes a new felt patch only when farther than 0.5 m from every patch the same part felt, or felt differently from the nearest of them; otherwise nothing changes. The part stays in perception |
+| `SenseKind` | Moves to `form` beside `Feature`, so `view` can name it; `observation` re-exports it |
+| `KnownFeature` | `Copy`, `Debug`, `Eq`; public fields `feature: Feature`, `by: SenseKind`: a feature held and the sense that made it out |
+| `BeliefContent::Patch { location: BeliefLocation, features: Vec<KnownFeature>, stood_out: bool }` | A patch of a surface: where (within 0.5 m), what was made out there and by which sense, and whether it stood out; from touch in 3b.2, any sense later |
+| `Perception::believe` | A touch contact becomes a new patch only when farther than 0.5 m from every patch the same part felt, or felt differently from the nearest of them; otherwise nothing changes. The part stays in perception |
 
 ##### `host`
-The character's actor runs `Touch` after `Sight` each tick; felt patches reach the frontend as
+The character's actor runs `Touch` after `Sight` each tick; patches reach the frontend as
 `Update::Add`.
 
 ##### `game` and the content
@@ -431,8 +434,8 @@ checked (`each_invalid_value_is_refused_with_its_file` gains both).
 ##### `bevy-client`
 | Item | Shape |
 |---|---|
-| `felt_reading(felt: &[Feature]) -> &'static str` | "felt soft", "felt firm" or "felt hard" by the middle of the hardness bands (below 0.3, below 0.55, else); "felt nothing" with no hardness |
-| `FeltPatches` | `Default`. The felt patches the client holds, by belief id: `apply(&mut self, &Update)` follows `Add`, `Change` and `Remove`, ignoring other beliefs; `nearest(&self, WorldPosition) -> Option<&[Feature]>` gives the felt of the nearest patch within 0.5 m |
+| `patch_reading(features: &[KnownFeature]) -> &'static str` | By the sense and the middle of the hardness bands (below 0.3, below 0.55, else): "felt soft", "felt firm" or "felt hard" when touch made it out; "felt nothing" with no hardness |
+| `Patches` | `Default`. The patches the client holds, by belief id: `apply(&mut self, &Update)` follows `Add`, `Change` and `Remove`, ignoring other beliefs; `nearest(&self, WorldPosition) -> Option<&[KnownFeature]>` gives what is held of the nearest patch within 0.5 m |
 
 ### Requirements and acceptance criteria
 Test names in brackets.
@@ -482,8 +485,9 @@ Test names in brackets.
   refused. [`bands_are_some_of_a_count`, `equal_bands_are_equal_in_any_count`,
   `bands_past_their_count_or_empty_are_refused`, `the_middle_is_halfway`]
 
-##### R6: Perception keeps felt patches (`perception/tests/touch.rs`)
-- A first contact becomes a felt patch, standing out. [`a_first_contact_is_a_patch_that_stands_out`]
+##### R6: Perception keeps patches (`perception/tests/touch.rs`)
+- Each feature of a patch is known by touch, the sense that made it out.
+- A first contact becomes a patch, standing out. [`a_first_contact_is_a_patch_that_stands_out`]
 - The same contact again, or one within 0.5 m felt the same, changes nothing.
   [`a_contact_near_a_patch_felt_the_same_changes_nothing`]
 - A contact farther than 0.5 m from every patch is a new patch; it stands out only if it
@@ -497,7 +501,7 @@ Test names in brackets.
   felt like the floor doesn't stand out, one felt harder does.
   [`a_parts_first_contact_is_compared_with_any`]
 
-##### R7: The session sends felt patches (`host/tests/touch.rs`)
+##### R7: The session sends patches (`host/tests/touch.rs`)
 - The first updates include the patch underfoot. [`the_ground_underfoot_is_felt_at_once`]
 - Standing still adds no more patches. [`standing_still_adds_nothing`]
 - Walking into a wall adds a patch on the wall. [`walking_into_a_wall_is_felt`]
@@ -509,15 +513,16 @@ Test names in brackets.
   that does. 3b.3's expectation of stone is what makes the chalk the
   surprise. [`the_chalk_feels_like_the_floor_and_the_rock_stands_out`]
 
-##### R9: The client words and finds felt patches (`bevy-client/tests/felt.rs`)
-- The wording follows the middle of the hardness bands. [`felt_reading_follows_the_band`]
+##### R9: The client words and finds patches (`bevy-client/tests/patches.rs`)
+- The wording follows the sense and the middle of the hardness bands.
+  [`the_reading_follows_the_band_and_the_sense`]
 - The nearest patch within 0.5 m is found; none beyond. [`the_nearest_patch_is_found`]
 - Patches follow `Add`, `Change` and `Remove`. [`patches_follow_updates`]
 
 ### Done when
 The tests of every headless crate and the client pass, clippy is clean, and in
 `cargo run -p sundered-sight` walking into the north wall cues the rock beside the chalk, and
-holding E over a felt patch says how it felt.
+holding E over a patch says how it felt.
 
 ## 3b.3 Touch teaches
 Settled at its start.
