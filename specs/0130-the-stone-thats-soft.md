@@ -637,9 +637,8 @@ otherwise.
 ##### `bevy-client`
 | Item | Shape |
 |---|---|
-| `patch_reading(features: &[KnownFeature]) -> String` | "felt …" with each axis worded as settled point 2; "felt nothing" with none |
-| `look_reading(features: &[Feature]) -> String` | "looks …" worded the same; "nothing made out" with none. THROWAWAY until 3b.3b |
-| `reading(pinged: Pinged, at: WorldPosition, patches: &Patches, look: &[Feature]) -> String` | A surface: its nearest patch's `patch_reading`, else `look_reading(look)`; a creature: "a creature" |
+| `worded(features: &[KnownFeature]) -> String` | One wording for whatever is known (owner, 2026-12-29): "felt …" by touch, "looks …" by sight, each axis worded as settled point 2; "nothing made out" with none. THROWAWAY until 3b.3b |
+| `reading(pinged: Pinged, at: WorldPosition, patches: &Patches, look: &[Feature]) -> String` | A surface: its nearest patch, else `look` as known by sight, each `worded`; a creature: "a creature" |
 | `Patches::nearest` | Looks as far as each patch's own `location.precision`, not a constant of its own (#146) |
 | `Looks` | A region's palette and the palette entry of each triangle of its mesh, in the mesh's order: `of(volume: &SampledVolume) -> Looks` and `at(&self, triangle: usize) -> &[Feature]`, empty past the end. The ping reads the triangle it hit |
 | The cue | Emissive, so it shows as a glow and not a black disc. Checked by eye |
@@ -724,11 +723,16 @@ glows where the chalk and the rock stand out, and Q reads "felt soft, smooth, fi
 the chalk and "looks hard, rough, fine, grippy" on stone not yet touched.
 
 ### 3b.3b Touch teaches
-Its public API and requirements are added at its start, from settled points 6 and 7.
+Its public API and requirements are added at its start, from settled points 6 and 7, and:
+
+1. **A reading says how each feature is known** (owner, 2026-12-29): which senses made it
+   out, and whether they agree. A feature two senses agree on is confirmed: looks rough and
+   felt rough. Where they disagree, as chalk's hardness does, that is the surprise of 0130-5
+   point 6. Confirmation is perception's, in its readings, never the client's.
 
 ## Throwaway, by step
 - **3b.1 PR 2:** sight's mapping from appearance label to the stand-in `Look`, until PR 3.
-- **3b.3a:** the client's `look_reading` and its wording of bands, until 3b.3b's readings.
+- **3b.3a:** the client's `worded`, its wording of bands, and its taking a palette as known by sight, until 3b.3b's readings.
 
 ## Showcase moments
 - **Still (3b.1):** the room from the start view, the chalk stretch ahead looking like the

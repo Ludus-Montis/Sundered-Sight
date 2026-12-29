@@ -6,10 +6,11 @@
 //! worded by how its hardness is known (felt, by touch) and the middle of its bands, as a
 //! fraction of the scale: below 0.3 soft, below 0.55 firm, else hard.
 //!
-//! 3b.3a R17: every axis is worded, roughness smooth or rough, coarseness fine or coarse,
-//! slipperiness grippy or slick, by whether its middle is below or above 0.5, and left out at
-//! exactly 0.5; an untouched surface reads its look; a patch is looked for as far as its own
-//! size (#146).
+//! 3b.3a R17: one wording for whatever is known, by whichever sense ("felt" by touch,
+//! "looks" by sight). Every axis is worded: roughness smooth or rough, coarseness fine or
+//! coarse, slipperiness grippy or slick, by whether its middle is below or above 0.5, and left
+//! out at exactly 0.5. An untouched surface reads its look, as known by sight; a patch is
+//! looked for as far as its own size (#146).
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -18,7 +19,7 @@
 use std::num::NonZeroU16;
 
 use api::Update;
-use bevy_client::{Patches, Pinged, look_reading, patch_reading, reading};
+use bevy_client::{Patches, Pinged, reading, worded};
 use form::{Bands, Feature, SenseKind};
 use quantities::spatial::{WorldCoordinate, WorldDistance, WorldPosition};
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation, KnownFeature};
@@ -66,34 +67,22 @@ fn holding(updates: &[Update]) -> Patches {
 
 #[test]
 fn the_reading_follows_the_band_and_the_sense() {
+    assert_eq!(worded(&band(0, 1, 4)), "felt soft", "a middle of 0.125");
+    assert_eq!(worded(&band(0, 2, 4)), "felt soft", "a middle of 0.25");
     assert_eq!(
-        patch_reading(&band(0, 1, 4)),
-        "felt soft",
-        "a middle of 0.125"
-    );
-    assert_eq!(
-        patch_reading(&band(0, 2, 4)),
-        "felt soft",
-        "a middle of 0.25"
-    );
-    assert_eq!(
-        patch_reading(&band(2, 4, 10)),
+        worded(&band(2, 4, 10)),
         "felt firm",
         "a middle of 0.3 is firm"
     );
+    assert_eq!(worded(&band(1, 3, 4)), "felt firm", "a middle of 0.5");
     assert_eq!(
-        patch_reading(&band(1, 3, 4)),
-        "felt firm",
-        "a middle of 0.5"
-    );
-    assert_eq!(
-        patch_reading(&band(5, 6, 10)),
+        worded(&band(5, 6, 10)),
         "felt hard",
         "a middle of 0.55 is hard"
     );
-    assert_eq!(patch_reading(&band(2, 3, 4)), "felt hard");
-    assert_eq!(patch_reading(&band(3, 4, 4)), "felt hard");
-    assert_eq!(patch_reading(&[]), "felt nothing");
+    assert_eq!(worded(&band(2, 3, 4)), "felt hard");
+    assert_eq!(worded(&band(3, 4, 4)), "felt hard");
+    assert_eq!(worded(&[]), "nothing made out");
 }
 
 #[test]
@@ -154,15 +143,17 @@ fn of_four(from: u16, to: u16) -> Bands {
     Bands::new(from, to, NonZeroU16::new(4).expect("4 is not zero")).expect("bands within 4")
 }
 
-/// Each feature, known by touch.
-fn known_by_touch(features: &[Feature]) -> Vec<KnownFeature> {
+/// Each feature, known `by` a sense.
+fn known(features: &[Feature], by: SenseKind) -> Vec<KnownFeature> {
     features
         .iter()
-        .map(|&feature| KnownFeature {
-            feature,
-            by: SenseKind::Touch,
-        })
+        .map(|&feature| KnownFeature { feature, by })
         .collect()
+}
+
+/// Each feature, known by touch.
+fn known_by_touch(features: &[Feature]) -> Vec<KnownFeature> {
+    known(features, SenseKind::Touch)
 }
 
 /// Grey stone's look at 4 bands: its colour, then hard, rough, fine and grippy.
@@ -205,7 +196,7 @@ fn a_ping_reads_what_it_hit() {
 #[test]
 fn the_reading_words_every_axis() {
     assert_eq!(
-        patch_reading(&known_by_touch(&[
+        worded(&known_by_touch(&[
             Feature::Hardness(of_four(0, 1)),
             Feature::Roughness(of_four(1, 2)),
             Feature::Coarseness(of_four(0, 1)),
@@ -215,7 +206,7 @@ fn the_reading_words_every_axis() {
         "chalk, as the character feels it"
     );
     assert_eq!(
-        patch_reading(&known_by_touch(&[
+        worded(&known_by_touch(&[
             Feature::Hardness(of_four(3, 4)),
             Feature::Roughness(of_four(2, 3)),
             Feature::Coarseness(of_four(3, 4)),
@@ -224,7 +215,7 @@ fn the_reading_words_every_axis() {
         "felt hard, rough, coarse, slick"
     );
     assert_eq!(
-        patch_reading(&known_by_touch(&[
+        worded(&known_by_touch(&[
             Feature::Hardness(of_four(0, 1)),
             Feature::Roughness(of_four(1, 3)),
         ])),
@@ -232,11 +223,10 @@ fn the_reading_words_every_axis() {
         "an axis blurred across its middle, 0.5, is left out"
     );
     assert_eq!(
-        look_reading(&grey_stone()),
+        worded(&known(&grey_stone(), SenseKind::Sight)),
         "looks hard, rough, fine, grippy",
-        "a look's colour isn't worded"
+        "what sight made out is worded the same, as a look, its colour unworded"
     );
-    assert_eq!(look_reading(&[]), "nothing made out");
 }
 
 #[test]
