@@ -1,9 +1,10 @@
-use form::{Look, RegionIndex, SampledVolume, sample_spacing};
+use form::{RegionIndex, SampledVolume, sample_spacing};
 use quantities::spatial::{WorldBounds, WorldCoordinate, WorldPosition};
 
 use crate::{
+    colours::{EARTH, STONE},
     sampling::volume,
-    shapes::{Fill, Point, sample},
+    shapes::{Fill, Point, Srgb, sample},
 };
 
 /// A benchmark terrain: what every mesher on trial meshes and is checked against.
@@ -82,8 +83,8 @@ impl Case {
         points.iter().filter_map(|&p| position(p)).collect()
     }
 
-    /// The true signed distance and look at `p`, unclamped: what a mesh is checked against.
-    pub(crate) fn truth(self, p: Point) -> (f64, Option<Look>) {
+    /// The true signed distance and colour at `p`, unclamped: what a mesh is checked against.
+    pub(crate) fn truth(self, p: Point) -> (f64, Option<Srgb>) {
         sample(&self.fills(), p, f64::INFINITY)
     }
 
@@ -98,21 +99,21 @@ impl Case {
     }
 
     fn fills(self) -> Vec<Fill> {
-        let solid = |min, max, look| Fill::Box { min, max, look };
+        let solid = |min, max, colour| Fill::Box { min, max, colour };
         match self {
             Case::Room => crate::room::fills(),
             Case::Hills => vec![
                 Fill::Hills {
                     min: [0.5, 0.5, -0.5],
                     max: [15.5, 11.5, 1.5],
-                    look: Look::Earthy,
+                    colour: EARTH,
                 },
                 Fill::Ramp {
                     min: [2.0, 2.0, 0.0],
                     max: [8.0, 4.0, 2.5],
-                    look: Look::Earthy,
+                    colour: EARTH,
                 },
-                solid([9.0, 5.0, -0.5], [14.0, 10.0, 2.5], Look::Stony),
+                solid([9.0, 5.0, -0.5], [14.0, 10.0, 2.5], STONE),
                 Fill::Carve {
                     min: [8.5, 7.0, 0.25],
                     max: [14.5, 8.0, 1.4],
@@ -121,10 +122,10 @@ impl Case {
             Case::Gyroid => vec![Fill::Gyroid {
                 min: [0.5, 0.5, 0.5],
                 max: [7.5, 7.5, 7.5],
-                look: Look::Stony,
+                colour: STONE,
             }],
             Case::Air => Vec::new(),
-            Case::Solid => vec![solid([-10.0; 3], [10.0; 3], Look::Stony)],
+            Case::Solid => vec![solid([-10.0; 3], [10.0; 3], STONE)],
         }
     }
 }

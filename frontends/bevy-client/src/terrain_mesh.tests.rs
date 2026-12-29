@@ -1,26 +1,43 @@
-//! Spec 0006, 3a.6: what M1's checks don't see of a region's mesh, its normals.
+//! Spec 0006, 3a.6: what M1's checks don't see of a region's mesh, its normals; spec 0130
+//! (3b.1) R12: its colours, from the region's palette, and the magenta fallback for a face
+//! seen as nothing made out (settled point 9).
 use bevy::mesh::{Mesh, VertexAttributeValues};
-use form::{Look, RegionIndex, SampledVolume, VolumeSample};
+use form::{
+    Feature, Palette, PerceivedColour, RegionIndex, SampledVolume, SeenIndex, VolumeSample,
+};
 use quantities::spatial::SurfaceDistance;
 
 use super::*;
 
-/// Region (0, 0, 0) seen as an earthy floor with its top at 1.1 m.
+/// Earth, as the content's soil looks: sRGB.
+const EARTH: [u8; 3] = [0x9e, 0x6b, 0x3d];
+
+/// Region (0, 0, 0) seen as an earth floor with its top at 1.1 m.
 fn floor() -> SampledVolume {
+    let mut palette = Palette::new();
+    let earth = Feature::Colour(PerceivedColour::from_srgb(EARTH));
+    let seen = palette.entry_for(&[earth]).expect("room left");
+    floor_seen_as(seen, palette)
+}
+
+/// Region (0, 0, 0), a floor with its top at 1.1 m, its solid seen as `seen` in `palette`.
+fn floor_seen_as(seen: SeenIndex, palette: Palette) -> SampledVolume {
     let mut samples = Vec::new();
     for _x in 0..20 {
         for _y in 0..20 {
             for k in 0..20_u32 {
                 let z = -0.5 + f64::from(k) * 0.25;
                 let distance = SurfaceDistance::from_metres(z - 1.1).expect("finite");
-                samples.push(VolumeSample {
-                    distance,
-                    look: distance.is_solid().then_some(Look::Earthy),
-                });
+                let seen = if distance.is_solid() {
+                    seen
+                } else {
+                    SeenIndex::NOTHING
+                };
+                samples.push(VolumeSample { distance, seen });
             }
         }
     }
-    SampledVolume::new(RegionIndex { x: 0, y: 0, z: 0 }, samples).expect("every sample")
+    SampledVolume::new(RegionIndex { x: 0, y: 0, z: 0 }, samples, palette).expect("every sample")
 }
 
 #[test]
@@ -37,4 +54,48 @@ fn a_floors_normals_point_up_bevys_y() {
             "{x}, {y}, {z}"
         );
     }
+}
+
+/// Every vertex colour of `mesh`.
+fn colours(mesh: &Mesh) -> Vec<[f32; 4]> {
+    let Some(VertexAttributeValues::Float32x4(colours)) = mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+    else {
+        panic!("a mesh has colours");
+    };
+    colours.clone()
+}
+
+fn near(found: [f32; 4], expected: [f32; 4]) -> bool {
+    found
+        .iter()
+        .zip(expected)
+        .all(|(a, b)| (a - b).abs() < 1e-4)
+}
+
+#[test]
+fn a_face_takes_its_palettes_colour() {
+    let [red, green, blue] = PerceivedColour::from_srgb(EARTH).linear_rgb();
+    let found = colours(&terrain_mesh(&floor()));
+
+    assert_eq!(found.len(), 4 * 16 * 16);
+    assert!(
+        found.iter().all(|&c| near(c, [red, green, blue, 1.0])),
+        "earth, as linear light"
+    );
+}
+
+#[test]
+fn a_face_seen_as_nothing_takes_the_magenta_fallback() {
+    // A solid floor seen, but with nothing made out: loud, so it can't pass for content.
+    let found = colours(&terrain_mesh(&floor_seen_as(
+        SeenIndex::NOTHING,
+        Palette::new(),
+    )));
+
+    assert_eq!(found.len(), 4 * 16 * 16);
+    assert!(
+        found.iter().all(|&c| near(c, [1.0, 0.0, 1.0, 1.0])),
+        "magenta: {:?}",
+        found.first()
+    );
 }

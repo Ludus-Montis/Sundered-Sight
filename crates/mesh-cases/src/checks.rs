@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use form::PerceivedColour;
 use quantities::spatial::{WorldDistance, WorldPosition};
 
 use crate::{case::Case, shapes::Point, triangle::Triangle};
@@ -10,10 +11,10 @@ type Key = [i64; 3];
 /// Welds per metre: a corner is rounded to the nearest 1 / `WELDS_PER_METRE` m, 10 µm.
 const WELDS_PER_METRE: f64 = 1e5;
 
-/// How far to either side of a face its look is checked: well within one sample.
+/// How far to either side of a face its colour is checked: well within one sample.
 const PROBE_METRES: f64 = 0.05;
 
-/// How far from each corner toward the face's centre its look is also probed, as a share
+/// How far from each corner toward the face's centre its colour is also probed, as a share
 /// of the way: near the corner, but inside the face.
 const CORNER_PROBE_SHARE: f64 = 0.1;
 
@@ -56,11 +57,11 @@ pub fn farthest_from_surface(case: Case, triangles: &[Triangle]) -> Option<World
     WorldDistance::from_metres(farthest).ok()
 }
 
-/// How many triangles look like none of the solid just behind their face. It is probed a
-/// little to each side behind the face's centre and behind each corner, pulled a tenth of the
-/// way in, wherever exactly one side is solid. So a face across a junction of two looks,
-/// which sampling can't place more finely than a spacing, may take either.
-pub fn wrong_looks(case: Case, triangles: &[Triangle]) -> usize {
+/// How many triangles are drawn in the colour of none of the solid just behind their face. It
+/// is probed a little to each side behind the face's centre and behind each corner, pulled a
+/// tenth of the way in, wherever exactly one side is solid. So a face across a junction of two
+/// colours, which sampling can't place more finely than a spacing, may take either.
+pub fn wrong_colours(case: Case, triangles: &[Triangle]) -> usize {
     triangles
         .iter()
         .filter(|t| {
@@ -80,11 +81,12 @@ pub fn wrong_looks(case: Case, triangles: &[Triangle]) -> usize {
                 let corner = metres(corner);
                 add(corner, scale(sub(middle, corner), CORNER_PROBE_SHARE))
             });
-            let looks: Vec<Option<form::Look>> = std::iter::once(middle)
+            let colours: Vec<Option<PerceivedColour>> = std::iter::once(middle)
                 .chain(probes)
                 .filter_map(behind)
+                .map(|colour| colour.map(PerceivedColour::from_srgb))
                 .collect();
-            !looks.is_empty() && !looks.contains(&Some(t.look))
+            !colours.is_empty() && !colours.contains(&Some(t.colour))
         })
         .count()
 }

@@ -1,18 +1,35 @@
-use form::Look;
-
 /// A point in metres, x, y and z: only inside this crate, where the cases are built.
 pub(crate) type Point = [f64; 3];
 
-/// One fill of a case: a shape, solid inside, and how it looks; or a carve, open inside.
+/// A colour as 8-bit sRGB, as content writes it.
+pub(crate) type Srgb = [u8; 3];
+
+/// One fill of a case: a shape, solid inside, and its sRGB colour; or a carve, open inside.
 pub(crate) enum Fill {
     /// A box from `min` to `max`.
-    Box { min: Point, max: Point, look: Look },
+    Box {
+        min: Point,
+        max: Point,
+        colour: Srgb,
+    },
     /// A box whose top slopes up along x from its low corner to its high one.
-    Ramp { min: Point, max: Point, look: Look },
+    Ramp {
+        min: Point,
+        max: Point,
+        colour: Srgb,
+    },
     /// A box whose top is rolling hills between `min.z` and `max.z`.
-    Hills { min: Point, max: Point, look: Look },
+    Hills {
+        min: Point,
+        max: Point,
+        colour: Srgb,
+    },
     /// A gyroid, a surface through nearly every cell, inside a box: the worst case.
-    Gyroid { min: Point, max: Point, look: Look },
+    Gyroid {
+        min: Point,
+        max: Point,
+        colour: Srgb,
+    },
     /// A box of open air cut out of what came before.
     Carve { min: Point, max: Point },
 }
@@ -70,36 +87,36 @@ fn gyroid(point: Point) -> f64 {
 }
 
 /// What the fills make at `p`, as the world fills its terrain: each fill within `clamp` of
-/// `p` brings the surface nearer, a solid point takes the look of the last fill that holds
+/// `p` brings the surface nearer, a solid point takes the colour of the last fill that holds
 /// it, a carve opens what it covers, and open air is clamped at `clamp`. Pass infinity for
 /// the true distance.
-pub(crate) fn sample(fills: &[Fill], p: Point, clamp: f64) -> (f64, Option<Look>) {
+pub(crate) fn sample(fills: &[Fill], p: Point, clamp: f64) -> (f64, Option<Srgb>) {
     let mut distance = clamp;
-    let mut look = None;
+    let mut colour = None;
     for fill in fills {
         let e = fill.distance(p);
         match *fill {
             Fill::Carve { .. } => {
                 distance = distance.max(-e);
                 if distance > 0.0 {
-                    look = None;
+                    colour = None;
                 }
             }
-            Fill::Box { look: l, .. }
-            | Fill::Ramp { look: l, .. }
-            | Fill::Hills { look: l, .. }
-            | Fill::Gyroid { look: l, .. } => {
+            Fill::Box { colour: c, .. }
+            | Fill::Ramp { colour: c, .. }
+            | Fill::Hills { colour: c, .. }
+            | Fill::Gyroid { colour: c, .. } => {
                 if e > clamp {
                     continue;
                 }
                 distance = distance.min(e);
                 if e <= 0.0 {
-                    look = Some(l);
+                    colour = Some(c);
                 }
             }
         }
     }
-    (distance.min(clamp), look)
+    (distance.min(clamp), colour)
 }
 
 #[cfg(test)]

@@ -312,11 +312,15 @@ repository's content: [`the_floor_looks_earthy_and_the_walls_stony`]
 - `observation` and `perception` keep their tests, their volumes now built with a palette.
 
 ##### R12: The mesh carries what was seen (`surface/tests/surface.rs`, `bevy-client/tests/terrain_mesh.rs`)
-- M1's six checks pass with `SeenIndex` in place of looks.
+- M1's six checks pass with `SeenIndex` in place of looks: a face is drawn in the colour its
+  region's palette gives, and `mesh-cases`' `wrong_looks` becomes `wrong_colours`, its cases
+  filled with the content's colours (`EARTH`, `STONE`) and sampled into palettes
+  [`every_face_is_drawn_in_the_colour_behind_it`].
 - Two regions whose palettes list the same colours in different orders mesh with the
   right colour on each side of their seam. [`palettes_are_read_per_region`]
 - The client colours a face from its region's palette, and a face whose entry has no
-  colour with the fallback. [`a_face_takes_its_palettes_colour`] (`terrain_mesh.tests.rs`)
+  colour with the magenta fallback (settled point 9). [`a_face_takes_its_palettes_colour`,
+  `a_face_seen_as_nothing_takes_the_magenta_fallback`] (`terrain_mesh.tests.rs`)
 - `surface`'s benchmark is run by hand and reported, with the gyroid's time a region
   compared with 3a.6's (Decision 0117-2).
 
