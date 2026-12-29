@@ -64,7 +64,9 @@ mesh → colour. The stand-in `Look`, the client's `looks.rs` and the room in co
 3. **#94: content properties apart from sensed features** (Decision 0094-1). Content
    entries give values to property kinds defined in code. Each sense reports only the kinds
    it can perceive: sight sees colour, and never hardness, solidity or what a thing is.
-   Appearances are shared entries, and fidelity serves gameplay, not realism. *Risks:*
+   Appearances are shared entries, and fidelity serves gameplay, not realism. Decision
+   0130-2 revises this: a property is reported by each sense that can reach it, from its own
+   source (sight from the appearance) and at its own acuity. *Risks:*
    visual properties creep onto materials; lookalikes split when banding changes.
 4. **Colour** (Decision 0094-2): 8-bit sRGB as truth, written `"#rrggbb"`; seen as OKLab
    banded into integer steps, with both conversions in `form`. *Risk:* the banding step is

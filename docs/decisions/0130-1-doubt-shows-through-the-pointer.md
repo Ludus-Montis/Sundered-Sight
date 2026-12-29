@@ -63,8 +63,7 @@ Six months on, this has failed. Why?
   the character knows, for the client to show.
 - Patterns come from beliefs, in `view`, never from a sense's palette in `form`: a sense
   reports evidence, and only a belief says what the character takes a surface to be.
-- "Texture" names two things, kept apart in code: *seen texture*, a later sight feature
-  beside colour (Decision 0094-1), and the *felt pattern*, what a belief draws from what
-  was felt or expected. Neither is called plain `texture`.
-- Open, for the start of 3b.2: whether touch reports felt texture as well as hardness, or
-  "soft" is drawn with one stand-in pattern. The visual style itself is #129.
+- Texture, as a sense reports it, is a feature (Decision 0130-2); the *surface pattern* is
+  what a belief draws from it, or from what is expected. Code keeps the two names apart.
+- The visual style itself is #129. Whether touch reports texture in 3b.2 is open in
+  Decision 0130-2.
