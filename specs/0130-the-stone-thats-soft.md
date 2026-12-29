@@ -664,6 +664,9 @@ Test names in brackets.
 - In a corner, where the slide is refused too, the body stays.
   [`in_a_corner_the_body_stays`]
 - Slice 2's walking tests still pass: steps climbed, drops refused.
+- Every test `Physique` gains a sight acuity, and every test material and appearance its
+  texture; tests that check colour or hardness alone (`host`'s, 3b.2's R4) look at that
+  feature only.
 
 ##### R13: Touch feels texture (`senses/tests/touch.rs`)
 - A contact reports hardness, roughness, coarseness and slipperiness, each banded at the
@@ -686,7 +689,7 @@ Test names in brackets.
 - A patch in a neighbouring region is found as near: a contact 0.3 m across a region's edge
   from a patch felt the same changes nothing. [`a_patch_across_a_region_edge_is_near`]
 
-##### R16: In the room (`apps/game/tests/play.rs`)
+##### R16: In the room (`apps/game/tests/play.rs`, `content.rs`)
 - `the_chalk_feels_like_the_floor_and_the_rock_stands_out` becomes
   `the_chalk_and_the_rock_both_stand_out_against_the_floor` (settled point 5).
 - Walking into the north wall at an angle, starting at the chalk, slides along it and adds
@@ -695,7 +698,7 @@ Test names in brackets.
 - The content loads with the settled values: chalk's appearance is grey stone's, with
   apparent hardness 6. [`the_content_gives_texture`]
 
-##### R17: The client words every axis (`bevy-client/tests/patches.rs`)
+##### R17: The client words every axis (`bevy-client/tests/patches.rs`, `terrain_mesh.rs`)
 - Each axis is worded by the middle of its bands, and left out at exactly 0.5.
   [`the_reading_words_every_axis`]
 - A ping on a touched surface reads what was felt; on an untouched one, its look.

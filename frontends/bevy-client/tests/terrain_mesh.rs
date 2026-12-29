@@ -3,13 +3,16 @@
 //!
 //! Each region's Bevy mesh is turned back into world-space triangles, each with the content
 //! colour its vertices' linear colour names, and checked with `mesh-cases`.
+//!
+//! Spec 0130, 3b.3a R17: a region's looks give the palette entry of each triangle of its
+//! mesh, in the mesh's order, for the ping to read.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
 use bevy::mesh::{Indices, Mesh, VertexAttributeValues};
-use bevy_client::terrain_mesh;
+use bevy_client::{Looks, terrain_mesh};
 use form::PerceivedColour;
 use mesh_cases::{
     Case, EARTH, STONE, Triangle, doubled_triangles, farthest_from_surface, nearest_corner,
@@ -138,5 +141,36 @@ fn the_rooms_sharp_corners_are_kept() {
 fn a_region_without_a_surface_draws_nothing() {
     for case in [Case::Air, Case::Solid] {
         assert!(triangles(case).is_empty(), "{}", case.name());
+    }
+}
+
+// Spec 0130, 3b.3a R17: the looks follow the mesh, triangle by triangle.
+
+#[test]
+fn looks_follow_the_mesh() {
+    for case in MESHED {
+        for volume in case.regions() {
+            let drawn = triangles_of(&terrain_mesh(&volume));
+            let looks = Looks::of(&volume);
+            for (index, triangle) in drawn.iter().enumerate() {
+                let colour = looks.at(index).iter().find_map(|feature| {
+                    if let form::Feature::Colour(colour) = feature {
+                        Some(*colour)
+                    } else {
+                        None
+                    }
+                });
+                assert_eq!(
+                    colour,
+                    Some(triangle.colour),
+                    "{case:?}: triangle {index} looks as it is drawn"
+                );
+            }
+            assert_eq!(
+                looks.at(drawn.len()),
+                &[] as &[form::Feature],
+                "{case:?}: nothing past the mesh's end"
+            );
+        }
     }
 }

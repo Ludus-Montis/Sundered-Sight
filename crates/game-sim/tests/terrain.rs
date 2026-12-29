@@ -11,7 +11,9 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
+use game_sim::materials::{
+    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Texture,
+};
 use game_sim::terrain::{Surface, Terrain, TerrainError, TerrainSample};
 use quantities::spatial::{
     SurfaceDistance, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition,
@@ -19,11 +21,19 @@ use quantities::spatial::{
 
 /// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2).
 fn materials() -> Materials {
+    let texture = |roughness, coarseness, slipperiness| Texture {
+        roughness: Fraction::new(roughness).expect("test fraction lies from 0 to 1"),
+        coarseness: Fraction::new(coarseness).expect("test fraction lies from 0 to 1"),
+        slipperiness: Fraction::new(slipperiness).expect("test fraction lies from 0 to 1"),
+    };
     let appearance = |red, green, blue| Appearance {
         colour: SrgbColour { red, green, blue },
+        hardness: Hardness::from_scale(6.0).expect("test hardness is on the scale"),
+        texture: texture(0.6, 0.35, 0.15),
     };
     let entry = |scale, appearance: &str| MaterialEntry {
         hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+        texture: texture(0.6, 0.35, 0.15),
         appearance: appearance.to_owned(),
     };
     Materials::new(

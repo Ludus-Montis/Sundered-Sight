@@ -1,6 +1,6 @@
 //! Spec 0006, 3a.5 R2: `game` builds the session and hands it over (`specs/0006-the-split.md`).
 //! Spec 0130, 3b.1 R4: it builds it from the repository's content (`content/`); 3b.2 R8:
-//! walking into its walls is felt.
+//! walking into its walls is felt; 3b.3a R16: with texture, and sliding along them.
 //!
 //! Written before the implementation. Fake frontends stand in for the client: each records
 //! what the session sends it, and can drive the session, then ends as the test asks. The
@@ -219,18 +219,16 @@ fn the_room_is_seen_by_its_contents_colours() {
         beliefs(first).find_map(|belief| match &belief.content {
             BeliefContent::Place(form::PlaceForm::Region(volume)) => {
                 let sample = volume.sample_at(at)?;
-                volume
-                    .palette()
-                    .features(sample.seen)
-                    .map(<[form::Feature]>::to_vec)
+                // Colour is the first feature of an entry (3b.3a R14).
+                volume.palette().features(sample.seen)?.first().copied()
             }
             BeliefContent::Presence { .. } | BeliefContent::Patch { .. } => None,
         })
     };
     let colour = |srgb| {
-        Some(vec![form::Feature::Colour(
-            form::PerceivedColour::from_srgb(srgb),
-        )])
+        Some(form::Feature::Colour(form::PerceivedColour::from_srgb(
+            srgb,
+        )))
     };
 
     assert_eq!(
@@ -288,27 +286,102 @@ fn walk_into_a_wall(x: f64, y: f64) -> Vec<(Vec<form::Feature>, bool)> {
     felt_on_walls(&seen.after_driving)
 }
 
-#[test]
-fn the_chalk_feels_like_the_floor_and_the_rock_stands_out() {
-    // The character's touch tells 4 bands apart: soil and chalk feel band 0, rock band 2.
+/// Bands `from` up to `to` of 4, the character's acuity.
+fn of_four(from: u16, to: u16) -> form::Bands {
     let four = std::num::NonZeroU16::new(4).expect("4 is not zero");
-    let band = |index| {
-        vec![form::Feature::Hardness(
-            form::Bands::new(index, index + 1, four).expect("a band of 4"),
-        )]
-    };
-    let (soft, hard) = (band(0), band(2));
+    form::Bands::new(from, to, four).expect("bands of 4")
+}
 
-    // North from (2.5, 2.5), into the chalk stretch of the north wall.
+/// Chalk as the character feels it: soft, smooth, fine and a little slick (3b.3a settled
+/// point 1, at 4 bands).
+fn chalk() -> Vec<form::Feature> {
+    vec![
+        form::Feature::Hardness(of_four(0, 1)),
+        form::Feature::Roughness(of_four(1, 2)),
+        form::Feature::Coarseness(of_four(0, 1)),
+        form::Feature::Slipperiness(of_four(1, 2)),
+    ]
+}
+
+/// Rock as the character feels it: hard, rough, fine and grippy.
+fn rock() -> Vec<form::Feature> {
+    vec![
+        form::Feature::Hardness(of_four(2, 3)),
+        form::Feature::Roughness(of_four(2, 3)),
+        form::Feature::Coarseness(of_four(1, 2)),
+        form::Feature::Slipperiness(of_four(0, 1)),
+    ]
+}
+
+#[test]
+fn the_chalk_and_the_rock_both_stand_out_against_the_floor() {
+    // The soil underfoot feels soft, rough, coarse and grippy: the chalk is finer and
+    // smoother, the rock harder, so each body's first contact stands out (3b.3a settled
+    // point 5). 3b.3b's expectation makes the chalk stand out for the right reason.
     assert_eq!(
         walk_into_a_wall(0.0, 1.0),
-        vec![(soft, false)],
-        "the chalk feels like the soil underfoot, so it doesn't stand out"
+        vec![(chalk(), true)],
+        "north, into the chalk stretch of the north wall"
     );
-    // West, into the rock of the west wall.
     assert_eq!(
         walk_into_a_wall(-1.0, 0.0),
-        vec![(hard, true)],
-        "the rock feels harder than the soil, so it stands out"
+        vec![(rock(), true)],
+        "west, into the rock of the west wall"
+    );
+}
+
+/// Where along x each patch on a wall was felt, and how, after walking from the spawn point
+/// towards `x`, `y` for `seconds`.
+fn felt_along_walls(x: f64, y: f64, seconds: u64) -> Vec<(f64, Vec<form::Feature>)> {
+    let seen = Rc::new(RefCell::new(Seen::default()));
+    let towards = Direction::from_components(x, y, 0.0).expect("a direction");
+    let frontend = Box::new(Fake {
+        seen: Rc::clone(&seen),
+        drive: Some((Command::Move(towards), Duration::from_secs(seconds))),
+        ending: Ok(()),
+    });
+    play(frontend, &content()).expect("the game plays and ends");
+
+    let seen = seen.borrow();
+    beliefs(&seen.after_driving)
+        .filter_map(|belief| match &belief.content {
+            BeliefContent::Patch {
+                location: BeliefLocation::At { at, .. },
+                features,
+                ..
+            } if at.z.metres() >= 0.5 => Some((
+                at.x.metres(),
+                features.iter().map(|known| known.feature).collect(),
+            )),
+            BeliefContent::Patch { .. }
+            | BeliefContent::Presence { .. }
+            | BeliefContent::Place(_) => None,
+        })
+        .collect()
+}
+
+#[test]
+fn sliding_along_the_north_wall_feels_it() {
+    // From (2.5, 2.5), a little east of north: it meets the chalk at about x = 3.4 m within
+    // 3 s, then slides east along the wall at about 0.3 m/s, past the chalk's end at 4 m.
+    let felt = felt_along_walls(0.2, 1.0, 12);
+
+    assert!(
+        felt.len() >= 3,
+        "patch after patch along the wall: {felt:?}"
+    );
+    assert!(
+        felt.windows(2).all(|pair| pair[0].0 < pair[1].0),
+        "each farther east than the last: {felt:?}"
+    );
+    assert!(
+        felt.iter()
+            .any(|(x, features)| *x < 4.0 && *features == chalk()),
+        "the chalk felt soft: {felt:?}"
+    );
+    assert!(
+        felt.iter()
+            .any(|(x, features)| *x > 4.0 && *features == rock()),
+        "then the rock felt hard: {felt:?}"
     );
 }

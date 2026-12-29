@@ -5,6 +5,11 @@
 //! belief id, and the probe reads the nearest within 0.5 m of where it points. A patch is
 //! worded by how its hardness is known (felt, by touch) and the middle of its bands, as a
 //! fraction of the scale: below 0.3 soft, below 0.55 firm, else hard.
+//!
+//! 3b.3a R17: every axis is worded, roughness smooth or rough, coarseness fine or coarse,
+//! slipperiness grippy or slick, by whether its middle is below or above 0.5, and left out at
+//! exactly 0.5; an untouched surface reads its look; a patch is looked for as far as its own
+//! size (#146).
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -13,7 +18,7 @@
 use std::num::NonZeroU16;
 
 use api::Update;
-use bevy_client::{Patches, Pinged, patch_reading, reading};
+use bevy_client::{Patches, Pinged, look_reading, patch_reading, reading};
 use form::{Bands, Feature, SenseKind};
 use quantities::spatial::{WorldCoordinate, WorldDistance, WorldPosition};
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation, KnownFeature};
@@ -33,12 +38,17 @@ fn band(from: u16, to: u16, of: u16) -> Vec<KnownFeature> {
 }
 
 fn patch(id: u64, place: WorldPosition, features: Vec<KnownFeature>) -> Belief {
+    patch_of_size(id, place, features, 0.5)
+}
+
+/// A patch `size` metres round.
+fn patch_of_size(id: u64, place: WorldPosition, features: Vec<KnownFeature>, size: f64) -> Belief {
     Belief {
         id: BeliefId::new(id),
         content: BeliefContent::Patch {
             location: BeliefLocation::At {
                 at: place,
-                precision: WorldDistance::from_metres(0.5).expect("a distance"),
+                precision: WorldDistance::from_metres(size).expect("a distance"),
             },
             features,
             stood_out: false,
@@ -139,23 +149,111 @@ fn patches_follow_updates() {
     assert_eq!(patches.nearest(at(0.0, 0.0, 0.0)), None);
 }
 
+/// Bands `from` up to `to` of 4.
+fn of_four(from: u16, to: u16) -> Bands {
+    Bands::new(from, to, NonZeroU16::new(4).expect("4 is not zero")).expect("bands within 4")
+}
+
+/// Each feature, known by touch.
+fn felt(features: &[Feature]) -> Vec<KnownFeature> {
+    features
+        .iter()
+        .map(|&feature| KnownFeature {
+            feature,
+            by: SenseKind::Touch,
+        })
+        .collect()
+}
+
+/// Grey stone's look at 4 bands: its colour, then hard, rough, fine and grippy.
+fn grey_stone() -> Vec<Feature> {
+    vec![
+        Feature::Colour(form::PerceivedColour::from_srgb([0xc7, 0xc7, 0xbd])),
+        Feature::Hardness(of_four(2, 3)),
+        Feature::Roughness(of_four(2, 3)),
+        Feature::Coarseness(of_four(1, 2)),
+        Feature::Slipperiness(of_four(0, 1)),
+    ]
+}
+
 #[test]
 fn a_ping_reads_what_it_hit() {
     let patches = holding(&[Update::Add(patch(1, at(0.0, 0.0, 0.0), band(0, 1, 4)))]);
 
     assert_eq!(
-        reading(Pinged::Surface, at(0.25, 0.0, 0.0), &patches),
+        reading(Pinged::Surface, at(0.25, 0.0, 0.0), &patches, &grey_stone()),
         "felt soft",
         "a surface reads as its nearest patch"
     );
     assert_eq!(
-        reading(Pinged::Surface, at(3.0, 0.0, 0.0), &patches),
-        "not touched",
-        "a surface with no patch near"
+        reading(Pinged::Surface, at(3.0, 0.0, 0.0), &patches, &grey_stone()),
+        "looks hard, rough, fine, grippy",
+        "a surface with no patch near reads its look"
     );
     assert_eq!(
-        reading(Pinged::Creature, at(0.0, 0.0, 0.0), &patches),
+        reading(Pinged::Surface, at(3.0, 0.0, 0.0), &patches, &[]),
+        "nothing made out",
+        "nor a look"
+    );
+    assert_eq!(
+        reading(Pinged::Creature, at(0.0, 0.0, 0.0), &patches, &grey_stone()),
         "a creature",
         "a creature reads as one, whatever patch is near"
+    );
+}
+
+#[test]
+fn the_reading_words_every_axis() {
+    assert_eq!(
+        patch_reading(&felt(&[
+            Feature::Hardness(of_four(0, 1)),
+            Feature::Roughness(of_four(1, 2)),
+            Feature::Coarseness(of_four(0, 1)),
+            Feature::Slipperiness(of_four(1, 2)),
+        ])),
+        "felt soft, smooth, fine, grippy",
+        "chalk, as the character feels it"
+    );
+    assert_eq!(
+        patch_reading(&felt(&[
+            Feature::Hardness(of_four(3, 4)),
+            Feature::Roughness(of_four(2, 3)),
+            Feature::Coarseness(of_four(3, 4)),
+            Feature::Slipperiness(of_four(2, 4)),
+        ])),
+        "felt hard, rough, coarse, slick"
+    );
+    assert_eq!(
+        patch_reading(&felt(&[
+            Feature::Hardness(of_four(0, 1)),
+            Feature::Roughness(of_four(1, 3)),
+        ])),
+        "felt soft",
+        "an axis blurred across its middle, 0.5, is left out"
+    );
+    assert_eq!(
+        look_reading(&grey_stone()),
+        "looks hard, rough, fine, grippy",
+        "a look's colour isn't worded"
+    );
+    assert_eq!(look_reading(&[]), "nothing made out");
+}
+
+#[test]
+fn a_patch_is_found_as_far_as_its_size() {
+    let patches = holding(&[
+        Update::Add(patch_of_size(1, at(0.0, 0.0, 0.0), band(0, 1, 4), 1.0)),
+        Update::Add(patch_of_size(2, at(5.0, 0.0, 0.0), band(2, 3, 4), 0.25)),
+    ]);
+
+    assert_eq!(
+        patches.nearest(at(0.8, 0.0, 0.0)),
+        Some(band(0, 1, 4).as_slice()),
+        "a patch 1 m round reaches 0.8 m"
+    );
+    assert_eq!(
+        patches.nearest(at(5.4, 0.0, 0.0)),
+        None,
+        "one 0.25 m round doesn't reach 0.4 m"
     );
 }

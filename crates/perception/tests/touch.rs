@@ -1,5 +1,6 @@
 //! Spec 0130, 3b.2 R6: perception keeps what touch felt as patches, each feature known by touch
-//! (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3).
+//! (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3). 3b.3a R15: patches are found by
+//! terrain region, 4 m a side, so a patch across a region's edge is still near (#146).
 //!
 //! Written before the implementation. Observations are built by hand, as touch would make
 //! them: exact, of one observer, each made by the feet or the body. A contact is the same
@@ -241,5 +242,37 @@ fn a_parts_first_contact_is_compared_with_any() {
             (at(1.0, 0.0, 1.0), hard(), true),
         ],
         "the body's first wall feels harder than the floor"
+    );
+}
+
+// 3b.3a R15: patches are kept by region, and found across a region's edge (#146).
+
+#[test]
+fn a_patch_across_a_region_edge_is_near() {
+    // Region (0, 0, 0) ends at x = 4 m; these lie 0.3 m apart, either side of it.
+    let perception = after(vec![
+        (Underfoot, at(3.85, 1.0, 0.0), soft()),
+        (Underfoot, at(4.15, 1.0, 0.0), soft()),
+    ]);
+    assert_eq!(
+        patches(&perception),
+        vec![(at(3.85, 1.0, 0.0), soft(), true)],
+        "the same patch, felt the same"
+    );
+
+    // Farther than a patch, but its nearest still lies across the edge: felt the same, it
+    // doesn't stand out.
+    let perception = after(vec![
+        (Underfoot, at(3.75, 1.0, 0.0), soft()),
+        (Underfoot, at(4.5, 1.0, 0.0), soft()),
+        (Body, at(4.5, 1.0, 0.75), hard()),
+    ]);
+    assert_eq!(
+        patches(&perception),
+        vec![
+            (at(3.75, 1.0, 0.0), soft(), true),
+            (at(4.5, 1.0, 0.0), soft(), false),
+            (at(4.5, 1.0, 0.75), hard(), true),
+        ]
     );
 }

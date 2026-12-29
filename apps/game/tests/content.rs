@@ -1,5 +1,7 @@
 //! Spec 0130 (3b.1) R3: content loads from JSON5 (`specs/0130-the-stone-thats-soft.md`,
-//! Decision 0109-1); R3b: in packs, each named by a manifest (Decision 0109-3).
+//! Decision 0109-1); R3b: in packs, each named by a manifest (Decision 0109-3). 3b.3a R16:
+//! materials and appearances give texture, appearances an apparent hardness, and the
+//! character a sight acuity (Decision 0130-4).
 //!
 //! Written before the implementation. The repository's `content/` must hold one pack,
 //! `sundered_sight`, with spec 0006's room (spec 0003's fills, the character at (2.5, 2.5)
@@ -21,7 +23,7 @@ use std::{
 
 use game::{Content, ContentError, ContentParts, content_dir};
 use game_sim::{
-    materials::{Hardness, MaterialId, Materials},
+    materials::{Hardness, MaterialId, Materials, Texture},
     terrain::{Terrain, TerrainSample},
     world::{Acuity, Physique, SenseAbility},
 };
@@ -45,10 +47,20 @@ const ROOM: [([f64; 3], [f64; 3], &str); 9] = [
 
 /// Valid content, small: one appearance, two materials, one fill.
 const MATERIALS: &str = r##"{
-  appearances: { "grey_stone": { colour: "#c7c7bd" } },
+  appearances: {
+    "grey_stone": {
+      colour: "#c7c7bd", hardness: 6.5, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15,
+    },
+  },
   materials: {
-    rock: { hardness: 6.0, appearance: "grey_stone" },
-    chalk: { hardness: 1.0, appearance: "grey_stone" },
+    rock: {
+      hardness: 6.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15,
+      appearance: "grey_stone",
+    },
+    chalk: {
+      hardness: 1.0, roughness: 0.4, coarseness: 0.1, slipperiness: 0.35,
+      appearance: "grey_stone",
+    },
   },
 }"##;
 const ROOM_FILE: &str = r#"{
@@ -56,7 +68,7 @@ const ROOM_FILE: &str = r#"{
   fills: [{ min: [0.0, 0.0, -1.0], max: [4.0, 4.0, 0.0], material: "rock" }],
   character: {
     spawn: [1.0, 1.0, 0.0], height: 1.8, step_height: 0.6, walking_speed: 1.5,
-    radius: 0.25, touch: { acuity: 4 },
+    radius: 0.25, touch: { acuity: 4 }, sight: { acuity: 3 },
   },
 }"#;
 
@@ -196,6 +208,9 @@ fn the_content_is_spec_0006s_room() {
             touch: SenseAbility {
                 acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
             },
+            sight: SenseAbility {
+                acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+            },
         }
     );
 }
@@ -232,6 +247,58 @@ fn chalk_is_softer_and_looks_like_rock() {
         "soft to any touch (Decision 0094-3)"
     );
     assert_eq!(chalk.appearance, rock.appearance, "one shared appearance");
+}
+
+// 3b.3a R16: the repository's content gives texture and apparent values (settled point 1).
+
+#[test]
+fn the_content_gives_texture() {
+    let world = parts().world;
+    let materials = world.materials();
+    let material = |label| {
+        materials
+            .material(id(materials, label))
+            .expect("the id names a material")
+    };
+    let values = |texture: Texture| {
+        [
+            texture.roughness.value(),
+            texture.coarseness.value(),
+            texture.slipperiness.value(),
+        ]
+    };
+    let near = |found: [f64; 3], expected: [f64; 3]| {
+        found
+            .iter()
+            .zip(expected)
+            .all(|(found, expected)| (found - expected).abs() < 1e-12)
+    };
+
+    let chalk = material("chalk");
+    assert!(
+        near(values(chalk.texture), [0.4, 0.1, 0.35]),
+        "chalk's texture"
+    );
+    assert!(near(values(material("rock").texture), [0.6, 0.35, 0.15]));
+    assert!(near(values(material("soil").texture), [0.6, 0.65, 0.15]));
+
+    let grey_stone = materials
+        .appearance(chalk.appearance)
+        .expect("chalk's appearance");
+    assert_eq!(
+        grey_stone.hardness,
+        Hardness::from_scale(6.0).expect("on the scale"),
+        "chalk looks as hard as rock"
+    );
+    assert!(near(values(grey_stone.texture), [0.6, 0.35, 0.15]));
+    let earth = materials
+        .appearance(material("soil").appearance)
+        .expect("soil's appearance");
+    assert_eq!(
+        earth.hardness,
+        Hardness::from_scale(1.0).expect("on the scale")
+    );
+    assert!(near(values(earth.texture), [0.6, 0.65, 0.15]));
 }
 
 // R3: JSON5's comments, trailing commas and unquoted keys are read.
@@ -297,7 +364,7 @@ fn a_file_that_does_not_parse_is_refused() {
 }
 
 /// Room files each with one invalid value: a name, the file, and what its error names.
-fn invalid_rooms() -> [(&'static str, String, &'static str); 5] {
+fn invalid_rooms() -> [(&'static str, String, &'static str); 7] {
     [
         (
             "unknown_material",
@@ -324,6 +391,16 @@ fn invalid_rooms() -> [(&'static str, String, &'static str); 5] {
             ROOM_FILE.replace("acuity: 4", "acuity: 2.5"),
             "touch acuity",
         ),
+        (
+            "sight_acuity_of_no_bands",
+            ROOM_FILE.replace("acuity: 3", "acuity: 0"),
+            "sight acuity",
+        ),
+        (
+            "missing_sight",
+            ROOM_FILE.replace(", sight: { acuity: 3 }", ""),
+            "sight",
+        ),
     ]
 }
 
@@ -333,8 +410,8 @@ fn each_invalid_value_is_refused_with_its_file() {
         (
             "unknown_appearance",
             MATERIALS.replace(
-                "appearance: \"grey_stone\" },\n    chalk",
-                "appearance: \"marble\" },\n    chalk",
+                "appearance: \"grey_stone\",\n    },\n    chalk",
+                "appearance: \"marble\",\n    },\n    chalk",
             ),
             "marble",
         ),
@@ -343,6 +420,31 @@ fn each_invalid_value_is_refused_with_its_file() {
             "hardness_off_the_scale",
             MATERIALS.replace("6.0", "11.0"),
             "rock",
+        ),
+        (
+            "apparent_hardness_off_the_scale",
+            MATERIALS.replace("6.5", "11.0"),
+            "grey_stone",
+        ),
+        (
+            "texture_above_one",
+            MATERIALS.replace("roughness: 0.4", "roughness: 1.5"),
+            "chalk",
+        ),
+        (
+            "texture_below_nought",
+            MATERIALS.replace("slipperiness: 0.35", "slipperiness: -0.1"),
+            "chalk",
+        ),
+        (
+            "missing_texture",
+            MATERIALS.replace("roughness: 0.4, ", ""),
+            "roughness",
+        ),
+        (
+            "missing_apparent_hardness",
+            MATERIALS.replace("hardness: 6.5, ", ""),
+            "hardness",
         ),
     ];
     for (name, materials, what) in in_materials {
@@ -359,8 +461,8 @@ fn each_invalid_value_is_refused_with_its_file() {
 fn a_label_listed_twice_is_refused() {
     // JSON5 itself allows a key twice, keeping the last; content mustn't drop an entry.
     let twice = MATERIALS.replace(
-        "    chalk: { hardness: 1.0",
-        "    rock: { hardness: 7.0, appearance: \"grey_stone\" },\n    chalk: { hardness: 1.0",
+        "    chalk: {",
+        "    rock: {\n      hardness: 7.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15,\n      appearance: \"grey_stone\",\n    },\n    chalk: {",
     );
     let dir = folder("a_label_listed_twice_is_refused", &twice, ROOM_FILE);
 
@@ -399,8 +501,17 @@ fn content_is_found_in_order() {
 
 /// A pack's materials: `marble`, looking like white stone, and nothing else.
 const MARBLE: &str = r##"{
-  appearances: { "white_stone": { colour: "#f0f0ec" } },
-  materials: { marble: { hardness: 3.0, appearance: "white_stone" } },
+  appearances: {
+    "white_stone": {
+      colour: "#f0f0ec", hardness: 3.0, roughness: 0.2, coarseness: 0.2, slipperiness: 0.4,
+    },
+  },
+  materials: {
+    marble: {
+      hardness: 3.0, roughness: 0.2, coarseness: 0.2, slipperiness: 0.4,
+      appearance: "white_stone",
+    },
+  },
 }"##;
 
 #[test]

@@ -16,7 +16,9 @@
     reason = "test helpers fail the test on invalid fixtures, or on a belief or observation of the wrong kind"
 )]
 
-use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
+use game_sim::materials::{
+    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Texture,
+};
 use std::num::NonZeroU16;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -38,11 +40,19 @@ use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 /// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2);
 /// appearances under the game's own labels, as the stand-in looks find them (R7).
 fn materials() -> Materials {
+    let texture = |roughness, coarseness, slipperiness| Texture {
+        roughness: Fraction::new(roughness).expect("test fraction lies from 0 to 1"),
+        coarseness: Fraction::new(coarseness).expect("test fraction lies from 0 to 1"),
+        slipperiness: Fraction::new(slipperiness).expect("test fraction lies from 0 to 1"),
+    };
     let appearance = |red, green, blue| Appearance {
         colour: SrgbColour { red, green, blue },
+        hardness: Hardness::from_scale(6.0).expect("test hardness is on the scale"),
+        texture: texture(0.6, 0.35, 0.15),
     };
     let entry = |scale, appearance: &str| MaterialEntry {
         hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+        texture: texture(0.6, 0.35, 0.15),
         appearance: appearance.to_owned(),
     };
     Materials::new(
@@ -93,6 +103,9 @@ fn physique() -> Physique {
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
         touch: SenseAbility {
+            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        },
+        sight: SenseAbility {
             acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
         },
     }

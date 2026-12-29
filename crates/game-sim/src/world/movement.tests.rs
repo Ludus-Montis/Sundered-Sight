@@ -36,6 +36,9 @@ fn walker(position: WorldPosition, intent: Intent) -> Creature {
             touch: SenseAbility {
                 acuity: Acuity::new(std::num::NonZeroU16::MIN),
             },
+            sight: SenseAbility {
+                acuity: Acuity::new(std::num::NonZeroU16::MIN),
+            },
         },
         intent,
         contacts: Contacts::default(),
