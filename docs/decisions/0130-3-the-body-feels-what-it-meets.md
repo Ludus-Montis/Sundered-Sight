@@ -39,8 +39,10 @@
    while that part has felt nothing, from the nearest patch of any part (so the first wall
    is judged against the floor, owner); the very first patch stands out; the client shows a short, fading cue where it was felt. A cue can be missed,
    as a creak underfoot can (owner): sounds join as other cues with hearing.
-7. **The probe comes forward to 3b.2.** It reads held beliefs back, as Decision 0130-1
-   describes, and the client answers it from the beliefs it already holds: no query.
+7. **The probe comes forward to 3b.2, as a ping** (owner): one press reads whatever belief
+   is drawn under the cursor, a surface's patch or a creature, as Decision 0130-1 describes,
+   and shows the reading pinned there, fading. The client answers it from the beliefs it
+   already holds: no query.
 
 ## Rationale
 "Touch should be available on collisions" (owner): a body that presses against a wall feels

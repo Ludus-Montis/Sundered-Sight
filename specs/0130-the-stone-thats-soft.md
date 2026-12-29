@@ -374,12 +374,14 @@ Decision 0130-3 holds these with their premortem.
    different from the nearest patch the same part felt, or, while that part has felt
    nothing, from the nearest of any part; the very first patch stands out. The client shows a fading cue
    there for about a second.
-7. **The probe comes forward from 3b.3.** Holding E shows it at the mouse cursor; the client
-   finds the drawn surface there and the nearest patch within 0.5 m, and says "felt
-   soft", "felt firm" or "felt hard" by the middle of its hardness bands (below 0.3 of the
-   scale, below 0.55, else), or "not
-   touched". *Risk:* the client's lookup outgrows itself in 3b.3 (then perception sends
-   readings).
+7. **The probe comes forward from 3b.3, as a ping** (owner, 2026-12-29). Pressing Q once
+   reads whatever belief is drawn under the mouse cursor: on the terrain, the patch held
+   nearest within 0.5 m ("felt soft", "felt firm" or "felt hard" by the middle of its
+   hardness bands, below 0.3 of the scale, below 0.55, else; or "not touched"); on a
+   creature, its presence ("a creature" until slice 4 makes out more). The reading is pinned
+   to the point pinged and fades over 2 s; a new ping replaces it. *Risks:* the client's
+   lookup outgrows itself in 3b.3 (then perception sends readings); a missed ping is pinged
+   again and again (warning sign: Q spammed; then a longer fade).
 8. **Two PRs:** this section and Decision 0130-3, then `feature/touch` with the red tests and
    the code. The probe and cue split into their own PR if the feature diff passes about 1,500
    lines.
@@ -434,6 +436,8 @@ checked (`each_invalid_value_is_refused_with_its_file` gains both).
 ##### `bevy-client`
 | Item | Shape |
 |---|---|
+| `Pinged` | `Copy`, `Debug`, `Eq`: what a ping hit, by the kind of belief drawn there: `Surface` (a place's terrain) or `Creature` (a presence) |
+| `reading(pinged: Pinged, at: WorldPosition, patches: &Patches) -> &'static str` | What a ping at `at` says: a surface's nearest patch, worded as `patch_reading`, or "not touched"; a creature, "a creature" |
 | `patch_reading(features: &[KnownFeature]) -> &'static str` | By the sense and the middle of the hardness bands (below 0.3, below 0.55, else): "felt soft", "felt firm" or "felt hard" when touch made it out; "felt nothing" with no hardness |
 | `Patches` | `Default`. The patches the client holds, by belief id: `apply(&mut self, &Update)` follows `Add`, `Change` and `Remove`, ignoring other beliefs; `nearest(&self, WorldPosition) -> Option<&[KnownFeature]>` gives what is held of the nearest patch within 0.5 m |
 
@@ -513,16 +517,18 @@ Test names in brackets.
   that does. 3b.3's expectation of stone is what makes the chalk the
   surprise. [`the_chalk_feels_like_the_floor_and_the_rock_stands_out`]
 
-##### R9: The client words and finds patches (`bevy-client/tests/patches.rs`)
+##### R9: The client words and finds what a ping hits (`bevy-client/tests/patches.rs`)
 - The wording follows the sense and the middle of the hardness bands.
   [`the_reading_follows_the_band_and_the_sense`]
 - The nearest patch within 0.5 m is found; none beyond. [`the_nearest_patch_is_found`]
 - Patches follow `Add`, `Change` and `Remove`. [`patches_follow_updates`]
+- A ping reads a surface by its nearest patch, or "not touched", and a creature as one.
+  [`a_ping_reads_what_it_hit`]
 
 ### Done when
 The tests of every headless crate and the client pass, clippy is clean, and in
 `cargo run -p sundered-sight` walking into the north wall cues the rock beside the chalk, and
-holding E over a patch says how it felt.
+pressing Q over a patch says how it felt.
 
 ## 3b.3 Touch teaches
 Settled at its start.
