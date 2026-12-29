@@ -53,9 +53,18 @@ Six months on, this has failed. Why?
   *Guard:* patterns follow what was felt, not the material.
 - **The working guess hides ties** that Decision 0023-2 wants visible. *Warning sign:*
   recognition always picks one. *Guard:* a belief may have no working guess.
+- **The working guess becomes a hidden probability,** which Decision 0018-1 rules out.
+  *Warning sign:* a rule that ranks or sorts candidates to pick one. *Guard:* the guess
+  comes from the evidence, never from ordering the set: say, the candidate the latest
+  evidence named, or none.
 
 ## Consequences
 - 3b.3 gains the pointer, and beliefs that carry their candidates, the working guess and how
   the character knows, for the client to show.
+- Patterns come from beliefs, in `view`, never from a sense's palette in `form`: a sense
+  reports evidence, and only a belief says what the character takes a surface to be.
+- "Texture" names two things, kept apart in code: *seen texture*, a later sight feature
+  beside colour (Decision 0094-1), and the *felt pattern*, what a belief draws from what
+  was felt or expected. Neither is called plain `texture`.
 - Open, for the start of 3b.2: whether touch reports felt texture as well as hardness, or
   "soft" is drawn with one stand-in pattern. The visual style itself is #129.
