@@ -1,5 +1,6 @@
 //! Spec 0006, 3a.5 R5: the walk is right in the world (`specs/0006-the-split.md`).
-//! Spec 0130, 3b.1 R4: the world, spawn point and body come from the repository's content.
+//! Spec 0130, 3b.1 R4: the world, spawn point and body come from the repository's content;
+//! 3b.3a R12: a wall met at an angle is slid along.
 //!
 //! Written before the implementation. `game`'s room, spawn point and body build a world that
 //! the tests walk a tick at a time with intents they write, checking spec 0004's rules
@@ -108,23 +109,21 @@ fn standing_for(path: &[(f64, f64, f64)]) -> usize {
         .count()
 }
 
+/// Spec 0130, 3b.3a R12: a wall met at an angle slides the character along it, as Decision
+/// 0130-4 point 5 has it, lifting spec 0004's known limit that it stopped dead.
 #[test]
-fn a_wall_stops_the_character_without_sliding() {
+fn a_wall_slides_the_character_along_it() {
     let mut walker = Walker::in_the_room();
-    // North-west from the spawn point: the west wall comes first, well short of the north.
+    // North-west from the spawn point: the west wall comes first, at y = 3.75 m or so, well
+    // short of the north wall; then about 65 ticks of sliding north at cos 45° of the pace.
     let path = walker.walk(-1.0, 1.0, 100);
     let end = path.last().copied().expect("it walked");
     assert!(against(1.0, end.0), "against the west wall at {end:?}");
     assert!(
-        end.1 < 5.0,
-        "short of the north wall and the bed at {end:?}"
+        (5.0..7.0).contains(&end.1),
+        "slid north along it, short of the north wall, to {end:?}"
     );
-    // Held into the wall, it stops dead: it doesn't slide north along it.
-    assert!(
-        standing_for(&path) >= 15,
-        "it stood {} ticks",
-        standing_for(&path)
-    );
+    assert_eq!(standing_for(&path), 1, "still moving at the end");
 }
 
 #[test]

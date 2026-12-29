@@ -665,6 +665,9 @@ Test names in brackets.
   point on it. [`a_sliding_body_stays_pressed`]
 - In a corner, where the slide is refused too, the body stays.
   [`in_a_corner_the_body_stays`]
+- In the room, walking north-west from the start meets the west wall and slides north along
+  it: spec 0006's `a_wall_stops_the_character_without_sliding` (`apps/game/tests/walk.rs`)
+  becomes `a_wall_slides_the_character_along_it`.
 - Slice 2's walking tests still pass: steps climbed, drops refused.
 - Every test `Physique` gains a sight acuity, and every test material and appearance its
   texture; tests that check colour or hardness alone (`host`'s, 3b.2's R4) look at that
