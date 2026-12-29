@@ -1,17 +1,16 @@
-//! The patches the client holds, for the probe, how one is worded, and what a ping reads
-//! (spec 0130, 3b.2; Decisions 0130-1, 0130-3). Read from the beliefs the session sends,
+//! The patches the client holds, for the probe, and what a ping reads (spec 0130, 3b.2;
+//! Decisions 0130-1, 0130-3). Read from the beliefs the session sends,
 //! never the world.
 
 use std::collections::BTreeMap;
 
 use api::Update;
 use bevy::prelude::Resource;
-use form::{Feature, SenseKind};
-use quantities::spatial::WorldPosition;
+use form::Feature;
+use quantities::spatial::{WorldDistance, WorldPosition};
 use view::{BeliefContent, BeliefId, BeliefLocation, KnownFeature};
 
-/// How far the probe looks for a patch from where it points.
-const PATCH_METRES: f64 = 0.5;
+use crate::wording::{look_reading, patch_reading};
 
 /// What a ping hit: the kind of belief drawn where it struck.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,46 +22,30 @@ pub enum Pinged {
 }
 
 /// What a ping that hit `pinged` at `at` says: a surface by the patch held nearest there, or
-/// "not touched" if none is near; a creature as one, until slice 4 makes out more of it.
-pub fn reading(pinged: Pinged, at: WorldPosition, patches: &Patches) -> &'static str {
+/// else by `look`, the features of the palette entry drawn where it struck; a creature as one,
+/// until slice 4 makes out more of it.
+pub fn reading(pinged: Pinged, at: WorldPosition, patches: &Patches, look: &[Feature]) -> String {
     match pinged {
-        Pinged::Surface => patches.nearest(at).map_or("not touched", patch_reading),
-        Pinged::Creature => "a creature",
+        Pinged::Surface => patches
+            .nearest(at)
+            .map_or_else(|| look_reading(look), patch_reading),
+        Pinged::Creature => "a creature".to_owned(),
     }
 }
 
-/// How a patch is worded: its hardness, by how it is known and the middle of its bands, as a
-/// fraction of the scale (below 0.3 soft, below 0.55 firm, else hard); "felt nothing" with no
-/// hardness.
-pub fn patch_reading(features: &[KnownFeature]) -> &'static str {
-    let hardness = features.iter().find_map(|known| match known.feature {
-        Feature::Hardness(bands) => Some((bands.middle(), known.by)),
-        Feature::Colour(_)
-        | Feature::Roughness(_)
-        | Feature::Coarseness(_)
-        | Feature::Slipperiness(_) => None,
-    });
-    let Some((middle, by)) = hardness else {
-        return "felt nothing";
-    };
-    let level = if middle < 0.3 {
-        0
-    } else if middle < 0.55 {
-        1
-    } else {
-        2
-    };
-    let words = match by {
-        SenseKind::Touch => ["felt soft", "felt firm", "felt hard"],
-        SenseKind::Sight => ["looks soft", "looks firm", "looks hard"],
-    };
-    words.get(level).copied().unwrap_or("felt nothing")
-}
-
-/// The patches the client has been sent, by belief id: where each is and what is held of it.
+/// The patches the client has been sent, by belief id: where each is, how far it reaches,
+/// and what is held of it.
 #[derive(Resource, Default)]
 pub struct Patches {
-    held: BTreeMap<BeliefId, (WorldPosition, Vec<KnownFeature>)>,
+    held: BTreeMap<BeliefId, Held>,
+}
+
+/// One patch, as the client holds it.
+struct Held {
+    at: WorldPosition,
+    /// How far it reaches: its belief's precision, so its size lives in perception (#146).
+    reach: WorldDistance,
+    features: Vec<KnownFeature>,
 }
 
 impl Patches {
@@ -72,11 +55,16 @@ impl Patches {
         match update {
             Update::Add(belief) | Update::Change(belief) => match &belief.content {
                 BeliefContent::Patch {
-                    location: BeliefLocation::At { at, .. },
+                    location: BeliefLocation::At { at, precision },
                     features,
                     ..
                 } => {
-                    self.held.insert(belief.id, (*at, features.clone()));
+                    let held = Held {
+                        at: *at,
+                        reach: *precision,
+                        features: features.clone(),
+                    };
+                    self.held.insert(belief.id, held);
                 }
                 BeliefContent::Presence { .. } | BeliefContent::Place(_) => {}
             },
@@ -86,15 +74,15 @@ impl Patches {
         }
     }
 
-    /// What is held of the patch nearest `at`, if one is within a patch's size.
+    /// What is held of the patch nearest `at`, of those that reach it.
     ///
-    /// Cost: O(n) in n patches held, walked once; asked only while the probe is held.
+    /// Cost: O(n) in n patches held, walked once; asked only when a ping strikes.
     pub fn nearest(&self, at: WorldPosition) -> Option<&[KnownFeature]> {
         self.held
             .values()
-            .map(|(place, features)| (place.distance_to(at).metres(), features))
-            .filter(|(metres, _)| *metres <= PATCH_METRES)
-            .min_by(|(a, _), (b, _)| a.total_cmp(b))
-            .map(|(_, features)| features.as_slice())
+            .map(|held| (held.at.distance_to(at), held))
+            .filter(|(distance, held)| *distance <= held.reach)
+            .min_by(|(a, _), (b, _)| a.metres().total_cmp(&b.metres()))
+            .map(|(_, held)| held.features.as_slice())
     }
 }
