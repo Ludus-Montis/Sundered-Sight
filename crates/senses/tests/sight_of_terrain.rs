@@ -1,10 +1,13 @@
-//! Spec 0006, 3a.4 R5: sight sees the terrain (`specs/0006-the-split.md`).
+//! Spec 0006, 3a.4 R5: sight sees the terrain (`specs/0006-the-split.md`); spec 0130 (3b.1)
+//! R11: it reports what each sample looks like, its colour, through its region's palette
+//! (`specs/0130-the-stone-thats-soft.md`, Decisions 0094-1, 0094-2, 0110-1).
 //!
 //! Written before the implementation. The world is a strip of room at 0.25 m: a soil floor
-//! from x = 0 to 6 m and y = 0 to 3 m, its top at 0 m, 0.5 m thick, with a rock wall 2 m
-//! high from x = 5 m. Sight covers it grown by one sample on its low side, so that faces on
-//! its low edge are seen: twelve regions, x -1 to 1, y -1 and 0, z -1 and 0. Truth is read
-//! from the world, as sight reports it exactly until slice 4.
+//! from x = 0 to 6 m and y = 0 to 3 m, its top at 0 m, 0.5 m thick, with a wall 2 m high
+//! from x = 5 m, rock but for a stretch of chalk where y < 1 m. Rock and chalk share one
+//! appearance, grey stone; soil looks like earth. Sight covers it grown by one sample on its
+//! low side, so that faces on its low edge are seen: twelve regions, x -1 to 1, y -1 and 0,
+//! z -1 and 0. Truth is read from the world, as sight reports it exactly until slice 4.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -13,7 +16,7 @@
 use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
 use std::sync::Arc;
 
-use form::{Look, PlaceForm, RegionIndex, SampledVolume};
+use form::{Feature, PerceivedColour, PlaceForm, RegionIndex, SampledVolume, SeenIndex};
 use game_sim::{
     terrain::{Terrain, TerrainSample},
     world::{EntityId, Physique, World},
@@ -25,8 +28,8 @@ use quantities::{
 };
 use senses::{Sense, Sight};
 
-/// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2);
-/// appearances under the game's own labels, as the stand-in looks find them (R7).
+/// The materials these tests fill with: soil, and rock and chalk that look alike, from one
+/// table (spec 0130, 3b.1 R2). Sight reads no label, so these are any labels at all.
 fn materials() -> Materials {
     let appearance = |red, green, blue| Appearance {
         colour: SrgbColour { red, green, blue },
@@ -37,18 +40,13 @@ fn materials() -> Materials {
     };
     Materials::new(
         vec![
-            (
-                "sundered_sight:earth".to_owned(),
-                appearance(0x9e, 0x6b, 0x3d),
-            ),
-            (
-                "sundered_sight:grey_stone".to_owned(),
-                appearance(0xc7, 0xc7, 0xbd),
-            ),
+            ("earth".to_owned(), appearance(0x9e, 0x6b, 0x3d)),
+            ("grey_stone".to_owned(), appearance(0xc7, 0xc7, 0xbd)),
         ],
         vec![
-            ("soil".to_owned(), entry(0.5, "sundered_sight:earth")),
-            ("rock".to_owned(), entry(6.0, "sundered_sight:grey_stone")),
+            ("soil".to_owned(), entry(0.5, "earth")),
+            ("rock".to_owned(), entry(6.0, "grey_stone")),
+            ("chalk".to_owned(), entry(1.0, "grey_stone")),
         ],
     )
     .expect("the test materials are valid")
@@ -66,6 +64,13 @@ fn rock() -> MaterialId {
     materials()
         .material_named("rock")
         .expect("the test materials have rock")
+}
+
+/// Chalk's id.
+fn chalk() -> MaterialId {
+    materials()
+        .material_named("chalk")
+        .expect("the test materials have chalk")
 }
 
 const SPACING: f64 = 0.25;
@@ -106,6 +111,9 @@ fn room_at(spacing: f64) -> (World, EntityId) {
         .expect("test fills have volume");
     terrain
         .fill(bounds((5.0, 0.0, 0.0), (6.0, 3.0, 2.0)), rock())
+        .expect("test fills have volume");
+    terrain
+        .fill(bounds((5.0, 0.0, 0.0), (6.0, 1.0, 2.0)), chalk())
         .expect("test fills have volume");
     let mut world = World::new(terrain, materials());
     let creature = world
@@ -199,11 +207,34 @@ fn truth(world: &World, region: RegionIndex) -> Vec<TerrainSample> {
     samples
 }
 
-/// How each material looks until 3b.1's third PR (spec 0130, R7): the `earth` appearance
-/// looks `Earthy`, any other `Stony`.
-fn look_of(material: Option<MaterialId>) -> Option<Look> {
-    let earthy = material? == soil();
-    Some(if earthy { Look::Earthy } else { Look::Stony })
+/// What sight should make out of `material`: its appearance's colour, or nothing in the air.
+fn expected(world: &World, material: Option<MaterialId>) -> Vec<Feature> {
+    let materials = world.materials();
+    let colour = material
+        .and_then(|material| materials.material(material))
+        .and_then(|material| materials.appearance(material.appearance))
+        .map(|appearance| appearance.colour);
+    colour
+        .map(|c| Feature::Colour(PerceivedColour::from_srgb([c.red, c.green, c.blue])))
+        .into_iter()
+        .collect()
+}
+
+/// What `volume` says was made out at `point`: its palette entry's features.
+fn seen_at(volume: &SampledVolume, point: WorldPosition) -> Vec<Feature> {
+    let sample = volume
+        .sample_at(point)
+        .expect("a sample point of its region");
+    volume
+        .palette()
+        .features(sample.seen)
+        .expect("a sample names an entry of its palette")
+        .to_vec()
+}
+
+/// The palette entry `volume` gives the sample at `point`.
+fn entry_at(volume: &SampledVolume, point: WorldPosition) -> SeenIndex {
+    volume.sample_at(point).expect("a sample point").seen
 }
 
 #[test]
@@ -235,29 +266,74 @@ fn a_region_is_seen_as_the_terrain_there() {
                 .sample_at(point)
                 .expect("a sample point of its region");
             assert_eq!(sample.distance, truth.distance, "distance at {point:?}");
-            assert_eq!(sample.look, look_of(truth.material), "look at {point:?}");
+            assert_eq!(
+                seen_at(&volume, point),
+                expected(&world, truth.material),
+                "seen at {point:?}"
+            );
         }
     }
 }
 
 #[test]
-fn soil_and_rock_look_different_and_air_has_no_look() {
+fn air_is_nothing_made_out() {
     let (world, creature) = room();
     let seen = places(&look(&mut Sight::new(creature), &world));
-    let look_at = |point: WorldPosition| {
-        seen_region(&seen, point)
-            .sample_at(point)
-            .expect("a sample point")
-            .look
-    };
+    let air = at(1.0, 1.0, 1.0);
+
+    assert_eq!(entry_at(&seen_region(&seen, air), air), SeenIndex::NOTHING);
+}
+
+#[test]
+fn rock_and_chalk_are_seen_alike() {
+    // Both in region (1, 0, 0): one palette entry, the same colour (Decision 0021-3).
+    let (world, creature) = room();
+    let seen = places(&look(&mut Sight::new(creature), &world));
+    let (rock_at, chalk_at) = (at(5.5, 2.0, 1.0), at(5.5, 0.5, 1.0));
+    let wall = seen_region(&seen, rock_at);
 
     assert_eq!(
-        look_at(at(1.0, 1.0, -0.25)),
-        Some(Look::Earthy),
-        "the floor"
+        wall.region(),
+        RegionIndex::containing(chalk_at),
+        "one region"
     );
-    assert_eq!(look_at(at(5.5, 1.0, 1.0)), Some(Look::Stony), "the wall");
-    assert_eq!(look_at(at(1.0, 1.0, 1.0)), None, "the air");
+    assert_eq!(
+        entry_at(&wall, rock_at),
+        entry_at(&wall, chalk_at),
+        "one entry"
+    );
+    assert_eq!(
+        seen_at(&wall, chalk_at),
+        expected(&world, Some(rock())),
+        "rock's colour"
+    );
+}
+
+#[test]
+fn soil_is_seen_otherwise() {
+    let (world, creature) = room();
+    let seen = places(&look(&mut Sight::new(creature), &world));
+    let (floor, wall) = (at(1.0, 1.0, -0.25), at(5.5, 2.0, 1.0));
+
+    let soil_seen = seen_at(&seen_region(&seen, floor), floor);
+    assert_eq!(soil_seen, expected(&world, Some(soil())), "earth's colour");
+    assert_ne!(soil_seen, seen_at(&seen_region(&seen, wall), wall));
+}
+
+#[test]
+fn sight_reports_only_colour() {
+    // Decision 0094-1: sight never reports hardness, solidity or what a thing is.
+    let (world, creature) = room();
+    for volume in places(&look(&mut Sight::new(creature), &world)) {
+        for point in sample_points(volume.region()) {
+            for feature in seen_at(&volume, point) {
+                assert!(
+                    matches!(feature, Feature::Colour(_)),
+                    "only colour at {point:?}: {feature:?}"
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -310,8 +386,8 @@ fn terrain_is_seen_again_after_it_changes() {
         .find(|v| v.region() == RegionIndex::containing(at(2.5, 2.5, 0.5)))
         .expect("the changed region is seen");
     assert_eq!(
-        changed.sample_at(at(2.5, 2.5, 0.5)).map(|s| s.look),
-        Some(Some(Look::Stony)),
+        seen_at(&changed, at(2.5, 2.5, 0.5)),
+        expected(&world, Some(rock())),
         "as it is now"
     );
     assert_eq!(places(&look(&mut sight, &world)), [], "and then not again");

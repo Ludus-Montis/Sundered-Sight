@@ -303,6 +303,13 @@ repository's content: [`the_floor_looks_earthy_and_the_walls_stony`]
 - Sight never reports a hardness or a material: every feature sight reports is a colour.
   [`sight_reports_only_colour`]
 - 3a.4's tests of when terrain is seen again are unchanged.
+- Through the session and the whole game: the regions sent are solid and seen in their
+  colour a sample below each of the room's surfaces, and air with nothing made out a sample
+  above (`host/tests/terrain.rs`, replacing 3a.4's tops test)
+  [`the_regions_sent_have_the_rooms_surfaces`]; the repository's soil is seen as earth, and
+  its rock and chalk alike as grey stone (`apps/game/tests/play.rs`, replacing R7's)
+  [`the_room_is_seen_by_its_contents_colours`].
+- `observation` and `perception` keep their tests, their volumes now built with a palette.
 
 ##### R12: The mesh carries what was seen (`surface/tests/surface.rs`, `bevy-client/tests/terrain_mesh.rs`)
 - M1's six checks pass with `SeenIndex` in place of looks.

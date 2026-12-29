@@ -1,11 +1,11 @@
 //! Spec 0006, 3a.4 R7: the session sends terrain once, and what changes
-//! (`specs/0006-the-split.md`).
+//! (`specs/0006-the-split.md`); spec 0130 (3b.1) R11: the regions sent are seen by colour.
 //!
 //! Written before the implementation. The world is spec 0003's dungeon room at 0.25 m: a
 //! soil floor 10 m by 8 m with its top at 0 m, rock walls 1 m thick rising to 2 m, two rock
 //! steps (0.5 m and 1 m) in the corner at high x and low y, and a raised soil bed 0.25 m high.
-//! The character stands in the corridor at (2.5, 2.5). Tops on sample points are exact; they
-//! are compared within `TOLERANCE`.
+//! The character stands in the corridor at (2.5, 2.5). Every surface checked lies on a sample
+//! point, so a sample below it is solid and one above it is air.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -15,7 +15,7 @@ use game_sim::materials::{Appearance, Hardness, MaterialEntry, Materials, SrgbCo
 use std::{sync::Arc, time::Duration};
 
 use api::{Command, Session, Update};
-use form::{Look, PlaceForm, RegionIndex, SampledVolume};
+use form::{Feature, PerceivedColour, PlaceForm, RegionIndex, SampledVolume};
 use game_sim::{
     terrain::Terrain,
     world::{Physique, World},
@@ -56,7 +56,6 @@ fn materials() -> Materials {
     .expect("the test materials are valid")
 }
 
-const TOLERANCE: f64 = 1e-9;
 const SECOND: Duration = Duration::from_secs(1);
 /// A frame at 60 frames a second.
 const FRAME: Duration = Duration::from_micros(16_667);
@@ -136,16 +135,22 @@ fn regions_sent(updates: &[Update]) -> Vec<Arc<SampledVolume>> {
         .collect()
 }
 
-/// The highest top, and its look, in the column through `x`, `y`, across every region.
-fn highest_top(volumes: &[Arc<SampledVolume>], x: f64, y: f64) -> Option<(f64, Look)> {
+/// Whether the sample at `point` is solid, and what was made out there, from whichever sent
+/// region holds it.
+fn seen_at(volumes: &[Arc<SampledVolume>], point: WorldPosition) -> (bool, Vec<Feature>) {
     volumes
         .iter()
-        .flat_map(|volume| volume.tops())
-        .filter(|top| {
-            (top.at.x.metres() - x).abs() < TOLERANCE && (top.at.y.metres() - y).abs() < TOLERANCE
+        .find_map(|volume| {
+            let sample = volume.sample_at(point)?;
+            let features = volume.palette().features(sample.seen)?.to_vec();
+            Some((sample.distance.is_solid(), features))
         })
-        .map(|top| (top.at.z.metres(), top.look))
-        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .expect("a region sent holds the point")
+}
+
+/// What sight makes out of the room's earth and its grey stone.
+fn colour(srgb: [u8; 3]) -> Vec<Feature> {
+    vec![Feature::Colour(PerceivedColour::from_srgb(srgb))]
 }
 
 #[test]
@@ -213,22 +218,30 @@ fn nothing_unchanged_is_sent_again() {
 }
 
 #[test]
-fn the_regions_sent_have_the_rooms_tops() {
+fn the_regions_sent_have_the_rooms_surfaces() {
+    // Spec 0006 3a.4 R7's tops, now as samples (spec 0130 R11): solid and seen in its colour a
+    // sample below each surface, open air with nothing made out a sample above it.
     let volumes = regions_sent(&session().updates());
-    let top = |x, y| highest_top(&volumes, x, y).expect("a top in that column");
+    let (earth, stone) = (colour([0x9e, 0x6b, 0x3d]), colour([0xc7, 0xc7, 0xbd]));
 
-    for (x, y, height, look, what) in [
-        (2.5, 2.5, 0.0, Look::Earthy, "the corridor floor"),
-        (6.5, 3.5, 0.5, Look::Stony, "the low step"),
-        (7.5, 1.5, 1.0, Look::Stony, "the high step"),
-        (3.5, 5.5, 0.25, Look::Earthy, "the raised bed"),
-        (0.5, 4.5, 2.0, Look::Stony, "a wall"),
+    for (x, y, height, looks, what) in [
+        (2.5, 2.5, 0.0, &earth, "the corridor floor"),
+        (6.5, 3.5, 0.5, &stone, "the low step"),
+        (7.5, 1.5, 1.0, &stone, "the high step"),
+        (3.5, 5.5, 0.25, &earth, "the raised bed"),
+        (0.5, 4.5, 2.0, &stone, "a wall"),
     ] {
-        let (found, found_look) = top(x, y);
-        assert!(
-            (found - height).abs() < TOLERANCE,
-            "{what}: {found} m, not {height} m"
+        let below = seen_at(&volumes, at(x, y, height - 0.25));
+        let above = seen_at(&volumes, at(x, y, height + 0.25));
+        assert_eq!(
+            below,
+            (true, looks.clone()),
+            "{what}: solid below, in its colour"
         );
-        assert_eq!(found_look, look, "{what}");
+        assert_eq!(
+            above,
+            (false, Vec::new()),
+            "{what}: air above, nothing made out"
+        );
     }
 }

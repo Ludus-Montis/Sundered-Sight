@@ -203,38 +203,48 @@ fn content_that_does_not_load_fails_play() {
     assert!(seen.borrow().first.is_empty(), "no frontend was run");
 }
 
-/// Spec 0130, 3b.1 R7: the content's soil is still seen as earth, its rock and chalk as stone,
-/// with labels namespaced by pack (Decision 0109-3).
+/// Spec 0130, 3b.1 R11: the room is seen by its content's colours (`content/base/`): soil as
+/// earth, and rock and chalk alike as grey stone, through the whole game.
 #[test]
-fn the_floor_looks_earthy_and_the_walls_stony() {
+fn the_room_is_seen_by_its_contents_colours() {
     let seen = Rc::new(RefCell::new(Seen::default()));
     play(Box::new(Fake::quitting(&seen)), &content()).expect("the game plays and ends");
 
     let first = &seen.borrow().first;
-    let look_at = |x: f64, y: f64, z: f64| {
+    let seen_at = |x: f64, y: f64, z: f64| {
         let metres =
             |m| quantities::spatial::WorldCoordinate::from_metres(m).expect("in the world");
         let at = WorldPosition::new(metres(x), metres(y), metres(z));
         beliefs(first).find_map(|belief| match &belief.content {
             BeliefContent::Place(form::PlaceForm::Region(volume)) => {
-                volume.sample_at(at).and_then(|sample| sample.look)
+                let sample = volume.sample_at(at)?;
+                volume
+                    .palette()
+                    .features(sample.seen)
+                    .map(<[form::Feature]>::to_vec)
             }
             BeliefContent::Presence { .. } => None,
         })
     };
+    let colour = |srgb| {
+        Some(vec![form::Feature::Colour(
+            form::PerceivedColour::from_srgb(srgb),
+        )])
+    };
+
     assert_eq!(
-        look_at(2.5, 2.5, -0.25),
-        Some(form::Look::Earthy),
+        seen_at(2.5, 2.5, -0.25),
+        colour([0x9e, 0x6b, 0x3d]),
         "the soil floor"
     );
     assert_eq!(
-        look_at(5.0, 7.5, 1.0),
-        Some(form::Look::Stony),
+        seen_at(5.0, 7.5, 1.0),
+        colour([0xc7, 0xc7, 0xbd]),
         "the rock wall"
     );
     assert_eq!(
-        look_at(3.0, 7.5, 1.0),
-        Some(form::Look::Stony),
+        seen_at(3.0, 7.5, 1.0),
+        colour([0xc7, 0xc7, 0xbd]),
         "the chalk, alike"
     );
 }
