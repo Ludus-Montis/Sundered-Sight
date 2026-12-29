@@ -584,7 +584,7 @@ its belief. The cue is drawn so it shows, and the ping on an untouched surface r
    look, "looks hard, rough, fine, grippy". THROWAWAY until 3b.3b, when perception sends
    readings.
 3. **One acuity per sense,** for every property it reads (0130-3 point 3).
-4. **#146's fallback stays nearby** (proposed): a part's first contact is compared with the
+4. **#146's fallback stays nearby** (owner, 2026-12-29): a part's first contact is compared with the
    nearest patch of any part in the contact's region and its neighbours, and with none beyond.
    The ground underfoot is always felt first, under the body, so in play the fallback always
    finds it. *Risk:* a creature spawned in the air (warning sign: a first wall contact with
