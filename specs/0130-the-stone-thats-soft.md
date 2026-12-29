@@ -68,10 +68,14 @@ mesh → colour. The stand-in `Look`, the client's `looks.rs` and the room in co
 5. **Hardness** (Decision 0094-3): an authored scale from 0 to 10, compared and banded,
    never a force. Touch reads it in 3b.2. *Risk:* a rule needs forces (then a physical
    property beside it).
-6. **Content is JSON5, read at start** (Decision 0109-1): `content/materials.json5` and
-   `content/room.json5`, found by `--content`, beside the executable, or in the working
-   directory; shipped in every zip. *Risks:* a zip without its content; mistakes found only
-   at launch (guard: `game`'s tests load the repository's content).
+6. **Content is JSON5, read at start** (Decision 0109-1), in **packs** (Decision 0109-3):
+   `content/base/` holds `pack.json5` (`name: "sundered_sight"`), `materials.json5` and
+   `room.json5`. The content folder is found by `--content`, beside the executable, or in
+   the working directory, and shipped in every zip. Labels are unique within a pack's
+   section and namespaced by pack (`sundered_sight:chalk`), and numeric ids last one run
+   (Decision 0109-2). *Risks:* a zip without its content; mistakes found only at launch
+   (guard: `game`'s tests load the repository's content); manifest fields with no reader
+   (guard: only `name`).
 7. **Terrain sensing apart from sight, samples as palette entries** (Decision 0110-1).
    `Feature` moves to `form`; `Look`, `tops()` and `Top` go. *Risks:* palette indices
    mixed across regions (warning sign: colours swap at a seam); the mesher slows (warning
@@ -121,23 +125,23 @@ markers.
 `Launch` gains `content: Option<PathBuf>`, from `--content <dir>`.
 
 ##### The content files
-`content/materials.json5`:
+`content/base/pack.json5` is `{ name: "sundered_sight" }`. `content/base/materials.json5`:
 ```json5
 {
   // Appearances: what sight can make out. Shared by every material that looks the same.
   appearances: {
     earth: { colour: "#9e6b3d" },
-    "grey-stone": { colour: "#c7c7bd" },
+    grey_stone: { colour: "#c7c7bd" },
   },
   // Materials: what things are. Hardness on our 0–10 scale (Decision 0094-3).
   materials: {
     soil: { hardness: 0.5, appearance: "earth" },
-    rock: { hardness: 6.0, appearance: "grey-stone" },
-    chalk: { hardness: 1.0, appearance: "grey-stone" },
+    rock: { hardness: 6.0, appearance: "grey_stone" },
+    chalk: { hardness: 1.0, appearance: "grey_stone" },
   },
 }
 ```
-`content/room.json5`: the terrain's `spacing` in metres, its `fills` in order (each
+`content/base/room.json5`: the terrain's `spacing` in metres, its `fills` in order (each
 `{ min: [x, y, z], max: [x, y, z], material: "rock" }`; a later fill overwrites an earlier
 one), and the `character`'s `spawn` (`[x, y, z]`), `height`, `step_height` and
 `walking_speed`. They hold spec 0006's room, the character as `game` builds it now, and,
@@ -206,18 +210,35 @@ spec 0002's and 0006's terrain tests take a material id from a table where they 
 ##### R3: Content loads from JSON5 (`apps/game/tests/content.rs`)
 - The repository's `content/` loads, and gives the room spec 0006 built: the same
   samples everywhere but the chalk stretch, the same spawn point and body.
-  [`the_repositorys_content_loads`, `the_content_is_spec_0006s_room`]
+  [`the_content_in_the_repository_loads`, `the_content_is_spec_0006s_room`]
 - The north wall from x 2 to 4 m is chalk, and rock on either side; chalk is softer than
   rock and shares its appearance. [`chalk_is_in_the_north_wall`,
   `chalk_is_softer_and_looks_like_rock`]
 - Comments, trailing commas and unquoted keys are read. [`json5_is_read`]
-- A missing file, a file that doesn't parse, and each kind of invalid value (an unknown
+- A file that can't be read (its cause kept), a file that doesn't parse, and each kind of invalid value (an unknown
   material in a fill, an unknown appearance, a colour that isn't `"#rrggbb"`, a hardness
   off the scale, a fill with no volume) are refused, each error naming its file.
-  [`a_missing_file_is_refused`, `a_file_that_does_not_parse_is_refused`,
+  [`a_file_that_cannot_be_read_is_refused`, `a_file_that_does_not_parse_is_refused`,
   `each_invalid_value_is_refused_with_its_file`]
 - The content folder is the one given; else the one beside the executable, if it exists;
   else `content/`. [`content_is_found_in_order`]
+- A label listed twice in a section is refused, naming it. [`a_label_listed_twice_is_refused`]
+
+##### R3b: Content comes in packs (`apps/game/tests/content.rs`; Decision 0109-3)
+- The repository's content is one pack, `sundered_sight`, and its materials are known by
+  their full names (`sundered_sight:chalk`); a bare label finds nothing.
+  [`materials_are_known_by_their_packs_name`]
+- Within a pack a bare label means its own entry; another pack's is written in full, and a
+  pack's materials reach the one table. [`a_pack_refers_to_another_by_full_name`]
+- Two packs with one name are refused, naming both folders; so is a pack name that isn't
+  lower-case words of letters and digits joined by single `_`, starting with a letter, and
+  an entry whose own label contains `:` or breaks the same rule.
+  [`two_packs_with_one_name_are_refused`, `an_invalid_pack_name_is_refused`,
+  `a_label_with_a_namespace_is_refused`, `an_invalid_label_is_refused`]
+- A folder without `pack.json5` is not a pack and is passed over; no pack at all is refused.
+  [`a_folder_without_a_manifest_is_passed_over`, `no_pack_is_refused`]
+- A pack's files for each kind are optional, but exactly one pack gives the room: none or two
+  are refused. [`no_room_is_refused`, `two_rooms_are_refused`]
 
 ##### R4: The game plays from content (`apps/game/tests/play.rs`, `walk.rs`)
 3a.5's tests build their session from the repository's content. The walk is unchanged.

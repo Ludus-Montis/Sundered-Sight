@@ -12,9 +12,10 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
 use game_sim::{
     intent::Intent,
-    terrain::{Material, Terrain},
+    terrain::Terrain,
     world::{EntityId, Physique, SpawnError, World, WorldError},
 };
 use quantities::{
@@ -22,6 +23,42 @@ use quantities::{
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
     time::{SimDuration, SimTime},
 };
+
+/// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2).
+fn materials() -> Materials {
+    let appearance = |red, green, blue| Appearance {
+        colour: SrgbColour { red, green, blue },
+    };
+    let entry = |scale, appearance: &str| MaterialEntry {
+        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+        appearance: appearance.to_owned(),
+    };
+    Materials::new(
+        vec![
+            ("earth".to_owned(), appearance(0x9e, 0x6b, 0x3d)),
+            ("grey-stone".to_owned(), appearance(0xc7, 0xc7, 0xbd)),
+        ],
+        vec![
+            ("soil".to_owned(), entry(0.5, "earth")),
+            ("rock".to_owned(), entry(6.0, "grey-stone")),
+        ],
+    )
+    .expect("the test materials are valid")
+}
+
+/// Soil's id: the same in every table built from the same content.
+fn soil() -> MaterialId {
+    materials()
+        .material_named("soil")
+        .expect("the test materials have soil")
+}
+
+/// Rock's id.
+fn rock() -> MaterialId {
+    materials()
+        .material_named("rock")
+        .expect("the test materials have rock")
+}
 
 const TOLERANCE: f64 = 1e-9;
 const SPACING: f64 = 0.5;
@@ -55,7 +92,7 @@ fn physique() -> Physique {
 }
 
 /// Fills the box from `min` to `max` with `material`.
-fn fill(terrain: &mut Terrain, min: (f64, f64, f64), max: (f64, f64, f64), material: Material) {
+fn fill(terrain: &mut Terrain, min: (f64, f64, f64), max: (f64, f64, f64), material: MaterialId) {
     let region = WorldBounds::new(at(min.0, min.1, min.2), at(max.0, max.1, max.2))
         .expect("test bounds are ordered");
     terrain
@@ -74,7 +111,7 @@ fn floor() -> Terrain {
         &mut terrain,
         (-10.0, -10.0, -1.0),
         (10.0, 10.0, 0.0),
-        Material::Soil,
+        soil(),
     );
     terrain
 }
@@ -88,14 +125,14 @@ fn floor_with_block(end_x: f64, bottom: f64, top: f64) -> Terrain {
         &mut terrain,
         (FEATURE_X, -3.0, bottom),
         (end_x, 3.0, top),
-        Material::Rock,
+        rock(),
     );
     terrain
 }
 
 /// A world on `terrain`, with one creature spawned at the origin.
 fn world_with_creature(terrain: Terrain) -> (World, EntityId) {
-    let mut world = World::new(terrain);
+    let mut world = World::new(terrain, materials());
     let creature = world
         .spawn_creature(at(0.0, 0.0, 0.0), physique())
         .expect("the origin has ground");
@@ -148,12 +185,12 @@ fn east() -> Direction {
 
 #[test]
 fn a_new_world_starts_at_the_start_of_time() {
-    assert_eq!(World::new(floor()).now(), SimTime::START);
+    assert_eq!(World::new(floor(), materials()).now(), SimTime::START);
 }
 
 #[test]
 fn each_step_advances_the_world_by_one_tick() {
-    let mut world = World::new(floor());
+    let mut world = World::new(floor(), materials());
 
     run(&mut world, 3);
 
@@ -164,7 +201,7 @@ fn each_step_advances_the_world_by_one_tick() {
 
 #[test]
 fn a_creature_spawned_just_above_the_floor_stands_on_it() {
-    let mut world = World::new(floor());
+    let mut world = World::new(floor(), materials());
 
     let creature = world
         .spawn_creature(at(1.0, -2.0, 0.3), physique())
@@ -175,7 +212,7 @@ fn a_creature_spawned_just_above_the_floor_stands_on_it() {
 
 #[test]
 fn a_creature_cannot_spawn_without_ground_within_reach() {
-    let mut world = World::new(floor());
+    let mut world = World::new(floor(), materials());
 
     let too_high = world.spawn_creature(at(0.0, 0.0, 2.0), physique());
     let over_nothing = world.spawn_creature(at(50.0, 50.0, 0.0), physique());
@@ -186,7 +223,7 @@ fn a_creature_cannot_spawn_without_ground_within_reach() {
 
 #[test]
 fn each_creature_gets_its_own_id() {
-    let mut world = World::new(floor());
+    let mut world = World::new(floor(), materials());
 
     let first = world.spawn_creature(at(0.0, 0.0, 0.0), physique());
     let second = world.spawn_creature(at(1.0, 0.0, 0.0), physique());
@@ -309,13 +346,13 @@ fn a_creature_never_walks_off_a_drop_deeper_than_a_step() {
         &mut terrain,
         (-10.0, -10.0, -1.0),
         (FEATURE_X, 10.0, 0.0),
-        Material::Soil,
+        soil(),
     );
     fill(
         &mut terrain,
         (FEATURE_X, -10.0, -2.0),
         (10.0, 10.0, -1.0),
-        Material::Soil,
+        soil(),
     );
     let (mut world, creature) = world_with_creature(terrain);
 
@@ -362,12 +399,7 @@ fn under_an_overhang_out_of_reach_a_creature_stays_on_the_floor() {
 /// three legs over 300 steps.
 fn walk_the_route() -> (World, EntityId) {
     let mut terrain = floor_with_block(6.0, -1.0, 0.25);
-    fill(
-        &mut terrain,
-        (-4.0, 4.0, 0.0),
-        (4.0, 5.0, 2.0),
-        Material::Rock,
-    );
+    fill(&mut terrain, (-4.0, 4.0, 0.0), (4.0, 5.0, 2.0), rock());
     let (mut world, creature) = world_with_creature(terrain);
     walk(&mut world, creature, direction(1.0, 1.0, 0.0), 100);
     walk(&mut world, creature, direction(-1.0, 0.5, 0.0), 100);
@@ -408,7 +440,7 @@ fn the_world_reports_every_creature_where_it_stands_in_id_order() {
 
 #[test]
 fn an_empty_world_reports_no_creatures() {
-    assert_eq!(World::new(floor()).creatures().count(), 0);
+    assert_eq!(World::new(floor(), materials()).creatures().count(), 0);
 }
 
 #[test]
@@ -426,29 +458,21 @@ fn each_creature_has_its_own_number() {
 
 #[test]
 fn the_world_reports_its_terrain() {
-    let world = World::new(floor());
-    assert_eq!(
-        world.terrain().sample(at(0.0, 0.0, -0.5)),
-        Some(Material::Soil)
-    );
+    let world = World::new(floor(), materials());
+    assert_eq!(world.terrain().sample(at(0.0, 0.0, -0.5)), Some(soil()));
     assert_eq!(world.terrain().sample(at(0.0, 0.0, 1.0)), None);
 }
 
 #[test]
 fn filling_the_world_changes_its_terrain() {
-    let mut world = World::new(floor());
+    let mut world = World::new(floor(), materials());
     let before = world.terrain().revision();
     let block =
         WorldBounds::new(at(2.0, -1.0, 0.0), at(3.0, 1.0, 1.0)).expect("test bounds are ordered");
 
-    world
-        .fill(block, Material::Rock)
-        .expect("test fills have volume");
+    world.fill(block, rock()).expect("test fills have volume");
 
-    assert_eq!(
-        world.terrain().sample(at(2.5, 0.0, 0.5)),
-        Some(Material::Rock)
-    );
+    assert_eq!(world.terrain().sample(at(2.5, 0.0, 0.5)), Some(rock()));
     assert!(world.terrain().revision() > before);
 }
 

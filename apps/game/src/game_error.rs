@@ -1,11 +1,15 @@
 use std::{error::Error, fmt};
 
 use api::FrontendError;
+
+use crate::ContentError;
 use game_sim::world::{SpawnError, WorldError};
 
 /// Why the game couldn't be played to its end (Decision 0112-2).
 #[derive(Debug)]
 pub enum GameError {
+    /// The game's content couldn't be loaded.
+    Content(ContentError),
     /// The character couldn't be placed in the room.
     Spawn(SpawnError),
     /// The character's session couldn't be made.
@@ -17,6 +21,7 @@ pub enum GameError {
 impl fmt::Display for GameError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Content(error) => write!(f, "the game's content couldn't be loaded: {error}"),
             Self::Spawn(error) => write!(f, "the character couldn't be placed: {error}"),
             Self::Session(error) => write!(f, "the session couldn't be made: {error}"),
             Self::Frontend(error) => write!(f, "{error}"),
@@ -25,9 +30,10 @@ impl fmt::Display for GameError {
 }
 
 impl Error for GameError {
-    /// The frontend's error, when it is the frontend that failed.
+    /// The content's or the frontend's error, when one of them failed.
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
+            Self::Content(error) => Some(error),
             Self::Frontend(error) => Some(error),
             Self::Spawn(_) | Self::Session(_) => None,
         }

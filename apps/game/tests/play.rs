@@ -1,4 +1,5 @@
 //! Spec 0006, 3a.5 R2: `game` builds the session and hands it over (`specs/0006-the-split.md`).
+//! Spec 0130, 3b.1 R4: it builds it from the repository's content (`content/`).
 //!
 //! Written before the implementation. Fake frontends stand in for the client: each records
 //! what the session sends it, and can drive the session, then ends as the test asks. The
@@ -9,7 +10,13 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use std::{cell::RefCell, error::Error, rc::Rc, time::Duration};
+use std::{
+    cell::RefCell,
+    error::Error,
+    path::{Path, PathBuf},
+    rc::Rc,
+    time::Duration,
+};
 
 use api::{Command, Frontend, FrontendError, Session, Update};
 use game::{GameError, play};
@@ -17,6 +24,11 @@ use quantities::spatial::{Direction, WorldPosition};
 use view::{Belief, BeliefContent, BeliefLocation};
 
 const TOLERANCE: f64 = 1e-9;
+
+/// The repository's content, which the game is played from.
+fn content() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content")
+}
 
 /// What a fake frontend saw: the session's first updates, and those after it drove it.
 #[derive(Default)]
@@ -91,7 +103,7 @@ fn character(updates: &[Update]) -> WorldPosition {
 fn the_frontend_is_given_the_room_and_the_character() {
     let seen = Rc::new(RefCell::new(Seen::default()));
 
-    play(Box::new(Fake::quitting(&seen))).expect("the game plays and ends");
+    play(Box::new(Fake::quitting(&seen)), &content()).expect("the game plays and ends");
 
     let first = &seen.borrow().first;
     assert!(first.iter().all(|update| matches!(update, Update::Add(_))));
@@ -113,7 +125,7 @@ fn the_frontend_is_given_the_room_and_the_character() {
 fn the_character_starts_at_the_spawn_point() {
     let seen = Rc::new(RefCell::new(Seen::default()));
 
-    play(Box::new(Fake::quitting(&seen))).expect("the game plays and ends");
+    play(Box::new(Fake::quitting(&seen)), &content()).expect("the game plays and ends");
 
     let at = character(&seen.borrow().first);
     let metres = (at.x.metres(), at.y.metres(), at.z.metres());
@@ -135,7 +147,7 @@ fn the_frontend_drives_the_session() {
         ending: Ok(()),
     });
 
-    play(frontend).expect("the game plays and ends");
+    play(frontend, &content()).expect("the game plays and ends");
 
     let seen = seen.borrow();
     let (start, later) = (character(&seen.first), character(&seen.after_driving));
@@ -155,7 +167,7 @@ fn a_failing_frontend_fails_play() {
         ending: Err(FrontendError::new("no window could be opened")),
     });
 
-    let Err(error @ GameError::Frontend(_)) = play(failing) else {
+    let Err(error @ GameError::Frontend(_)) = play(failing, &content()) else {
         panic!("a frontend's failure is the game's");
     };
     let cause = error.source().expect("the frontend's error is the cause");
@@ -174,5 +186,19 @@ fn a_failing_frontend_fails_play() {
 fn a_frontend_that_ends_ends_play() {
     let seen = Rc::new(RefCell::new(Seen::default()));
 
-    assert!(play(Box::new(Fake::quitting(&seen))).is_ok());
+    assert!(play(Box::new(Fake::quitting(&seen)), &content()).is_ok());
+}
+
+#[test]
+fn content_that_does_not_load_fails_play() {
+    let seen = Rc::new(RefCell::new(Seen::default()));
+    let nowhere = Path::new(env!("CARGO_TARGET_TMPDIR")).join("no-content-at-all");
+
+    let result = play(Box::new(Fake::quitting(&seen)), &nowhere);
+
+    assert!(
+        matches!(result, Err(GameError::Content(_))),
+        "the game doesn't start without its content: {result:?}"
+    );
+    assert!(seen.borrow().first.is_empty(), "no frontend was run");
 }

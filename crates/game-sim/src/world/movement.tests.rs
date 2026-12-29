@@ -1,8 +1,8 @@
 use super::{Creature, Intent, Terrain, next_position};
 use crate::{
+    materials::test_table::soil,
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
-    terrain::Material,
     world::Physique,
 };
 
@@ -43,7 +43,7 @@ fn floor() -> Terrain {
     let region = WorldBounds::new(at(-10.0, -10.0, -1.0), at(10.0, 10.0, 0.0))
         .expect("test bounds are ordered");
     terrain
-        .fill(region, Material::Soil)
+        .fill(region, soil())
         .expect("test fills have volume");
     terrain
 }

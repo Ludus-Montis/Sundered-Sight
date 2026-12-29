@@ -5,9 +5,9 @@
 
 use super::{EntityId, Physique, SpawnError, Terrain, World};
 use crate::{
+    materials::test_table::soil,
     motion::Speed,
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
-    terrain::Material,
 };
 
 fn coordinate(metres: f64) -> WorldCoordinate {
@@ -35,7 +35,7 @@ fn layer(terrain: &mut Terrain, bottom: f64, top: f64) {
     let region = WorldBounds::new(at(-10.0, -10.0, bottom), at(10.0, 10.0, top))
         .expect("test bounds are ordered");
     terrain
-        .fill(region, Material::Soil)
+        .fill(region, soil())
         .expect("test fills have volume");
 }
 
@@ -43,7 +43,7 @@ fn layer(terrain: &mut Terrain, bottom: f64, top: f64) {
 fn floored_world() -> World {
     let mut terrain = Terrain::new(distance(0.25)).expect("test spacing is valid");
     layer(&mut terrain, -1.0, 0.0);
-    World::new(terrain)
+    World::new(terrain, crate::materials::test_table::table())
 }
 
 /// A floored world with a shelf over the floor, from 1 m up to its top at 1.5 m: too low to

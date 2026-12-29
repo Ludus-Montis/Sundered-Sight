@@ -18,7 +18,8 @@ pub use world_error::WorldError;
 
 use super::{
     intent::Intent,
-    terrain::{Material, Terrain, TerrainError},
+    materials::{MaterialId, Materials},
+    terrain::{Terrain, TerrainError},
 };
 use crate::{
     spatial::{WorldBounds, WorldPosition},
@@ -27,19 +28,22 @@ use crate::{
 use body_extent::BodyExtent;
 use creature::Creature;
 
-/// The simulated world: its terrain, its clock and the entities in it.
+/// The simulated world: its terrain and what it is made of, its clock and the entities in it.
 pub struct World {
     terrain: Terrain,
+    /// The materials the terrain's ids name (Decision 0021-3).
+    materials: Materials,
     now: SimTime,
     creatures: BTreeMap<EntityId, Creature>,
     next_id: u64,
 }
 
 impl World {
-    /// Creates a simulated world with the given terrain and at the start time.
-    pub fn new(terrain: Terrain) -> Self {
+    /// Creates a simulated world of `terrain`, made of `materials`, at the start time.
+    pub fn new(terrain: Terrain, materials: Materials) -> Self {
         Self {
             terrain,
+            materials,
             now: SimTime::START,
             creatures: BTreeMap::new(),
             next_id: 0,
@@ -112,6 +116,11 @@ impl World {
         &self.terrain
     }
 
+    /// The materials the world is made of, read-only, for senses.
+    pub fn materials(&self) -> &Materials {
+        &self.materials
+    }
+
     // THROWAWAY until Step E: digging and deposition through the world's rules.
     /// Makes all terrain inside `bounds` solid `material`, and raises the terrain's revision.
     ///
@@ -120,7 +129,7 @@ impl World {
     /// # Errors
     /// - [`TerrainError::NoVolume`] if `bounds` has zero thickness on any axis; nothing
     ///   changes.
-    pub fn fill(&mut self, bounds: WorldBounds, material: Material) -> Result<(), TerrainError> {
+    pub fn fill(&mut self, bounds: WorldBounds, material: MaterialId) -> Result<(), TerrainError> {
         self.terrain.fill(bounds, material)
     }
 

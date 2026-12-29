@@ -56,6 +56,10 @@ class OwnFiles(unittest.TestCase):
     def test_a_game_change_needs_the_game_and_the_binary(self):
         self.assertEqual(areas("apps/game/src/lib.rs"), {"game", "app"})
 
+    def test_content_is_a_game_change(self):
+        # Spec 0130 (3b.1) R6: game's and the binary's tests load content/ (Decision 0109-1).
+        self.assertEqual(areas("content/room.json5"), {"game", "app"})
+
     def test_a_binary_change_needs_only_the_binary(self):
         self.assertEqual(areas("apps/sundered-sight/src/main.rs"), {"app"})
 

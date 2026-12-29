@@ -6,6 +6,8 @@
   content files from 3b.1 on, with no `content` crate. Its ids, labels and shared
   appearances stand. It settles #109's kind 3 (content).
 
+> Superseded in part by Decision 0109-3: the files sit in a pack's folder under `content/`, named by its manifest.
+
 ## Decision
 1. **Content lives in `content/` at the repository's root, as JSON5:** materials and
    appearances (`materials.json5`), and the room with the character's place and body

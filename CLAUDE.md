@@ -100,6 +100,7 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 | `frontends/bevy-client` | The Bevy client: draws what an `api::Session` sends, never the world (Decisions 0112-1, 0112-2) |
 | `apps/game` | Builds the session (the room, the character, the world) and runs a frontend through `api::Frontend`; headless |
 | `apps/sundered-sight` | The binary: the one place that names a frontend (`cargo run -p sundered-sight`) |
+| `content/` | The game's content as JSON5, read by `game` at start: materials, appearances, the room and the character (Decision 0109-1) |
 | `engines/fyrox-spike` | Fyrox spike: its **own** workspace, use `--manifest-path` |
 | `specs/` | One per slice or feature: requirements, acceptance criteria, open questions; `NNNN-slug.md` numbered after its issue (Decision 0098) |
 | `docs/decisions/` | One file per settled choice, `NNNN-slug.md` numbered after its issue, or the PR that adds it when there is none; `NNNN-k-slug.md` when several share a number (Decision 0098) |

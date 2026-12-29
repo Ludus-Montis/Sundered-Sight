@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Make the playable zip a release attaches: the game binary and a README, in one folder.
+"""Make the playable zip a release attaches: the game binary, its content and a README, in one
+folder. The game reads `content/` beside itself when it starts (Decision 0109-1), so the zip
+holds this checkout's `content/`, from the same commit as the binary.
 
 Usage: package.py <binary> <version> <platform> <commit> <out-dir>
   e.g. package.py target/release/sundered-sight.exe 0.2.0 windows-x86_64 abc1234 dist
@@ -11,6 +13,9 @@ import os
 import sys
 import zipfile
 from pathlib import Path
+
+# The game's content, read at start (Decision 0109-1): this checkout's, so the commit's.
+CONTENT = Path(__file__).resolve().parent.parent.parent / "content"
 
 README = """Sundered-Sight {version} ({platform})
 Built from commit {commit}.
@@ -36,8 +41,16 @@ desktop distributions already have.
 """
 
 
-def package(binary, version, platform, commit, out_dir):
-    """Write `sundered-sight-<version>-<platform>.zip` into `out_dir`; return its path."""
+def add_file(contents, name, data, mode):
+    info = zipfile.ZipInfo(name)
+    info.external_attr = mode << 16
+    info.compress_type = zipfile.ZIP_DEFLATED
+    contents.writestr(info, data)
+
+
+def package(binary, version, platform, commit, out_dir, content=CONTENT):
+    """Write `sundered-sight-<version>-<platform>.zip` into `out_dir`, with the files under
+    `content` in its `content/` folder; return its path."""
     binary = Path(binary)
     name = f"sundered-sight-{version}-{platform}"
     out_dir = Path(out_dir)
@@ -52,14 +65,11 @@ def package(binary, version, platform, commit, out_dir):
     )
     archive = out_dir / f"{name}.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as contents:
-        game = zipfile.ZipInfo(f"{name}/{binary.name}")
-        game.external_attr = 0o100755 << 16
-        game.compress_type = zipfile.ZIP_DEFLATED
-        contents.writestr(game, binary.read_bytes())
-        notes = zipfile.ZipInfo(f"{name}/README.txt")
-        notes.external_attr = 0o100644 << 16
-        notes.compress_type = zipfile.ZIP_DEFLATED
-        contents.writestr(notes, readme)
+        add_file(contents, f"{name}/{binary.name}", binary.read_bytes(), 0o100755)
+        add_file(contents, f"{name}/README.txt", readme, 0o100644)
+        for path in sorted(p for p in Path(content).rglob("*") if p.is_file()):
+            relative = path.relative_to(content).as_posix()
+            add_file(contents, f"{name}/content/{relative}", path.read_bytes(), 0o100644)
     return archive
 
 

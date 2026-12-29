@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use form::{Look, PlaceForm, RegionIndex, SampledVolume, VolumeSample, sample_spacing};
-use game_sim::terrain::{Material, Terrain, TerrainRevision, TerrainSample};
+use game_sim::{
+    materials::{AppearanceId, MaterialId, Materials},
+    terrain::{Terrain, TerrainRevision, TerrainSample},
+};
 use observation::Noticed;
 use quantities::spatial::{WorldBounds, WorldPosition};
 
@@ -37,7 +40,7 @@ impl TerrainSight {
     ///
     /// Cost: one comparison on a quiet tick. On a change, one block read per region (20³
     /// samples) and one volume allocated per region; the read buffer is reused.
-    pub(crate) fn places(&mut self, terrain: &Terrain) -> Vec<Noticed> {
+    pub(crate) fn places(&mut self, terrain: &Terrain, materials: &Materials) -> Vec<Noticed> {
         let revision = terrain.revision();
         if self.reported == Some(revision) || terrain.spacing() != sample_spacing() {
             return Vec::new();
@@ -46,15 +49,21 @@ impl TerrainSight {
         let Some(extent) = terrain.extent() else {
             return Vec::new();
         };
+        let looks = StandInLooks::of(materials);
         RegionIndex::covering(grown_on_its_low_side(extent))
             .into_iter()
-            .filter_map(|region| self.volume(terrain, region))
+            .filter_map(|region| self.volume(terrain, &looks, region))
             .map(|volume| Noticed::Place(PlaceForm::Region(Arc::new(volume))))
             .collect()
     }
 
     /// The volume sight sees of `region`, or `None` if it reaches past the world limit.
-    fn volume(&mut self, terrain: &Terrain, region: RegionIndex) -> Option<SampledVolume> {
+    fn volume(
+        &mut self,
+        terrain: &Terrain,
+        looks: &StandInLooks,
+        region: RegionIndex,
+    ) -> Option<SampledVolume> {
         let bounds = region.sampled_bounds().ok()?;
         terrain.read_block(bounds, &mut self.buffer).ok()?;
         let samples = self
@@ -62,7 +71,7 @@ impl TerrainSight {
             .iter()
             .map(|sample| VolumeSample {
                 distance: sample.distance,
-                look: look_of(sample.material),
+                look: looks.of_material(sample.material),
             })
             .collect();
         SampledVolume::new(region, samples).ok()
@@ -84,11 +93,30 @@ fn grown_on_its_low_side(extent: WorldBounds) -> WorldBounds {
     WorldBounds::new(WorldPosition::new(x, y, z), extent.max()).unwrap_or(extent)
 }
 
-// THROWAWAY until 3b.1: appearance as data (Decision 0021-3) replaces this mapping.
-/// How a material looks to sight, so material never leaves sight (spec 0006, 3a.4).
-fn look_of(material: Option<Material>) -> Option<Look> {
-    material.map(|material| match material {
-        Material::Soil => Look::Earthy,
-        Material::Rock => Look::Stony,
-    })
+// THROWAWAY until 3b.1 PR 3: sight reports the appearance's colour as a feature, in its
+// region's palette (Decision 0110-1).
+/// How a material looks to sight, so material never leaves sight (spec 0130, R7): the
+/// appearance labelled `earth` looks `Earthy`, any other `Stony`.
+struct StandInLooks<'a> {
+    materials: &'a Materials,
+    /// The `earth` appearance, found once per look rather than once per sample.
+    earth: Option<AppearanceId>,
+}
+
+impl<'a> StandInLooks<'a> {
+    fn of(materials: &'a Materials) -> Self {
+        let earth = materials.appearance_named("earth");
+        Self { materials, earth }
+    }
+
+    /// The look of `material`; none in open air, or for an id the table didn't issue.
+    /// Cost: one indexed lookup and one comparison.
+    fn of_material(&self, material: Option<MaterialId>) -> Option<Look> {
+        let appearance = self.materials.material(material?)?.appearance;
+        Some(if Some(appearance) == self.earth {
+            Look::Earthy
+        } else {
+            Look::Stony
+        })
+    }
 }

@@ -1,7 +1,7 @@
 use super::{BodyExtent, Terrain, fit_at};
 use crate::{
+    materials::test_table::soil,
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
-    terrain::Material,
 };
 
 fn coordinate(metres: f64) -> WorldCoordinate {
@@ -32,7 +32,7 @@ fn terrain_with(layer: Option<(f64, f64)>) -> Terrain {
         let region = WorldBounds::new(at(-10.0, -10.0, bottom), at(10.0, 10.0, top))
             .expect("test bounds are ordered");
         terrain
-            .fill(region, Material::Soil)
+            .fill(region, soil())
             .expect("test fills have volume");
     };
     fill(-1.0, 0.0);

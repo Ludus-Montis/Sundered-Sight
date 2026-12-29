@@ -16,6 +16,7 @@
     reason = "test helpers fail the test on invalid fixtures, or on a belief or observation of the wrong kind"
 )]
 
+use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
 use std::{
     collections::{BTreeMap, BTreeSet},
     time::Duration,
@@ -23,7 +24,7 @@ use std::{
 
 use api::{Command, Session, Update};
 use game_sim::{
-    terrain::{Material, Terrain},
+    terrain::Terrain,
     world::{EntityId, Physique, World, WorldError},
 };
 use host::{MAX_ADVANCE, PlaySession};
@@ -32,6 +33,35 @@ use quantities::{
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
+
+/// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2).
+fn materials() -> Materials {
+    let appearance = |red, green, blue| Appearance {
+        colour: SrgbColour { red, green, blue },
+    };
+    let entry = |scale, appearance: &str| MaterialEntry {
+        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+        appearance: appearance.to_owned(),
+    };
+    Materials::new(
+        vec![
+            ("earth".to_owned(), appearance(0x9e, 0x6b, 0x3d)),
+            ("grey-stone".to_owned(), appearance(0xc7, 0xc7, 0xbd)),
+        ],
+        vec![
+            ("soil".to_owned(), entry(0.5, "earth")),
+            ("rock".to_owned(), entry(6.0, "grey-stone")),
+        ],
+    )
+    .expect("the test materials are valid")
+}
+
+/// Soil's id: the same in every table built from the same content.
+fn soil() -> MaterialId {
+    materials()
+        .material_named("soil")
+        .expect("the test materials have soil")
+}
 
 const TOLERANCE: f64 = 1e-9;
 const SECOND: Duration = Duration::from_secs(1);
@@ -65,9 +95,9 @@ fn floor_world() -> World {
     )
     .expect("test bounds are ordered");
     terrain
-        .fill(region, Material::Soil)
+        .fill(region, soil())
         .expect("test fills have volume");
-    World::new(terrain)
+    World::new(terrain, materials())
 }
 
 fn spawn(world: &mut World, x: f64, y: f64) -> EntityId {

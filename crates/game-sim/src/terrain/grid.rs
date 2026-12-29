@@ -9,7 +9,8 @@ pub(super) use grid_index::GridIndex;
 pub use grid_spacing::GridSpacing;
 use quantities::progress::Progress;
 
-use super::{Material, Sample, Surface, TerrainError, point::Point, terrain_sample::TerrainSample};
+use super::{Sample, Surface, TerrainError, point::Point, terrain_sample::TerrainSample};
+use crate::materials::MaterialId;
 use crate::spatial::{SurfaceDistance, WorldBounds, WorldCoordinate, WorldPosition};
 use grid_index::axis_metres;
 
@@ -50,7 +51,7 @@ impl Grid {
     /// Makes `region` solid `material`: every grid point within one spacing of it keeps the
     /// smaller of its density and its distance to `region`, and points inside or on
     /// `region` take `material`. A region of zero thickness changes nothing.
-    pub(super) fn fill(&mut self, region: WorldBounds, material: Material) {
+    pub(super) fn fill(&mut self, region: WorldBounds, material: MaterialId) {
         // `WorldBounds` already rules out min > max, but `>=` keeps fill safe if that
         // guarantee ever loosens: an empty or inverted region changes nothing.
         if !region.has_volume() {
@@ -100,7 +101,7 @@ impl Grid {
     /// The material at `position`, or `None` in open air. Interpolates the eight grid
     /// points around `position`; it is solid where the result is zero or below, and takes
     /// the material of the nearest of those points that is solid. Materials never blend.
-    pub(super) fn sample(&self, position: WorldPosition) -> Option<Material> {
+    pub(super) fn sample(&self, position: WorldPosition) -> Option<MaterialId> {
         let (bx, tx) = self.locate(position.x);
         let (by, ty) = self.locate(position.y);
         let (bz, tz) = self.locate(position.z);
@@ -219,7 +220,7 @@ impl Grid {
         base: GridIndex,
         offsets: &[(i32, i32, i32)],
         (tx, ty, tz): (f64, f64, f64),
-    ) -> Option<Material> {
+    ) -> Option<MaterialId> {
         offsets
             .iter()
             .filter_map(|&(dx, dy, dz)| {

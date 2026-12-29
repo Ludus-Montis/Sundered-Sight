@@ -1,4 +1,8 @@
-use super::{Grid, GridIndex, GridSpacing, Material, Sample, Surface};
+use super::{Grid, GridIndex, GridSpacing, Sample, Surface};
+use crate::materials::{
+    MaterialId,
+    test_table::{rock, soil},
+};
 use crate::spatial::{SurfaceDistance, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 
 fn index_of(coordinate: f64, spacing: f64) -> i64 {
@@ -81,7 +85,7 @@ fn surface_distance(metres: f64) -> SurfaceDistance {
     SurfaceDistance::from_metres(metres).expect("test value is finite")
 }
 
-fn solid(density: f64, material: Material) -> Sample {
+fn solid(density: f64, material: MaterialId) -> Sample {
     Sample {
         density: surface_distance(density),
         material: Some(material),
@@ -91,24 +95,24 @@ fn solid(density: f64, material: Material) -> Sample {
 #[test]
 fn fill_stores_the_depth_of_points_inside() {
     let mut grid = one_metre_grid();
-    grid.fill(two_metre_box(), Material::Rock);
+    grid.fill(two_metre_box(), rock());
 
-    assert_eq!(stored(&grid, 1, 1, 1), Some(solid(-1.0, Material::Rock)));
+    assert_eq!(stored(&grid, 1, 1, 1), Some(solid(-1.0, rock())));
 }
 
 #[test]
 fn fill_makes_points_on_a_face_solid_at_zero() {
     let mut grid = one_metre_grid();
-    grid.fill(two_metre_box(), Material::Rock);
+    grid.fill(two_metre_box(), rock());
 
-    assert_eq!(stored(&grid, 1, 1, 2), Some(solid(0.0, Material::Rock)));
-    assert_eq!(stored(&grid, 0, 1, 1), Some(solid(0.0, Material::Rock)));
+    assert_eq!(stored(&grid, 1, 1, 2), Some(solid(0.0, rock())));
+    assert_eq!(stored(&grid, 0, 1, 1), Some(solid(0.0, rock())));
 }
 
 #[test]
 fn fill_stores_a_band_one_spacing_outside_without_material() {
     let mut grid = one_metre_grid();
-    grid.fill(two_metre_box(), Material::Rock);
+    grid.fill(two_metre_box(), rock());
 
     let band = Some(Sample {
         density: surface_distance(1.0),
@@ -121,7 +125,7 @@ fn fill_stores_a_band_one_spacing_outside_without_material() {
 #[test]
 fn fill_skips_points_further_out_than_one_spacing() {
     let mut grid = one_metre_grid();
-    grid.fill(two_metre_box(), Material::Rock);
+    grid.fill(two_metre_box(), rock());
 
     assert_eq!(stored(&grid, 1, 1, 4), None, "two spacings above");
     assert_eq!(stored(&grid, 3, 3, 3), None, "off a corner, \u{221a}3 away");
@@ -130,17 +134,17 @@ fn fill_skips_points_further_out_than_one_spacing() {
 #[test]
 fn a_later_fill_keeps_the_smaller_density_and_sets_material_only_where_it_covers() {
     let mut grid = one_metre_grid();
-    grid.fill(two_metre_box(), Material::Rock);
-    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 3.0)), Material::Soil);
+    grid.fill(two_metre_box(), rock());
+    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 3.0)), soil());
 
     assert_eq!(
         stored(&grid, 1, 1, 1),
-        Some(solid(-1.0, Material::Rock)),
+        Some(solid(-1.0, rock())),
         "untouched below"
     );
     assert_eq!(
         stored(&grid, 1, 1, 2),
-        Some(solid(0.0, Material::Soil)),
+        Some(solid(0.0, soil())),
         "the shared face"
     );
 }
@@ -148,7 +152,7 @@ fn a_later_fill_keeps_the_smaller_density_and_sets_material_only_where_it_covers
 #[test]
 fn fill_of_zero_thickness_stores_nothing() {
     let mut grid = one_metre_grid();
-    grid.fill(region((0.0, 0.0, 3.0), (2.0, 2.0, 3.0)), Material::Rock);
+    grid.fill(region((0.0, 0.0, 3.0), (2.0, 2.0, 3.0)), rock());
 
     assert_eq!(stored(&grid, 1, 1, 3), None);
 }
@@ -178,7 +182,7 @@ fn lerp_holds_a_fraction_a_hair_outside_zero_to_one() {
 
 // sample: interpolate the surrounding grid points; solid at zero or below.
 
-fn sample(grid: &Grid, x: f64, y: f64, z: f64) -> Option<Material> {
+fn sample(grid: &Grid, x: f64, y: f64, z: f64) -> Option<MaterialId> {
     grid.sample(WorldPosition::new(
         coordinate(x),
         coordinate(y),
@@ -194,16 +198,12 @@ fn an_empty_grid_samples_as_open_air() {
 #[test]
 fn sample_reads_a_filled_grid_point_and_between_points() {
     let mut grid = one_metre_grid();
-    grid.fill(two_metre_box(), Material::Rock);
+    grid.fill(two_metre_box(), rock());
 
-    assert_eq!(
-        sample(&grid, 1.0, 1.0, 1.0),
-        Some(Material::Rock),
-        "on a point"
-    );
+    assert_eq!(sample(&grid, 1.0, 1.0, 1.0), Some(rock()), "on a point");
     assert_eq!(
         sample(&grid, 0.5, 1.5, 0.25),
-        Some(Material::Rock),
+        Some(rock()),
         "between points"
     );
     assert_eq!(sample(&grid, 1.0, 1.0, 2.5), None, "above the box");
@@ -212,11 +212,11 @@ fn sample_reads_a_filled_grid_point_and_between_points() {
 #[test]
 fn sample_takes_the_material_of_the_nearest_corner() {
     let mut grid = one_metre_grid();
-    grid.fill(two_metre_box(), Material::Rock);
-    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 4.0)), Material::Soil);
+    grid.fill(two_metre_box(), rock());
+    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 4.0)), soil());
 
-    assert_eq!(sample(&grid, 1.0, 1.0, 1.25), Some(Material::Rock));
-    assert_eq!(sample(&grid, 1.0, 1.0, 1.75), Some(Material::Soil));
+    assert_eq!(sample(&grid, 1.0, 1.0, 1.25), Some(rock()));
+    assert_eq!(sample(&grid, 1.0, 1.0, 1.75), Some(soil()));
 }
 
 #[test]
@@ -224,9 +224,9 @@ fn sample_takes_the_material_of_the_nearest_solid_corner() {
     // The top is at 2.75 m: at 2.6 m the point is solid, but its nearest corner (3 m)
     // is open air, so the material comes from the solid corner below.
     let mut grid = one_metre_grid();
-    grid.fill(region((0.0, 0.0, 0.0), (2.0, 2.0, 2.75)), Material::Rock);
+    grid.fill(region((0.0, 0.0, 0.0), (2.0, 2.0, 2.75)), rock());
 
-    assert_eq!(sample(&grid, 1.0, 1.0, 2.6), Some(Material::Rock));
+    assert_eq!(sample(&grid, 1.0, 1.0, 2.6), Some(rock()));
     assert_eq!(sample(&grid, 1.0, 1.0, 2.8), None);
 }
 
@@ -235,10 +235,10 @@ fn a_seam_between_fills_samples_as_solid() {
     // Both fills put the grid points on the shared face at exactly zero, so between them
     // the density is zero all the way: solid, because zero counts as solid.
     let mut grid = one_metre_grid();
-    grid.fill(two_metre_box(), Material::Rock);
-    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 3.0)), Material::Soil);
+    grid.fill(two_metre_box(), rock());
+    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 3.0)), soil());
 
-    assert_eq!(sample(&grid, 1.0, 1.0, 2.5), Some(Material::Soil));
+    assert_eq!(sample(&grid, 1.0, 1.0, 2.5), Some(soil()));
 }
 
 // Column::surfaces: interpolate the four columns around x, y; a surface is each step up from
@@ -249,10 +249,7 @@ fn a_top_at_the_edge_of_the_world_is_reported_there() {
     // The band one spacing above this fill lies beyond the world limit.
     let limit = WorldCoordinate::LIMIT_METRES;
     let mut grid = one_metre_grid();
-    grid.fill(
-        region((-2.0, -2.0, limit - 2.0), (2.0, 2.0, limit)),
-        Material::Rock,
-    );
+    grid.fill(region((-2.0, -2.0, limit - 2.0), (2.0, 2.0, limit)), rock());
 
     let surfaces = grid.column(coordinate(0.0), coordinate(0.0)).surfaces();
 
@@ -260,7 +257,7 @@ fn a_top_at_the_edge_of_the_world_is_reported_there() {
         surfaces,
         [Surface {
             elevation: coordinate(limit),
-            material: Material::Rock,
+            material: rock(),
         }]
     );
 }
@@ -276,7 +273,7 @@ fn is_clear(grid: &Grid, above: f64, up_to: f64) -> bool {
 fn the_column_above_a_floor_is_clear() {
     // The floor's top face at 2 m reads solid at zero; leaving `above` out skips it.
     let mut grid = one_metre_grid();
-    grid.fill(two_metre_box(), Material::Rock);
+    grid.fill(two_metre_box(), rock());
 
     assert!(is_clear(&grid, 2.0, 3.8));
 }
@@ -284,7 +281,7 @@ fn the_column_above_a_floor_is_clear() {
 #[test]
 fn a_slab_overhead_blocks_the_column() {
     let mut grid = one_metre_grid();
-    grid.fill(region((0.0, 0.0, 3.0), (2.0, 2.0, 4.0)), Material::Rock);
+    grid.fill(region((0.0, 0.0, 3.0), (2.0, 2.0, 4.0)), rock());
 
     assert!(!is_clear(&grid, 1.0, 3.5));
 }
@@ -292,7 +289,7 @@ fn a_slab_overhead_blocks_the_column() {
 #[test]
 fn an_empty_range_is_clear_even_inside_rock() {
     let mut grid = one_metre_grid();
-    grid.fill(two_metre_box(), Material::Rock);
+    grid.fill(two_metre_box(), rock());
 
     assert!(is_clear(&grid, 1.0, 1.0), "equal ends");
     assert!(is_clear(&grid, 1.5, 1.0), "inverted");
@@ -304,7 +301,7 @@ fn a_thin_layer_between_half_spacing_samples_still_blocks() {
     // interpolated density is -0.1 there and positive at 2 m and 4 m. Half-spacing samples
     // from 2.25 m (2.75 m, 3.25 m, then 3.75 m) all land in open air either side of it.
     let mut grid = one_metre_grid();
-    grid.fill(region((0.0, 0.0, 2.9), (2.0, 2.0, 3.1)), Material::Rock);
+    grid.fill(region((0.0, 0.0, 2.9), (2.0, 2.0, 3.1)), rock());
 
     assert!(!is_clear(&grid, 2.25, 3.75));
 }
@@ -313,7 +310,7 @@ fn a_thin_layer_between_half_spacing_samples_still_blocks() {
 fn solid_just_above_the_top_of_the_range_does_not_block() {
     // A slab starting at 3.5 m lies above a range that ends at 3.25 m.
     let mut grid = one_metre_grid();
-    grid.fill(region((0.0, 0.0, 3.5), (2.0, 2.0, 4.5)), Material::Rock);
+    grid.fill(region((0.0, 0.0, 3.5), (2.0, 2.0, 4.5)), rock());
 
     assert!(is_clear(&grid, 1.0, 3.25));
 }
@@ -323,7 +320,7 @@ fn solid_reached_partway_into_the_top_cell_blocks() {
     // A slab from 3.4 m: the density is 0.4 at 3 m and -0.5 at 4 m, so at 3.8 m it is
     // -0.32. No stored height in the range is solid; only the top of the range is.
     let mut grid = one_metre_grid();
-    grid.fill(region((0.0, 0.0, 3.4), (2.0, 2.0, 4.5)), Material::Rock);
+    grid.fill(region((0.0, 0.0, 3.4), (2.0, 2.0, 4.5)), rock());
 
     assert!(!is_clear(&grid, 1.0, 3.8));
 }
@@ -333,7 +330,7 @@ fn a_ceiling_exactly_at_the_top_of_the_range_blocks() {
     // A slab from 3.5 m: halfway between 0.5 at 3 m and -0.5 at 4 m, the density at 3.5 m
     // is exactly zero, which is solid. The range includes its top.
     let mut grid = one_metre_grid();
-    grid.fill(region((0.0, 0.0, 3.5), (2.0, 2.0, 4.5)), Material::Rock);
+    grid.fill(region((0.0, 0.0, 3.5), (2.0, 2.0, 4.5)), rock());
 
     assert!(!is_clear(&grid, 1.0, 3.5));
 }
@@ -343,7 +340,7 @@ fn a_slab_with_faces_on_grid_heights_blocks() {
     // A slab from 2 m to 3 m reads zero at both faces and nowhere below zero; open air
     // above it at 3.5 m. Its zero-density faces inside the range are what block.
     let mut grid = one_metre_grid();
-    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 3.0)), Material::Rock);
+    grid.fill(region((0.0, 0.0, 2.0), (2.0, 2.0, 3.0)), rock());
 
     assert!(!is_clear(&grid, 1.0, 3.5));
 }
