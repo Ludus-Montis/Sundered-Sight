@@ -32,7 +32,9 @@
    contact the body has, and whether the feet or the body made it. Perception decides what
    is new: a contact within a patch's size of a patch the same part felt, and felt the same,
    changes nothing.
-6. **What is felt is held as felt patches,** beliefs of where and how it felt. A patch
+6. **What is felt is held as patches,** beliefs of where and what was made out there, each
+   feature with the sense that made it out (owner: sense-neutral, so other senses can inform
+   a patch, and the probe can say how it is known). A patch
    **stands out** when it feels different from the nearest patch the same part felt, or,
    while that part has felt nothing, from the nearest patch of any part (so the first wall
    is judged against the floor, owner); the very first patch stands out; the client shows a short, fading cue where it was felt. A cue can be missed,
@@ -88,9 +90,10 @@ Six months on, this has failed. Why?
   readings.
 
 ## Consequences
-- `game-sim`: a body radius and a touch ability, with its acuity (a band count), in `Physique`, each creature's contacts as
-  state, and movement that refuses overlap. Slice 2's walking tests stop a radius short of
+- `game-sim`: a body radius and a touch ability, with its acuity (a band count), in
+  `Physique`, each creature's contacts as state, and movement that refuses overlap. Slice 2's walking tests stop a radius short of
   walls.
 - `senses` gains `Touch`; `observation` gains `SenseKind::Touch` and a contact; `form` a
-  felt hardness band; `view` and `perception` felt patches; the client the probe and the cue.
+  band (`Bands`) and `SenseKind`; `view` and `perception` patches of known features; the client
+  the probe and the cue.
 - 3b.3 builds knowledge, candidates and doubt on these patches, and draws the pattern.
