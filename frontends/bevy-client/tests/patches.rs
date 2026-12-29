@@ -1,4 +1,4 @@
-//! Spec 0130, 3b.2 R9: the client words patches and finds them for the probe
+//! Spec 0130, 3b.2 R9: the client words patches, finds them, and reads what a Q ping hits
 //! (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3).
 //!
 //! Written before the implementation. The client holds the patches it is sent, by
@@ -13,7 +13,7 @@
 use std::num::NonZeroU16;
 
 use api::Update;
-use bevy_client::{Patches, patch_reading};
+use bevy_client::{Patches, Pinged, patch_reading, reading};
 use form::{Bands, Feature, SenseKind};
 use quantities::spatial::{WorldCoordinate, WorldDistance, WorldPosition};
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation, KnownFeature};
@@ -137,4 +137,25 @@ fn patches_follow_updates() {
 
     patches.apply(&Update::Remove(BeliefId::new(1)));
     assert_eq!(patches.nearest(at(0.0, 0.0, 0.0)), None);
+}
+
+#[test]
+fn a_ping_reads_what_it_hit() {
+    let patches = holding(&[Update::Add(patch(1, at(0.0, 0.0, 0.0), band(0, 1, 4)))]);
+
+    assert_eq!(
+        reading(Pinged::Surface, at(0.25, 0.0, 0.0), &patches),
+        "felt soft",
+        "a surface reads as its nearest patch"
+    );
+    assert_eq!(
+        reading(Pinged::Surface, at(3.0, 0.0, 0.0), &patches),
+        "not touched",
+        "a surface with no patch near"
+    );
+    assert_eq!(
+        reading(Pinged::Creature, at(0.0, 0.0, 0.0), &patches),
+        "a creature",
+        "a creature reads as one, whatever patch is near"
+    );
 }
