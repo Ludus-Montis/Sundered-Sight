@@ -18,6 +18,11 @@ mod materials_file;
     )
 )]
 mod naming;
+#[expect(
+    dead_code,
+    reason = "wired into loading by part 3 of the pack loader, which removes this"
+)]
+mod pack;
 mod room_file;
 
 use std::path::Path;

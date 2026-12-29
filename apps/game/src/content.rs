@@ -59,7 +59,7 @@ impl Content {
 
 /// Reads the file `name` in `dir` and makes it into a `T` with `make`, naming the file in
 /// any error.
-fn read<T>(
+pub(crate) fn read<T>(
     dir: &Path,
     name: &str,
     make: impl FnOnce(&str) -> Result<T, FileError>,
