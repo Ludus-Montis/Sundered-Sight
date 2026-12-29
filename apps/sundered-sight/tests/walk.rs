@@ -52,39 +52,17 @@ impl Leg {
         levels
     }
 
-    /// How many frames it was seen moving on.
-    fn frames_moving(&self) -> usize {
+    /// How far it moved each frame, along x and y.
+    fn steps(&self) -> Vec<(f64, f64)> {
         let mut before = self.start;
-        let mut moving = 0;
-        for &point in &self.path {
-            if distance(point, before) >= TOLERANCE {
-                moving += 1;
-            }
-            before = point;
-        }
-        moving
-    }
-
-    /// How many frames at its end it was seen standing, after arriving where it ended.
-    fn frames_stopped(&self) -> usize {
-        let end = self.end();
-        let standing = self
-            .path
+        self.path
             .iter()
-            .rev()
-            .take_while(|&&point| distance(point, end) < TOLERANCE)
-            .count();
-        if distance(self.start, end) < TOLERANCE {
-            standing
-        } else {
-            standing - 1
-        }
-    }
-
-    /// How far it moved, start to end, along x and y.
-    fn moved(&self) -> (f64, f64) {
-        let end = self.end();
-        (end.0 - self.start.0, end.1 - self.start.1)
+            .map(|&point| {
+                let step = (point.0 - before.0, point.1 - before.1);
+                before = point;
+                step
+            })
+            .collect()
     }
 }
 
@@ -254,37 +232,41 @@ fn the_rooms_walk_is_seen_standing_until_told_and_opposite_keys_cancel() {
     }
 }
 
+/// Spec 0130, 3b.3a R12: a diagonal walks at walking speed, meets its wall and slides along
+/// it at cos 45° of the pace (Decision 0130-4 point 5); it no longer stops dead.
 #[test]
-fn the_rooms_walk_is_seen_going_diagonally_and_stopping_at_walls() {
+fn the_rooms_walk_is_seen_going_diagonally_and_sliding_along_walls() {
     let legs = replay_the_rooms_walk();
-    for (keys, wall_x, wall_y) in [(["w", "a"], Some(1.0), None), (["w", "d"], None, Some(7.0))] {
+    let (tick, slide) = (0.05, 0.05 * std::f64::consts::FRAC_1_SQRT_2);
+    // Each leg's keys, its wall, and which axis of a step crosses towards that wall.
+    let walls: [([&str; 2], f64, fn((f64, f64)) -> (f64, f64)); 2] = [
+        (["w", "a"], 1.0, |(x, y)| (x, y)),
+        (["w", "d"], 7.0, |(x, y)| (y, x)),
+    ];
+    for (keys, wall, across_along) in walls {
         let leg = leg(&legs, &keys, 0);
-        let (dx, dy) = leg.moved();
-        // A diagonal moves equally on both axes, at walking speed while it moves.
+        let steps: Vec<(f64, f64)> = leg.steps().into_iter().map(across_along).collect();
+        let (across, along) = steps
+            .iter()
+            .copied()
+            .find(|&(across, along)| across.hypot(along) >= TOLERANCE)
+            .expect("the leg moves");
         assert!(
-            (dx.abs() - dy.abs()).abs() < TOLERANCE,
-            "{keys:?} moved ({dx}, {dy})"
+            (across.abs() - along.abs()).abs() < TOLERANCE
+                && (across.hypot(along) - tick).abs() < TOLERANCE,
+            "{keys:?} set off diagonally at walking speed, not ({across}, {along})"
         );
-        let moving = leg.frames_moving();
-        let distance = dx.hypot(dy);
+        let end = across_along((leg.end().0, leg.end().1)).0;
         assert!(
-            (distance - 0.05 * moving as f64).abs() < TOLERANCE,
-            "{keys:?} walked {distance} m in {moving} frames"
-        );
-        // Then a wall stops it dead for at least half a second: it doesn't slide along.
-        let end = leg.end();
-        assert!(
-            wall_x.is_none_or(|x| against(x, end.0)),
-            "{keys:?} ended at {end:?}"
+            against(wall, end),
+            "{keys:?} ended {end} m across, not at {wall} m"
         );
         assert!(
-            wall_y.is_none_or(|y| against(y, end.1)),
-            "{keys:?} ended at {end:?}"
-        );
-        assert!(
-            leg.frames_stopped() >= 15,
-            "{keys:?} stood {} frames",
-            leg.frames_stopped()
+            steps
+                .iter()
+                .any(|&(across, along)| across.abs() < TOLERANCE
+                    && (along.abs() - slide).abs() < 1e-6),
+            "{keys:?} slid along its wall at cos 45° of the pace: {steps:?}"
         );
     }
 }

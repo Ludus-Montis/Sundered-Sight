@@ -668,6 +668,10 @@ Test names in brackets.
 - In the room, walking north-west from the start meets the west wall and slides north along
   it: spec 0006's `a_wall_stops_the_character_without_sliding` (`apps/game/tests/walk.rs`)
   becomes `a_wall_slides_the_character_along_it`.
+- The replayed walk sets off diagonally at walking speed, then slides along its wall at
+  cos 45° of the pace: spec 0006's `the_rooms_walk_is_seen_going_diagonally_and_stopping_at_walls`
+  (`apps/sundered-sight/tests/walk.rs`) becomes
+  `the_rooms_walk_is_seen_going_diagonally_and_sliding_along_walls`.
 - Slice 2's walking tests still pass: steps climbed, drops refused.
 - Every test `Physique` gains a sight acuity, and every test material and appearance its
   texture; tests that check colour or hardness alone (`host`'s, 3b.2's R4) look at that
