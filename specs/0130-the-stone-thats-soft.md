@@ -61,12 +61,12 @@ mesh → colour. The stand-in `Look`, the client's `looks.rs` and the room in co
    packaging change stalls on CI (warning sign: the release job red on PR 2; then PR 3 goes
    on, as it doesn't touch packaging); PR 3 is still too big (warning sign: its diff past
    about 1,500 lines; then split the watcher off first).
-3. **#94: content properties apart from sensed features** (Decision 0094-1). Content
-   entries give values to property kinds defined in code. Each sense reports only the kinds
-   it can perceive: sight sees colour, and never hardness, solidity or what a thing is.
-   Appearances are shared entries, and fidelity serves gameplay, not realism. Decision
-   0130-2 revises this: a property is reported by each sense that can reach it, from its own
-   source (sight from the appearance) and at its own acuity. *Risks:*
+3. **#94: content properties apart from sensed features** (Decisions 0094-1, 0130-2).
+   Content entries give values to property kinds defined in code. Each sense reports only
+   what it can reach, at its own acuity: sight reads the appearance (colour now), touch the
+   material, and a property may be reported by several senses, so chalk can look hard and
+   feel soft. Sight never reports whether a thing is solid, and no sense reports what it
+   is. Appearances are shared entries, and fidelity serves gameplay, not realism. *Risks:*
    visual properties creep onto materials; lookalikes split when banding changes.
 4. **Colour** (Decision 0094-2): 8-bit sRGB as truth, written `"#rrggbb"`; seen as OKLab
    banded into integer steps, with both conversions in `form`. *Risk:* the banding step is

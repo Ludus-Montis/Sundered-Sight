@@ -46,9 +46,9 @@ instrument rather than a new kind of evidence.
 Six months on, this has failed. Why?
 - **Apparent values drift from true ones by accident.** An author tunes a material's
   hardness and forgets its appearance. *Warning sign:* a material that looks harder or
-  softer than it is, which nobody meant as a lookalike. *Guard:* a content check lists each
-  appearance whose "looks hard" band disagrees with one of its materials, so every
-  disagreement is seen as deliberate or a mistake.
+  softer than it is, which nobody meant as a lookalike. *Guard:* a content check (#139)
+  lists each appearance whose "looks hard" band disagrees with one of its materials, so
+  every disagreement is seen as deliberate or a mistake.
 - **Every visual cue becomes an "apparent X",** and appearances bloat. *Warning sign:*
   appearances with more fields than materials. *Guard:* an apparent property waits until a
   rule reads it, as any property kind does.
