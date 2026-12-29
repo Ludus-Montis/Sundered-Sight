@@ -120,12 +120,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let n = pbr_input.N;
     let slope = g - n * dot(g, n);
     let bump_strength = axes.roughness * 0.42 * mix(1.0, 0.4, wet);
-    // Cap how far the relief bends the normal: bent past about 30 degrees it can face away
-    // from the light and the eye, which showed as black dashes on the rough spheres.
-    let bend = slope * bump_strength;
-    let bent = length(bend);
-    let capped = bend * min(1.0, 0.6 / max(bent, 1e-4));
-    pbr_input.N = normalize(n - capped);
+    pbr_input.N = normalize(n - slope * bump_strength);
 
     // --- Slipperiness: gloss. Bevy's perceptual_roughness is the inverse ---
     let dry_gloss = mix(0.9, 0.12, axes.slipperiness);
