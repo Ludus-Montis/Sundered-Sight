@@ -21,8 +21,8 @@ const SPLITS: [[u32; 6]; 2] = [[0, 1, 2, 0, 2, 3], [1, 2, 3, 1, 3, 0]];
 
 /// A region's whole surface, as quads (Decision 0117-1). Laid out as a frontend draws it:
 /// four points a quad, each with the quad's own normal, so faces are flat and colours never
-/// blend; one palette entry a quad; two triangles a quad, as indices into its points. Each quad faces
-/// from solid into air, its triangles counter-clockwise from the front.
+/// blend; one palette entry a quad; two triangles a quad, as indices into its points. Each
+/// quad faces from solid into air, its triangles counter-clockwise from the front.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Surface {
     points: Vec<SurfacePoint>,

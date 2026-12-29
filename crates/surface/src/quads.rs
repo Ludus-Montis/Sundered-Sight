@@ -40,10 +40,9 @@ const AXES: [Axis; 3] = {
 };
 
 /// Calls `quad` with the corners and palette entry of every quad of the region: one for each
-/// edge
-/// that starts at one of its own samples and crosses the surface, joining the vertices of the
-/// four cells around it, ordered to face from the edge's solid end into air, and taking what
-/// was made out at that solid end.
+/// edge that starts at one of its own samples and crosses the surface, joining the vertices of
+/// the four cells around it, ordered to face from the edge's solid end into air, and taking
+/// what was made out at that solid end.
 ///
 /// Cost: one pass over the region's 16³ own samples, three edges each.
 pub(crate) fn each(
