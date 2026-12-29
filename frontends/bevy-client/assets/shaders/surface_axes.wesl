@@ -32,38 +32,45 @@ struct SurfaceAxes {
 @group(constants::MATERIAL_BIND_GROUP) @binding(100)
 var<uniform> axes: SurfaceAxes;
 
-fn hash31(p: vec3<f32>) -> f32 {
-    var q = fract(p * 0.1031);
-    q += dot(q, q.zyx + 31.32);
-    return fract((q.x + q.y) * q.z);
+// A lattice corner's value, from 0 to 1. Integer arithmetic (the pcg3d hash), so two
+// neighbouring cells always give the corner they share the same value: a float hash let the
+// compiler round (i + 1) * k differently from i' * k, and fract() turned that into a jump.
+fn hash31(corner: vec3<i32>) -> f32 {
+    var v = bitcast<vec3<u32>>(corner) * 1664525u + 1013904223u;
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    v.z += v.x * v.y;
+    v ^= v >> vec3<u32>(16u);
+    v.x += v.y * v.z;
+    return f32(v.x) / 4294967295.0;
 }
 
 fn value_noise(p: vec3<f32>) -> f32 {
-    let i = floor(p);
+    let i = vec3<i32>(floor(p));
     let f = fract(p);
     let u = f * f * (3.0 - 2.0 * f);
-    let x00 = mix(hash31(i), hash31(i + vec3<f32>(1.0, 0.0, 0.0)), u.x);
-    let x10 = mix(hash31(i + vec3<f32>(0.0, 1.0, 0.0)), hash31(i + vec3<f32>(1.0, 1.0, 0.0)), u.x);
-    let x01 = mix(hash31(i + vec3<f32>(0.0, 0.0, 1.0)), hash31(i + vec3<f32>(1.0, 0.0, 1.0)), u.x);
-    let x11 = mix(hash31(i + vec3<f32>(0.0, 1.0, 1.0)), hash31(i + vec3<f32>(1.0, 1.0, 1.0)), u.x);
+    let x00 = mix(hash31(i), hash31(i + vec3<i32>(1, 0, 0)), u.x);
+    let x10 = mix(hash31(i + vec3<i32>(0, 1, 0)), hash31(i + vec3<i32>(1, 1, 0)), u.x);
+    let x01 = mix(hash31(i + vec3<i32>(0, 0, 1)), hash31(i + vec3<i32>(1, 0, 1)), u.x);
+    let x11 = mix(hash31(i + vec3<i32>(0, 1, 1)), hash31(i + vec3<i32>(1, 1, 1)), u.x);
     return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);
 }
 
 // Value noise and its exact gradient: the same field as value_noise, with the slope taken
 // from its formula rather than by finite differences, so it is smooth everywhere.
 fn noise_gradient(p: vec3<f32>) -> vec3<f32> {
-    let i = floor(p);
+    let i = vec3<i32>(floor(p));
     let f = fract(p);
     let u = f * f * (3.0 - 2.0 * f);
     let du = 6.0 * f * (1.0 - f);
     let a = hash31(i);
-    let b = hash31(i + vec3<f32>(1.0, 0.0, 0.0));
-    let c = hash31(i + vec3<f32>(0.0, 1.0, 0.0));
-    let d = hash31(i + vec3<f32>(1.0, 1.0, 0.0));
-    let e = hash31(i + vec3<f32>(0.0, 0.0, 1.0));
-    let f1 = hash31(i + vec3<f32>(1.0, 0.0, 1.0));
-    let g = hash31(i + vec3<f32>(0.0, 1.0, 1.0));
-    let h = hash31(i + vec3<f32>(1.0, 1.0, 1.0));
+    let b = hash31(i + vec3<i32>(1, 0, 0));
+    let c = hash31(i + vec3<i32>(0, 1, 0));
+    let d = hash31(i + vec3<i32>(1, 1, 0));
+    let e = hash31(i + vec3<i32>(0, 0, 1));
+    let f1 = hash31(i + vec3<i32>(1, 0, 1));
+    let g = hash31(i + vec3<i32>(0, 1, 1));
+    let h = hash31(i + vec3<i32>(1, 1, 1));
     let k1 = b - a;
     let k2 = c - a;
     let k3 = e - a;
