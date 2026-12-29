@@ -38,16 +38,10 @@ fn hash31(p: vec3<f32>) -> f32 {
     return fract((q.x + q.y) * q.z);
 }
 
-// Quintic fade: its slope and its curvature are both zero at a cell's faces, so the bumps'
-// normals have no creases along the lattice. The cubic f*f*(3-2f) left straight creases.
-fn fade(f: vec3<f32>) -> vec3<f32> {
-    return f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-}
-
 fn value_noise(p: vec3<f32>) -> f32 {
     let i = floor(p);
     let f = fract(p);
-    let u = fade(f);
+    let u = f * f * (3.0 - 2.0 * f);
     let x00 = mix(hash31(i), hash31(i + vec3<f32>(1.0, 0.0, 0.0)), u.x);
     let x10 = mix(hash31(i + vec3<f32>(0.0, 1.0, 0.0)), hash31(i + vec3<f32>(1.0, 1.0, 0.0)), u.x);
     let x01 = mix(hash31(i + vec3<f32>(0.0, 0.0, 1.0)), hash31(i + vec3<f32>(1.0, 0.0, 1.0)), u.x);
@@ -60,8 +54,8 @@ fn value_noise(p: vec3<f32>) -> f32 {
 fn noise_gradient(p: vec3<f32>) -> vec3<f32> {
     let i = floor(p);
     let f = fract(p);
-    let u = fade(f);
-    let du = 30.0 * f * f * (f - 1.0) * (f - 1.0);
+    let u = f * f * (3.0 - 2.0 * f);
+    let du = 6.0 * f * (1.0 - f);
     let a = hash31(i);
     let b = hash31(i + vec3<f32>(1.0, 0.0, 0.0));
     let c = hash31(i + vec3<f32>(0.0, 1.0, 0.0));
