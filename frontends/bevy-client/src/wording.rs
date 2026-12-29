@@ -1,6 +1,9 @@
 //! THROWAWAY until 3b.3b: perception sends readings, saying how each feature is known, and
 //! this wording of bands goes.
 //!
+//! Watched (#153): how what the character knows reaches the player; it will need to work with
+//! knowledge as readings grow.
+//!
 //! How the probe words what it reads (spec 0130, 3b.3a settled point 2): each property by
 //! the middle of its bands. Hardness is "soft", "firm" or "hard" (below 0.3, below 0.55,
 //! else); roughness, coarseness and slipperiness each one of two words, by whether the middle
