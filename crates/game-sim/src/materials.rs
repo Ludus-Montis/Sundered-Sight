@@ -3,6 +3,7 @@
 //! simulation and the senses read it; senses report features, never these values.
 
 mod appearance;
+mod feel;
 mod fraction;
 mod hardness;
 mod ids;
@@ -12,9 +13,9 @@ mod srgb_colour;
 mod table;
 #[cfg(test)]
 pub(crate) mod test_table;
-mod texture;
 
 pub use appearance::Appearance;
+pub use feel::Feel;
 pub use fraction::{Fraction, FractionError};
 pub use hardness::{Hardness, HardnessError};
 pub use ids::{AppearanceId, MaterialId};
@@ -22,4 +23,3 @@ pub use material::{Material, MaterialEntry};
 pub use materials_error::MaterialsError;
 pub use srgb_colour::SrgbColour;
 pub use table::Materials;
-pub use texture::Texture;

@@ -23,6 +23,14 @@ impl Fraction {
         Ok(Fraction { value })
     }
 
+    /// `value`, held to 0 to 1: for a value already known to lie there, such as where a
+    /// hardness lies on its scale, so no error is left to handle.
+    pub(crate) fn clamped(value: f64) -> Fraction {
+        Fraction {
+            value: value.clamp(0.0, 1.0),
+        }
+    }
+
     /// Its value, from 0 to 1.
     pub fn value(self) -> f64 {
         self.value

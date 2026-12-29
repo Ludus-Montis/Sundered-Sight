@@ -11,8 +11,8 @@
 
 use game_sim::{
     materials::{
-        Appearance, Fraction, FractionError, Hardness, HardnessError, MaterialEntry, Materials,
-        MaterialsError, SrgbColour, Texture,
+        Appearance, Feel, Fraction, FractionError, Hardness, HardnessError, MaterialEntry,
+        Materials, MaterialsError, SrgbColour,
     },
     terrain::Terrain,
     world::World,
@@ -27,8 +27,9 @@ fn fraction(value: f64) -> Fraction {
     Fraction::new(value).expect("test value lies from 0 to 1")
 }
 
-fn texture(roughness: f64, coarseness: f64, slipperiness: f64) -> Texture {
-    Texture {
+fn feel(scale: f64, roughness: f64, coarseness: f64, slipperiness: f64) -> Feel {
+    Feel {
+        hardness: hardness(scale),
         roughness: fraction(roughness),
         coarseness: fraction(coarseness),
         slipperiness: fraction(slipperiness),
@@ -39,15 +40,13 @@ fn texture(roughness: f64, coarseness: f64, slipperiness: f64) -> Texture {
 fn appearance(red: u8, green: u8, blue: u8) -> Appearance {
     Appearance {
         colour: SrgbColour { red, green, blue },
-        hardness: hardness(6.0),
-        texture: texture(0.6, 0.35, 0.15),
+        feel: feel(6.0, 0.6, 0.35, 0.15),
     }
 }
 
 fn entry(scale: f64, appearance: &str) -> MaterialEntry {
     MaterialEntry {
-        hardness: hardness(scale),
-        texture: texture(0.4, 0.1, 0.35),
+        feel: feel(scale, 0.4, 0.1, 0.35),
         appearance: appearance.to_owned(),
     }
 }
@@ -86,7 +85,7 @@ fn a_hardness_is_on_the_scale() {
 #[test]
 fn a_hardness_is_a_fraction_of_its_scale() {
     for (scale, fraction) in [(0.0, 0.0), (2.5, 0.25), (6.0, 0.6), (10.0, 1.0)] {
-        let found = hardness(scale).fraction();
+        let found = hardness(scale).fraction().value();
         assert!(
             (found - fraction).abs() < 1e-12,
             "{scale} lies {found} of the way along, not {fraction}"
@@ -147,28 +146,28 @@ fn a_value_outside_is_not_a_fraction() {
 // R10: A material holds its texture; an appearance its apparent hardness and texture.
 
 #[test]
-fn materials_and_appearances_hold_texture() {
+fn materials_and_appearances_hold_their_feel() {
     let table = table();
     let chalk = table
         .material_named("chalk")
         .and_then(|id| table.material(id))
         .expect("chalk is in the table");
     assert_eq!(
-        chalk.texture,
-        texture(0.4, 0.1, 0.35),
+        chalk.feel,
+        feel(1.0, 0.4, 0.1, 0.35),
         "a material keeps its true texture"
     );
     let grey_stone = table
         .appearance(chalk.appearance)
         .expect("chalk's appearance");
     assert_eq!(
-        grey_stone.hardness,
+        grey_stone.feel.hardness,
         hardness(6.0),
         "its appearance looks hard though chalk is soft"
     );
     assert_eq!(
-        grey_stone.texture,
-        texture(0.6, 0.35, 0.15),
+        grey_stone.feel,
+        feel(6.0, 0.6, 0.35, 0.15),
         "and looks rougher and coarser than chalk is"
     );
 }
@@ -199,11 +198,11 @@ fn lookalike_materials_share_one_appearance() {
         "the shared appearance holds its colour"
     );
     assert_eq!(
-        material("chalk").hardness,
+        material("chalk").feel.hardness,
         hardness(1.0),
         "each keeps its own hardness"
     );
-    assert_eq!(material("rock").hardness, hardness(6.0));
+    assert_eq!(material("rock").feel.hardness, hardness(6.0));
     assert_eq!(
         table.material_named("granite"),
         None,
@@ -282,7 +281,9 @@ fn the_world_reports_its_materials() {
         .material_named("chalk")
         .expect("the world's table has chalk");
     assert_eq!(
-        materials.material(chalk).map(|material| material.hardness),
+        materials
+            .material(chalk)
+            .map(|material| material.feel.hardness),
         Some(hardness(1.0))
     );
 }

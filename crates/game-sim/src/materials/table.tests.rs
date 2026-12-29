@@ -1,5 +1,5 @@
 use super::*;
-use crate::materials::{Fraction, Hardness, SrgbColour, Texture};
+use crate::materials::{Feel, Fraction, Hardness, SrgbColour};
 use std::num::NonZeroU16;
 
 /// `count` appearances, all grey, labelled in order.
@@ -10,8 +10,8 @@ fn appearances(count: u32) -> Vec<(String, Appearance)> {
             green: 128,
             blue: 128,
         },
-        hardness: Hardness::from_scale(5.0).expect("on the scale"),
-        texture: Texture {
+        feel: Feel {
+            hardness: Hardness::from_scale(5.0).expect("on the scale"),
             roughness: Fraction::new(0.5).expect("a fraction"),
             coarseness: Fraction::new(0.5).expect("a fraction"),
             slipperiness: Fraction::new(0.5).expect("a fraction"),

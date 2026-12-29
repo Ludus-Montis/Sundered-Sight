@@ -16,7 +16,7 @@
 )]
 
 use game_sim::materials::{
-    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Texture,
+    Appearance, Feel, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour,
 };
 use std::num::NonZeroU16;
 use std::sync::Arc;
@@ -39,7 +39,8 @@ const GREY_STONE: (u8, u8, u8) = (0xc7, 0xc7, 0xbd);
 /// The materials these tests fill with: soil, and rock and chalk that look alike, from one
 /// table (spec 0130, 3b.1 R2). Sight reads no label, so these are any labels at all.
 fn materials() -> Materials {
-    let texture = |roughness, coarseness, slipperiness| Texture {
+    let feel = |hardness, roughness, coarseness, slipperiness| Feel {
+        hardness,
         roughness: Fraction::new(roughness).expect("test fraction lies from 0 to 1"),
         coarseness: Fraction::new(coarseness).expect("test fraction lies from 0 to 1"),
         slipperiness: Fraction::new(slipperiness).expect("test fraction lies from 0 to 1"),
@@ -47,12 +48,10 @@ fn materials() -> Materials {
     let hardness = |scale| Hardness::from_scale(scale).expect("test hardness is on the scale");
     let appearance = |(red, green, blue), scale, (r, c, s)| Appearance {
         colour: SrgbColour { red, green, blue },
-        hardness: hardness(scale),
-        texture: texture(r, c, s),
+        feel: feel(hardness(scale), r, c, s),
     };
     let entry = |scale, (r, c, s), appearance: &str| MaterialEntry {
-        hardness: hardness(scale),
-        texture: texture(r, c, s),
+        feel: feel(hardness(scale), r, c, s),
         appearance: appearance.to_owned(),
     };
     // The repository's values (spec 0130, 3b.3a settled point 1).

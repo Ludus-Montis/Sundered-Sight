@@ -40,14 +40,14 @@ struct CharacterFile {
     step_height: f64,
     walking_speed: f64,
     radius: f64,
-    touch: SenseFile,
-    sight: SenseFile,
+    touch: SenseAbilityFile,
+    sight: SenseAbilityFile,
 }
 
-/// One of the character's senses (Decision 0018-2).
+/// One of the character's senses, as a `SenseAbility` (Decision 0018-2).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SenseFile {
+struct SenseAbilityFile {
     /// How many bands it tells apart: a whole number, at least 1 (Decision 0130-3).
     acuity: f64,
 }

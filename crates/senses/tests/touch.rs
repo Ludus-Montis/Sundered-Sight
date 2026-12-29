@@ -16,7 +16,7 @@ use std::num::NonZeroU16;
 
 use form::{Bands, Feature};
 use game_sim::materials::{
-    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Texture,
+    Appearance, Feel, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour,
 };
 use game_sim::{
     intent::Intent,
@@ -30,9 +30,10 @@ use quantities::{
 };
 use senses::{Sense, Touch, observer_of};
 
-fn texture(roughness: f64, coarseness: f64, slipperiness: f64) -> Texture {
+fn feel(scale: f64, (roughness, coarseness, slipperiness): (f64, f64, f64)) -> Feel {
     let fraction = |value| Fraction::new(value).expect("test fraction lies from 0 to 1");
-    Texture {
+    Feel {
+        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
         roughness: fraction(roughness),
         coarseness: fraction(coarseness),
         slipperiness: fraction(slipperiness),
@@ -60,12 +61,10 @@ fn table_of(materials: &[(&str, f64, (f64, f64, f64))]) -> Materials {
             green: 0xc7,
             blue: 0xbd,
         },
-        hardness: Hardness::from_scale(6.0).expect("test hardness is on the scale"),
-        texture: texture(0.6, 0.35, 0.15),
+        feel: feel(6.0, (0.6, 0.35, 0.15)),
     };
-    let entry = |scale, (roughness, coarseness, slipperiness)| MaterialEntry {
-        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
-        texture: texture(roughness, coarseness, slipperiness),
+    let entry = |scale, texture| MaterialEntry {
+        feel: feel(scale, texture),
         appearance: "grey_stone".to_owned(),
     };
     Materials::new(

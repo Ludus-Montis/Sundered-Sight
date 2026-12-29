@@ -77,7 +77,7 @@ fn noticed(
 fn felt(materials: &Materials, material: MaterialId, touch: SenseAbility) -> Vec<Feature> {
     materials
         .material(material)
-        .and_then(|material| banded(material.hardness.fraction(), touch.acuity))
+        .and_then(|material| banded(material.feel.hardness.fraction(), touch.acuity))
         .map(Feature::Hardness)
         .into_iter()
         .collect()

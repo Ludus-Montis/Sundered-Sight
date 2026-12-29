@@ -1,24 +1,23 @@
 //! The materials the crate's unit tests fill with: soil and rock, from one table.
 
 use super::{
-    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Texture,
+    Appearance, Feel, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour,
 };
 
 /// Soil that looks like earth, and rock that looks like grey stone.
 pub(crate) fn table() -> Materials {
-    let texture = |roughness, coarseness, slipperiness| Texture {
+    let feel = |hardness, roughness, coarseness, slipperiness| Feel {
+        hardness: Hardness::from_scale(hardness).expect("test hardness is on the scale"),
         roughness: Fraction::new(roughness).expect("test fraction lies from 0 to 1"),
         coarseness: Fraction::new(coarseness).expect("test fraction lies from 0 to 1"),
         slipperiness: Fraction::new(slipperiness).expect("test fraction lies from 0 to 1"),
     };
     let appearance = |red, green, blue| Appearance {
         colour: SrgbColour { red, green, blue },
-        hardness: Hardness::from_scale(6.0).expect("test hardness is on the scale"),
-        texture: texture(0.6, 0.35, 0.15),
+        feel: feel(6.0, 0.6, 0.35, 0.15),
     };
     let entry = |scale, appearance: &str| MaterialEntry {
-        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
-        texture: texture(0.6, 0.35, 0.15),
+        feel: feel(scale, 0.6, 0.35, 0.15),
         appearance: appearance.to_owned(),
     };
     Materials::new(
