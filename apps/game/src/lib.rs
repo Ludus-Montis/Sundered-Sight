@@ -8,6 +8,7 @@ mod content_dir;
 mod content_error;
 mod file_error;
 mod game_error;
+mod labelled;
 mod materials_file;
 mod room_file;
 

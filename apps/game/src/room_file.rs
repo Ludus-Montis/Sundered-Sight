@@ -1,7 +1,11 @@
 //! `room.json5`: the terrain's spacing and fills, and the character's place and body
 //! (Decision 0109-1).
 
-use game_sim::{materials::Materials, terrain::Terrain, world::Physique};
+use game_sim::{
+    materials::Materials,
+    terrain::{Terrain, TerrainError},
+    world::Physique,
+};
 use quantities::{
     motion::Speed,
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
@@ -80,9 +84,13 @@ fn add(
     })?;
     let bounds = WorldBounds::new(position(&what, fill.min)?, position(&what, fill.max)?)
         .map_err(|error| invalid(&what, error))?;
-    terrain
-        .fill(bounds, material)
-        .map_err(|_| FileError::Invalid(format!("{what} has no volume")))
+    // Every variant named, so a new way for a fill to fail is a compile error here.
+    terrain.fill(bounds, material).map_err(|error| match error {
+        TerrainError::NoVolume => FileError::Invalid(format!("{what} has no volume")),
+        TerrainError::ZeroSpacing | TerrainError::TooFine | TerrainError::OffGrid => {
+            invalid(&what, error)
+        }
+    })
 }
 
 fn position(what: &str, [x, y, z]: [f64; 3]) -> Result<WorldPosition, FileError> {

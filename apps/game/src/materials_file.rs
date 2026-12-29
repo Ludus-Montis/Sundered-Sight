@@ -1,19 +1,19 @@
 //! `materials.json5`: appearances and the materials that name them (Decisions 0094-1, 0109-1).
 
-use std::collections::BTreeMap;
-
 use game_sim::materials::{Appearance, Hardness, MaterialEntry, Materials, SrgbColour};
 use serde::Deserialize;
 
-use crate::file_error::FileError;
+use crate::{file_error::FileError, labelled};
 
 /// The file's shape. Unknown fields are refused, so a material can't carry a colour of its
 /// own (Decision 0094-1).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MaterialsFile {
-    appearances: BTreeMap<String, AppearanceFile>,
-    materials: BTreeMap<String, MaterialFile>,
+    #[serde(deserialize_with = "labelled::entries")]
+    appearances: Vec<(String, AppearanceFile)>,
+    #[serde(deserialize_with = "labelled::entries")]
+    materials: Vec<(String, MaterialFile)>,
 }
 
 #[derive(Deserialize)]

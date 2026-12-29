@@ -12,6 +12,7 @@
 )]
 
 use std::{
+    error::Error,
     fs,
     path::{Path, PathBuf},
 };
@@ -227,6 +228,12 @@ fn a_missing_file_is_refused() {
     };
     assert!(file.ends_with("room.json5"), "{file:?}");
     assert!(error.to_string().contains("room.json5"), "{error}");
+    assert!(
+        error
+            .source()
+            .is_some_and(<dyn Error>::is::<std::io::Error>),
+        "the file system's error is the cause: {error}"
+    );
 }
 
 #[test]
@@ -283,6 +290,18 @@ fn each_invalid_value_is_refused_with_its_file() {
         let dir = folder(&format!("invalid_{name}"), MATERIALS, &room);
         assert_invalid(&refusal(&dir), "room.json5", what);
     }
+}
+
+#[test]
+fn a_label_listed_twice_is_refused() {
+    // JSON5 itself allows a key twice, keeping the last; content mustn't drop an entry.
+    let twice = MATERIALS.replace(
+        "    chalk: { hardness: 1.0",
+        "    rock: { hardness: 7.0, appearance: \"grey-stone\" },\n    chalk: { hardness: 1.0",
+    );
+    let dir = folder("a_label_listed_twice_is_refused", &twice, ROOM_FILE);
+
+    assert_invalid(&refusal(&dir), "materials.json5", "rock");
 }
 
 // R3: The content folder is the one given; else beside the executable; else `content/`.
