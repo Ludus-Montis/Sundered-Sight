@@ -1,4 +1,5 @@
-//! THROWAWAY until 3b.3b: perception sends readings, and this wording of bands goes.
+//! THROWAWAY until 3b.3b: perception sends readings, saying how each feature is known, and
+//! this wording of bands goes.
 //!
 //! How the probe words what it reads (spec 0130, 3b.3a settled point 2): each property by
 //! the middle of its bands. Hardness is "soft", "firm" or "hard" (below 0.3, below 0.55,
@@ -8,29 +9,23 @@
 use form::{Bands, Feature, SenseKind};
 use view::KnownFeature;
 
-/// How a patch is worded: by how its first feature is known ("felt" by touch, "looks" by
-/// sight), then a word for each property held; "felt nothing" with none.
-pub fn patch_reading(features: &[KnownFeature]) -> String {
-    let how = features.first().map_or(SenseKind::Touch, |known| known.by);
+/// How whatever is held is worded, by whichever sense made it out: "felt" by touch, "looks"
+/// by sight, from how its first feature is known, then a word for each property; its colour
+/// isn't worded. "nothing made out" with nothing to word.
+pub fn worded(features: &[KnownFeature]) -> String {
     let words = words_for(features.iter().map(|known| known.feature));
-    if words.is_empty() {
-        return "felt nothing".to_owned();
-    }
+    let Some(how) = features
+        .first()
+        .map(|known| known.by)
+        .filter(|_| !words.is_empty())
+    else {
+        return "nothing made out".to_owned();
+    };
     let verb = match how {
         SenseKind::Touch => "felt",
         SenseKind::Sight => "looks",
     };
     format!("{verb} {}", words.join(", "))
-}
-
-/// How a look is worded, from the features of a palette entry: "looks" and a word for each
-/// property, its colour left unworded; "nothing made out" with none.
-pub fn look_reading(features: &[Feature]) -> String {
-    let words = words_for(features.iter().copied());
-    if words.is_empty() {
-        return "nothing made out".to_owned();
-    }
-    format!("looks {}", words.join(", "))
 }
 
 /// A word for each feature that has one, in order.

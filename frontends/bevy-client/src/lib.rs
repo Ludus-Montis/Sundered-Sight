@@ -24,7 +24,7 @@ use capture::CapturePlugin;
 pub use looks::Looks;
 pub use patches::{Patches, Pinged, reading};
 pub use terrain_mesh::terrain_mesh;
-pub use wording::{look_reading, patch_reading};
+pub use wording::worded;
 
 /// The Bevy client, ready to run a session.
 pub struct BevyClient {

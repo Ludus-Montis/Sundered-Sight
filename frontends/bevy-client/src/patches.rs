@@ -6,11 +6,11 @@ use std::collections::BTreeMap;
 
 use api::Update;
 use bevy::prelude::Resource;
-use form::Feature;
+use form::{Feature, SenseKind};
 use quantities::spatial::{WorldDistance, WorldPosition};
 use view::{BeliefContent, BeliefId, BeliefLocation, KnownFeature};
 
-use crate::wording::{look_reading, patch_reading};
+use crate::wording::worded;
 
 /// What a ping hit: the kind of belief drawn where it struck.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,15 +22,26 @@ pub enum Pinged {
 }
 
 /// What a ping that hit `pinged` at `at` says: a surface by the patch held nearest there, or
-/// else by `look`, the features of the palette entry drawn where it struck; a creature as one,
-/// until slice 4 makes out more of it.
+/// else by `look`, the features of the palette entry drawn where it struck, as known by
+/// sight; a creature as one, until slice 4 makes out more of it.
 pub fn reading(pinged: Pinged, at: WorldPosition, patches: &Patches, look: &[Feature]) -> String {
     match pinged {
         Pinged::Surface => patches
             .nearest(at)
-            .map_or_else(|| look_reading(look), patch_reading),
+            .map_or_else(|| worded(&seen(look)), worded),
         Pinged::Creature => "a creature".to_owned(),
     }
+}
+
+/// `look` as known by sight. THROWAWAY until 3b.3b: a place's palette doesn't say which sense
+/// made it out, and only sight makes palettes now; perception's readings will say.
+fn seen(look: &[Feature]) -> Vec<KnownFeature> {
+    look.iter()
+        .map(|&feature| KnownFeature {
+            feature,
+            by: SenseKind::Sight,
+        })
+        .collect()
 }
 
 /// The patches the client has been sent, by belief id: where each is, how far it reaches,
