@@ -6,6 +6,7 @@
 
 > Superseded in part by Decision 0095-1: the command is `Move(Direction)`, with `Stop`; facing follows the last move.
 > Superseded in part by Decision 0095-3: updates are `Add`, `Change` and `Remove`; `play` blends positions, and `advance` accumulates real time with a cap.
+> Superseded in part by Decision 0130-3: there is no `Touch` command; the body feels what it meets.
 
 ## Decision
 A frontend talks to the game only through `api::Session`:

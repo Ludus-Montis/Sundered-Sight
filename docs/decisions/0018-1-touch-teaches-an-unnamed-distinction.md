@@ -5,6 +5,7 @@
 - **Supersedes:** none
 
 > Superseded in part by Decision 0130-1: untouched stone-like patches keep their stone look, and a pointer shows the doubt.
+> Superseded in part by Decision 0130-3: touch comes from collision, so walking into a wall feels it; touching on purpose waits for #140.
 
 ## Decision
 Slice 3 (the stone that's soft) keeps four things apart:

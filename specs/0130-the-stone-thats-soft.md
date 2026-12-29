@@ -27,8 +27,8 @@ when it starts.
 | Step | What the player sees | New pieces |
 |---|---|---|
 | **3b.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Content as data (JSON5, Decision 0109-1); materials with a true hardness and a shared appearance (Decisions 0021-3, 0094-1, 0094-3); chalk in the north wall; colour as sRGB, seen as OKLab (0094-2); terrain sensing apart from sight, and samples as a distance and a palette entry (0110-1) |
-| **3b.2 Touch** | A key touches the wall the character faces, and shows what it felt | Touch as a sense with a fixed acuity per entity (0018-2), reporting hardness in bands; facing from the last walk (0020-2) |
-| **3b.3 Touch teaches** | The touched patch shown as soft; other stone-looking patches still look like stone, and a pointer tells the character's doubt about them | Knowledge (concepts) and beliefs (candidate sets per remembered place, with a working guess) in `perception`, updated from touch (0018-1); a pointer that reads a belief back (0130-1) |
+| **3b.2 Touch** | Walking into a wall feels it; what stands out is cued, and a probe says how a patch felt | Touch from collision, with a body radius, and acuity as a count of bands (0018-2, 0130-3); patches in `perception`, each feature known by its sense; the probe (0130-1) and the cue |
+| **3b.3 Touch teaches** | The touched patch shown as soft; other stone-looking patches still look like stone, and the probe tells the character's doubt about them | Knowledge (concepts) and beliefs (candidate sets per remembered place, with a working guess) in `perception`, built on patches (0018-1); the probe reads doubt back (0130-1) |
 
 ## Settled
 1. **A new spec for slice 3b** (owner, 2026-12-28), numbered after #130. Spec 0006 covers
@@ -41,7 +41,7 @@ when it starts.
    move).
 3. **Surfaces show what the character takes them to be; the pointer shows the doubt**
    (owner, 2026-12-29; Decision 0130-1). Only the touched patch changes its look, and the
-   pointer ships in 3b.3. *Risk:* players miss that they learned anything beyond that patch
+   pointer ships in 3b.3, brought forward to 3b.2 as the probe (Decision 0130-3). *Risk:* players miss that they learned anything beyond that patch
    (warning sign: playtesters don't touch a second wall).
 
 ## 3b.1 What things look like
@@ -346,7 +346,189 @@ the room drawn from content and features (the chalk stretch indistinguishable fr
 and the release zips start from their own `content/`.
 
 ## 3b.2 Touch
-Settled at its start.
+
+### Settled at its start (owner, 2026-12-29)
+Decision 0130-3 holds these with their premortem.
+1. **Touch comes from collision.** The body touches the ground underfoot on every tick, and
+   the solid that refuses a move. No touch command; reaching on purpose is #140. *Risk:*
+   players learn by accident and never touch on purpose (warning sign: the chalk found only
+   by bumping; then #140 comes forward).
+2. **The body has a radius,** 0.25 m for the character, matching its drawn capsule. A move is
+   refused where the upright cylinder between step height and head would overlap solid; the
+   first solid point it would overlap is the contact. *Risk:* gaps narrower than the body now
+   block (warning sign: stuck at a doorway walked through before).
+3. **An acuity is a count of bands** splitting the hardness scale evenly, in content: 4 for
+   the character, each 2.5 wide, so soil (0.5) and chalk (1) feel alike, in band 0 [0, 2.5),
+   and rock (6) in band 2 [5, 7.5). What is felt is bands *i* to *j* of *n*, in lowest terms;
+   within a quarter of a band of an edge between two bands, both are reported as one. One
+   acuity per creature (#141). *Risk:* a count picked to dodge one material's edge (then a
+   content check, as #139).
+4. **Touch reports every property it can reach,** hardness alone for now (#142); texture is
+   the first question of 3b.3.
+5. **Every contact, every tick, and by which part** (underfoot or body); perception keeps
+   only what is new: a contact farther than 0.5 m from every patch the same part felt, or
+   felt differently from the nearest of them. *Risk:* the
+   floor floods the beliefs (warning sign: hundreds of patches after one lap).
+6. **Patches are beliefs, each feature known by the sense that made it out; one that
+   stands out is cued** (owner, 2026-12-29: sense-neutral, with provenance for the probe). A patch stands out when it feels
+   different from the nearest patch the same part felt, or, while that part has felt
+   nothing, from the nearest of any part; the very first patch stands out. The client shows a fading cue
+   there for about a second.
+7. **The probe comes forward from 3b.3, as a ping** (owner, 2026-12-29). Pressing Q once
+   reads whatever belief is drawn under the mouse cursor: on the terrain, the patch held
+   nearest within 0.5 m ("felt soft", "felt firm" or "felt hard" by the middle of its
+   hardness bands, below 0.3 of the scale, below 0.55, else; or "not touched"); on a
+   creature, its presence ("a creature" until slice 4 makes out more). The reading is pinned
+   to the point pinged and fades over 2 s; a new ping replaces it. *Risks:* the client's
+   lookup outgrows itself in 3b.3 (then perception sends readings); a missed ping is pinged
+   again and again (warning sign: Q spammed; then a longer fade).
+8. **Two PRs:** this section and Decision 0130-3, then `feature/touch` with the red tests and
+   the code. The probe and cue split into their own PR if the feature diff passes about 1,500
+   lines.
+
+### Public API the tests assume
+
+##### `game_sim`
+| Item | Shape |
+|---|---|
+| `world::Acuity` | `Copy`, `Debug`, `PartialEq`, `Eq`. `new(bands: NonZeroU16) -> Acuity`; `bands(self) -> NonZeroU16`: how many bands a sense tells apart in a property, any sense |
+| `world::SenseAbility` | `Copy`, `Debug`, `PartialEq`, `Eq`; public field `acuity: Acuity`. One creature's sense (Decision 0018-2): range and the rest join as a rule reads them; with anatomy it moves onto the part that senses (#141) |
+| `Physique` | Gains public fields `radius: WorldDistance` and `touch: SenseAbility` |
+| `world::Contact` | `Copy`, `Debug`, `PartialEq`; public fields `at: WorldPosition`, `material: MaterialId` (plain data) |
+| `world::Contacts` | `Copy`, `Debug`, `PartialEq`, `Default`; public fields `underfoot: Option<Contact>`, `pressed: Option<Contact>` (plain data) |
+| `World::contacts_of(&self, EntityId) -> Option<Contacts>` | What the body met on the last step, or at spawn: the solid just below its feet, and the first solid point of a refused move. `None` for an unknown id |
+| `World::touch_of(&self, EntityId) -> Option<SenseAbility>` | The creature's effective touch: the one place every rule asks (Decision 0018-2) |
+
+##### `form`
+| Item | Shape |
+|---|---|
+| `Bands` | `Copy`, `Debug`, `Eq`, `Hash`. Where a sense placed a property: bands `from` up to `to` of `of` even bands of its range, in lowest terms; for any sense and any banded property (owner, 2026-12-29). `new(from: u16, to: u16, of: NonZeroU16) -> Option<Bands>`: `None` unless from < to ≤ of; `from(self)`, `to(self)`, `middle(self) -> f64` as fractions of the range, 0 to 1 |
+| `Feature::Hardness(Bands)` | How hard something is, as the bands of the hardness scale a sense placed it in |
+
+##### `observation`
+| Item | Shape |
+|---|---|
+| `SenseKind::Touch` | Touching |
+| `ContactPart` | `Copy`, `Debug`, `Eq`, `Ord`: `Underfoot` or `Body`, which part of the body made a contact |
+| `Noticed::Contact { part: ContactPart, position: PerceivedPosition, features: Vec<Feature> }` | Which part met something, where, exactly (`precision` zero), and what it felt there |
+
+##### `senses`
+| Item | Shape |
+|---|---|
+| `Touch::new(observer: EntityId) -> Touch` | A `Sense` of kind `Touch`: one `Contact` per contact the observer's body has, with one feature per property touch reaches, at the observer's acuity. A material the table doesn't hold gives a contact with no features |
+
+##### `view` and `perception`
+| Item | Shape |
+|---|---|
+| `SenseKind` | Moves to `form` beside `Feature`, so `view` can name it; `observation` re-exports it |
+| `KnownFeature` | `Copy`, `Debug`, `Eq`; public fields `feature: Feature`, `by: SenseKind`: a feature held and the sense that made it out |
+| `BeliefContent::Patch { location: BeliefLocation, features: Vec<KnownFeature>, stood_out: bool }` | A patch of a surface: where (within 0.5 m), what was made out there and by which sense, and whether it stood out; from touch in 3b.2, any sense later |
+| `Perception::believe` | A touch contact becomes a new patch only when farther than 0.5 m from every patch the same part felt, or felt differently from the nearest of them; otherwise nothing changes. The part stays in perception |
+
+##### `host`
+The character's actor runs `Touch` after `Sight` each tick; patches reach the frontend as
+`Update::Add`.
+
+##### `game` and the content
+The `character` in `room.json5` gains `radius` (metres) and `touch: { acuity }` (a whole count of bands, at least 1), each
+checked (`each_invalid_value_is_refused_with_its_file` gains both).
+
+##### `bevy-client`
+| Item | Shape |
+|---|---|
+| `Pinged` | `Copy`, `Debug`, `Eq`: what a ping hit, by the kind of belief drawn there: `Surface` (a place's terrain) or `Creature` (a presence) |
+| `reading(pinged: Pinged, at: WorldPosition, patches: &Patches) -> &'static str` | What a ping at `at` says: a surface's nearest patch, worded as `patch_reading`, or "not touched"; a creature, "a creature" |
+| `patch_reading(features: &[KnownFeature]) -> &'static str` | By the sense and the middle of the hardness bands (below 0.3, below 0.55, else): "felt soft", "felt firm" or "felt hard" when touch made it out; "felt nothing" with no hardness |
+| `Patches` | `Default`. The patches the client holds, by belief id: `apply(&mut self, &Update)` follows `Add`, `Change` and `Remove`, ignoring other beliefs; `nearest(&self, WorldPosition) -> Option<&[KnownFeature]>` gives what is held of the nearest patch within 0.5 m |
+
+### Requirements and acceptance criteria
+Test names in brackets.
+
+##### R1: A creature touches with its acuity (`game-sim/tests/touch.rs`)
+- A creature's effective touch is the acuity it was spawned with; an unknown id has none.
+  [`a_creature_touches_with_its_acuity`]
+
+##### R2: The body has a radius (`game-sim/tests/world.rs`)
+- Walking at a wall stops the body's surface at the wall: its centre never comes nearer than
+  its radius. [`the_body_stops_at_a_wall_by_its_radius`]
+- A gap at least as wide as the body is walked through; a narrower one isn't.
+  [`a_gap_as_wide_as_the_body_is_walked_through`, `a_gap_narrower_than_the_body_blocks`]
+- Steps are still climbed and drops still refused as before. (Slice 2's walking tests,
+  their distances to walls shortened by the radius.)
+
+##### R3: The body's contacts are state (`game-sim/tests/touch.rs`)
+- A creature standing has the solid below its feet underfoot, and nothing pressed.
+  [`standing_feels_the_ground_underfoot`]
+- A move refused by solid presses the body against it: the contact is a point of that solid,
+  within the body's radius of where it stands, and the material there.
+  [`walking_into_a_wall_presses_against_it`]
+- A move that goes through, or a stop, presses nothing; a move refused only for lack of
+  ground (a drop) presses nothing. [`moving_freely_presses_nothing`,
+  `a_drop_presses_nothing`]
+
+##### R4: Touch bands hardness by acuity (`senses/tests/touch.rs`)
+- A contact reports `Touch`, where it was, and the hardness band at the observer's acuity:
+  4 bands feel 1.0 as band 0 and 6.0 as band 2. [`touch_reports_the_band_it_felt`]
+- Within a quarter of a band of an edge, both bands are reported as one: 4 bands feel 4.5
+  and 5.5 both as bands 1 to 3; 4.3 is clear of the edge. [`near_an_edge_both_bands_are_felt`]
+- A fine touch tells apart what a coarse one confuses: 10 bands feel 0.5 and 1.5
+  differently, 4 bands alike (Decision 0018-2); 1,000 bands tell 6.02 from 6.07.
+  [`a_fine_touch_tells_apart_what_a_coarse_one_confuses`]
+- The top band ends at 10, the bottom starts at 0. [`the_top_band_ends_at_ten`]
+- Touch reports one contact per contact the body has, the ground underfoot first (part
+  `Underfoot`), then what it presses against (part `Body`). [`touch_reports_every_contact`]
+- Touch for an observer the world doesn't hold is refused.
+  [`touch_of_an_unknown_observer_is_refused`]
+- Touch reports only touch's features: no colour. [`touch_reports_no_colour`]
+- A material the table doesn't hold is a contact with nothing felt.
+  [`an_unknown_material_is_felt_as_nothing`]
+
+##### R5: Bands (`form/tests/bands.rs`)
+- Bands are some of a count, in lowest terms: band 0 of 4 is bands 0 to 2 of 8; their
+  bounds and middle are fractions of the range; bands past the count, empty or reversed are
+  refused. [`bands_are_some_of_a_count`, `equal_bands_are_equal_in_any_count`,
+  `bands_past_their_count_or_empty_are_refused`, `the_middle_is_halfway`]
+
+##### R6: Perception keeps patches (`perception/tests/touch.rs`)
+- Each feature of a patch is known by touch, the sense that made it out.
+- A first contact becomes a patch, standing out. [`a_first_contact_is_a_patch_that_stands_out`]
+- The same contact again, or one within 0.5 m felt the same, changes nothing.
+  [`a_contact_near_a_patch_felt_the_same_changes_nothing`]
+- A contact farther than 0.5 m from every patch is a new patch; it stands out only if it
+  feels different from the nearest. [`a_contact_farther_off_is_a_new_patch`,
+  `a_new_patch_stands_out_when_it_feels_different`]
+- A contact within 0.5 m felt differently is a new patch that stands out.
+  [`a_nearby_contact_felt_differently_stands_out`]
+- A patch is compared with the nearest patch felt by the same part.
+  [`a_patch_is_compared_with_its_own_part`]
+- A part's first contact is compared with the nearest patch of any part: a first wall
+  felt like the floor doesn't stand out, one felt harder does.
+  [`a_parts_first_contact_is_compared_with_any`]
+
+##### R7: The session sends patches (`host/tests/touch.rs`)
+- The first updates include the patch underfoot. [`the_ground_underfoot_is_felt_at_once`]
+- Standing still adds no more patches. [`standing_still_adds_nothing`]
+- Walking into a wall adds a patch on the wall. [`walking_into_a_wall_is_felt`]
+
+##### R8: In the room (`apps/game/tests/play.rs`)
+- Walking north from the start into the chalk adds a patch there that doesn't stand out: to
+  the character's touch it feels like the soil underfoot, both in band 0 of 4, and it is the
+  body's first contact, so it is judged against the floor. Walking into the rock adds one
+  that does. 3b.3's expectation of stone is what makes the chalk the
+  surprise. [`the_chalk_feels_like_the_floor_and_the_rock_stands_out`]
+
+##### R9: The client words and finds what a ping hits (`bevy-client/tests/patches.rs`)
+- The wording follows the sense and the middle of the hardness bands.
+  [`the_reading_follows_the_band_and_the_sense`]
+- The nearest patch within 0.5 m is found; none beyond. [`the_nearest_patch_is_found`]
+- Patches follow `Add`, `Change` and `Remove`. [`patches_follow_updates`]
+- A ping reads a surface by its nearest patch, or "not touched", and a creature as one.
+  [`a_ping_reads_what_it_hit`]
+
+### Done when
+The tests of every headless crate and the client pass, clippy is clean, and in
+`cargo run -p sundered-sight` walking into the north wall cues the rock beside the chalk, and
+pressing Q over a patch says how it felt.
 
 ## 3b.3 Touch teaches
 Settled at its start.
