@@ -1,10 +1,10 @@
-//! Spec 0130, 3b.2 R9: the client words felt patches and finds them for the probe
+//! Spec 0130, 3b.2 R9: the client words patches and finds them for the probe
 //! (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3).
 //!
-//! Written before the implementation. The client holds the felt patches it is sent, by
+//! Written before the implementation. The client holds the patches it is sent, by
 //! belief id, and the probe reads the nearest within 0.5 m of where it points. A patch is
-//! worded by the middle of its hardness bands, as a fraction of the scale: below 0.3 soft,
-//! below 0.55 firm, else hard.
+//! worded by how its hardness is known (felt, by touch) and the middle of its bands, as a
+//! fraction of the scale: below 0.3 soft, below 0.55 firm, else hard.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -13,40 +13,41 @@
 use std::num::NonZeroU16;
 
 use api::Update;
-use bevy_client::{FeltPatches, felt_reading};
-use form::{Bands, Feature};
+use bevy_client::{Patches, patch_reading};
+use form::{Bands, Feature, SenseKind};
 use quantities::spatial::{WorldCoordinate, WorldDistance, WorldPosition};
-use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
+use view::{Belief, BeliefContent, BeliefId, BeliefLocation, KnownFeature};
 
 fn at(x: f64, y: f64, z: f64) -> WorldPosition {
     let c = |m| WorldCoordinate::from_metres(m).expect("a coordinate");
     WorldPosition::new(c(x), c(y), c(z))
 }
 
-/// Bands `from` up to `to` of `of`.
-fn band(from: u16, to: u16, of: u16) -> Vec<Feature> {
+/// A hardness felt as bands `from` up to `to` of `of`.
+fn band(from: u16, to: u16, of: u16) -> Vec<KnownFeature> {
     let of = NonZeroU16::new(of).expect("a count");
-    vec![Feature::Hardness(
-        Bands::new(from, to, of).expect("bands within their count"),
-    )]
+    vec![KnownFeature {
+        feature: Feature::Hardness(Bands::new(from, to, of).expect("bands within their count")),
+        by: SenseKind::Touch,
+    }]
 }
 
-fn patch(id: u64, place: WorldPosition, felt: Vec<Feature>) -> Belief {
+fn patch(id: u64, place: WorldPosition, features: Vec<KnownFeature>) -> Belief {
     Belief {
         id: BeliefId::new(id),
-        content: BeliefContent::FeltPatch {
+        content: BeliefContent::Patch {
             location: BeliefLocation::At {
                 at: place,
                 precision: WorldDistance::from_metres(0.5).expect("a distance"),
             },
-            felt,
+            features,
             stood_out: false,
         },
     }
 }
 
-fn holding(updates: &[Update]) -> FeltPatches {
-    let mut patches = FeltPatches::default();
+fn holding(updates: &[Update]) -> Patches {
+    let mut patches = Patches::default();
     for update in updates {
         patches.apply(update);
     }
@@ -54,31 +55,35 @@ fn holding(updates: &[Update]) -> FeltPatches {
 }
 
 #[test]
-fn felt_reading_follows_the_band() {
+fn the_reading_follows_the_band_and_the_sense() {
     assert_eq!(
-        felt_reading(&band(0, 1, 4)),
+        patch_reading(&band(0, 1, 4)),
         "felt soft",
         "a middle of 0.125"
     );
     assert_eq!(
-        felt_reading(&band(0, 2, 4)),
+        patch_reading(&band(0, 2, 4)),
         "felt soft",
         "a middle of 0.25"
     );
     assert_eq!(
-        felt_reading(&band(2, 4, 10)),
+        patch_reading(&band(2, 4, 10)),
         "felt firm",
         "a middle of 0.3 is firm"
     );
-    assert_eq!(felt_reading(&band(1, 3, 4)), "felt firm", "a middle of 0.5");
     assert_eq!(
-        felt_reading(&band(5, 6, 10)),
+        patch_reading(&band(1, 3, 4)),
+        "felt firm",
+        "a middle of 0.5"
+    );
+    assert_eq!(
+        patch_reading(&band(5, 6, 10)),
         "felt hard",
         "a middle of 0.55 is hard"
     );
-    assert_eq!(felt_reading(&band(2, 3, 4)), "felt hard");
-    assert_eq!(felt_reading(&band(3, 4, 4)), "felt hard");
-    assert_eq!(felt_reading(&[]), "felt nothing");
+    assert_eq!(patch_reading(&band(2, 3, 4)), "felt hard");
+    assert_eq!(patch_reading(&band(3, 4, 4)), "felt hard");
+    assert_eq!(patch_reading(&[]), "felt nothing");
 }
 
 #[test]

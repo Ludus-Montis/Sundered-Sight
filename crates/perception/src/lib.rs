@@ -6,12 +6,12 @@
 
 mod belief_record;
 mod evidence;
-mod felt_patches;
+mod patches;
 mod perception;
 mod sensed_presence;
 
 use belief_record::BeliefRecord;
 use evidence::Evidence;
-use felt_patches::FeltPatches;
+use patches::Patches;
 pub use perception::Perception;
 use sensed_presence::SensedPresence;

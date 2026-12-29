@@ -1,4 +1,4 @@
-//! Spec 0130, 3b.2 R7: the session sends what the character's body felt, as felt patches
+//! Spec 0130, 3b.2 R7: the session sends what the character's body felt, as patches
 //! (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3).
 //!
 //! Written before the implementation. A soil floor (hardness 0.5) with its top at 0 m, and
@@ -105,15 +105,20 @@ fn session() -> PlaySession {
     PlaySession::new(world, character).expect("the character is a creature")
 }
 
-/// Each felt patch an update adds: how it felt, and whether it stood out.
-fn felt_patches(updates: &[Update]) -> Vec<(Vec<Feature>, bool)> {
+/// Each patch an update adds: how it felt, and whether it stood out.
+fn patches_added(updates: &[Update]) -> Vec<(Vec<Feature>, bool)> {
     updates
         .iter()
         .filter_map(|update| match update {
             Update::Add(belief) => match &belief.content {
-                BeliefContent::FeltPatch {
-                    felt, stood_out, ..
-                } => Some((felt.clone(), *stood_out)),
+                BeliefContent::Patch {
+                    features,
+                    stood_out,
+                    ..
+                } => Some((
+                    features.iter().map(|known| known.feature).collect(),
+                    *stood_out,
+                )),
                 BeliefContent::Presence { .. } | BeliefContent::Place(_) => None,
             },
             Update::Change(_) | Update::Remove(_) => None,
@@ -146,7 +151,7 @@ fn the_ground_underfoot_is_felt_at_once() {
     let first = session.updates();
 
     assert_eq!(
-        felt_patches(&first),
+        patches_added(&first),
         vec![(band(0, 1, 4), true)],
         "the soil underfoot, the first thing felt"
     );
@@ -159,7 +164,7 @@ fn standing_still_adds_nothing() {
 
     let later = run(&mut session, 2);
 
-    assert_eq!(felt_patches(&later), Vec::new());
+    assert_eq!(patches_added(&later), Vec::new());
 }
 
 #[test]
@@ -171,7 +176,7 @@ fn walking_into_a_wall_is_felt() {
     session.command(Command::Move(east));
     let walked = run(&mut session, 3);
 
-    let patches = felt_patches(&walked);
+    let patches = patches_added(&walked);
     assert!(
         patches.contains(&(band(2, 3, 4), true)),
         "the rock wall is felt, and stands out from the soil: {patches:?}"

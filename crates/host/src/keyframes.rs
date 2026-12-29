@@ -5,7 +5,7 @@ use view::{BeliefContent, BeliefLocation};
 use super::KeyframePair;
 
 /// What the interpolator keeps of one belief between ticks: a presence's last two locations,
-/// to blend between, or what doesn't move: a place's latest form, or a felt patch (Decision
+/// to blend between, or what doesn't move: a place's latest form, or a patch (Decision
 /// 0108-2).
 #[derive(Debug)]
 pub(crate) enum Keyframes {
@@ -13,8 +13,8 @@ pub(crate) enum Keyframes {
     Presence(KeyframePair),
     /// A place's latest form: nothing to blend.
     Place(PlaceForm),
-    /// A felt patch, which stays where it was felt.
-    Felt(BeliefContent),
+    /// A patch, which stays where it was made out.
+    Patch(BeliefContent),
 }
 
 impl Keyframes {
@@ -23,7 +23,7 @@ impl Keyframes {
         match content {
             BeliefContent::Presence { location } => Self::Presence(KeyframePair::still(location)),
             BeliefContent::Place(form) => Self::Place(form),
-            felt @ BeliefContent::FeltPatch { .. } => Self::Felt(felt),
+            patch @ BeliefContent::Patch { .. } => Self::Patch(patch),
         }
     }
 
@@ -47,7 +47,7 @@ impl Keyframes {
                 location: blend(pair, by),
             },
             Self::Place(form) => BeliefContent::Place(form.clone()),
-            Self::Felt(content) => content.clone(),
+            Self::Patch(content) => content.clone(),
         }
     }
 }

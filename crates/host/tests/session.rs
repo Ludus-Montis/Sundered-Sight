@@ -373,7 +373,7 @@ fn later_updates_change_the_same_belief() {
 
         // Walking also feels new ground underfoot (spec 0130, 3b.2): those patches are added.
         let (felt, changed): (Vec<&Update>, Vec<&Update>) = updates.iter().partition(|update| {
-            matches!(update, Update::Add(belief) if matches!(belief.content, BeliefContent::FeltPatch { .. }))
+            matches!(update, Update::Add(belief) if matches!(belief.content, BeliefContent::Patch { .. }))
         });
         assert!(
             !felt.is_empty(),

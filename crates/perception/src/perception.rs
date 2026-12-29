@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 
 use observation::{Noticed, Observation, PerceivedPosition};
 use quantities::spatial::WorldDistance;
-use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
+use view::{Belief, BeliefContent, BeliefId, BeliefLocation, KnownFeature};
 
-use super::{BeliefRecord, Evidence, FeltPatches, felt_patches::PATCH_METRES};
+use super::{BeliefRecord, Evidence, Patches, patches::PATCH_METRES};
 
 /// One character's beliefs about what is around it, formed and revised only from
 /// observations, never from the truth (Decisions 0020-1, 0021-1).
@@ -15,9 +15,9 @@ pub struct Perception {
     beliefs_by_evidence: BTreeMap<Evidence, BeliefId>,
     /// Perception's record of each belief, in the order the beliefs were formed.
     records: BTreeMap<BeliefId, BeliefRecord>,
-    /// The patches the character has felt, to judge whether a contact is new (Decision
+    /// The patches the character has made out, to judge whether a contact is new (Decision
     /// 0130-3); their beliefs are among `records`.
-    felt: FeltPatches,
+    patches: Patches,
     /// The number the next belief formed will get.
     next: u64,
 }
@@ -32,10 +32,10 @@ impl Perception {
     /// 0021-1):
     /// it forms a belief about a presence or place not yet believed in, or revises the belief
     /// it has, unless that belief comes from a later observation; a contact that is new becomes
-    /// a felt patch.
+    /// a patch.
     ///
     /// Cost: O(log n) in n beliefs, for two map lookups; a contact also walks the patches held,
-    /// as [`FeltPatches::judge`] says.
+    /// as [`Patches::judge`] says.
     pub fn believe(&mut self, observation: &Observation) {
         let Some(evidence) = Evidence::of(observation) else {
             self.feel(observation);
@@ -72,7 +72,7 @@ impl Perception {
         self.records.insert(id, record);
     }
 
-    /// Holds a touch contact as a new felt patch, if it is new (Decision 0130-3).
+    /// Holds a touch contact as a new patch, if it is new (Decision 0130-3).
     fn feel(&mut self, observation: &Observation) {
         let Noticed::Contact {
             part,
@@ -82,22 +82,27 @@ impl Perception {
         else {
             return;
         };
-        let Some(stood_out) = self.felt.judge(*part, *at, features) else {
+        let Some(stood_out) = self.patches.judge(*part, *at, features) else {
             return;
         };
         let location = BeliefLocation::At {
             at: *at,
             precision: WorldDistance::from_metres(PATCH_METRES).unwrap_or(WorldDistance::ZERO),
         };
-        let content = BeliefContent::FeltPatch {
+        let by = observation.sense;
+        let known = features
+            .iter()
+            .map(|&feature| KnownFeature { feature, by })
+            .collect();
+        let content = BeliefContent::Patch {
             location,
-            felt: features.clone(),
+            features: known,
             stood_out,
         };
         let id = self.next_id();
         self.records
             .insert(id, BeliefRecord::new(content, observation.when));
-        self.felt.hold(*part, *at, features.clone());
+        self.patches.hold(*part, *at, features.clone());
     }
 
     /// The number for a belief being formed.

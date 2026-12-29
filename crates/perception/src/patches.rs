@@ -2,27 +2,27 @@ use form::Feature;
 use observation::ContactPart;
 use quantities::spatial::{WorldDistance, WorldPosition};
 
-/// How far a felt patch reaches: a contact by the same part within it, felt the same, is that
-/// patch (Decision 0130-3).
+/// How far a patch reaches: a contact by the same part within it, felt the same, is that patch
+/// (Decision 0130-3).
 pub(crate) const PATCH_METRES: f64 = 0.5;
 
-/// The patches a character has felt, as perception judges what is new: where each is, which
-/// part of the body felt it and how it felt. Private to perception; each patch's belief is kept
-/// beside its other beliefs.
+/// The patches of surfaces a character has made out, as perception judges what is new: where
+/// each is, which part of the body felt it and what it felt. Touch makes them in 3b.2. Private
+/// to perception; each patch's belief is kept beside its other beliefs.
 #[derive(Default)]
-pub(crate) struct FeltPatches {
+pub(crate) struct Patches {
     held: Vec<Held>,
 }
 
-/// One felt patch, as perception keeps it.
+/// One patch, as perception keeps it.
 struct Held {
     part: ContactPart,
     at: WorldPosition,
-    felt: Vec<Feature>,
+    features: Vec<Feature>,
 }
 
-impl FeltPatches {
-    /// Whether a contact by `part` at `at`, felt as `felt`, is a new patch, and if so whether it
+impl Patches {
+    /// Whether a contact by `part` at `at`, felt as `features`, is a new patch, and if so whether it
     /// stands out; `None` if it is a patch already held. It is held if the nearest patch the same
     /// part felt is within a patch's size and felt the same. A new patch stands out if it feels
     /// different from the nearest patch the same part felt, or, while that part has felt nothing,
@@ -34,22 +34,22 @@ impl FeltPatches {
         &self,
         part: ContactPart,
         at: WorldPosition,
-        felt: &[Feature],
+        features: &[Feature],
     ) -> Option<bool> {
         let own = self.nearest(at, |held| held.part == part);
         if let Some((held, distance)) = own
             && distance.metres() <= PATCH_METRES
-            && held.felt == felt
+            && held.features == features
         {
             return None;
         }
         let compared = own.or_else(|| self.nearest(at, |_| true));
-        Some(compared.is_none_or(|(held, _)| held.felt != felt))
+        Some(compared.is_none_or(|(held, _)| held.features != features))
     }
 
     /// Holds a new patch.
-    pub(crate) fn hold(&mut self, part: ContactPart, at: WorldPosition, felt: Vec<Feature>) {
-        self.held.push(Held { part, at, felt });
+    pub(crate) fn hold(&mut self, part: ContactPart, at: WorldPosition, features: Vec<Feature>) {
+        self.held.push(Held { part, at, features });
     }
 
     /// The nearest patch to `at` of those `chosen`, and how far it is.

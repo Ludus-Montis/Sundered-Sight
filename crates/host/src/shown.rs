@@ -56,7 +56,7 @@ impl Shown {
     }
 }
 
-/// Whether the frontend already shows `now`, having been shown `before`. Presences and felt
+/// Whether the frontend already shows `now`, having been shown `before`. Presences and
 /// patches compare by value; a place's volume by identity, never by its samples (about 5,800 a
 /// region).
 fn unchanged(before: &Belief, now: &Belief) -> bool {
@@ -68,7 +68,7 @@ fn unchanged(before: &Belief, now: &Belief) -> bool {
             BeliefContent::Place(PlaceForm::Region(was)),
             BeliefContent::Place(PlaceForm::Region(is)),
         ) => Arc::ptr_eq(was, is),
-        (was @ BeliefContent::FeltPatch { .. }, is @ BeliefContent::FeltPatch { .. }) => was == is,
+        (was @ BeliefContent::Patch { .. }, is @ BeliefContent::Patch { .. }) => was == is,
         _ => false,
     }
 }

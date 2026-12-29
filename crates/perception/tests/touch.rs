@@ -1,4 +1,4 @@
-//! Spec 0130, 3b.2 R6: perception keeps what touch felt as felt patches
+//! Spec 0130, 3b.2 R6: perception keeps what touch felt as patches, each feature known by touch
 //! (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3).
 //!
 //! Written before the implementation. Observations are built by hand, as touch would make
@@ -26,7 +26,7 @@ use view::{BeliefContent, BeliefLocation};
 
 use ContactPart::{Body, Underfoot};
 
-/// How far a felt patch reaches: a contact within it, felt the same, is that patch.
+/// How far a patch reaches: a contact within it, felt the same, is that patch.
 const PATCH: f64 = 0.5;
 
 fn at(x: f64, y: f64, z: f64) -> WorldPosition {
@@ -74,16 +74,22 @@ fn touched(
     }
 }
 
-/// Every felt patch held, in the order formed: where, how it felt, and whether it stood out.
+/// Every patch held, in the order formed: where, how it felt, and whether it stood out. Each of
+/// its features is known by touch.
 fn patches(perception: &Perception) -> Vec<(WorldPosition, Vec<Feature>, bool)> {
     perception
         .beliefs()
         .map(|belief| match belief.content {
-            BeliefContent::FeltPatch {
+            BeliefContent::Patch {
                 location: BeliefLocation::At { at, precision },
-                felt,
+                features,
                 stood_out,
             } => {
+                assert!(
+                    features.iter().all(|known| known.by == SenseKind::Touch),
+                    "known by touch: {features:?}"
+                );
+                let felt = features.iter().map(|known| known.feature).collect();
                 assert_eq!(
                     precision,
                     WorldDistance::from_metres(PATCH).expect("test value is a distance"),
@@ -91,7 +97,7 @@ fn patches(perception: &Perception) -> Vec<(WorldPosition, Vec<Feature>, bool)> 
                 );
                 (at, felt, stood_out)
             }
-            other => panic!("expected a felt patch, got {other:?}"),
+            other => panic!("expected a patch, got {other:?}"),
         })
         .collect()
 }

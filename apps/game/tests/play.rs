@@ -90,7 +90,7 @@ fn character(updates: &[Update]) -> WorldPosition {
         BeliefContent::Presence {
             location: BeliefLocation::At { at, .. },
         } => Some(at),
-        BeliefContent::Place(_) | BeliefContent::FeltPatch { .. } => None,
+        BeliefContent::Place(_) | BeliefContent::Patch { .. } => None,
     });
     let at = presences.next().expect("the character is in the updates");
     assert!(
@@ -224,7 +224,7 @@ fn the_room_is_seen_by_its_contents_colours() {
                     .features(sample.seen)
                     .map(<[form::Feature]>::to_vec)
             }
-            BeliefContent::Presence { .. } | BeliefContent::FeltPatch { .. } => None,
+            BeliefContent::Presence { .. } | BeliefContent::Patch { .. } => None,
         })
     };
     let colour = |srgb| {
@@ -252,17 +252,20 @@ fn the_room_is_seen_by_its_contents_colours() {
 
 // Spec 0130, 3b.2 R8: in the room, walking into the walls is felt.
 
-/// The felt patches that `updates` add on a wall, at least 0.5 m above the floor: how each
+/// The patches that `updates` add on a wall, at least 0.5 m above the floor: how each
 /// felt, and whether it stood out.
 fn felt_on_walls(updates: &[Update]) -> Vec<(Vec<form::Feature>, bool)> {
     beliefs(updates)
         .filter_map(|belief| match &belief.content {
-            BeliefContent::FeltPatch {
+            BeliefContent::Patch {
                 location: BeliefLocation::At { at, .. },
-                felt,
+                features,
                 stood_out,
-            } if at.z.metres() >= 0.5 => Some((felt.clone(), *stood_out)),
-            BeliefContent::FeltPatch { .. }
+            } if at.z.metres() >= 0.5 => Some((
+                features.iter().map(|known| known.feature).collect(),
+                *stood_out,
+            )),
+            BeliefContent::Patch { .. }
             | BeliefContent::Presence { .. }
             | BeliefContent::Place(_) => None,
         })

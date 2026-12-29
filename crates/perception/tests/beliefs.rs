@@ -202,7 +202,7 @@ fn presences_and_places_share_one_id_sequence() {
         .map(|belief| match belief.content {
             BeliefContent::Presence { .. } => "presence",
             BeliefContent::Place(_) => "place",
-            BeliefContent::FeltPatch { .. } => "felt patch",
+            BeliefContent::Patch { .. } => "patch",
         })
         .collect();
     assert_eq!(

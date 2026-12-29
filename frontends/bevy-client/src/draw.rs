@@ -119,9 +119,9 @@ pub(crate) fn draw(
                     let entities = spawn_for(&mut commands, &assets, &mut meshes, &belief);
                     drawn.0.insert(belief.id, entities);
                 }
-                // A felt patch stays as it was felt; it isn't drawn on the surface (Decision
+                // A patch stays as it was made out; it isn't drawn on the surface (Decision
                 // 0130-1: the pattern comes in 3b.3).
-                BeliefContent::FeltPatch { .. } => {}
+                BeliefContent::Patch { .. } => {}
             },
             Update::Remove(id) => despawn_all(&mut commands, drawn.0.remove(&id)),
         }
@@ -129,7 +129,7 @@ pub(crate) fn draw(
 }
 
 /// Draws `belief`: a presence as its marker, standing at its feet, and a place as its
-/// region's mesh, or nothing for a region with no surface. A felt patch draws nothing here.
+/// region's mesh, or nothing for a region with no surface. A patch draws nothing here.
 ///
 /// Cost: a place meshes its region (Decision 0117-2) and adds one mesh asset; only when it
 /// is added or changed, never on a quiet frame.
@@ -170,7 +170,7 @@ fn spawn_for(
                 .id();
             vec![terrain]
         }
-        BeliefContent::FeltPatch { .. } => Vec::new(),
+        BeliefContent::Patch { .. } => Vec::new(),
     }
 }
 

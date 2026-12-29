@@ -135,7 +135,7 @@ fn regions_sent(updates: &[Update]) -> Vec<Arc<SampledVolume>> {
         .filter_map(belief)
         .filter_map(|belief| match &belief.content {
             BeliefContent::Place(PlaceForm::Region(volume)) => Some(Arc::clone(volume)),
-            BeliefContent::Presence { .. } | BeliefContent::FeltPatch { .. } => None,
+            BeliefContent::Presence { .. } | BeliefContent::Patch { .. } => None,
         })
         .collect()
 }
