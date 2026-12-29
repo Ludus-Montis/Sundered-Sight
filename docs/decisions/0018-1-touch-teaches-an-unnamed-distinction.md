@@ -4,6 +4,8 @@
 - **Date:** 2026-12-18
 - **Supersedes:** none
 
+> Superseded in part by Decision 0130-1: untouched stone-like patches keep their stone look, and a pointer shows the doubt.
+
 ## Decision
 Slice 3 (the stone that's soft) keeps four things apart:
 - **truth:** what a patch is made of, a material only the simulation reads;

@@ -28,7 +28,7 @@ when it starts.
 |---|---|---|
 | **3b.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Content as data (JSON5, Decision 0109-1); materials with a true hardness and a shared appearance (Decisions 0021-3, 0094-1, 0094-3); chalk in the north wall; colour as sRGB, seen as OKLab (0094-2); terrain sensing apart from sight, and samples as a distance and a palette entry (0110-1) |
 | **3b.2 Touch** | A key touches the wall the character faces, and shows what it felt | Touch as a sense with a fixed acuity per entity (0018-2), reporting hardness in bands; facing from the last walk (0020-2) |
-| **3b.3 Touch teaches** | The touched patch shown as soft; every other stone-looking patch shown as uncertain | Knowledge (concepts) and beliefs (candidate sets per remembered place) in `perception`, updated from touch (0018-1) |
+| **3b.3 Touch teaches** | The touched patch shown as soft; other stone-looking patches still look like stone, and a pointer tells the character's doubt about them | Knowledge (concepts) and beliefs (candidate sets per remembered place, with a working guess) in `perception`, updated from touch (0018-1); a pointer that reads a belief back (0130-1) |
 
 ## Settled
 1. **A new spec for slice 3b** (owner, 2026-12-28), numbered after #130. Spec 0006 covers
@@ -39,6 +39,10 @@ when it starts.
    *Risks:* the seam with the rock beside it shows anyway (warning sign: a line at x 2 or
    4 m in a still); it is the first wall you meet (accepted: placement is content and can
    move).
+3. **Surfaces show what the character takes them to be; the pointer shows the doubt**
+   (owner, 2026-12-29; Decision 0130-1). Only the touched patch changes its look, and the
+   pointer ships in 3b.3. *Risk:* players miss that they learned anything beyond that patch
+   (warning sign: playtesters don't touch a second wall).
 
 ## 3b.1 What things look like
 The room is drawn by what sight makes out of it, not by what it is. Content loads from
