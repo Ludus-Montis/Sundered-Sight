@@ -3,7 +3,7 @@ use game_sim::{
     world::{EntityId, World, WorldError},
 };
 use perception::Perception;
-use senses::{Sense, Sight};
+use senses::{Sense, Sight, Touch};
 use view::Belief;
 
 /// What perceives and acts through a creature, from outside the world: its senses, its
@@ -24,7 +24,7 @@ impl Actor {
     pub(crate) fn new(body: EntityId) -> Self {
         Self {
             body,
-            senses: vec![Box::new(Sight::new(body))],
+            senses: vec![Box::new(Sight::new(body)), Box::new(Touch::new(body))],
             perception: Perception::new(),
         }
     }

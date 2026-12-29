@@ -12,12 +12,17 @@ pub(crate) struct BeliefRecord {
 }
 
 impl BeliefRecord {
+    /// A record of `content`, last observed `when`.
+    pub(crate) fn new(content: BeliefContent, when: SimTime) -> Self {
+        Self { content, when }
+    }
+
     /// A record from a first observation of a presence or a place; `None` for a contact.
     pub(crate) fn from_observation(observation: &Observation) -> Option<Self> {
-        Some(Self {
-            content: Self::content_of(&observation.noticed)?,
-            when: observation.when,
-        })
+        Some(Self::new(
+            Self::content_of(&observation.noticed)?,
+            observation.when,
+        ))
     }
 
     /// Revises it with `observation`, unless the record already rests on a later one. A place's

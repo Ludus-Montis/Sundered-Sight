@@ -371,8 +371,16 @@ fn later_updates_change_the_same_belief() {
         play(&mut session, SECOND);
         let updates = session.updates();
 
-        assert_eq!(updates.len(), 1, "only the walking character changed");
-        let Some(Update::Change(belief)) = updates.first() else {
+        // Walking also feels new ground underfoot (spec 0130, 3b.2): those patches are added.
+        let (felt, changed): (Vec<&Update>, Vec<&Update>) = updates.iter().partition(|update| {
+            matches!(update, Update::Add(belief) if matches!(belief.content, BeliefContent::FeltPatch { .. }))
+        });
+        assert!(
+            !felt.is_empty(),
+            "new ground is felt as the character walks"
+        );
+        assert_eq!(changed.len(), 1, "only the walking character changed");
+        let Some(Update::Change(belief)) = changed.first() else {
             panic!("expected a change, got {updates:?}");
         };
         assert_eq!(belief.id, first.id);

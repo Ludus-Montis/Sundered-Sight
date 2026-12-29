@@ -200,11 +200,12 @@ fn an_unchanged_region_is_never_sent_again() {
             regions_sent(&updates).is_empty(),
             "no region again: {updates:?}"
         );
-        assert_eq!(
-            updates.len(),
-            1,
-            "the walking character changes every frame"
-        );
+        let changes = updates
+            .iter()
+            .filter(|update| matches!(update, Update::Change(_)))
+            .count();
+        // Walking also adds new ground felt underfoot (spec 0130, 3b.2), never a region.
+        assert_eq!(changes, 1, "the walking character changes every frame");
     }
 }
 
