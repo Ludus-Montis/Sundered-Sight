@@ -41,6 +41,7 @@ struct CharacterFile {
     walking_speed: f64,
     radius: f64,
     touch: SenseFile,
+    sight: SenseFile,
 }
 
 /// One of the character's senses (Decision 0018-2).
@@ -82,6 +83,9 @@ pub(crate) fn read(text: &str, pack: &str, materials: &Materials) -> Result<Room
             radius: distance("the character's radius", character.radius)?,
             touch: SenseAbility {
                 acuity: acuity("the character's touch acuity", character.touch.acuity)?,
+            },
+            sight: SenseAbility {
+                acuity: acuity("the character's sight acuity", character.sight.acuity)?,
             },
         },
     })

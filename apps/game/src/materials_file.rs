@@ -1,6 +1,6 @@
 //! `materials.json5`: appearances and the materials that name them (Decisions 0094-1, 0109-1).
 
-use game_sim::materials::{Appearance, Hardness, MaterialEntry, SrgbColour};
+use game_sim::materials::{Appearance, Fraction, Hardness, MaterialEntry, SrgbColour, Texture};
 use serde::Deserialize;
 
 use crate::{
@@ -24,12 +24,20 @@ struct MaterialsFile {
 #[serde(deny_unknown_fields)]
 struct AppearanceFile {
     colour: String,
+    /// How hard it looks, on the hardness scale (Decision 0130-4).
+    hardness: f64,
+    roughness: f64,
+    coarseness: f64,
+    slipperiness: f64,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MaterialFile {
     hardness: f64,
+    roughness: f64,
+    coarseness: f64,
+    slipperiness: f64,
     appearance: String,
 }
 
@@ -83,7 +91,15 @@ fn appearance(
             entry.colour
         ))
     })?;
-    Ok((full, Appearance { colour }))
+    let feel = [entry.roughness, entry.coarseness, entry.slipperiness];
+    Ok((
+        full,
+        Appearance {
+            colour,
+            hardness: hardness(label, entry.hardness)?,
+            texture: texture(label, feel)?,
+        },
+    ))
 }
 
 fn material(
@@ -92,9 +108,7 @@ fn material(
     entry: &MaterialFile,
 ) -> Result<(String, MaterialEntry), FileError> {
     let full = full_label(pack, label)?;
-    let hardness = Hardness::from_scale(entry.hardness).map_err(|error| {
-        FileError::Invalid(format!("{label}: hardness {}: {error}", entry.hardness))
-    })?;
+    let feel = [entry.roughness, entry.coarseness, entry.slipperiness];
     let appearance = reference(pack, &entry.appearance).ok_or_else(|| {
         FileError::Invalid(format!(
             "{label}: appearance {:?} isn't a label",
@@ -104,10 +118,34 @@ fn material(
     Ok((
         full,
         MaterialEntry {
-            hardness,
+            hardness: hardness(label, entry.hardness)?,
+            texture: texture(label, feel)?,
             appearance,
         },
     ))
+}
+
+/// Entry `label`'s hardness, or an error naming it.
+fn hardness(label: &str, scale: f64) -> Result<Hardness, FileError> {
+    Hardness::from_scale(scale)
+        .map_err(|error| FileError::Invalid(format!("{label}: hardness {scale}: {error}")))
+}
+
+/// Entry `label`'s roughness, coarseness and slipperiness as a texture, or an error naming
+/// the axis that isn't a fraction.
+fn texture(
+    label: &str,
+    [roughness, coarseness, slipperiness]: [f64; 3],
+) -> Result<Texture, FileError> {
+    let axis = |name: &str, value: f64| {
+        Fraction::new(value)
+            .map_err(|error| FileError::Invalid(format!("{label}: {name} {value}: {error}")))
+    };
+    Ok(Texture {
+        roughness: axis("roughness", roughness)?,
+        coarseness: axis("coarseness", coarseness)?,
+        slipperiness: axis("slipperiness", slipperiness)?,
+    })
 }
 
 /// `"#rrggbb"` as a colour, or `None` if it isn't one.
