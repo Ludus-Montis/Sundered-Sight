@@ -364,7 +364,7 @@ fn a_file_that_does_not_parse_is_refused() {
 }
 
 /// Room files each with one invalid value: a name, the file, and what its error names.
-fn invalid_rooms() -> [(&'static str, String, &'static str); 7] {
+fn invalid_rooms() -> [(&'static str, String, &'static str); 6] {
     [
         (
             "unknown_material",
@@ -395,11 +395,6 @@ fn invalid_rooms() -> [(&'static str, String, &'static str); 7] {
             "sight_acuity_of_no_bands",
             ROOM_FILE.replace("acuity: 3", "acuity: 0"),
             "sight acuity",
-        ),
-        (
-            "missing_sight",
-            ROOM_FILE.replace(", sight: { acuity: 3 }", ""),
-            "sight",
         ),
     ]
 }
@@ -436,16 +431,6 @@ fn each_invalid_value_is_refused_with_its_file() {
             MATERIALS.replace("slipperiness: 0.35", "slipperiness: -0.1"),
             "chalk",
         ),
-        (
-            "missing_texture",
-            MATERIALS.replace("roughness: 0.4, ", ""),
-            "roughness",
-        ),
-        (
-            "missing_apparent_hardness",
-            MATERIALS.replace("hardness: 6.5, ", ""),
-            "hardness",
-        ),
     ];
     for (name, materials, what) in in_materials {
         let dir = folder(&format!("invalid_{name}"), &materials, ROOM_FILE);
@@ -454,6 +439,45 @@ fn each_invalid_value_is_refused_with_its_file() {
     for (name, room, what) in invalid_rooms() {
         let dir = folder(&format!("invalid_{name}"), MATERIALS, &room);
         assert_invalid(&refusal(&dir), "room.json5", what);
+    }
+}
+
+// 3b.3a R16: a value left out is refused as any missing field is, naming it.
+
+#[test]
+fn each_missing_value_is_refused_by_name() {
+    let cases = [
+        (
+            "missing_texture",
+            MATERIALS.replace("roughness: 0.4, ", ""),
+            ROOM_FILE.to_owned(),
+            ("materials.json5", "roughness"),
+        ),
+        (
+            "missing_apparent_hardness",
+            MATERIALS.replace("hardness: 6.5, ", ""),
+            ROOM_FILE.to_owned(),
+            ("materials.json5", "hardness"),
+        ),
+        (
+            "missing_sight",
+            MATERIALS.to_owned(),
+            ROOM_FILE.replace(", sight: { acuity: 3 }", ""),
+            ("room.json5", "sight"),
+        ),
+    ];
+    for (name, materials, room, (file, field)) in cases {
+        let error = refusal(&folder(name, &materials, &room));
+        let ContentError::Parse { file: path, .. } = &error else {
+            panic!("{name}: a parse error, not {error:?}");
+        };
+        assert!(
+            path.ends_with(file),
+            "{name}: in {file}: {}",
+            path.display()
+        );
+        let message = error.to_string();
+        assert!(message.contains(field), "{name}: names {field}: {message}");
     }
 }
 

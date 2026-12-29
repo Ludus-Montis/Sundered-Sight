@@ -630,7 +630,7 @@ otherwise.
 - `room.json5`: the `character` gains `sight: { acuity }`, 4.
 - `each_invalid_value_is_refused_with_its_file` gains a texture value outside 0 to 1, an
   appearance's hardness outside 0 to 10, and a sight acuity of 0; a missing value is refused
-  as a missing field is today.
+  as a missing field is today, a parse error naming it (`each_missing_value_is_refused_by_name`).
 
 ##### `bevy-client`
 | Item | Shape |
