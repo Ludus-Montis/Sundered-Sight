@@ -5,6 +5,8 @@
 - **Supersedes:** in part, Decision 0018-1 (untouched stone-like patches marked uncertain
   once the distinction is learned)
 
+> Superseded in part by Decision 0130-3: point 6, the pointer ships in 3b.2 as the probe.
+
 ## Decision
 1. **A surface is drawn in layers.** Its colour is what sight reports. Its surface pattern is
    what the character takes it to feel like: filled in from what they know until they touch
