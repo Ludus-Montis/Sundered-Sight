@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use form::{Look, PlaceForm, RegionIndex, SampledVolume, VolumeSample};
+use form::{Palette, PlaceForm, RegionIndex, SampledVolume, SeenIndex, VolumeSample};
 use observation::{
     Feature, Noticed, Observation, ObserverId, PerceivedPosition, PresenceNumber, SenseKind,
 };
@@ -47,10 +47,11 @@ fn sighting() -> Observation {
 fn open_air() -> Arc<SampledVolume> {
     let air = VolumeSample {
         distance: SurfaceDistance::from_metres(0.25).expect("test distance is finite"),
-        look: None,
+        seen: SeenIndex::NOTHING,
     };
     let region = RegionIndex { x: 0, y: 0, z: 0 };
-    Arc::new(SampledVolume::new(region, vec![air; 20 * 20 * 20]).expect("every sample is there"))
+    let samples = vec![air; 20 * 20 * 20];
+    Arc::new(SampledVolume::new(region, samples, Palette::new()).expect("every sample is there"))
 }
 
 #[test]
@@ -100,8 +101,8 @@ fn a_place_is_noticed_by_its_form() {
     );
     assert_eq!(seen.region(), RegionIndex { x: 0, y: 0, z: 0 });
     assert_eq!(
-        seen.sample_at(at(1.0, 1.0, 1.0)).map(|s| s.look),
-        Some(None::<Look>)
+        seen.sample_at(at(1.0, 1.0, 1.0)).map(|s| s.seen),
+        Some(SeenIndex::NOTHING)
     );
 }
 

@@ -1,15 +1,21 @@
-//! Spec 0006, 3a.4 R4: a region's sampled volume and its tops (`specs/0006-the-split.md`).
+//! Spec 0006, 3a.4 R4 and 3a.6: a region's sampled volume (`specs/0006-the-split.md`); spec
+//! 0130 (3b.1) R10: its samples are a distance and an entry of its palette
+//! (`specs/0130-the-stone-thats-soft.md`, Decision 0110-1). `tops()` went with R10: the mesher
+//! (Decision 0117-1) replaced it.
 //!
 //! Written before the implementation. Each test builds a volume from a function of position,
 //! sampled at every point of the region's sampled bounds (its 16³ samples and their two-sample
-//! apron) in `read_block`'s order: z fastest, then y, then x. Tops found between samples are
-//! compared within `TOLERANCE`.
+//! apron) in `read_block`'s order: z fastest, then y, then x. Solid samples are seen as stone,
+//! the palette's one entry beside nothing made out.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use form::{Look, RegionIndex, SampledVolume, Top, VolumeError, VolumeSample};
+use form::{
+    Feature, Palette, PerceivedColour, RegionIndex, SampledVolume, SeenIndex, VolumeError,
+    VolumeSample,
+};
 use quantities::spatial::{SurfaceDistance, WorldCoordinate, WorldPosition};
 
 const TOLERANCE: f64 = 1e-9;
@@ -52,57 +58,54 @@ fn sample_points(region: RegionIndex) -> Vec<(f64, f64, f64)> {
     points
 }
 
-fn sample(distance: f64, look: Look) -> VolumeSample {
-    let distance = SurfaceDistance::from_metres(distance).expect("test distance is finite");
-    VolumeSample {
-        distance,
-        look: distance.is_solid().then_some(look),
-    }
+/// A palette of one entry beside nothing made out, grey stone, and that entry's index.
+fn stone_palette() -> (Palette, SeenIndex) {
+    let mut palette = Palette::new();
+    let grey = Feature::Colour(PerceivedColour::from_srgb([0xc7, 0xc7, 0xbd]));
+    let stone = palette.entry_for(&[grey]).expect("room left");
+    (palette, stone)
 }
 
-/// The volume of `region` whose sample at each point is `sample_of` there.
+/// A sample `distance` from the surface: seen as stone where solid, nothing in open air.
+fn sample(distance: f64) -> VolumeSample {
+    let distance = SurfaceDistance::from_metres(distance).expect("test distance is finite");
+    let (_, stone) = stone_palette();
+    let seen = if distance.is_solid() {
+        stone
+    } else {
+        SeenIndex::NOTHING
+    };
+    VolumeSample { distance, seen }
+}
+
+/// The volume of `region` whose sample at each point is `sample_of` there, with the stone
+/// palette.
 fn volume(
     region: RegionIndex,
     sample_of: impl Fn((f64, f64, f64)) -> VolumeSample,
 ) -> SampledVolume {
     let samples = sample_points(region).into_iter().map(sample_of).collect();
-    SampledVolume::new(region, samples).expect("test volumes have every sample")
+    let (palette, _) = stone_palette();
+    SampledVolume::new(region, samples, palette).expect("test volumes have every sample")
 }
 
-/// Earthy ground below a flat top at `top` metres.
+/// Stone below a flat top at `top` metres.
 fn floor_at(region: RegionIndex, top: f64) -> SampledVolume {
-    volume(region, |(_, _, z)| sample(z - top, Look::Earthy))
-}
-
-/// The tops in the column through `x`, `y`: their heights, lowest first.
-fn heights_at(tops: &[Top], x: f64, y: f64) -> Vec<f64> {
-    tops.iter()
-        .filter(|top| {
-            (top.at.x.metres() - x).abs() < TOLERANCE && (top.at.y.metres() - y).abs() < TOLERANCE
-        })
-        .map(|top| top.at.z.metres())
-        .collect()
-}
-
-fn assert_near(actual: &[f64], expected: &[f64]) {
-    assert_eq!(actual.len(), expected.len(), "{actual:?} vs {expected:?}");
-    for (a, e) in actual.iter().zip(expected) {
-        assert!((a - e).abs() < TOLERANCE, "{actual:?} vs {expected:?}");
-    }
+    volume(region, |(_, _, z)| sample(z - top))
 }
 
 #[test]
 fn a_volume_needs_exactly_its_samples() {
-    let filler = sample(1.0, Look::Earthy);
+    let filler = sample(1.0);
     let count = SIDE * SIDE * SIDE;
     for wrong in [0, count - 1, count + 1] {
         assert_eq!(
-            SampledVolume::new(region(0, 0, 0), vec![filler; wrong]).err(),
+            SampledVolume::new(region(0, 0, 0), vec![filler; wrong], Palette::new()).err(),
             Some(VolumeError::WrongCount),
             "{wrong} samples"
         );
     }
-    let volume = SampledVolume::new(region(2, -1, 0), vec![filler; count]);
+    let volume = SampledVolume::new(region(2, -1, 0), vec![filler; count], Palette::new());
     assert_eq!(volume.map(|v| v.region()), Ok(region(2, -1, 0)));
 }
 
@@ -110,13 +113,10 @@ fn a_volume_needs_exactly_its_samples() {
 fn a_volume_gives_the_sample_at_a_point() {
     let volume = floor_at(region(0, 0, 0), 0.0);
 
-    assert_eq!(
-        volume.sample_at(at(1.0, 2.0, 0.5)),
-        Some(sample(0.5, Look::Earthy))
-    );
+    assert_eq!(volume.sample_at(at(1.0, 2.0, 0.5)), Some(sample(0.5)));
     assert_eq!(
         volume.sample_at(at(1.0, 2.0, -0.25)),
-        Some(sample(-0.25, Look::Earthy)),
+        Some(sample(-0.25)),
         "an apron sample"
     );
     assert_eq!(volume.sample_at(at(1.1, 2.0, 0.5)), None, "between samples");
@@ -124,94 +124,10 @@ fn a_volume_gives_the_sample_at_a_point() {
 }
 
 #[test]
-fn a_floor_between_samples_has_one_top_per_column() {
-    let tops = floor_at(region(0, 0, 0), 0.1).tops();
-
-    assert_eq!(tops.len(), 16 * 16, "one for each column the region owns");
-    for top in &tops {
-        assert!(
-            (top.at.z.metres() - 0.1).abs() < TOLERANCE,
-            "at its height, not snapped to a sample: {top:?}"
-        );
-    }
-    let first_two: Vec<(f64, f64)> = tops
-        .iter()
-        .take(2)
-        .map(|top| (top.at.x.metres(), top.at.y.metres()))
-        .collect();
-    assert_eq!(first_two, [(0.0, 0.0), (0.0, 0.25)], "x, then y");
-}
-
-#[test]
-fn a_column_through_a_cave_has_two_tops() {
-    // Ground up to 2.1 m, with a cave from 0.6 m to 1.4 m where 1 m <= x < 2 m.
-    let volume = volume(region(0, 0, 0), |(x, _, z)| {
-        let ground = z - 2.1;
-        let cave = 0.4 - (z - 1.0).abs();
-        let distance = if (1.0..2.0).contains(&x) {
-            ground.max(cave)
-        } else {
-            ground
-        };
-        sample(distance, Look::Stony)
-    });
-    let tops = volume.tops();
-
-    assert_near(&heights_at(&tops, 1.5, 1.5), &[0.6, 2.1]);
-    assert_near(&heights_at(&tops, 0.5, 1.5), &[2.1]);
-}
-
-#[test]
-fn a_top_carries_the_look_beneath_it() {
-    // Earth up to 1 m with stone above it, up to 2.1 m, where x < 2 m; elsewhere earth only.
-    let volume = volume(region(0, 0, 0), |(x, _, z)| {
-        let look = if x < 2.0 && z >= 1.0 {
-            Look::Stony
-        } else {
-            Look::Earthy
-        };
-        sample(z - 2.1, look)
-    });
-    let tops = volume.tops();
-    let look_at = |x: f64| {
-        tops.iter()
-            .find(|top| (top.at.x.metres() - x).abs() < TOLERANCE)
-            .map(|top| top.look)
-    };
-
-    assert_eq!(look_at(1.0), Some(Look::Stony));
-    assert_eq!(look_at(3.0), Some(Look::Earthy));
-}
-
-#[test]
-fn a_top_on_a_region_boundary_is_found_once() {
-    // A floor whose top is exactly z = 0 m: the first sample of region z = -1's upper apron,
-    // and the first sample region z = 0 owns.
-    let below = floor_at(region(0, 0, -1), 0.0).tops();
-    let above = floor_at(region(0, 0, 0), 0.0).tops();
-
-    assert_eq!(below, [], "the region below doesn't draw it");
-    assert_eq!(
-        above.len(),
-        16 * 16,
-        "the region above draws it, once a column"
-    );
-    assert_near(&heights_at(&above, 2.0, 3.0), &[0.0]);
-}
-
-#[test]
-fn a_region_without_a_surface_has_no_tops() {
-    let air = volume(region(0, 0, 0), |_| sample(1.0, Look::Earthy));
-    let solid = volume(region(0, 0, 0), |_| sample(-1.0, Look::Earthy));
-    assert_eq!(air.tops(), []);
-    assert_eq!(solid.tops(), []);
-}
-
-#[test]
 fn each_sample_is_found_where_it_was_given() {
     // A volume whose distance encodes where each sample is, so mixing up x, y or z shows.
     let volume = volume(region(0, 0, 0), |(x, y, z)| {
-        sample(x * 100.0 + y * 10.0 + z, Look::Stony)
+        sample(x * 100.0 + y * 10.0 + z)
     });
     for (x, y, z) in [
         (1.0, 2.0, 0.5),
@@ -229,21 +145,10 @@ fn each_sample_is_found_where_it_was_given() {
 }
 
 #[test]
-fn a_solid_sample_with_no_look_has_no_top() {
-    // How it stands until #110 (3b.1) separates a sample's features from its solidity: a
-    // solid sample that carries no look is treated as nothing seen, so it gives no top.
-    let unseen = volume(region(0, 0, 0), |(_, _, z)| VolumeSample {
-        distance: SurfaceDistance::from_metres(z - 0.1).expect("finite"),
-        look: None,
-    });
-    assert_eq!(unseen.tops(), []);
-}
-
-#[test]
 fn a_volume_lists_its_samples_in_index_order() {
     // Spec 0006 3a.6: a mesher can scan them all at once, z fastest, then y, then x.
     let volume = volume(region(0, 0, 0), |(x, y, z)| {
-        sample(x * 100.0 + y * 10.0 + z, Look::Stony)
+        sample(x * 100.0 + y * 10.0 + z)
     });
     let samples = volume.samples();
     assert_eq!(samples.len(), SIDE * SIDE * SIDE);
@@ -261,9 +166,7 @@ fn a_volume_gives_the_sample_at_an_index() {
     // Spec 0006 3a.6: a mesher walks the grid by index; index (0, 0, 0) is the sampled
     // bounds' minimum, z fastest, then y, then x, as at a point.
     let region = region(1, 0, -1);
-    let volume = volume(region, |(x, y, z)| {
-        sample(x * 100.0 + y * 10.0 + z, Look::Stony)
-    });
+    let volume = volume(region, |(x, y, z)| sample(x * 100.0 + y * 10.0 + z));
     let min = region.sampled_bounds().expect("in the world").min();
     #[expect(clippy::cast_precision_loss, reason = "indices below 20")]
     let along = |start: WorldCoordinate, i: usize| start.metres() + i as f64 * SPACING;
@@ -279,4 +182,62 @@ fn a_volume_gives_the_sample_at_an_index() {
     assert_eq!(volume.get(20, 0, 0), None, "past the last x");
     assert_eq!(volume.get(0, 20, 0), None, "past the last y");
     assert_eq!(volume.get(0, 0, 20), None, "past the last z");
+}
+
+#[test]
+fn a_sample_must_name_a_palette_entry() {
+    // An index from a palette with an entry, in a volume whose palette has only nothing.
+    let (_, stone) = stone_palette();
+    let solid = VolumeSample {
+        distance: SurfaceDistance::from_metres(-1.0).expect("finite"),
+        seen: stone,
+    };
+    let count = SIDE * SIDE * SIDE;
+
+    assert_eq!(
+        SampledVolume::new(region(0, 0, 0), vec![solid; count], Palette::new()).err(),
+        Some(VolumeError::UnknownSeen)
+    );
+}
+
+#[test]
+fn a_volume_gives_what_each_sample_was_seen_as() {
+    let volume = floor_at(region(0, 0, 0), 0.0);
+    let seen_at = |z: f64| {
+        let sample = volume.sample_at(at(1.0, 1.0, z)).expect("a sample point");
+        volume
+            .palette()
+            .features(sample.seen)
+            .map(<[Feature]>::to_vec)
+    };
+    let grey = Feature::Colour(PerceivedColour::from_srgb([0xc7, 0xc7, 0xbd]));
+
+    assert_eq!(
+        seen_at(-0.5),
+        Some(vec![grey]),
+        "solid stone below the floor"
+    );
+    assert_eq!(
+        seen_at(0.5),
+        Some(Vec::new()),
+        "nothing made out in the air"
+    );
+}
+
+#[test]
+fn solidity_comes_from_the_distance_alone() {
+    // A region sensed without features (echolocation, or in the dark) keeps its shape.
+    let unseen = volume(region(0, 0, 0), |(_, _, z)| VolumeSample {
+        distance: SurfaceDistance::from_metres(z - 0.1).expect("finite"),
+        seen: SeenIndex::NOTHING,
+    });
+    let below = unseen
+        .sample_at(at(1.0, 1.0, -0.5))
+        .expect("a sample point");
+
+    assert!(
+        below.distance.is_solid(),
+        "solid, though nothing was made out"
+    );
+    assert_eq!(below.seen, SeenIndex::NOTHING);
 }

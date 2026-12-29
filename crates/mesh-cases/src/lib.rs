@@ -4,6 +4,7 @@
 
 mod case;
 mod checks;
+mod colours;
 mod room;
 mod sampling;
 mod shapes;
@@ -11,6 +12,7 @@ mod triangle;
 
 pub use case::Case;
 pub use checks::{
-    doubled_triangles, farthest_from_surface, nearest_corner, open_edges, wrong_looks,
+    doubled_triangles, farthest_from_surface, nearest_corner, open_edges, wrong_colours,
 };
+pub use colours::{EARTH, STONE};
 pub use triangle::Triangle;

@@ -1,7 +1,8 @@
-//! Spec 0006, 3a.6 M1: the mesh is the terrain's surface (`specs/0006-the-split.md`).
+//! Spec 0006, 3a.6 M1: the mesh is the terrain's surface (`specs/0006-the-split.md`); spec 0130
+//! (3b.1) R12: each face is drawn in the colour its region's palette gives it.
 //!
-//! The same file on both branches of the mesher spike. Each region's Bevy mesh is turned
-//! back into world-space triangles and checked with `mesh-cases`.
+//! Each region's Bevy mesh is turned back into world-space triangles, each with the content
+//! colour its vertices' linear colour names, and checked with `mesh-cases`.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -9,10 +10,10 @@
 
 use bevy::mesh::{Indices, Mesh, VertexAttributeValues};
 use bevy_client::terrain_mesh;
-use form::Look;
+use form::PerceivedColour;
 use mesh_cases::{
-    Case, Triangle, doubled_triangles, farthest_from_surface, nearest_corner, open_edges,
-    wrong_looks,
+    Case, EARTH, STONE, Triangle, doubled_triangles, farthest_from_surface, nearest_corner,
+    open_edges, wrong_colours,
 };
 use quantities::spatial::{WorldCoordinate, WorldPosition};
 
@@ -23,17 +24,21 @@ fn world(x: f32, y: f32, z: f32) -> WorldPosition {
     WorldPosition::new(c(x), c(y), c(z))
 }
 
-/// The look a vertex's linear colour names: soil's sRGB (0.62, 0.42, 0.24) and rock's
-/// (0.78, 0.78, 0.74), each as linear light.
-fn look_of([red, green, blue, _]: [f32; 4]) -> Look {
-    let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
-    if near(red, 0.3424) && near(green, 0.1473) && near(blue, 0.0470) {
-        Look::Earthy
-    } else if near(red, 0.5705) && near(green, 0.5705) && near(blue, 0.5071) {
-        Look::Stony
-    } else {
-        panic!("{red}, {green}, {blue} is no look's colour")
-    }
+/// The content colour a vertex's linear colour names: earth or grey stone, as the client draws
+/// them, through `PerceivedColour::linear_rgb`.
+fn colour_of([red, green, blue, alpha]: [f32; 4]) -> PerceivedColour {
+    let near = |a: [f32; 3]| {
+        [red, green, blue]
+            .iter()
+            .zip(a)
+            .all(|(found, expected)| (found - expected).abs() < 1e-3)
+    };
+    assert!((alpha - 1.0).abs() < 1e-6, "opaque");
+    [EARTH, STONE]
+        .map(PerceivedColour::from_srgb)
+        .into_iter()
+        .find(|colour| near(colour.linear_rgb()))
+        .unwrap_or_else(|| panic!("{red}, {green}, {blue} is no content colour"))
 }
 
 /// A mesh's triangles in world axes: Bevy's (x, y, z) is the world's (x, -z, y).
@@ -61,7 +66,7 @@ fn triangles_of(mesh: &Mesh) -> Vec<Triangle> {
         .chunks_exact(3)
         .map(|t| Triangle {
             corners: [corner(t[0]), corner(t[1]), corner(t[2])],
-            look: look_of(colours[t[0] as usize]),
+            colour: colour_of(colours[t[0] as usize]),
         })
         .collect()
 }
@@ -103,10 +108,10 @@ fn every_face_lies_on_the_surface() {
 }
 
 #[test]
-fn every_face_looks_like_what_is_behind_it() {
+fn every_face_is_drawn_in_the_colour_behind_it() {
     for case in MESHED {
         let mesh = triangles(case);
-        let wrong = wrong_looks(case, &mesh);
+        let wrong = wrong_colours(case, &mesh);
         assert!(
             wrong * 100 <= mesh.len(),
             "{}: {wrong} of {}",

@@ -1,4 +1,4 @@
-use form::{APRON, Look, SAMPLES_PER_SIDE, SampledVolume};
+use form::{APRON, SAMPLES_PER_SIDE, SampledVolume, SeenIndex};
 
 use crate::vector::Vec3;
 
@@ -65,9 +65,9 @@ impl<'a> Field<'a> {
         self.distances.get(at).copied()
     }
 
-    /// How the sample at `at` looks, if solid.
-    pub(crate) fn look(&self, [i, j, k]: Index) -> Option<Look> {
-        self.volume.get(i, j, k)?.look
+    /// What was made out at the sample at `at`: an entry of the volume's palette.
+    pub(crate) fn seen(&self, [i, j, k]: Index) -> Option<SeenIndex> {
+        Some(self.volume.get(i, j, k)?.seen)
     }
 
     /// The field's gradient at `at`, by central differences, in metres a sample. Only for a

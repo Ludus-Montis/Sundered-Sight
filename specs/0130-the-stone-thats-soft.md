@@ -48,6 +48,10 @@ first feature being colour. The client colours each face from that palette:
 content → world → region watcher → sight's features → palette → perception → update →
 mesh → colour. The stand-in `Look`, the client's `looks.rs` and the room in code go.
 
+**Done** (2026-12-29): #131 (this spec and its Decisions), #132 (content as data), #133
+(content packs) and #135 (sight by appearance). Nothing is marked `THROWAWAY until 3b.1`,
+and the chalk stretch can't be told from rock (the showcase's `at-the-north-wall` still).
+
 ### Settled at its start (owner, 2026-12-28)
 1. **Who writes what:** as in 3a.5 and 3a.6. The agent writes this section, the Decisions,
    the red tests and the tooling; the owner writes the code unless they ask the agent to.
@@ -168,7 +172,7 @@ never rebuilt.
 | Item | Shape |
 |---|---|
 | `Feature` | Moved from `observation`, which re-exports it. `Clone`, `Debug`, `PartialEq`, `Eq`; first variant `Colour(PerceivedColour)` |
-| `PerceivedColour` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`: OKLab, banded (Decision 0094-2). `from_srgb([u8; 3]) -> PerceivedColour`; `linear_rgb(self) -> [f32; 3]`; `STEP: f64` |
+| `PerceivedColour` | `Copy`, `Debug`, `Eq`, `Ord`, `Hash`: OKLab, banded (Decision 0094-2). `from_srgb([u8; 3]) -> PerceivedColour`; `linear_rgb(self) -> [f32; 3]`; `oklab(self) -> [f64; 3]`, its band's centre (lightness, green to red, blue to yellow), for tests and slice 4's distances; `STEP: f64` |
 | `SeenIndex` | `Copy`, `Debug`, `Eq`, `Ord`; `NOTHING`, entry 0: nothing made out |
 | `Palette::new() -> Palette` | Only `NOTHING`, with no features |
 | `Palette::entry_for(&mut self, &[Feature]) -> Result<SeenIndex, PaletteError>` | The entry holding exactly those features, added if new; an empty list is `NOTHING`. `PaletteError::Full` past `u16::MAX` entries. Linear in the palette's entries |
@@ -303,13 +307,24 @@ repository's content: [`the_floor_looks_earthy_and_the_walls_stony`]
 - Sight never reports a hardness or a material: every feature sight reports is a colour.
   [`sight_reports_only_colour`]
 - 3a.4's tests of when terrain is seen again are unchanged.
+- Through the session and the whole game: the regions sent are solid and seen in their
+  colour a sample below each of the room's surfaces, and air with nothing made out a sample
+  above (`host/tests/terrain.rs`, replacing 3a.4's tops test)
+  [`the_regions_sent_have_the_rooms_surfaces`]; the repository's soil is seen as earth, and
+  its rock and chalk alike as grey stone (`apps/game/tests/play.rs`, replacing R7's)
+  [`the_room_is_seen_by_its_contents_colours`].
+- `observation` and `perception` keep their tests, their volumes now built with a palette.
 
 ##### R12: The mesh carries what was seen (`surface/tests/surface.rs`, `bevy-client/tests/terrain_mesh.rs`)
-- M1's six checks pass with `SeenIndex` in place of looks.
+- M1's six checks pass with `SeenIndex` in place of looks: a face is drawn in the colour its
+  region's palette gives, and `mesh-cases`' `wrong_looks` becomes `wrong_colours`, its cases
+  filled with the content's colours (`EARTH`, `STONE`) and sampled into palettes
+  [`every_face_is_drawn_in_the_colour_behind_it`].
 - Two regions whose palettes list the same colours in different orders mesh with the
   right colour on each side of their seam. [`palettes_are_read_per_region`]
 - The client colours a face from its region's palette, and a face whose entry has no
-  colour with the fallback. [`a_face_takes_its_palettes_colour`] (`terrain_mesh.tests.rs`)
+  colour with the magenta fallback (settled point 9). [`a_face_takes_its_palettes_colour`,
+  `a_face_seen_as_nothing_takes_the_magenta_fallback`] (`terrain_mesh.tests.rs`)
 - `surface`'s benchmark is run by hand and reported, with the gyroid's time a region
   compared with 3a.6's (Decision 0117-2).
 

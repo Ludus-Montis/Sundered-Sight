@@ -1,13 +1,14 @@
 use super::SampledVolume;
-use crate::{Look, RegionIndex, VolumeSample};
+use crate::{Palette, RegionIndex, SeenIndex, VolumeSample};
 use quantities::spatial::SurfaceDistance;
 
 fn solid() -> SampledVolume {
     let sample = VolumeSample {
         distance: SurfaceDistance::from_metres(-1.0).expect("finite"),
-        look: Some(Look::Stony),
+        seen: SeenIndex::NOTHING,
     };
-    SampledVolume::new(RegionIndex { x: 0, y: 0, z: 0 }, vec![sample; 20 * 20 * 20])
+    let samples = vec![sample; 20 * 20 * 20];
+    SampledVolume::new(RegionIndex { x: 0, y: 0, z: 0 }, samples, Palette::new())
         .expect("every sample")
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::colours::{EARTH, STONE};
 
 const TOLERANCE: f64 = 1e-9;
 
@@ -16,19 +17,19 @@ fn a_carve_opens_what_it_covers() {
         Fill::Box {
             min: [0.0, 0.0, 0.0],
             max: [4.0, 4.0, 4.0],
-            look: Look::Stony,
+            colour: STONE,
         },
         Fill::Carve {
             min: [1.0, 1.0, 1.0],
             max: [3.0, 3.0, 3.0],
         },
     ];
-    let (distance, look) = sample(&fills, [2.0, 2.0, 2.0], 0.25);
+    let (distance, colour) = sample(&fills, [2.0, 2.0, 2.0], 0.25);
     assert!(distance > 0.0, "open in the carve");
-    assert_eq!(look, None);
-    let (distance, look) = sample(&fills, [0.5, 2.0, 2.0], 0.25);
+    assert_eq!(colour, None);
+    let (distance, colour) = sample(&fills, [0.5, 2.0, 2.0], 0.25);
     assert!(distance < 0.0, "solid around it");
-    assert_eq!(look, Some(Look::Stony));
+    assert_eq!(colour, Some(STONE));
 }
 
 #[test]
@@ -36,7 +37,7 @@ fn a_ramp_rises_along_x() {
     let ramp = [Fill::Ramp {
         min: [0.0, 0.0, 0.0],
         max: [4.0, 2.0, 2.0],
-        look: Look::Earthy,
+        colour: EARTH,
     }];
     let solid = |x: f64, z: f64| sample(&ramp, [x, 1.0, z], f64::INFINITY).0 < 0.0;
     assert!(

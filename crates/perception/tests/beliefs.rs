@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use form::{Look, PlaceForm, RegionIndex, SampledVolume, VolumeSample};
+use form::{Palette, PlaceForm, RegionIndex, SampledVolume, SeenIndex, VolumeSample};
 use observation::{Noticed, Observation, ObserverId, PerceivedPosition, PresenceNumber, SenseKind};
 use perception::Perception;
 use quantities::{
@@ -44,15 +44,17 @@ fn seen(number: u64, x: f64, y: f64, tick: u64) -> Observation {
     }
 }
 
-/// Region (`x`, 0, 0) seen as one look throughout, at `distance` from a surface.
+/// Region (`x`, 0, 0) all `distance` from a surface, with nothing made out: perception keeps
+/// a volume as it was seen, whatever its palette.
 fn volume(x: i64, distance: f64) -> Arc<SampledVolume> {
     let distance = SurfaceDistance::from_metres(distance).expect("test distance is finite");
     let sample = VolumeSample {
         distance,
-        look: distance.is_solid().then_some(Look::Stony),
+        seen: SeenIndex::NOTHING,
     };
     let region = RegionIndex { x, y: 0, z: 0 };
-    Arc::new(SampledVolume::new(region, vec![sample; 20 * 20 * 20]).expect("every sample"))
+    let samples = vec![sample; 20 * 20 * 20];
+    Arc::new(SampledVolume::new(region, samples, Palette::new()).expect("every sample"))
 }
 
 /// Sight's report, on `tick`, of `volume`.

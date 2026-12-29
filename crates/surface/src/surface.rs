@@ -1,4 +1,4 @@
-use form::{Look, SAMPLES_PER_SIDE, SampledVolume, sample_spacing};
+use form::{SAMPLES_PER_SIDE, SampledVolume, SeenIndex, sample_spacing};
 
 use crate::{
     cells::CellVertices,
@@ -21,26 +21,26 @@ const SPLITS: [[u32; 6]; 2] = [[0, 1, 2, 0, 2, 3], [1, 2, 3, 1, 3, 0]];
 
 /// A region's whole surface, as quads (Decision 0117-1). Laid out as a frontend draws it:
 /// four points a quad, each with the quad's own normal, so faces are flat and colours never
-/// blend; one look a quad; two triangles a quad, as indices into its points. Each quad faces
-/// from solid into air, its triangles counter-clockwise from the front.
+/// blend; one palette entry a quad; two triangles a quad, as indices into its points. Each
+/// quad faces from solid into air, its triangles counter-clockwise from the front.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Surface {
     points: Vec<SurfacePoint>,
     normals: Vec<SurfaceNormal>,
-    looks: Vec<Look>,
+    seen: Vec<SeenIndex>,
     indices: Vec<u32>,
 }
 
 /// A [`Surface`] taken apart, so a frontend can move its buffers into its own mesh: four
-/// points, four normals and six indices a quad, one look a quad.
+/// points, four normals and six indices a quad, one palette entry a quad.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SurfaceParts {
     /// Each quad's four corners, in order.
     pub points: Vec<SurfacePoint>,
     /// Each point's normal: its quad's own.
     pub normals: Vec<SurfaceNormal>,
-    /// Each quad's look: that of the solid behind it.
-    pub looks: Vec<Look>,
+    /// Each quad's entry of its volume's palette: what was made out at the solid behind it.
+    pub seen: Vec<SeenIndex>,
     /// The triangles, as indices into `points`: two a quad, among its own four.
     pub indices: Vec<u32>,
 }
@@ -68,7 +68,7 @@ impl Surface {
         let cells = CellVertices::of(&field, min, sample_spacing().metres());
         // About as many quads as cells crossed, on a closed surface.
         let mut surface = Self::with_capacity(cells.len());
-        quads::each(&field, &cells, |corners, look| surface.push(corners, look));
+        quads::each(&field, &cells, |corners, seen| surface.push(corners, seen));
         surface
     }
 
@@ -82,9 +82,10 @@ impl Surface {
         &self.normals
     }
 
-    /// Each quad's look: that of the solid behind it.
-    pub fn looks(&self) -> &[Look] {
-        &self.looks
+    /// Each quad's entry of its volume's palette: what was made out at the solid behind it.
+    /// Read it from that volume's own palette.
+    pub fn seen(&self) -> &[SeenIndex] {
+        &self.seen
     }
 
     /// The triangles to draw, as indices into [`Surface::points`]: two a quad, among its own
@@ -98,13 +99,13 @@ impl Surface {
         SurfaceParts {
             points: self.points,
             normals: self.normals,
-            looks: self.looks,
+            seen: self.seen,
             indices: self.indices,
         }
     }
 
     /// Adds the quad through `corners`, in order, which faces the way they turn.
-    fn push(&mut self, corners: [Vec3; 4], look: Look) {
+    fn push(&mut self, corners: [Vec3; 4], seen: SeenIndex) {
         let [a, b, c, d] = corners;
         // Across its diagonals: the quad's own normal, even where it is not flat.
         let Some(normal) = normalised(cross(sub(c, a), sub(d, b))) else {
@@ -118,7 +119,7 @@ impl Surface {
             .extend(cut(corners, normal).map(|corner| first + corner));
         self.points.extend(corners.map(SurfacePoint::from_metres));
         self.normals.extend([SurfaceNormal::from_unit(normal); 4]);
-        self.looks.push(look);
+        self.seen.push(seen);
     }
 
     /// An empty surface with room for `quads` quads.
@@ -126,7 +127,7 @@ impl Surface {
         Self {
             points: Vec::with_capacity(4 * quads),
             normals: Vec::with_capacity(4 * quads),
-            looks: Vec::with_capacity(quads),
+            seen: Vec::with_capacity(quads),
             indices: Vec::with_capacity(6 * quads),
         }
     }

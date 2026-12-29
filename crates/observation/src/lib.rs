@@ -5,7 +5,6 @@
 //! between the two. An observation carries cues, never interpretations, and never a true
 //! identity: its subject is a presence number that means something only to its observer.
 
-mod feature;
 mod noticed;
 mod observation;
 mod observer_id;
@@ -13,7 +12,9 @@ mod perceived_position;
 mod presence_number;
 mod sense_kind;
 
-pub use feature::Feature;
+/// What a sense reports of its subject: defined in `form` beside the palette that lists
+/// features (Decision 0110-1), re-exported so presences and places share one type.
+pub use form::Feature;
 pub use noticed::Noticed;
 pub use observation::Observation;
 pub use observer_id::ObserverId;

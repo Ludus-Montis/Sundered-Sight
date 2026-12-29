@@ -4,17 +4,20 @@
 //! Written before the implementation, against the public API only. M1's six checks are the
 //! client's, with the same names and thresholds: each region's `Surface` is turned into
 //! world-space triangles and checked with `mesh-cases`. The rest pin the layout the client
-//! copies into its mesh.
+//! copies into its mesh. Spec 0130 (3b.1) R12: each quad names its region's palette entry, the
+//! one its edge's solid end was seen as, and the client reads it from that region's palette.
 #![expect(
     clippy::expect_used,
     clippy::indexing_slicing,
     reason = "test helpers fail the test on invalid fixtures, and read a surface's own indices"
 )]
 
-use form::{Look, RegionIndex, SampledVolume, VolumeSample};
+use form::{
+    Feature, Palette, PerceivedColour, RegionIndex, SampledVolume, SeenIndex, VolumeSample,
+};
 use mesh_cases::{
-    Case, Triangle, doubled_triangles, farthest_from_surface, nearest_corner, open_edges,
-    wrong_looks,
+    Case, EARTH, STONE, Triangle, doubled_triangles, farthest_from_surface, nearest_corner,
+    open_edges, wrong_colours,
 };
 use quantities::spatial::{SurfaceDistance, WorldCoordinate, WorldPosition};
 use surface::{Surface, SurfaceParts};
@@ -26,15 +29,31 @@ fn world([x, y, z]: [f32; 3]) -> WorldPosition {
     WorldPosition::new(c(x), c(y), c(z))
 }
 
-/// A surface's triangles, from its indices: each takes the look of its quad.
-fn triangles_of(surface: &Surface) -> Vec<Triangle> {
+/// The colour `volume`'s palette gives entry `seen`: a meshed face's is always a colour.
+fn colour_in(volume: &SampledVolume, seen: SeenIndex) -> PerceivedColour {
+    let features = volume
+        .palette()
+        .features(seen)
+        .expect("an entry of its palette");
+    features
+        .iter()
+        .map(|feature| match feature {
+            Feature::Colour(colour) => *colour,
+        })
+        .next()
+        .expect("a solid face was seen in a colour")
+}
+
+/// The triangles of `volume`'s surface, from its indices: each takes the colour its quad's
+/// palette entry gives, read from `volume`'s own palette.
+fn triangles_of(surface: &Surface, volume: &SampledVolume) -> Vec<Triangle> {
     let corner = |i: u32| world(surface.points()[i as usize].metres());
     surface
         .indices()
         .chunks_exact(3)
         .map(|t| Triangle {
             corners: [corner(t[0]), corner(t[1]), corner(t[2])],
-            look: surface.looks()[t[0] as usize / 4],
+            colour: colour_in(volume, surface.seen()[t[0] as usize / 4]),
         })
         .collect()
 }
@@ -42,13 +61,27 @@ fn triangles_of(surface: &Surface) -> Vec<Triangle> {
 fn triangles(case: Case) -> Vec<Triangle> {
     case.regions()
         .iter()
-        .flat_map(|volume| triangles_of(&Surface::of(volume)))
+        .flat_map(|volume| triangles_of(&Surface::of(volume), volume))
         .collect()
 }
 
-/// Region (0, 0, 0), solid where `solid` says, earthy, its distance `z - top` or `top - z`.
-fn flat(top: f64, solid_below: bool) -> SampledVolume {
-    let region = RegionIndex { x: 0, y: 0, z: 0 };
+/// `region`, solid below (or above) a flat top at `top`, its palette listing `colours` in
+/// that order and its solid seen as `seen_as`.
+fn flat_in(
+    region: RegionIndex,
+    (top, solid_below): (f64, bool),
+    colours: &[[u8; 3]],
+    seen_as: [u8; 3],
+) -> SampledVolume {
+    let mut palette = Palette::new();
+    let mut entry = |srgb| {
+        let feature = Feature::Colour(PerceivedColour::from_srgb(srgb));
+        palette.entry_for(&[feature]).expect("room left")
+    };
+    for &colour in colours {
+        entry(colour);
+    }
+    let solid = entry(seen_as);
     let min = region.sampled_bounds().expect("in the world").min();
     let mut samples = Vec::new();
     for _ in 0..20 {
@@ -57,12 +90,26 @@ fn flat(top: f64, solid_below: bool) -> SampledVolume {
                 let z = min.z.metres() + f64::from(k) * 0.25;
                 let d = if solid_below { z - top } else { top - z };
                 let distance = SurfaceDistance::from_metres(d).expect("finite");
-                let look = distance.is_solid().then_some(Look::Earthy);
-                samples.push(VolumeSample { distance, look });
+                let seen = if distance.is_solid() {
+                    solid
+                } else {
+                    SeenIndex::NOTHING
+                };
+                samples.push(VolumeSample { distance, seen });
             }
         }
     }
-    SampledVolume::new(region, samples).expect("every sample")
+    SampledVolume::new(region, samples, palette).expect("every sample")
+}
+
+/// Region (0, 0, 0), solid below or above a flat top at `top`, seen as earth.
+fn flat(top: f64, solid_below: bool) -> SampledVolume {
+    flat_in(
+        RegionIndex { x: 0, y: 0, z: 0 },
+        (top, solid_below),
+        &[],
+        EARTH,
+    )
 }
 
 fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
@@ -111,10 +158,10 @@ fn every_face_lies_on_the_surface() {
 }
 
 #[test]
-fn every_face_looks_like_what_is_behind_it() {
+fn every_face_is_drawn_in_the_colour_behind_it() {
     for case in MESHED {
         let mesh = triangles(case);
-        let wrong = wrong_looks(case, &mesh);
+        let wrong = wrong_colours(case, &mesh);
         assert!(
             wrong * 100 <= mesh.len(),
             "{}: {wrong} of {}",
@@ -178,11 +225,11 @@ fn a_region_without_a_surface_draws_nothing() {
 }
 
 #[test]
-fn each_quad_has_four_points_four_normals_one_look_and_two_triangles() {
+fn each_quad_has_four_points_four_normals_one_palette_entry_and_two_triangles() {
     for case in MESHED {
         for volume in case.regions() {
             let surface = Surface::of(&volume);
-            let quads = surface.looks().len();
+            let quads = surface.seen().len();
             assert_eq!(surface.points().len(), 4 * quads, "{}", case.name());
             assert_eq!(surface.normals().len(), 4 * quads, "{}", case.name());
             assert_eq!(surface.indices().len(), 6 * quads, "{}", case.name());
@@ -207,21 +254,21 @@ fn a_surfaces_parts_are_what_it_shows() {
         .regions()
         .iter()
         .map(Surface::of)
-        .find(|s| !s.looks().is_empty())
+        .find(|s| !s.seen().is_empty())
         .expect("the room has a surface");
-    let (points, normals, looks, indices) = (
+    let (points, normals, seen, indices) = (
         surface.points().to_vec(),
         surface.normals().to_vec(),
-        surface.looks().to_vec(),
+        surface.seen().to_vec(),
         surface.indices().to_vec(),
     );
     let SurfaceParts {
         points: p,
         normals: n,
-        looks: l,
+        seen: s,
         indices: i,
     } = surface.into_parts();
-    assert_eq!((p, n, l, i), (points, normals, looks, indices));
+    assert_eq!((p, n, s, i), (points, normals, seen, indices));
 }
 
 #[test]
@@ -268,7 +315,7 @@ fn triangles_face_their_normals_way_but_where_a_quad_folds() {
 fn a_floor_faces_up_and_a_ceiling_faces_down() {
     for (solid_below, up) in [(true, 1.0), (false, -1.0)] {
         let surface = Surface::of(&flat(1.1, solid_below));
-        assert_eq!(surface.looks().len(), 16 * 16, "one quad per own column");
+        assert_eq!(surface.seen().len(), 16 * 16, "one quad per own column");
         for normal in surface.normals() {
             let [x, y, z] = normal.components();
             assert!(x.abs() < 1e-6 && y.abs() < 1e-6, "{normal:?}");
@@ -277,5 +324,40 @@ fn a_floor_faces_up_and_a_ceiling_faces_down() {
         for point in surface.points() {
             assert!((point.metres()[2] - 1.1).abs() < 1e-5, "{point:?}");
         }
+    }
+}
+
+#[test]
+fn palettes_are_read_per_region() {
+    // Two neighbours with one stone floor, whose palettes list earth and stone in different
+    // orders: stone is a different entry in each, and each quad is read from its own region's
+    // palette, so the seam shows no swap (Decision 0110-1's premortem).
+    let west = flat_in(
+        RegionIndex { x: 0, y: 0, z: 0 },
+        (1.1, true),
+        &[EARTH],
+        STONE,
+    );
+    let east = flat_in(
+        RegionIndex { x: 1, y: 0, z: 0 },
+        (1.1, true),
+        &[STONE, EARTH],
+        STONE,
+    );
+    let (west_surface, east_surface) = (Surface::of(&west), Surface::of(&east));
+
+    assert_ne!(
+        west_surface.seen().first(),
+        east_surface.seen().first(),
+        "stone is a different entry in each region"
+    );
+    let stone = PerceivedColour::from_srgb(STONE);
+    for (surface, volume) in [(&west_surface, &west), (&east_surface, &east)] {
+        let colours: Vec<_> = triangles_of(surface, volume)
+            .iter()
+            .map(|t| t.colour)
+            .collect();
+        assert!(!colours.is_empty());
+        assert!(colours.iter().all(|c| *c == stone), "every face is stone");
     }
 }

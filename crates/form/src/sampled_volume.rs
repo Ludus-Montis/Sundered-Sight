@@ -1,6 +1,7 @@
 use quantities::spatial::{WorldCoordinate, WorldPosition};
 
 use crate::{
+    Palette,
     region_index::RegionIndex,
     spacing::{ON_POINT, SIDE, SPACING_METRES},
     volume_error::VolumeError,
@@ -9,29 +10,49 @@ use crate::{
 
 /// What a region is seen as: a sample at every point of its sampled bounds, its 16³ and a
 /// two-sample apron copied from its neighbours, 20³ in all (Decisions 0108-1, 0117-1). Its
-/// samples are held in `Terrain::read_block`'s order: z fastest, then y, then x.
+/// samples are held in `Terrain::read_block`'s order: z fastest, then y, then x. Each names
+/// an entry of its palette, what was made out there (Decision 0110-1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SampledVolume {
     region: RegionIndex,
     samples: Vec<VolumeSample>,
+    palette: Palette,
 }
 
 impl SampledVolume {
-    /// The volume of `region`, from its samples in order.
+    /// The volume of `region`, from its samples in order and the palette they name.
+    ///
+    /// Cost: one pass over the samples, checking each names an entry of the palette.
     ///
     /// # Errors
     /// - [`VolumeError::WrongCount`] unless there are exactly 20³ samples.
-    pub fn new(region: RegionIndex, samples: Vec<VolumeSample>) -> Result<Self, VolumeError> {
-        if samples.len() == SIDE * SIDE * SIDE {
-            Ok(Self { region, samples })
-        } else {
-            Err(VolumeError::WrongCount)
+    /// - [`VolumeError::UnknownSeen`] if a sample names an entry the palette lacks.
+    pub fn new(
+        region: RegionIndex,
+        samples: Vec<VolumeSample>,
+        palette: Palette,
+    ) -> Result<Self, VolumeError> {
+        if samples.len() != SIDE * SIDE * SIDE {
+            return Err(VolumeError::WrongCount);
         }
+        if samples.iter().any(|s| palette.features(s.seen).is_none()) {
+            return Err(VolumeError::UnknownSeen);
+        }
+        Ok(Self {
+            region,
+            samples,
+            palette,
+        })
     }
 
     /// Which region it is.
     pub fn region(&self) -> RegionIndex {
         self.region
+    }
+
+    /// What its samples name: the sets of features made out in it.
+    pub fn palette(&self) -> &Palette {
+        &self.palette
     }
 
     /// The sample at `position`, if it is one of this volume's sample points; `None` between

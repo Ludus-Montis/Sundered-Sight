@@ -1,4 +1,4 @@
-use form::Look;
+use form::SeenIndex;
 
 use crate::{
     cells::CellVertices,
@@ -39,19 +39,24 @@ const AXES: [Axis; 3] = {
     ]
 };
 
-/// Calls `quad` with the corners and look of every quad of the region: one for each edge
-/// that starts at one of its own samples and crosses the surface, joining the vertices of
-/// the four cells around it, ordered to face from the edge's solid end into air.
+/// Calls `quad` with the corners and palette entry of every quad of the region: one for each
+/// edge that starts at one of its own samples and crosses the surface, joining the vertices of
+/// the four cells around it, ordered to face from the edge's solid end into air, and taking
+/// what was made out at that solid end.
 ///
 /// Cost: one pass over the region's 16³ own samples, three edges each.
-pub(crate) fn each(field: &Field<'_>, cells: &CellVertices, mut quad: impl FnMut([Vec3; 4], Look)) {
+pub(crate) fn each(
+    field: &Field<'_>,
+    cells: &CellVertices,
+    mut quad: impl FnMut([Vec3; 4], SeenIndex),
+) {
     for i in OWN {
         for j in OWN {
             for k in OWN {
                 let start = [i, j, k];
                 for axis in &AXES {
-                    if let Some((corners, look)) = crossing(field, cells, start, axis) {
-                        quad(corners, look);
+                    if let Some((corners, seen)) = crossing(field, cells, start, axis) {
+                        quad(corners, seen);
                     }
                 }
             }
@@ -65,7 +70,7 @@ fn crossing(
     cells: &CellVertices,
     start: Index,
     axis: &Axis,
-) -> Option<([Vec3; 4], Look)> {
+) -> Option<([Vec3; 4], SeenIndex)> {
     let from = flat(start);
     let starts_solid = field.distance(from)? <= 0.0;
     if starts_solid == (field.distance(from + axis.along)? <= 0.0) {
@@ -82,12 +87,12 @@ fn crossing(
     let corners = [first?, second?, third?, fourth?];
     // Counter-clockwise about the axis, they face along it: from the start into the end.
     if starts_solid {
-        Some((corners, field.look(start)?))
+        Some((corners, field.seen(start)?))
     } else {
         let [first, second, third, fourth] = corners;
         Some((
             [fourth, third, second, first],
-            field.look(plus(start, axis.unit))?,
+            field.seen(plus(start, axis.unit))?,
         ))
     }
 }
