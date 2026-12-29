@@ -25,7 +25,8 @@ use quantities::{
 };
 use senses::{Sense, Sight};
 
-/// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2).
+/// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2);
+/// appearances under the game's own labels, as the stand-in looks find them (R7).
 fn materials() -> Materials {
     let appearance = |red, green, blue| Appearance {
         colour: SrgbColour { red, green, blue },
@@ -36,12 +37,18 @@ fn materials() -> Materials {
     };
     Materials::new(
         vec![
-            ("earth".to_owned(), appearance(0x9e, 0x6b, 0x3d)),
-            ("grey-stone".to_owned(), appearance(0xc7, 0xc7, 0xbd)),
+            (
+                "sundered_sight:earth".to_owned(),
+                appearance(0x9e, 0x6b, 0x3d),
+            ),
+            (
+                "sundered_sight:grey_stone".to_owned(),
+                appearance(0xc7, 0xc7, 0xbd),
+            ),
         ],
         vec![
-            ("soil".to_owned(), entry(0.5, "earth")),
-            ("rock".to_owned(), entry(6.0, "grey-stone")),
+            ("soil".to_owned(), entry(0.5, "sundered_sight:earth")),
+            ("rock".to_owned(), entry(6.0, "sundered_sight:grey_stone")),
         ],
     )
     .expect("the test materials are valid")

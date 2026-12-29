@@ -96,7 +96,11 @@ fn grown_on_its_low_side(extent: WorldBounds) -> WorldBounds {
 // THROWAWAY until 3b.1 PR 3: sight reports the appearance's colour as a feature, in its
 // region's palette (Decision 0110-1).
 /// How a material looks to sight, so material never leaves sight (spec 0130, R7): the
-/// appearance labelled `earth` looks `Earthy`, any other `Stony`.
+/// game's own earth appearance (`sundered_sight:earth`, Decision 0109-3) looks `Earthy`, any
+/// other `Stony`.
+/// The game's own earth appearance, by its full label.
+const EARTH: &str = "sundered_sight:earth";
+
 struct StandInLooks<'a> {
     materials: &'a Materials,
     /// The `earth` appearance, found once per look rather than once per sample.
@@ -105,7 +109,7 @@ struct StandInLooks<'a> {
 
 impl<'a> StandInLooks<'a> {
     fn of(materials: &'a Materials) -> Self {
-        let earth = materials.appearance_named("earth");
+        let earth = materials.appearance_named(EARTH);
         Self { materials, earth }
     }
 

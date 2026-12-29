@@ -254,10 +254,12 @@ spec 0002's and 0006's terrain tests take a material id from a table where they 
   [`test_content_is_a_game_change`, `test_content_is_not_a_build_input`]
 
 ##### R7: Sight is unchanged on screen
-Sight maps a material's appearance to the stand-in `Look` until PR 3: the appearance
-labelled `earth` looks `Earthy`, any other `Stony` (`appearance_named`, marked
-`THROWAWAY until 3b.1 PR 3`). Chalk therefore already looks like rock, and the
-showcase stills don't change.
+Sight maps a material's appearance to the stand-in `Look` until PR 3: the game's own
+earth appearance, `sundered_sight:earth`, looks `Earthy`, any other `Stony`
+(`appearance_named`, marked `THROWAWAY until 3b.1 PR 3`). Chalk therefore already looks
+like rock, and the showcase stills don't change. Checked through the game itself, from the
+repository's content: [`the_floor_looks_earthy_and_the_walls_stony`]
+(`apps/game/tests/play.rs`).
 
 #### PR 3: sight by appearance
 
