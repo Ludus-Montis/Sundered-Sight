@@ -1,4 +1,5 @@
-// What things are and how they look (Decisions 0021-3, 0094-1, 0109-1).
+// What things are and how they look (Decisions 0021-3, 0094-1, 0109-1). Labels here are
+// this pack's own: `chalk` is `sundered_sight::chalk` to the game (Decision 0109-3).
 // Labels are for developers only: the player never sees them, and what a character calls a
 // material is knowledge (Decision 0018-1).
 {
