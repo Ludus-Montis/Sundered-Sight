@@ -4,7 +4,7 @@ use quantities::spatial::{WorldDistance, WorldPosition};
 
 /// How far a patch reaches: a contact by the same part within it, felt the same, is that patch
 /// (Decision 0130-3).
-pub(crate) const PATCH_METRES: f64 = 0.5;
+pub(crate) const PATCH: WorldDistance = WorldDistance::from_centimetres(50);
 
 /// The patches of surfaces a character has made out, as perception judges what is new: where
 /// each is, which part of the body felt it and what it felt. Touch makes them in 3b.2. Private
@@ -38,7 +38,7 @@ impl Patches {
     ) -> Option<bool> {
         let own = self.nearest(at, |held| held.part == part);
         if let Some((held, distance)) = own
-            && distance.metres() <= PATCH_METRES
+            && distance <= PATCH
             && held.features == features
         {
             return None;

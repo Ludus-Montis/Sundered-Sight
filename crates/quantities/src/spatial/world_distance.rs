@@ -16,6 +16,16 @@ impl WorldDistance {
     /// The largest distance a `WorldDistance` can hold; results too large for it saturate here.
     pub const MAX: Self = Self { metres: f64::MAX };
 
+    /// A distance of `centimetres`: always finite and never negative, so it needs no check and
+    /// can make a constant.
+    pub const fn from_centimetres(centimetres: u32) -> Self {
+        // u32 to f64 is exact; `f64::from` isn't usable in a const fn.
+        let whole = centimetres as f64;
+        Self {
+            metres: whole / 100.0,
+        }
+    }
+
     /// Create a new world distance from metres.
     ///
     /// # Errors

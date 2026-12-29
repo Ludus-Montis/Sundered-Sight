@@ -1,10 +1,9 @@
 use std::collections::BTreeMap;
 
 use observation::{Noticed, Observation, PerceivedPosition};
-use quantities::spatial::WorldDistance;
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation, KnownFeature};
 
-use super::{BeliefRecord, Evidence, Patches, patches::PATCH_METRES};
+use super::{BeliefRecord, Evidence, Patches, patches::PATCH};
 
 /// One character's beliefs about what is around it, formed and revised only from
 /// observations, never from the truth (Decisions 0020-1, 0021-1).
@@ -87,7 +86,7 @@ impl Perception {
         };
         let location = BeliefLocation::At {
             at: *at,
-            precision: WorldDistance::from_metres(PATCH_METRES).unwrap_or(WorldDistance::ZERO),
+            precision: PATCH,
         };
         let by = observation.sense;
         let known = features
