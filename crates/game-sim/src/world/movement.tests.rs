@@ -3,7 +3,7 @@ use crate::{
     materials::test_table::soil,
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
-    world::{Contacts, Physique, TouchAcuity},
+    world::{Acuity, Contacts, Physique, SenseAbility},
 };
 
 const LIMIT: f64 = WorldCoordinate::LIMIT_METRES;
@@ -33,7 +33,9 @@ fn walker(position: WorldPosition, intent: Intent) -> Creature {
             step_height: distance(0.5),
             walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
             radius: distance(0.25),
-            touch: TouchAcuity::new(std::num::NonZeroU16::MIN),
+            touch: SenseAbility {
+                acuity: Acuity::new(std::num::NonZeroU16::MIN),
+            },
         },
         intent,
         contacts: Contacts::default(),

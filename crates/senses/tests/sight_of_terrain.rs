@@ -20,7 +20,7 @@ use std::sync::Arc;
 use form::{Feature, PerceivedColour, PlaceForm, RegionIndex, SampledVolume, SeenIndex};
 use game_sim::{
     terrain::{Terrain, TerrainSample},
-    world::{EntityId, Physique, TouchAcuity, World},
+    world::{Acuity, EntityId, Physique, SenseAbility, World},
 };
 use observation::{Noticed, Observation};
 use quantities::{
@@ -102,7 +102,9 @@ fn physique() -> Physique {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
-        touch: TouchAcuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        touch: SenseAbility {
+            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        },
     }
 }
 

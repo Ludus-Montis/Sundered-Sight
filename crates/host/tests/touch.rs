@@ -17,7 +17,7 @@ use form::{Bands, Feature};
 use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
 use game_sim::{
     terrain::Terrain,
-    world::{Physique, TouchAcuity, World},
+    world::{Acuity, Physique, SenseAbility, World},
 };
 use host::PlaySession;
 use quantities::{
@@ -95,7 +95,9 @@ fn session() -> PlaySession {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
-        touch: TouchAcuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        touch: SenseAbility {
+            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        },
     };
     let character = world
         .spawn_creature(at(0.0, 0.0, 0.0), physique)

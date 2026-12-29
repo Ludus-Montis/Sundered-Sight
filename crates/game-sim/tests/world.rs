@@ -20,7 +20,7 @@ use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Mater
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{EntityId, Physique, SpawnError, TouchAcuity, World, WorldError},
+    world::{Acuity, EntityId, Physique, SenseAbility, SpawnError, World, WorldError},
 };
 use quantities::{
     motion::Speed,
@@ -96,7 +96,9 @@ fn physique() -> Physique {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(RADIUS),
-        touch: TouchAcuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        touch: SenseAbility {
+            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        },
     }
 }
 

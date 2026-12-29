@@ -1,4 +1,4 @@
-use super::{BodyExtent, TouchAcuity};
+use super::{BodyExtent, SenseAbility};
 use crate::{motion::Speed, spatial::WorldDistance};
 
 /// A creature's body, as movement and touch use it.
@@ -12,9 +12,9 @@ pub struct Physique {
     pub walking_speed: Speed,
     /// From its centre to its side: it never comes nearer a wall than this.
     pub radius: WorldDistance,
-    /// How finely it feels hardness (Decision 0018-2): one acuity for the whole body until
-    /// anatomy gives each part its own (#141).
-    pub touch: TouchAcuity,
+    /// Its touch (Decision 0018-2): one for the whole body until anatomy gives each part its
+    /// own (#141).
+    pub touch: SenseAbility,
 }
 
 impl Physique {

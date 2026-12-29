@@ -17,7 +17,7 @@ use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Mater
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{Contact, EntityId, Physique, TouchAcuity, World},
+    world::{Acuity, Contact, EntityId, Physique, SenseAbility, World},
 };
 use quantities::{
     motion::Speed,
@@ -71,8 +71,10 @@ fn distance(metres: f64) -> WorldDistance {
     WorldDistance::from_metres(metres).expect("test value is a distance")
 }
 
-fn acuity(bands: u16) -> TouchAcuity {
-    TouchAcuity::new(NonZeroU16::new(bands).expect("test count is not zero"))
+fn touch(bands: u16) -> SenseAbility {
+    SenseAbility {
+        acuity: Acuity::new(NonZeroU16::new(bands).expect("test count is not zero")),
+    }
 }
 
 fn physique() -> Physique {
@@ -81,7 +83,7 @@ fn physique() -> Physique {
         step_height: distance(STEP_HEIGHT),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(RADIUS),
-        touch: acuity(4),
+        touch: touch(4),
     }
 }
 
@@ -165,8 +167,8 @@ fn unknown_id_and_world() -> (EntityId, World) {
 #[test]
 fn a_creature_touches_with_its_acuity() {
     let (world, creature) = world_with_creature(floor_to(10.0));
-    assert_eq!(world.touch_of(creature), Some(acuity(4)));
-    assert_eq!(acuity(4).bands().get(), 4);
+    assert_eq!(world.touch_of(creature), Some(touch(4)));
+    assert_eq!(touch(4).acuity.bands().get(), 4);
 
     let (unknown, world) = unknown_id_and_world();
     assert_eq!(world.touch_of(unknown), None);

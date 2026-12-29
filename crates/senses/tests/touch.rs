@@ -18,7 +18,7 @@ use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Mater
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{EntityId, Physique, TouchAcuity, World, WorldError},
+    world::{Acuity, EntityId, Physique, SenseAbility, World, WorldError},
 };
 use observation::{ContactPart, Noticed, Observation, PerceivedPosition, SenseKind};
 use quantities::{
@@ -71,7 +71,9 @@ fn physique(bands: u16) -> Physique {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
-        touch: TouchAcuity::new(NonZeroU16::new(bands).expect("test count is not zero")),
+        touch: SenseAbility {
+            acuity: Acuity::new(NonZeroU16::new(bands).expect("test count is not zero")),
+        },
     }
 }
 
