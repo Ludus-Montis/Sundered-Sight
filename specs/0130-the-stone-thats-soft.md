@@ -589,6 +589,9 @@ its belief. The cue is drawn so it shows, and the ping on an untouched surface r
    The ground underfoot is always felt first, under the body, so in play the fallback always
    finds it. *Risk:* a creature spawned in the air (warning sign: a first wall contact with
    nothing nearby; accepted, it stands out, as a first patch does).
+   Both of `judge`'s searches look only nearby, the same part's nearest too: a part whose
+   patches all lie beyond the neighbouring regions has met nothing near, and is compared with
+   any part's nearest patch nearby (`patches.tests.rs`).
 5. **3b.2's R8 changes:** with texture, the chalk no longer feels like the soil (finer and
    smoother), so both the chalk and the rock stand out against the floor. 3b.3b's expectation
    makes the chalk stand out for the right reason.
