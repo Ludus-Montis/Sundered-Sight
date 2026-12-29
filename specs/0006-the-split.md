@@ -1,5 +1,5 @@
 ---
-status: draft
+status: green
 ---
 
 # Spec 0006: The split

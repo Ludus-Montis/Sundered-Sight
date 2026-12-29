@@ -5,6 +5,8 @@
 - **Supersedes:** in part, Decision 0095-2 (its crate table: `observation` and `view` depend
   only on `quantities`) and Decision 0020-1 (its crate table)
 
+> Superseded in part by Decision 0110-1: the stand-in `Look`, `Top` and `tops()` go, and `form` holds `Feature` and a volume's palette.
+
 ## Decision
 A small headless crate, `form`, holds the shapes of things and what is seen of them, as
 plain data and pure functions: `RegionIndex`, `SampledVolume` and its `VolumeSample`,

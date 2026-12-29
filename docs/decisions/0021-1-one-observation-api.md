@@ -7,6 +7,7 @@
 > Superseded in part by Decision 0086-1: the senses are implemented in a `senses` crate, not in `game-sim`.
 > Superseded in part by Decision 0086-2: a tracking handle is a presence number, kept per observer and per sense.
 > Superseded in part by Decision 0108-2: what a sense notices is an enum by kind (presence, place), and the subject folds into it.
+> Superseded in part by Decision 0110-1: `Feature` lives in `form`, and `observation` re-exports it.
 
 ## Decision
 All perception, by every sense and for every entity (the player's character and NPCs

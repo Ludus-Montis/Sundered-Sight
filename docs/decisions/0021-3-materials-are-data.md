@@ -4,6 +4,8 @@
 - **Date:** 2026-12-19
 - **Supersedes:** none
 
+> Superseded in part by Decision 0109-1: the table is loaded from JSON5 content files, not built in code.
+
 ## Decision
 A material is a `MaterialId` into a table of definitions held by the simulation: a
 developer label, its true properties (hardness first) and its appearance. Terrain stores
