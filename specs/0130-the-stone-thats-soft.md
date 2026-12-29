@@ -644,7 +644,7 @@ otherwise.
 | `reading(pinged: Pinged, at: WorldPosition, patches: &Patches, look: &[Feature]) -> String` | A surface: its nearest patch, else `look` as known by sight, each `worded`; a creature: "a creature" |
 | `Patches::nearest` | Looks as far as each patch's own `location.precision`, not a constant of its own (#146) |
 | `Looks` | A region's palette and the palette entry of each triangle of its mesh, in the mesh's order: `of(volume: &SampledVolume) -> Looks` and `at(&self, triangle: usize) -> &[Feature]`, empty past the end. The ping reads the triangle it hit |
-| The cue | Emissive, so it shows as a glow and not a black disc. Checked by eye |
+| The cue | Casts and takes no shadow, so it shows as a glow: half buried in the solid it marks, its shadow was the black disc seen on the floor. Unlit, as before. Checked by eye |
 
 #### Requirements and acceptance criteria
 Test names in brackets.

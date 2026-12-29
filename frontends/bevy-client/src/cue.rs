@@ -2,7 +2,10 @@
 //! where it was, fading over a second. It can be missed, as a creak underfoot can; the probe
 //! reads the patch back.
 
-use bevy::prelude::*;
+use bevy::{
+    light::{NotShadowCaster, NotShadowReceiver},
+    prelude::*,
+};
 use quantities::spatial::WorldPosition;
 
 use crate::axes::bevy_position;
@@ -53,11 +56,16 @@ pub(crate) fn show(
         unlit: true,
         ..default()
     });
+    // The point lies just inside the solid met, so the sphere is half buried, often under the
+    // character: it casts no shadow, which showed as a black disc on the floor (spec 0130,
+    // 3b.3a), and takes none, so it glows alike everywhere.
     commands.spawn((
         Cue { left: CUE_SECONDS },
         Mesh3d(mesh.0.clone()),
         MeshMaterial3d(material),
         Transform::from_translation(bevy_position(at)),
+        NotShadowCaster,
+        NotShadowReceiver,
     ));
 }
 
