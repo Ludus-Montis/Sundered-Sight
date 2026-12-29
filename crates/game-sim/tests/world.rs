@@ -509,8 +509,18 @@ fn the_worlds_errors_say_why() {
 fn floor_with_gap(gap: f64) -> Terrain {
     let mut terrain = floor();
     let half = gap / 2.0;
-    fill(&mut terrain, (FEATURE_X, -6.0, 0.0), (3.0, -half, 2.0), rock());
-    fill(&mut terrain, (FEATURE_X, half, 0.0), (3.0, 6.0, 2.0), rock());
+    fill(
+        &mut terrain,
+        (FEATURE_X, -6.0, 0.0),
+        (3.0, -half, 2.0),
+        rock(),
+    );
+    fill(
+        &mut terrain,
+        (FEATURE_X, half, 0.0),
+        (3.0, 6.0, 2.0),
+        rock(),
+    );
     terrain
 }
 
@@ -553,7 +563,10 @@ fn a_gap_as_wide_as_the_body_is_walked_through() {
     walk(&mut world, creature, east(), 100);
 
     let (x, _, _) = position(&world, creature);
-    assert!(x > 3.0, "expected to walk through the gap, stopped at {x} m");
+    assert!(
+        x > 3.0,
+        "expected to walk through the gap, stopped at {x} m"
+    );
 }
 
 #[test]
@@ -564,8 +577,5 @@ fn a_gap_narrower_than_the_body_blocks() {
     walk(&mut world, creature, east(), 100);
 
     let (x, _, _) = position(&world, creature);
-    assert!(
-        x < FEATURE_X,
-        "expected the gap to block, walked to {x} m"
-    );
+    assert!(x < FEATURE_X, "expected the gap to block, walked to {x} m");
 }
