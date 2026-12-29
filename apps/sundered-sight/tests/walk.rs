@@ -232,6 +232,9 @@ fn the_rooms_walk_is_seen_standing_until_told_and_opposite_keys_cancel() {
     }
 }
 
+/// A step's x and y, as across a wall and along it.
+type AcrossAlong = fn((f64, f64)) -> (f64, f64);
+
 /// Spec 0130, 3b.3a R12: a diagonal walks at walking speed, meets its wall and slides along
 /// it at cos 45° of the pace (Decision 0130-4 point 5); it no longer stops dead.
 #[test]
@@ -239,7 +242,7 @@ fn the_rooms_walk_is_seen_going_diagonally_and_sliding_along_walls() {
     let legs = replay_the_rooms_walk();
     let (tick, slide) = (0.05, 0.05 * std::f64::consts::FRAC_1_SQRT_2);
     // Each leg's keys, its wall, and which axis of a step crosses towards that wall.
-    let walls: [([&str; 2], f64, fn((f64, f64)) -> (f64, f64)); 2] = [
+    let walls: [([&str; 2], f64, AcrossAlong); 2] = [
         (["w", "a"], 1.0, |(x, y)| (x, y)),
         (["w", "d"], 7.0, |(x, y)| (y, x)),
     ];
