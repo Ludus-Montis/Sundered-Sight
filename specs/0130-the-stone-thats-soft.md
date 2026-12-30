@@ -860,7 +860,7 @@ these (owner, 2026-12-29), which 3b.3b's own settled point 1 splits among 3b.3b,
 | `Reading` | Public fields `broader: Option<KnownKind>`, `guess: Option<Guess>`, `others: Vec<KnownKind>`, `features: Vec<KnownFeature>` |
 | `BeliefContent::Patch` | `features` becomes `reading: Reading`; `stood_out` is the surprise where the look has a guess |
 | `BeliefContent::Look` | Public fields `features: Vec<Feature>`, the look as sight made it out, and `reading: Reading` |
-| `BeliefContent::Stretch` | Public fields `samples: Vec<WorldPosition>`, its surface samples, and `reading: Reading` |
+| `BeliefContent::Stretch` | Public fields `samples: Arc<[WorldPosition]>`, its surface samples, shared as a place's volume is, since every belief is cloned each frame; and `reading: Reading` |
 
 ##### `perception`
 | Item | Shape |
@@ -883,10 +883,11 @@ their reading changes.
 
   | Kind | Name | Kind of | Ranges |
   |---|---|---|---|
-  | `rock` | rock | | |
+  | `rock` | rock | | hardness 2.5 to 10 |
   | `stone` | stone | `rock` | hardness 5 to 10, roughness 0.5 to 1 |
   | `earth` | earth | | hardness 0 to 2.5, coarseness 0.5 to 1 |
 
+  Rock describes hardness, or it would fit every look and leave earth's with two candidates.
   Grey stone looks like stone and earth like earth; rock feels like stone and soil like earth;
   chalk feels like neither, outside stone's hardness and roughness.
 - `ContentParts` gains `knowledge: Knowledge`, the kinds the character's background teaches,
