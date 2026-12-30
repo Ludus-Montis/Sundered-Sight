@@ -779,7 +779,8 @@ these (owner, 2026-12-29), which 3b.3b's own settled point 1 splits among 3b.3b,
    kinds without colour match any hard-looking thing (then a colour range, settled first).
 3. **A debug background** (owner). `backgrounds.json5` holds elements by category, each with
    `teaches: [kind labels]`; the character gives `background: { upbringing: "debug" }` in
-   `room.json5`. The one element is `upbringing: debug`, teaching rock, stone and earth,
+   `room.json5`, a core category naming one element and an optional one a list
+   (`profession: ["mason"]`). A character with no `background` knows no kind. The one element is `upbringing: debug`, teaching rock, stone and earth,
    THROWAWAY until #148. An unknown category, element or kind is refused; that every core
    category is given waits for #148. *Risk:* the debug element ships as real content (guard:
    its marker).
@@ -834,7 +835,8 @@ these (owner, 2026-12-29), which 3b.3b's own settled point 1 splits among 3b.3b,
      goes under the guess's broader kind, or, where it has none, an unnamed broader kind is
      formed over both (0130-5 point 7).
    - **A patch's reading:** its features are what was felt and the look there, folded as
-     point 6 says; its guess, by touch, is the kind among the look's candidates and others
+     point 6 says, in property order (colour, hardness, roughness, coarseness, slipperiness)
+     and within a property by sense, sight before touch; its guess, by touch, is the kind among the look's candidates and others
      whose ranges for touch fit what was felt, the guess first, then the others in the order
      they were learned; none if none fits.
    - **A stretch's reading:** the look's, with the guess of the patch that formed it, by
@@ -865,7 +867,7 @@ these (owner, 2026-12-29), which 3b.3b's own settled point 1 splits among 3b.3b,
 |---|---|
 | `Range` | `Copy`, `Debug`, `PartialEq`: `new(from: f64, to: f64) -> Option<Range>`, fractions of the scale with 0 ≤ `from` < `to` ≤ 1; `from(self)`, `to(self)` |
 | `TaughtKind` | Plain data, public fields `label: String`, `name: String`, `kind_of: Option<String>`, `ranges: Vec<(Property, Range)>` for every sense, `by_sense: Vec<(SenseKind, Property, Range)>` |
-| `Knowledge::new(kinds: Vec<TaughtKind>) -> Result<Knowledge, KnowledgeError>` | What a character knows at the start. Labels serve only to link `kind_of`, and are not kept |
+| `Knowledge::new(kinds: Vec<TaughtKind>) -> Result<Knowledge, KnowledgeError>` | What a character knows at the start. Labels serve only to link `kind_of`, and are not kept. `Default` knows no kind |
 | `KnowledgeError` | `DuplicateLabel(String)`, `UnknownBroader { kind, broader }`, `Cycle(String)`, with `Display` and `Error` |
 | `Perception::knowing(knowledge: Knowledge) -> Perception` | A character who knows those kinds and believes nothing yet; `new()` knows no kind |
 | `Perception::believe` | A place's palette entries not yet matched form `Look` beliefs; a contact forms a patch as settled point 9 says, learns from a surprise, and forms its stretch |
@@ -896,7 +898,7 @@ their reading changes.
 ##### `bevy-client`
 | Item | Shape |
 |---|---|
-| `worded(reading: &Reading) -> String` | Replaces 3b.3a's: "{broader}: {guess} {how} ({features}); could be {others}", each part left out when it has nothing. `how` is "by the look of it" by sight, "by the feel of it" by touch, "by what was felt nearby" when nearby. A kind is its name, else "the {words of apart} stuff". Each feature is "looks …" by sight, "feels …" by touch, "looks and feels …" by both, worded as 3b.3a settled point 2; colour isn't worded. With no guess, "nothing known looks like this" stands for the guess |
+| `worded(reading: &Reading) -> String` | Replaces 3b.3a's: "{broader}: {guess} {how} ({features}); could be {others}", each part left out when it has nothing. Features are worded in order, the verb ("looks", "feels", "looks and feels") said again only where it changes. `how` is "by the look of it" by sight, "by the feel of it" by touch, "by what was felt nearby" when nearby. A kind is its name, else "the {words of apart} stuff". Each feature is "looks …" by sight, "feels …" by touch, "looks and feels …" by both, worded as 3b.3a settled point 2; colour isn't worded. With no guess, "nothing known looks like this" stands for the guess; with nothing at all, "nothing made out" |
 | `reading(pinged, at, known: &Known, look: &[Feature]) -> String` | A surface by settled point 5's order; a creature as before |
 | `Known` | Replaces `Patches`: the patches, looks and stretches sent, by belief id; `apply(&Update)`. Not THROWAWAY; #153 watches it |
 
@@ -914,6 +916,7 @@ Test names in brackets.
 - The content loads rock, stone under rock, and earth, from the debug upbringing.
   [`the_background_teaches_kinds`]
 - A kind taught by two elements is known once. [`a_kind_taught_twice_is_known_once`]
+- A room with no background knows no kind. [`a_room_without_a_background_knows_nothing`]
 - `each_invalid_value_is_refused_with_its_file` gains settled point 3's refusals and the
   game's: a range outside its scale or falling, an unknown property, an unknown `kind_of`,
   category, element or kind.
@@ -949,6 +952,7 @@ Test names in brackets.
   entry by both. [`a_patch_reads_what_was_felt_and_seen`]
 - A patch of rock reads guess stone by touch, its features confirmed where the bands fit.
   [`a_patch_felt_as_expected_is_confirmed`]
+- Senses that agree keep the narrower bands. [`agreeing_senses_keep_the_narrower_bands`]
 
 ##### R24: Contiguity (`perception/tests/contiguity.rs`)
 - A patch forms a stretch of the surface samples with its look, joined to it and within 2 m;
@@ -956,8 +960,8 @@ Test names in brackets.
   others. [`a_patch_guesses_the_surface_joined_to_it`]
 - A sample of another look, one cut off by a sample of another look or by open air, and one
   past 2 m are left out. [`a_stretch_stops_at_a_break_and_at_its_reach`]
-- Only the patch's region and its neighbours are traced.
-  [`a_stretch_stays_in_the_regions_near_its_patch`]
+- A stretch crosses into the next region, holding a sample both regions carry once.
+  [`a_stretch_reaches_into_the_next_region`]
 - A later patch takes its stretch's samples from an earlier stretch, which changes.
   [`the_last_patch_felt_guesses`]
 - Nothing changes a stretch but a new patch: walking away changes no reading.
@@ -979,6 +983,9 @@ Test names in brackets.
 ##### R27: The client lays readings out (`bevy-client/tests/patches.rs`)
 - Each part of a reading is worded as the API says, and left out when empty.
   [`a_reading_is_worded_in_parts`]
+- Each axis is worded by the middle of its bands, as in 3b.3a.
+  [`each_axis_is_worded_by_its_middle`]
+- What is known follows updates. [`what_is_known_follows_updates`]
 - A ping reads the patch that reaches it, else its stretch, else its look.
   [`a_ping_reads_what_it_hit`, changed]
 
