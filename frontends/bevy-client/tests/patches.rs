@@ -154,7 +154,10 @@ fn look(id: u64, features: Vec<Feature>, reading: Reading) -> Belief {
 fn stretch(id: u64, samples: Vec<WorldPosition>, reading: Reading) -> Belief {
     Belief {
         id: BeliefId::new(id),
-        content: BeliefContent::Stretch { samples, reading },
+        content: BeliefContent::Stretch {
+            samples: samples.into(),
+            reading,
+        },
     }
 }
 

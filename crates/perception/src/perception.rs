@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use observation::{Noticed, Observation, PerceivedPosition};
-use view::{Belief, BeliefContent, BeliefId, BeliefLocation, KnownFeature};
+use view::{Belief, BeliefContent, BeliefId, BeliefLocation, KnownFeature, Reading};
 
 use super::{BeliefRecord, Evidence, Patches, patches::PATCH};
 
@@ -91,11 +91,20 @@ impl Perception {
         let by = observation.sense;
         let known = features
             .iter()
-            .map(|&feature| KnownFeature { feature, by })
+            .map(|&feature| KnownFeature {
+                feature,
+                by: vec![by],
+            })
             .collect();
+        let reading = Reading {
+            broader: None,
+            guess: None,
+            others: Vec::new(),
+            features: known,
+        };
         let content = BeliefContent::Patch {
             location,
-            features: known,
+            reading,
             stood_out,
         };
         let id = self.next_id();

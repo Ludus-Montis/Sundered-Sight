@@ -274,7 +274,7 @@ pub fn stretches(perception: &Perception) -> Vec<(Vec<WorldPosition>, Reading)> 
     perception
         .beliefs()
         .filter_map(|belief| match belief.content {
-            BeliefContent::Stretch { samples, reading } => Some((samples, reading)),
+            BeliefContent::Stretch { samples, reading } => Some((samples.to_vec(), reading)),
             _ => None,
         })
         .collect()
