@@ -43,7 +43,9 @@
    several candidate kinds, an untouched surface keeps the kind the character took that look
    to be before the doubt arose (stone); a touched patch is the kind what was felt fits (the
    soft stuff). A newly learned kind is never the guess where it hasn't been felt (Decision
-   0130-1 point 3).
+   0130-1 point 3), except near where it has: a surface joined without a break to a felt
+   patch, looking the same and within a short reach of it, goes by what was felt there (spec
+   0130, 3b.3b settled point 2).
 9. **Perception sends readings** (owner, choice 9). Each patch and look belief carries its
    reading as structured data in `view`: its broader kind, its working guess and how that is
    known (seen or felt), its other candidates, and its features. The client lays the reading

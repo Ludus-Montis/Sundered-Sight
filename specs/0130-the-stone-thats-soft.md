@@ -726,12 +726,33 @@ glows where the chalk and the rock stand out, and Q reads "felt soft, smooth, fi
 the chalk and "looks hard, rough, fine, grippy" on stone not yet touched.
 
 ### 3b.3b Touch teaches
-Its public API and requirements are added at its start, from settled points 6 and 7, and:
+Its public API and requirements are added at its start, from settled points 6 and 7, and
+these (owner, 2026-12-29):
 
-1. **A reading says how each feature is known** (owner, 2026-12-29): which senses made it
-   out, and whether they agree. A feature two senses agree on is confirmed: looks rough and
-   felt rough. Where they disagree, as chalk's hardness does, that is the surprise of 0130-5
-   point 6. Confirmation is perception's, in its readings, never the client's.
+1. **A reading says how each feature is known:** which senses made it out, and whether they
+   agree. A feature two senses agree on is confirmed: looks rough and felt rough. Where they
+   disagree, as chalk's hardness does, that is the surprise of 0130-5 point 6. Confirmation is
+   perception's, in its readings, never the client's.
+2. **Contiguity shapes the working guess, nearby.** An untouched surface of the same look,
+   joined without a break to a felt patch and within a short reach of it (a couple of metres),
+   takes what was felt there as its working guess: "the soft stuff, by what was felt nearby;
+   could be stone". The other candidates stay, and every touch overrides. "Joined" is traced on
+   the samples (neighbouring solid samples with the same palette entry), in perception, from
+   the place beliefs it holds, only within the felt patch's region and its neighbours, and only
+   when a patch is formed. A guess changes only when a patch is felt, never by distance alone.
+   *Risks:* rock beside the chalk is guessed soft up to the reach past the seam (accepted: the
+   eyes can't see the seam either); tracing stalls a surprise (warning sign: a hitch on a
+   new patch).
+3. **The player names a kind with Shift+Q** (#149, brought forward). Shift+Q on a surface
+   names the kind it is believed to be: an unnamed kind gets the name, and from then on readings
+   and the pointer use it ("Chalk"; elsewhere "looks like Chalk"). A name is a label only; it
+   conveys nothing of what a kind can do (#149). The first prompt is minimal, a line of text
+   typed and confirmed; a fuller knowledge view is #154. *Risks:* 3b.3b outgrows one sitting
+   (warning sign: past about 1,500 lines; then naming splits off as 3b.3c); text entry grows a
+   UI before it is designed (then capture it, and keep the line).
+4. **The pattern draws the working guess:** a surface is drawn by its guess's substance,
+   through the shader's texture axes and the bumps' shape (0130-5 point 10), so a touched patch
+   and its contiguous stretch look as they were felt.
 
 ## Throwaway, by step
 - **3b.1 PR 2:** sight's mapping from appearance label to the stand-in `Look`, until PR 3.
