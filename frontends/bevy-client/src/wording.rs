@@ -1,8 +1,9 @@
 //! How the probe lays out a reading perception sent (spec 0130, 3b.3b; Decision 0130-5 point
-//! 9): "{how} {guess} ({features}); could be {others}", each part left out when it has
-//! nothing. Only the most specific kinds are worded; the broader kind waits for a view of what
-//! is known (3b.3b settled point 11, #154). It words what perception decided, and decides
-//! nothing itself.
+//! 9): the overall belief, "{how} {guess}; could be {others}", its most specific kinds only.
+//! What each sense made out, and the broader kind, wait for a view of what is known (3b.3b
+//! settled point 11, #154), except where nothing known fits: then what was made out is all
+//! there is to say, "nothing known looks like this ({features})". It words what perception
+//! decided, and decides nothing itself.
 //!
 //! Watched (#153): how what the character knows reaches the player; names (#149) and
 //! languages (#148) will come through here.
@@ -27,13 +28,11 @@ pub fn worded(reading: &Reading) -> String {
     if reading.guess.is_none() && features.is_empty() && others.is_empty() {
         return "nothing made out".to_owned();
     }
-    let mut worded = reading
-        .guess
-        .as_ref()
-        .map_or_else(|| UNKNOWN.to_owned(), guess_worded);
-    if !features.is_empty() {
-        worded = format!("{worded} ({features})");
-    }
+    let mut worded = match &reading.guess {
+        Some(guess) => guess_worded(guess),
+        None if features.is_empty() => UNKNOWN.to_owned(),
+        None => format!("{UNKNOWN} ({features})"),
+    };
     if !others.is_empty() {
         worded = format!("{worded}; could be {}", others.join(" or "));
     }
