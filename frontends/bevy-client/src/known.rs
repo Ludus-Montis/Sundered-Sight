@@ -57,7 +57,8 @@ pub enum Touched {
     /// The faces of these regions: a patch's region and those within its reach, or the
     /// regions of a stretch's samples, before the change and after.
     Regions(BTreeSet<RegionIndex>),
-    /// The faces of every region holding this look.
+    /// The faces of every region holding this look: one new, gone, or now taken to be
+    /// something else.
     Look(Vec<Feature>),
 }
 
@@ -209,8 +210,22 @@ impl Held {
     }
 }
 
-/// What a belief that was `was` and is now `now` touches: both together.
+/// What a belief that was `was` and is now `now` touches: both together. A look read again
+/// but taken to be the same touches nothing, since every face it draws is drawn as before; one
+/// whose substance changes, as magic may swap it one day, touches every face it draws.
 fn touched_by(was: Option<&Held>, now: Option<&Held>) -> Touched {
+    if let (
+        Some(Held::Look { features, reading }),
+        Some(Held::Look {
+            features: is,
+            reading: now,
+        }),
+    ) = (was, now)
+        && features == is
+        && reading.substance == now.substance
+    {
+        return Touched::Nothing;
+    }
     match (was.map(Held::touches), now.map(Held::touches)) {
         (Some(Touched::Regions(mut before)), Some(Touched::Regions(after))) => {
             before.extend(after);
