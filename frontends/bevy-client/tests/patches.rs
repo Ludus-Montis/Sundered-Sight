@@ -5,8 +5,10 @@
 //! Written before the implementation. The client holds the patches, looks and stretches it
 //! is sent, by belief id. A ping on a surface reads the patch that reaches it, as far as its
 //! own size, else the stretch with a sample within a sample's spacing (0.25 m) of it, else the
-//! look whose features equal what was drawn there. A reading is worded "{broader}: {guess}
-//! {how} ({features}); could be {others}", each part left out when it has nothing. Each axis
+//! look whose features equal what was drawn there. A reading is worded "{how} {guess}
+//! ({features}); could be {others}", each part left out when it has nothing: the most specific
+//! kind only, never its broader one (3b.3b settled point 11), and a guess "looks like" it by
+//! sight or by what was felt nearby, "feels like" it by touch. Each axis
 //! is worded by the middle of its bands: hardness soft, firm or hard (below 0.3, below 0.55,
 //! else); roughness smooth or rough, coarseness fine or coarse, slipperiness grippy or slick,
 //! by whether the middle is below or above 0.5, and left out at exactly 0.5.
@@ -170,13 +172,13 @@ fn holding(updates: &[Update]) -> Known {
     known
 }
 
-const LOOK: &str = "rock: stone by the look of it (looks hard, rough, fine, grippy); \
-                    could be the soft, smooth stuff";
-const CHALK: &str = "rock: the soft, smooth stuff by the feel of it (looks hard, feels soft, \
-                     looks rough, feels smooth, looks fine, feels fine, looks grippy, feels \
-                     grippy); could be stone";
-const NEARBY: &str = "rock: the soft, smooth stuff by what was felt nearby (looks hard, rough, \
-                      fine, grippy); could be stone";
+const LOOK: &str = "looks like stone (looks hard, rough, fine, grippy); could be the soft, \
+                    smooth stuff";
+const CHALK: &str = "feels like the soft, smooth stuff (looks hard, feels soft, looks rough, \
+                     feels smooth, looks fine, feels fine, looks grippy, feels grippy); could \
+                     be stone";
+const NEARBY: &str = "looks like the soft, smooth stuff (looks hard, rough, fine, grippy); \
+                      could be stone";
 
 #[test]
 fn a_reading_is_worded_in_parts() {
@@ -192,7 +194,7 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(
         worded(&confirmed),
-        "rock: stone by the feel of it (looks and feels hard, rough)",
+        "feels like stone (looks and feels hard, rough)",
         "senses that agree are worded together"
     );
 
@@ -225,6 +227,20 @@ fn a_reading_is_worded_in_parts() {
         features: Vec::new(),
     };
     assert_eq!(worded(&nothing), "nothing made out");
+
+    let unnamed = Reading {
+        others: vec![KnownKind {
+            id: KindId::new(7),
+            name: None,
+            apart: Vec::new(),
+        }],
+        ..look_reading()
+    };
+    assert_eq!(
+        worded(&unnamed),
+        "looks like stone (looks hard, rough, fine, grippy); could be something unnamed",
+        "an unnamed kind set apart by nothing, as a kind formed over two is"
+    );
 }
 
 #[test]
@@ -337,6 +353,6 @@ fn what_is_known_follows_updates() {
     known.apply(&Update::Change(look(1, grey_stone(), learned)));
     assert_eq!(
         ping(&known),
-        "rock: stone by the look of it (looks hard, rough, fine, grippy)"
+        "looks like stone (looks hard, rough, fine, grippy)"
     );
 }
