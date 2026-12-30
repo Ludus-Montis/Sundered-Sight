@@ -1,5 +1,7 @@
 use std::{error::Error, fmt};
 
+use super::Fraction;
+
 /// How hard a material is, on our own authored scale from 0 to 10, ordered like Mohs
 /// (Decision 0094-3). Rules compare and band it; none treats it as a force.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
@@ -34,8 +36,8 @@ impl Hardness {
 
     /// Where it lies on the scale, from 0 (softest) to 1 (hardest): what a sense bands
     /// (Decision 0130-3).
-    pub fn fraction(self) -> f64 {
-        (self.scale - SOFTEST) / (HARDEST - SOFTEST)
+    pub fn fraction(self) -> Fraction {
+        Fraction::clamped((self.scale - SOFTEST) / (HARDEST - SOFTEST))
     }
 }
 

@@ -1,23 +1,41 @@
 use std::num::NonZeroU16;
 
-use form::Bands;
-use game_sim::world::Acuity;
+use form::{Bands, Feature};
+use game_sim::{
+    materials::{Fraction, Substance},
+    world::Acuity,
+};
 
-/// How near an edge between two bands, as a share of a band, a value is felt as both
+/// How near an edge between two bands, as a share of a band, a value is placed in both
 /// (Decision 0130-3).
 const BLURRED: f64 = 0.25;
 
-/// The bands a sense of `acuity` places `fraction` in, a value from 0 to 1 along a property's
+/// The features a sense of `acuity` makes out of `substance`: its hardness, roughness,
+/// coarseness and slipperiness, each banded, in that order. The one place that lists them,
+/// for a material's own substance and an appearance's apparent one alike.
+///
+/// Cost: constant, four bandings; the caller collects them.
+pub(crate) fn features_of(substance: Substance, acuity: Acuity) -> impl Iterator<Item = Feature> {
+    let banding =
+        move |fraction, feature: fn(Bands) -> Feature| banded(fraction, acuity).map(feature);
+    [
+        banding(substance.hardness.fraction(), Feature::Hardness),
+        banding(substance.roughness, Feature::Roughness),
+        banding(substance.coarseness, Feature::Coarseness),
+        banding(substance.slipperiness, Feature::Slipperiness),
+    ]
+    .into_iter()
+    .flatten()
+}
+
+/// The bands a sense of `acuity` places `fraction` in, where a value lies along a property's
 /// range: the band it falls in, or, within a quarter of a band of the edge with its
-/// neighbour, both. `None` only if `fraction` is off the range.
+/// neighbour, both. `None` only if the bands can't be made, which a fraction never asks.
 ///
 /// Cost: constant; no allocation.
-pub(crate) fn banded(fraction: f64, acuity: Acuity) -> Option<Bands> {
-    if !(0.0..=1.0).contains(&fraction) {
-        return None;
-    }
+fn banded(fraction: Fraction, acuity: Acuity) -> Option<Bands> {
     let count = acuity.bands();
-    let along = fraction * f64::from(count.get());
+    let along = fraction.value() * f64::from(count.get());
     let band = band_holding(along, count);
     let from = if along - f64::from(band) < BLURRED {
         band.saturating_sub(1)

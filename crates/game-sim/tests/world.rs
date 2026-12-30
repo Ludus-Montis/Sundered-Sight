@@ -16,7 +16,9 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
+use game_sim::materials::{
+    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
+};
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
@@ -31,11 +33,18 @@ use std::num::NonZeroU16;
 
 /// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2).
 fn materials() -> Materials {
+    let substance = |hardness, roughness, coarseness, slipperiness| Substance {
+        hardness: Hardness::from_scale(hardness).expect("test hardness is on the scale"),
+        roughness: Fraction::new(roughness).expect("test fraction lies from 0 to 1"),
+        coarseness: Fraction::new(coarseness).expect("test fraction lies from 0 to 1"),
+        slipperiness: Fraction::new(slipperiness).expect("test fraction lies from 0 to 1"),
+    };
     let appearance = |red, green, blue| Appearance {
         colour: SrgbColour { red, green, blue },
+        substance: substance(6.0, 0.6, 0.35, 0.15),
     };
     let entry = |scale, appearance: &str| MaterialEntry {
-        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+        substance: substance(scale, 0.6, 0.35, 0.15),
         appearance: appearance.to_owned(),
     };
     Materials::new(
@@ -97,6 +106,9 @@ fn physique() -> Physique {
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(RADIUS),
         touch: SenseAbility {
+            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        },
+        sight: SenseAbility {
             acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
         },
     }
@@ -581,4 +593,111 @@ fn a_gap_narrower_than_the_body_blocks() {
 
     let (x, _, _) = position(&world, creature);
     assert!(x < FEATURE_X, "expected the gap to block, walked to {x} m");
+}
+
+// Spec 0130, 3b.3a R11: sight has an acuity (Decision 0130-4).
+
+#[test]
+fn a_creature_sees_with_its_acuity() {
+    let (world, creature) = world_with_creature(floor());
+    let four = SenseAbility {
+        acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+    };
+    assert_eq!(world.sight_of(creature), Some(four));
+
+    let (unknown, world) = unknown_id_and_world();
+    assert_eq!(world.sight_of(unknown), None);
+}
+
+// Spec 0130, 3b.3a R12: the body slides along what it meets (Decision 0130-4 point 5).
+
+/// The floor with a rock wall 2 m high and 1 m thick along x = 2 m, from y = -9 m to 9 m.
+fn floor_with_long_wall() -> Terrain {
+    let mut terrain = floor();
+    fill(
+        &mut terrain,
+        (FEATURE_X, -9.0, 0.0),
+        (3.0, 9.0, 2.0),
+        rock(),
+    );
+    terrain
+}
+
+/// The nearest the body's centre may come to the wall at x = 2 m, and the farthest back it
+/// may stop: a tick's travel and a grid spacing short of that.
+fn against_the_wall() -> std::ops::RangeInclusive<f64> {
+    let farthest = FEATURE_X - RADIUS;
+    farthest - TICK_TRAVEL - SPACING..=farthest + TOLERANCE
+}
+
+#[test]
+fn walking_at_an_angle_slides_along_a_wall() {
+    let (mut world, creature) = world_with_creature(floor_with_long_wall());
+    let north_east = direction(1.0, 1.0, 0.0);
+
+    // At 0.05 m a tick, 45° from the wall, it reaches the wall within 50 ticks.
+    walk(&mut world, creature, north_east, 80);
+    let (x, before, _) = position(&world, creature);
+    assert!(against_the_wall().contains(&x), "at the wall, x = {x} m");
+
+    let ticks = 20;
+    for _ in 0..ticks {
+        world.step();
+        let (x, _, _) = position(&world, creature);
+        assert!(
+            x <= FEATURE_X - RADIUS + TOLERANCE,
+            "never nearer the wall than its radius: x = {x} m"
+        );
+    }
+    let (x, after, z) = position(&world, creature);
+    assert!(
+        against_the_wall().contains(&x),
+        "still at the wall, x = {x} m"
+    );
+    let along = after - before;
+    let expected = f64::from(ticks) * TICK_TRAVEL * std::f64::consts::FRAC_1_SQRT_2;
+    assert!(
+        (along - expected).abs() <= expected * 0.1,
+        "slid {along} m along the wall in {ticks} ticks, expected about {expected} m"
+    );
+    assert!(z.abs() <= TOLERANCE, "still on the floor, z = {z} m");
+}
+
+#[test]
+fn walking_straight_at_a_wall_stops() {
+    let (mut world, creature) = world_with_creature(floor_with_long_wall());
+
+    walk(&mut world, creature, east(), 100);
+    let first = position(&world, creature);
+    run(&mut world, 20);
+
+    assert_near(position(&world, creature), first);
+    assert!(
+        against_the_wall().contains(&first.0),
+        "at the wall: {first:?}"
+    );
+    assert_near((0.0, first.1, first.2), (0.0, 0.0, 0.0));
+}
+
+#[test]
+fn in_a_corner_the_body_stays() {
+    // The long wall along x = 2 m, and a second wall along y = 2 m meeting it.
+    let mut terrain = floor_with_long_wall();
+    fill(
+        &mut terrain,
+        (-9.0, FEATURE_X, 0.0),
+        (3.0, 3.0, 2.0),
+        rock(),
+    );
+    let (mut world, creature) = world_with_creature(terrain);
+
+    walk(&mut world, creature, direction(1.0, 1.0, 0.0), 150);
+    let first = position(&world, creature);
+    run(&mut world, 20);
+
+    assert_near(position(&world, creature), first);
+    assert!(
+        against_the_wall().contains(&first.0) && against_the_wall().contains(&first.1),
+        "held in the corner: {first:?}"
+    );
 }

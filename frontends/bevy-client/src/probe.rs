@@ -1,6 +1,7 @@
 //! The probe (Decisions 0130-1, 0130-3): pressing Q pings whatever belief is drawn under the
 //! mouse cursor, a surface or a creature, and a label pinned to the point pinged says what the
-//! character holds of it, fading over two seconds. It is read from the beliefs the client has
+//! character holds of it, fading over two seconds; an untouched surface, what was made out of
+//! the face struck. It is read from the beliefs the client has
 //! been sent, aimed at what the client drew, the believed world, and gathers no evidence.
 
 use bevy::{prelude::*, window::PrimaryWindow};
@@ -8,6 +9,7 @@ use bevy::{prelude::*, window::PrimaryWindow};
 use crate::{
     axes::world_position,
     draw::Pingable,
+    looks::Looks,
     patches::{Patches, reading},
 };
 
@@ -52,7 +54,7 @@ fn setup(mut commands: Commands) {
 type Aim<'w, 's> = (
     Query<'w, 's, &'static Window, With<PrimaryWindow>>,
     Query<'w, 's, (&'static Camera, &'static GlobalTransform), With<Camera3d>>,
-    Query<'w, 's, &'static Pingable>,
+    Query<'w, 's, (&'static Pingable, Option<&'static Looks>)>,
     MeshRayCast<'w, 's>,
 );
 
@@ -93,12 +95,18 @@ pub(crate) fn probe(
             let drawn = |entity| pingable.contains(entity);
             let settings = MeshRayCastSettings::default().with_filter(&drawn);
             let (entity, hit) = ray_cast.cast_ray(ray, &settings).first()?;
-            Some((pingable.get(*entity).ok()?.0, hit.point))
+            let (pinged, looks) = pingable.get(*entity).ok()?;
+            // What was made out where it struck: the hit triangle's entry, for a surface.
+            let look = looks
+                .zip(hit.triangle_index)
+                .map_or(&[][..], |(looks, triangle)| looks.at(triangle));
+            Some((pinged.0, hit.point, look))
         });
-        if let Some((pinged, point)) = hit {
-            let words =
-                world_position(point).map_or("nothing there", |at| reading(pinged, at, &patches));
-            words.clone_into(&mut text.0);
+        if let Some((pinged, point, look)) = hit {
+            text.0 = world_position(point).map_or_else(
+                || "nothing there".to_owned(),
+                |at| reading(pinged, at, &patches, look),
+            );
             *label = ProbeLabel {
                 at: point,
                 left: PING_SECONDS,

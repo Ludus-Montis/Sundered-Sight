@@ -11,7 +11,7 @@ use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
 use form::SampledVolume;
 use surface::{Surface, SurfaceParts};
 
-use crate::{axes::bevy_axes, face_colours::FaceColours};
+use crate::{axes::bevy_axes, face_colours::FaceColours, looks::Looks};
 
 /// The whole surface of `volume`'s region (Decision 0117-1): `POSITION` in Bevy's axes
 /// (world x, z, -y; Y up) in metres; `NORMAL`, each face's own; `COLOR`, the colour the
@@ -19,6 +19,13 @@ use crate::{axes::bevy_axes, face_colours::FaceColours};
 /// vertices a quad, their own, and `u32` indices, two triangles a quad. A region with no
 /// surface gives a mesh with no vertices.
 pub fn terrain_mesh(volume: &SampledVolume) -> Mesh {
+    drawn(volume).0
+}
+
+/// `volume`'s region drawn: its mesh, as [`terrain_mesh`] says, and its looks, the palette
+/// entry of each quad (spec 0130, 3b.3a), from one meshing of the region. The quads' entries
+/// are copied for the looks, two bytes a quad.
+pub(crate) fn drawn(volume: &SampledVolume) -> (Mesh, Looks) {
     let SurfaceParts {
         points,
         normals,
@@ -35,14 +42,16 @@ pub fn terrain_mesh(volume: &SampledVolume) -> Mesh {
     for &entry in &seen {
         colours.extend([faces.colour(entry); 4]);
     }
-    Mesh::new(
+    let looks = Looks::from_quads(volume.palette().clone(), seen);
+    let mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::default(),
     )
     .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
     .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colours)
-    .with_inserted_indices(Indices::U32(indices))
+    .with_inserted_indices(Indices::U32(indices));
+    (mesh, looks)
 }
 
 #[cfg(test)]

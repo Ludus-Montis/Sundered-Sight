@@ -31,6 +31,9 @@ fn stepping(step_height: f64) -> Physique {
         touch: SenseAbility {
             acuity: Acuity::new(std::num::NonZeroU16::MIN),
         },
+        sight: SenseAbility {
+            acuity: Acuity::new(std::num::NonZeroU16::MIN),
+        },
     }
 }
 

@@ -1,4 +1,4 @@
-use super::{Sense, banding::banded};
+use super::{Sense, banding::features_of};
 
 use form::Feature;
 use game_sim::{
@@ -59,7 +59,7 @@ fn noticed(
     part: ContactPart,
     contact: Contact,
     materials: &Materials,
-    touch: SenseAbility,
+    ability: SenseAbility,
 ) -> Noticed {
     Noticed::Contact {
         part,
@@ -67,18 +67,20 @@ fn noticed(
             at: contact.at,
             precision: WorldDistance::ZERO,
         },
-        features: felt(materials, contact.material, touch),
+        features: material_features(materials, contact.material, ability),
     }
 }
 
-/// Every property of `material` touch reaches, each at `touch`'s acuity: the one place that
-/// lists them (Decision 0130-3). Hardness now; texture, temperature and weight join here
-/// (#142). Nothing for a material the table doesn't hold.
-fn felt(materials: &Materials, material: MaterialId, touch: SenseAbility) -> Vec<Feature> {
+/// The features of `material` itself, made out at `ability`'s acuity (Decisions 0130-3,
+/// 0130-4): its substance; temperature and weight join here (#142). Nothing for a material
+/// the table doesn't hold.
+fn material_features(
+    materials: &Materials,
+    material: MaterialId,
+    ability: SenseAbility,
+) -> Vec<Feature> {
     materials
         .material(material)
-        .and_then(|material| banded(material.hardness.fraction(), touch.acuity))
-        .map(Feature::Hardness)
-        .into_iter()
-        .collect()
+        .map(|material| features_of(material.substance, ability.acuity).collect())
+        .unwrap_or_default()
 }

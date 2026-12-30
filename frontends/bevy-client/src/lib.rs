@@ -9,18 +9,22 @@ mod cue;
 mod draw;
 mod face_colours;
 pub mod keys;
+mod looks;
 mod patches;
 mod play;
 mod probe;
 mod terrain_mesh;
+mod wording;
 
 use api::{Frontend, FrontendError, Session};
 use bevy::prelude::*;
 use quantities::time::TICKS_PER_SECOND;
 
 use capture::CapturePlugin;
-pub use patches::{Patches, Pinged, patch_reading, reading};
+pub use looks::Looks;
+pub use patches::{Patches, Pinged, reading};
 pub use terrain_mesh::terrain_mesh;
+pub use wording::worded;
 
 /// The Bevy client, ready to run a session.
 pub struct BevyClient {

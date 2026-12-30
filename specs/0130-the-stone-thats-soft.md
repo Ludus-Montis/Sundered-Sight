@@ -589,6 +589,9 @@ its belief. The cue is drawn so it shows, and the ping on an untouched surface r
    The ground underfoot is always felt first, under the body, so in play the fallback always
    finds it. *Risk:* a creature spawned in the air (warning sign: a first wall contact with
    nothing nearby; accepted, it stands out, as a first patch does).
+   Both of `judge`'s searches look only nearby, the same part's nearest too: a part whose
+   patches all lie beyond the neighbouring regions has met nothing near, and is compared with
+   any part's nearest patch nearby (`patches.tests.rs`).
 5. **3b.2's R8 changes:** with texture, the chalk no longer feels like the soil (finer and
    smoother), so both the chalk and the rock stand out against the floor. 3b.3b's expectation
    makes the chalk stand out for the right reason.
@@ -600,9 +603,10 @@ its belief. The cue is drawn so it shows, and the ping on an untouched surface r
 |---|---|
 | `materials::Fraction` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`. A value from 0 to 1, both allowed: `new(f64) -> Result<Fraction, FractionError>`, refusing NaN, infinities and values outside; `value(self) -> f64` |
 | `materials::FractionError` | `NotFinite` or `OutOfRange`, with `Display` and `Error` |
-| `materials::Texture` | `Copy`, `Debug`, `PartialEq`; public fields `roughness`, `coarseness`, `slipperiness`, each a `Fraction` (plain data: `Fraction` holds the range) |
-| `Material`, `MaterialEntry` | Gain public field `texture: Texture` |
-| `Appearance` | Gains public fields `hardness: Hardness` (apparent) and `texture: Texture` (apparent) |
+| `materials::Substance` | `Copy`, `Debug`, `PartialEq`; public fields `hardness: Hardness` and `roughness`, `coarseness`, `slipperiness`, each a `Fraction`: what a thing is made like, named for no sense, since other senses will make out these properties too (owner, 2026-12-29; plain data, each type holds its range). Only what a material always is; what the surroundings change, such as wetness, stays out |
+| `Material`, `MaterialEntry` | `hardness` becomes public field `substance: Substance` |
+| `Appearance` | Gains public field `substance: Substance`, apparent: it can differ from the material's own |
+| `Hardness::fraction` | Returns a `Fraction`, so every property is banded from one type (owner) |
 | `Physique` | Gains public field `sight: SenseAbility` |
 | `World::sight_of(&self, EntityId) -> Option<SenseAbility>` | The creature's effective sight, as `touch_of` |
 | Walking | A move whose body would overlap solid slides: its heading with the part into the wall taken out, at the speed that part leaves. The contact stays pressed. Head-on, or where the slide is refused too, the body stays |
@@ -624,23 +628,23 @@ searches only the contact's region and its neighbours (#146). Behaviour is uncha
 otherwise.
 
 ##### `game` and the content
-- `materials.json5`: each appearance gains `hardness`, `roughness`, `coarseness` and
-  `slipperiness`; each material gains `roughness`, `coarseness` and `slipperiness`. Values as
-  settled point 1.
-- `room.json5`: the `character` gains `sight: { acuity }`, 4.
+- `materials.json5`: each appearance and each material gives
+  `substance: { hardness, roughness, coarseness, slipperiness }`, a material's in place of its
+  `hardness`. Values as settled point 1.
+- `room.json5`: the `character` gains `sight: { acuity }`, 4, read as touch's is (the
+  reader's `SenseFile` becomes `SenseAbilityFile`, after what it holds).
 - `each_invalid_value_is_refused_with_its_file` gains a texture value outside 0 to 1, an
   appearance's hardness outside 0 to 10, and a sight acuity of 0; a missing value is refused
-  as a missing field is today.
+  as a missing field is today, a parse error naming it (`each_missing_value_is_refused_by_name`).
 
 ##### `bevy-client`
 | Item | Shape |
 |---|---|
-| `patch_reading(features: &[KnownFeature]) -> String` | "felt …" with each axis worded as settled point 2; "felt nothing" with none |
-| `look_reading(features: &[Feature]) -> String` | "looks …" worded the same; "nothing made out" with none. THROWAWAY until 3b.3b |
-| `reading(pinged: Pinged, at: WorldPosition, patches: &Patches, look: &[Feature]) -> String` | A surface: its nearest patch's `patch_reading`, else `look_reading(look)`; a creature: "a creature" |
+| `worded(features: &[KnownFeature]) -> String` | One wording for whatever is known (owner, 2026-12-29): "felt …" by touch, "looks …" by sight, each axis worded as settled point 2; "nothing made out" with none. THROWAWAY until 3b.3b |
+| `reading(pinged: Pinged, at: WorldPosition, patches: &Patches, look: &[Feature]) -> String` | A surface: its nearest patch, else `look` as known by sight, each `worded`; a creature: "a creature" |
 | `Patches::nearest` | Looks as far as each patch's own `location.precision`, not a constant of its own (#146) |
 | `Looks` | A region's palette and the palette entry of each triangle of its mesh, in the mesh's order: `of(volume: &SampledVolume) -> Looks` and `at(&self, triangle: usize) -> &[Feature]`, empty past the end. The ping reads the triangle it hit |
-| The cue | Emissive, so it shows as a glow and not a black disc. Checked by eye |
+| The cue | Casts and takes no shadow, so it shows as a glow: half buried in the solid it marks, its shadow was the black disc seen on the floor. Unlit, as before. Checked by eye |
 
 #### Requirements and acceptance criteria
 Test names in brackets.
@@ -648,8 +652,8 @@ Test names in brackets.
 ##### R10: Fractions (`game-sim/tests/materials.rs`)
 - 0 and 1 are fractions, and what is given comes back; NaN, infinities and values outside are
   refused. [`a_fraction_lies_from_nought_to_one`, `a_value_outside_is_not_a_fraction`]
-- A material holds its texture and an appearance its apparent hardness and texture, as
-  given. [`materials_and_appearances_hold_texture`]
+- A material holds its substance and an appearance its apparent substance, as given.
+  [`materials_and_appearances_hold_their_substance`]
 
 ##### R11: Sight has an acuity (`game-sim/tests/world.rs`)
 - A creature's effective sight is the acuity it was spawned with; an unknown id has none.
@@ -663,7 +667,17 @@ Test names in brackets.
   point on it. [`a_sliding_body_stays_pressed`]
 - In a corner, where the slide is refused too, the body stays.
   [`in_a_corner_the_body_stays`]
+- In the room, walking north-west from the start meets the west wall and slides north along
+  it: spec 0006's `a_wall_stops_the_character_without_sliding` (`apps/game/tests/walk.rs`)
+  becomes `a_wall_slides_the_character_along_it`.
+- The replayed walk sets off diagonally at walking speed, then slides along its wall at
+  cos 45° of the pace: spec 0006's `the_rooms_walk_is_seen_going_diagonally_and_stopping_at_walls`
+  (`apps/sundered-sight/tests/walk.rs`) becomes
+  `the_rooms_walk_is_seen_going_diagonally_and_sliding_along_walls`.
 - Slice 2's walking tests still pass: steps climbed, drops refused.
+- Every test `Physique` gains a sight acuity, and every test material and appearance its
+  texture; tests that check colour or hardness alone (`host`'s, 3b.2's R4) look at that
+  feature only.
 
 ##### R13: Touch feels texture (`senses/tests/touch.rs`)
 - A contact reports hardness, roughness, coarseness and slipperiness, each banded at the
@@ -686,7 +700,7 @@ Test names in brackets.
 - A patch in a neighbouring region is found as near: a contact 0.3 m across a region's edge
   from a patch felt the same changes nothing. [`a_patch_across_a_region_edge_is_near`]
 
-##### R16: In the room (`apps/game/tests/play.rs`)
+##### R16: In the room (`apps/game/tests/play.rs`, `content.rs`)
 - `the_chalk_feels_like_the_floor_and_the_rock_stands_out` becomes
   `the_chalk_and_the_rock_both_stand_out_against_the_floor` (settled point 5).
 - Walking into the north wall at an angle, starting at the chalk, slides along it and adds
@@ -695,7 +709,7 @@ Test names in brackets.
 - The content loads with the settled values: chalk's appearance is grey stone's, with
   apparent hardness 6. [`the_content_gives_texture`]
 
-##### R17: The client words every axis (`bevy-client/tests/patches.rs`)
+##### R17: The client words every axis (`bevy-client/tests/patches.rs`, `terrain_mesh.rs`)
 - Each axis is worded by the middle of its bands, and left out at exactly 0.5.
   [`the_reading_words_every_axis`]
 - A ping on a touched surface reads what was felt; on an untouched one, its look.
@@ -742,7 +756,7 @@ these (owner, 2026-12-29):
 
 ## Throwaway, by step
 - **3b.1 PR 2:** sight's mapping from appearance label to the stand-in `Look`, until PR 3.
-- **3b.3a:** the client's `look_reading` and its wording of bands, until 3b.3b's readings.
+- **3b.3a:** the client's `worded`, its wording of bands, and its taking a palette as known by sight, until 3b.3b's readings.
 
 ## Showcase moments
 - **Still (3b.1):** the room from the start view, the chalk stretch ahead looking like the

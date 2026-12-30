@@ -1,5 +1,6 @@
 //! Spec 0130 (3b.1) R1: materials are a table of true properties, each naming a shared
-//! appearance (Decisions 0021-3, 0094-1, 0094-3).
+//! appearance (Decisions 0021-3, 0094-1, 0094-3). 3b.3a R10: fractions, and texture on
+//! materials and appearances (Decision 0130-4).
 //!
 //! Written before the implementation. The table here is the repository's content in
 //! miniature: soil looks like earth, and rock and chalk both look like grey stone.
@@ -10,7 +11,8 @@
 
 use game_sim::{
     materials::{
-        Appearance, Hardness, HardnessError, MaterialEntry, Materials, MaterialsError, SrgbColour,
+        Appearance, Fraction, FractionError, Hardness, HardnessError, MaterialEntry, Materials,
+        MaterialsError, SrgbColour, Substance,
     },
     terrain::Terrain,
     world::World,
@@ -21,15 +23,30 @@ fn hardness(scale: f64) -> Hardness {
     Hardness::from_scale(scale).expect("test value is on the scale")
 }
 
+fn fraction(value: f64) -> Fraction {
+    Fraction::new(value).expect("test value lies from 0 to 1")
+}
+
+fn substance(scale: f64, roughness: f64, coarseness: f64, slipperiness: f64) -> Substance {
+    Substance {
+        hardness: hardness(scale),
+        roughness: fraction(roughness),
+        coarseness: fraction(coarseness),
+        slipperiness: fraction(slipperiness),
+    }
+}
+
+/// An appearance of a colour that looks hard, rough, fine and grippy, as grey stone does.
 fn appearance(red: u8, green: u8, blue: u8) -> Appearance {
     Appearance {
         colour: SrgbColour { red, green, blue },
+        substance: substance(6.0, 0.6, 0.35, 0.15),
     }
 }
 
 fn entry(scale: f64, appearance: &str) -> MaterialEntry {
     MaterialEntry {
-        hardness: hardness(scale),
+        substance: substance(scale, 0.4, 0.1, 0.35),
         appearance: appearance.to_owned(),
     }
 }
@@ -68,7 +85,7 @@ fn a_hardness_is_on_the_scale() {
 #[test]
 fn a_hardness_is_a_fraction_of_its_scale() {
     for (scale, fraction) in [(0.0, 0.0), (2.5, 0.25), (6.0, 0.6), (10.0, 1.0)] {
-        let found = hardness(scale).fraction();
+        let found = hardness(scale).fraction().value();
         assert!(
             (found - fraction).abs() < 1e-12,
             "{scale} lies {found} of the way along, not {fraction}"
@@ -97,6 +114,64 @@ fn a_hardness_off_the_scale_is_refused() {
     }
 }
 
+// R10: A fraction lies from 0 to 1, both ends included.
+
+#[test]
+fn a_fraction_lies_from_nought_to_one() {
+    for value in [0.0, 0.35, 0.5, 1.0] {
+        let found = Fraction::new(value).expect("from 0 to 1").value();
+        assert!((found - value).abs() < 1e-12, "{value} kept, not {found}");
+    }
+    assert!(fraction(0.1) < fraction(0.4), "fractions are ordered");
+}
+
+#[test]
+fn a_value_outside_is_not_a_fraction() {
+    for value in [-0.01, 1.01, 6.0] {
+        assert_eq!(
+            Fraction::new(value),
+            Err(FractionError::OutOfRange),
+            "{value}"
+        );
+    }
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(
+            Fraction::new(value),
+            Err(FractionError::NotFinite),
+            "{value}"
+        );
+    }
+}
+
+// R10: A material holds its texture; an appearance its apparent hardness and texture.
+
+#[test]
+fn materials_and_appearances_hold_their_substance() {
+    let table = table();
+    let chalk = table
+        .material_named("chalk")
+        .and_then(|id| table.material(id))
+        .expect("chalk is in the table");
+    assert_eq!(
+        chalk.substance,
+        substance(1.0, 0.4, 0.1, 0.35),
+        "a material keeps its true texture"
+    );
+    let grey_stone = table
+        .appearance(chalk.appearance)
+        .expect("chalk's appearance");
+    assert_eq!(
+        grey_stone.substance.hardness,
+        hardness(6.0),
+        "its appearance looks hard though chalk is soft"
+    );
+    assert_eq!(
+        grey_stone.substance,
+        substance(6.0, 0.6, 0.35, 0.15),
+        "and looks rougher and coarser than chalk is"
+    );
+}
+
 // R1: Materials name their appearance by label; lookalikes share one appearance id.
 
 #[test]
@@ -123,11 +198,11 @@ fn lookalike_materials_share_one_appearance() {
         "the shared appearance holds its colour"
     );
     assert_eq!(
-        material("chalk").hardness,
+        material("chalk").substance.hardness,
         hardness(1.0),
         "each keeps its own hardness"
     );
-    assert_eq!(material("rock").hardness, hardness(6.0));
+    assert_eq!(material("rock").substance.hardness, hardness(6.0));
     assert_eq!(
         table.material_named("granite"),
         None,
@@ -206,7 +281,9 @@ fn the_world_reports_its_materials() {
         .material_named("chalk")
         .expect("the world's table has chalk");
     assert_eq!(
-        materials.material(chalk).map(|material| material.hardness),
+        materials
+            .material(chalk)
+            .map(|material| material.substance.hardness),
         Some(hardness(1.0))
     );
 }
@@ -218,6 +295,8 @@ fn errors_say_why() {
     let message = |error: &dyn std::error::Error| error.to_string();
     assert!(message(&HardnessError::NotFinite).contains("finite"));
     assert!(message(&HardnessError::OutOfRange).contains("0 to 10"));
+    assert!(message(&FractionError::NotFinite).contains("finite"));
+    assert!(message(&FractionError::OutOfRange).contains("0 to 1"));
 
     let duplicate = message(&MaterialsError::DuplicateLabel("rock".to_owned()));
     assert!(duplicate.contains("rock"), "{duplicate}");

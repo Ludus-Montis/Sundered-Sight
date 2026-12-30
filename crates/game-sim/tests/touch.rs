@@ -13,7 +13,9 @@
 
 use std::num::NonZeroU16;
 
-use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
+use game_sim::materials::{
+    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
+};
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
@@ -33,11 +35,18 @@ const FEATURE_X: f64 = 2.0;
 const TOLERANCE: f64 = 1e-9;
 
 fn materials() -> Materials {
+    let substance = |hardness, roughness, coarseness, slipperiness| Substance {
+        hardness: Hardness::from_scale(hardness).expect("test hardness is on the scale"),
+        roughness: Fraction::new(roughness).expect("test fraction lies from 0 to 1"),
+        coarseness: Fraction::new(coarseness).expect("test fraction lies from 0 to 1"),
+        slipperiness: Fraction::new(slipperiness).expect("test fraction lies from 0 to 1"),
+    };
     let appearance = |red, green, blue| Appearance {
         colour: SrgbColour { red, green, blue },
+        substance: substance(6.0, 0.6, 0.35, 0.15),
     };
     let entry = |scale, appearance: &str| MaterialEntry {
-        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+        substance: substance(scale, 0.6, 0.35, 0.15),
         appearance: appearance.to_owned(),
     };
     Materials::new(
@@ -84,6 +93,7 @@ fn physique() -> Physique {
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(RADIUS),
         touch: touch(4),
+        sight: touch(4),
     }
 }
 
@@ -262,5 +272,47 @@ fn a_drop_presses_nothing() {
         pressed(&world, creature),
         None,
         "a move refused for lack of ground meets nothing"
+    );
+}
+
+// Spec 0130, 3b.3a R12: a body sliding along a wall stays pressed against it
+// (Decision 0130-4 point 5).
+
+#[test]
+fn a_sliding_body_stays_pressed() {
+    let mut terrain = floor_to(10.0);
+    fill(
+        &mut terrain,
+        (FEATURE_X, -9.0, 0.0),
+        (3.0, 9.0, 2.0),
+        "rock",
+    );
+    let (mut world, creature) = world_with_creature(terrain);
+    let north_east = Direction::from_components(1.0, 1.0, 0.0).expect("test value is a direction");
+    world
+        .set_intent(creature, Intent::Move(north_east))
+        .expect("the creature exists");
+
+    // It reaches the wall within 50 ticks, then slides along it.
+    for _ in 0..60 {
+        world.step();
+    }
+    let mut felt_along = Vec::new();
+    for _ in 0..20 {
+        world.step();
+        let contact = pressed(&world, creature).expect("sliding, it stays pressed to the wall");
+        assert_eq!(contact.material, material("rock"));
+        let x = contact.at.x.metres();
+        assert!(
+            (FEATURE_X - SPACING..FEATURE_X + SPACING).contains(&x),
+            "pressed against the wall's face, at x = {x} m"
+        );
+        felt_along.push(contact.at.y.metres());
+    }
+    let first = felt_along.first().copied().unwrap_or_default();
+    let last = felt_along.last().copied().unwrap_or_default();
+    assert!(
+        last - first > 10.0 * TICK_TRAVEL * 0.5,
+        "the pressed point moves along the wall with the body: from y = {first} to {last} m"
     );
 }

@@ -1,6 +1,8 @@
 //! Spec 0006, 3a.4 R5: sight sees the terrain (`specs/0006-the-split.md`); spec 0130 (3b.1)
 //! R11: it reports what each sample looks like, its colour, through its region's palette
-//! (`specs/0130-the-stone-thats-soft.md`, Decisions 0094-1, 0094-2, 0110-1).
+//! (`specs/0130-the-stone-thats-soft.md`, Decisions 0094-1, 0094-2, 0110-1). 3b.3a R14:
+//! each entry is also the appearance's apparent hardness and texture, banded at the
+//! observer's sight acuity, 4 here (Decision 0130-4).
 //!
 //! Written before the implementation. The world is a strip of room at 0.25 m: a soil floor
 //! from x = 0 to 6 m and y = 0 to 3 m, its top at 0 m, 0.5 m thick, with a wall 2 m high
@@ -13,11 +15,13 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
+use game_sim::materials::{
+    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
+};
 use std::num::NonZeroU16;
 use std::sync::Arc;
 
-use form::{Feature, PerceivedColour, PlaceForm, RegionIndex, SampledVolume, SeenIndex};
+use form::{Bands, Feature, PerceivedColour, PlaceForm, RegionIndex, SampledVolume, SeenIndex};
 use game_sim::{
     terrain::{Terrain, TerrainSample},
     world::{Acuity, EntityId, Physique, SenseAbility, World},
@@ -29,25 +33,49 @@ use quantities::{
 };
 use senses::{Sense, Sight};
 
+const EARTH: (u8, u8, u8) = (0x9e, 0x6b, 0x3d);
+const GREY_STONE: (u8, u8, u8) = (0xc7, 0xc7, 0xbd);
+
 /// The materials these tests fill with: soil, and rock and chalk that look alike, from one
 /// table (spec 0130, 3b.1 R2). Sight reads no label, so these are any labels at all.
 fn materials() -> Materials {
-    let appearance = |red, green, blue| Appearance {
-        colour: SrgbColour { red, green, blue },
+    let substance = |hardness, roughness, coarseness, slipperiness| Substance {
+        hardness,
+        roughness: Fraction::new(roughness).expect("test fraction lies from 0 to 1"),
+        coarseness: Fraction::new(coarseness).expect("test fraction lies from 0 to 1"),
+        slipperiness: Fraction::new(slipperiness).expect("test fraction lies from 0 to 1"),
     };
-    let entry = |scale, appearance: &str| MaterialEntry {
-        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+    let hardness = |scale| Hardness::from_scale(scale).expect("test hardness is on the scale");
+    let appearance = |(red, green, blue), scale, (r, c, s)| Appearance {
+        colour: SrgbColour { red, green, blue },
+        substance: substance(hardness(scale), r, c, s),
+    };
+    let entry = |scale, (r, c, s), appearance: &str| MaterialEntry {
+        substance: substance(hardness(scale), r, c, s),
         appearance: appearance.to_owned(),
     };
+    // The repository's values (spec 0130, 3b.3a settled point 1).
     Materials::new(
         vec![
-            ("earth".to_owned(), appearance(0x9e, 0x6b, 0x3d)),
-            ("grey_stone".to_owned(), appearance(0xc7, 0xc7, 0xbd)),
+            (
+                "earth".to_owned(),
+                appearance(EARTH, 1.0, (0.6, 0.65, 0.15)),
+            ),
+            (
+                "grey_stone".to_owned(),
+                appearance(GREY_STONE, 6.0, (0.6, 0.35, 0.15)),
+            ),
         ],
         vec![
-            ("soil".to_owned(), entry(0.5, "earth")),
-            ("rock".to_owned(), entry(6.0, "grey_stone")),
-            ("chalk".to_owned(), entry(1.0, "grey_stone")),
+            ("soil".to_owned(), entry(0.5, (0.6, 0.65, 0.15), "earth")),
+            (
+                "rock".to_owned(),
+                entry(6.0, (0.6, 0.35, 0.15), "grey_stone"),
+            ),
+            (
+                "chalk".to_owned(),
+                entry(1.0, (0.4, 0.1, 0.35), "grey_stone"),
+            ),
         ],
     )
     .expect("the test materials are valid")
@@ -103,6 +131,9 @@ fn physique() -> Physique {
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
         touch: SenseAbility {
+            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        },
+        sight: SenseAbility {
             acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
         },
     }
@@ -212,17 +243,43 @@ fn truth(world: &World, region: RegionIndex) -> Vec<TerrainSample> {
     samples
 }
 
-/// What sight should make out of `material`: its appearance's colour, or nothing in the air.
+/// Bands `from` up to `to` of 4, sight's acuity here.
+fn of_four(from: u16, to: u16) -> Bands {
+    Bands::new(from, to, NonZeroU16::new(4).expect("4 is not zero"))
+        .expect("test bands are within their count")
+}
+
+/// What sight should make out of `material`: its appearance's colour, then its apparent
+/// hardness, roughness, coarseness and slipperiness at 4 bands; nothing in the air.
 fn expected(world: &World, material: Option<MaterialId>) -> Vec<Feature> {
     let materials = world.materials();
-    let colour = material
+    let Some(colour) = material
         .and_then(|material| materials.material(material))
         .and_then(|material| materials.appearance(material.appearance))
-        .map(|appearance| appearance.colour);
-    colour
-        .map(|c| Feature::Colour(PerceivedColour::from_srgb([c.red, c.green, c.blue])))
-        .into_iter()
-        .collect()
+        .map(|appearance| appearance.colour)
+    else {
+        return Vec::new();
+    };
+    let seen = |hardness, coarseness| {
+        vec![
+            Feature::Colour(PerceivedColour::from_srgb([
+                colour.red,
+                colour.green,
+                colour.blue,
+            ])),
+            Feature::Hardness(hardness),
+            Feature::Roughness(of_four(2, 3)),
+            Feature::Coarseness(coarseness),
+            Feature::Slipperiness(of_four(0, 1)),
+        ]
+    };
+    if (colour.red, colour.green, colour.blue) == EARTH {
+        // Looks soft (0.1) and coarse (0.65).
+        seen(of_four(0, 1), of_four(2, 3))
+    } else {
+        // Looks hard (0.6) and fine (0.35).
+        seen(of_four(2, 3), of_four(1, 2))
+    }
 }
 
 /// What `volume` says was made out at `point`: its palette entry's features.
@@ -310,8 +367,52 @@ fn rock_and_chalk_are_seen_alike() {
     assert_eq!(
         seen_at(&wall, chalk_at),
         expected(&world, Some(rock())),
-        "rock's colour"
+        "grey stone's colour and apparent values"
     );
+}
+
+#[test]
+fn sight_reports_the_apparent_values() {
+    let (world, creature) = room();
+    let seen = places(&look(&mut Sight::new(creature), &world));
+    let floor = at(1.0, 1.0, -0.25);
+
+    assert_eq!(
+        seen_at(&seen_region(&seen, floor), floor),
+        vec![
+            Feature::Colour(PerceivedColour::from_srgb([0x9e, 0x6b, 0x3d])),
+            Feature::Hardness(of_four(0, 1)),
+            Feature::Roughness(of_four(2, 3)),
+            Feature::Coarseness(of_four(2, 3)),
+            Feature::Slipperiness(of_four(0, 1)),
+        ],
+        "earth's colour, and how it looks, banded at sight's acuity"
+    );
+}
+
+#[test]
+fn chalk_looks_hard() {
+    // Chalk is soft (1.0), smooth, fine and a little slick; it looks as grey stone does.
+    let (world, creature) = room();
+    let seen = places(&look(&mut Sight::new(creature), &world));
+    let chalk_at = at(5.5, 0.5, 1.0);
+    let seen_there = seen_at(&seen_region(&seen, chalk_at), chalk_at);
+
+    assert!(
+        seen_there.contains(&Feature::Hardness(of_four(2, 3))),
+        "looks hard: {seen_there:?}"
+    );
+    for truth in [
+        Feature::Hardness(of_four(0, 1)),
+        Feature::Roughness(of_four(1, 2)),
+        Feature::Coarseness(of_four(0, 1)),
+        Feature::Slipperiness(of_four(1, 2)),
+    ] {
+        assert!(
+            !seen_there.contains(&truth),
+            "sight never reports chalk's true {truth:?}"
+        );
+    }
 }
 
 #[test]
@@ -326,15 +427,23 @@ fn soil_is_seen_otherwise() {
 }
 
 #[test]
-fn sight_reports_only_colour() {
-    // Decision 0094-1: sight never reports hardness, solidity or what a thing is.
+fn sight_reports_only_what_appears() {
+    // Decision 0094-1, as 0130-4 changes it: sight reports how a thing looks, colour and the
+    // apparent hardness and texture, never solidity or what a thing is.
     let (world, creature) = room();
     for volume in places(&look(&mut Sight::new(creature), &world)) {
         for point in sample_points(volume.region()) {
             for feature in seen_at(&volume, point) {
                 assert!(
-                    matches!(feature, Feature::Colour(_)),
-                    "only colour at {point:?}: {feature:?}"
+                    matches!(
+                        feature,
+                        Feature::Colour(_)
+                            | Feature::Hardness(_)
+                            | Feature::Roughness(_)
+                            | Feature::Coarseness(_)
+                            | Feature::Slipperiness(_)
+                    ),
+                    "only what appears at {point:?}: {feature:?}"
                 );
             }
         }

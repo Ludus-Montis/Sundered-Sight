@@ -40,13 +40,14 @@ struct CharacterFile {
     step_height: f64,
     walking_speed: f64,
     radius: f64,
-    touch: SenseFile,
+    touch: SenseAbilityFile,
+    sight: SenseAbilityFile,
 }
 
-/// One of the character's senses (Decision 0018-2).
+/// One of the character's senses, as a `SenseAbility` (Decision 0018-2).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SenseFile {
+struct SenseAbilityFile {
     /// How many bands it tells apart: a whole number, at least 1 (Decision 0130-3).
     acuity: f64,
 }
@@ -82,6 +83,9 @@ pub(crate) fn read(text: &str, pack: &str, materials: &Materials) -> Result<Room
             radius: distance("the character's radius", character.radius)?,
             touch: SenseAbility {
                 acuity: acuity("the character's touch acuity", character.touch.acuity)?,
+            },
+            sight: SenseAbility {
+                acuity: acuity("the character's sight acuity", character.sight.acuity)?,
             },
         },
     })

@@ -14,7 +14,9 @@ use std::time::Duration;
 
 use api::{Command, Session, Update};
 use form::{Bands, Feature};
-use game_sim::materials::{Appearance, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour};
+use game_sim::materials::{
+    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
+};
 use game_sim::{
     terrain::Terrain,
     world::{Acuity, Physique, SenseAbility, World},
@@ -30,11 +32,18 @@ use view::BeliefContent;
 const STEP: Duration = Duration::from_millis(100);
 
 fn materials() -> Materials {
+    let substance = |hardness, roughness, coarseness, slipperiness| Substance {
+        hardness: Hardness::from_scale(hardness).expect("test hardness is on the scale"),
+        roughness: Fraction::new(roughness).expect("test fraction lies from 0 to 1"),
+        coarseness: Fraction::new(coarseness).expect("test fraction lies from 0 to 1"),
+        slipperiness: Fraction::new(slipperiness).expect("test fraction lies from 0 to 1"),
+    };
     let appearance = |red, green, blue| Appearance {
         colour: SrgbColour { red, green, blue },
+        substance: substance(6.0, 0.6, 0.35, 0.15),
     };
     let entry = |scale, appearance: &str| MaterialEntry {
-        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+        substance: substance(scale, 0.6, 0.35, 0.15),
         appearance: appearance.to_owned(),
     };
     Materials::new(
@@ -98,6 +107,9 @@ fn session() -> PlaySession {
         touch: SenseAbility {
             acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
         },
+        sight: SenseAbility {
+            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        },
     };
     let character = world
         .spawn_creature(at(0.0, 0.0, 0.0), physique)
@@ -116,7 +128,12 @@ fn patches_added(updates: &[Update]) -> Vec<(Vec<Feature>, bool)> {
                     stood_out,
                     ..
                 } => Some((
-                    features.iter().map(|known| known.feature).collect(),
+                    // Its hardness: what these tests check (3b.3a adds texture after it).
+                    features
+                        .iter()
+                        .map(|known| known.feature)
+                        .filter(|feature| matches!(feature, Feature::Hardness(_)))
+                        .collect(),
                     *stood_out,
                 )),
                 BeliefContent::Presence { .. } | BeliefContent::Place(_) => None,
@@ -184,7 +201,7 @@ fn walking_into_a_wall_is_felt() {
     assert!(
         patches
             .iter()
-            .all(|(felt, stood_out)| felt != &band(0, 1, 4) || !stood_out),
+            .all(|(features, stood_out)| features != &band(0, 1, 4) || !stood_out),
         "new soil underfoot feels like the soil before it: {patches:?}"
     );
 }

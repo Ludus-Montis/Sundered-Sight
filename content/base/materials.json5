@@ -4,18 +4,38 @@
 // material is knowledge (Decision 0018-1).
 {
   // Appearances: what sight can make out of a material. Materials that look alike share one.
-  // Colours are sRGB, as a colour picker gives them (Decision 0094-2).
+  // Colours are sRGB, as a colour picker gives them (Decision 0094-2). Its substance is
+  // apparent, and can differ from what the material is (Decision 0130-4).
   appearances: {
-    earth: { colour: "#9e6b3d" },
-    grey_stone: { colour: "#c7c7bd" },
+    earth: {
+      colour: "#9e6b3d",
+      substance: { hardness: 1.0, roughness: 0.6, coarseness: 0.65, slipperiness: 0.15 },
+    },
+    grey_stone: {
+      colour: "#c7c7bd",
+      substance: { hardness: 6.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },
+    },
   },
 
-  // Materials: what things are. Hardness is our own scale from 0 to 10, ordered like Mohs
-  // (Decision 0094-3); touch reads it, sight never does.
+  // Materials: what things are. In a substance, hardness is our own scale from 0 to 10,
+  // ordered like Mohs (Decision 0094-3); roughness, coarseness and slipperiness each run from
+  // 0 to 1 (smooth, fine, grippy to rough, coarse, slick). A sense that reaches the material
+  // reads its own; one that reaches only how it looks reads the appearance's.
+  // Each value sits clear of the edges between bands at acuity 4 (spec 0130, 3b.3a).
   materials: {
-    soil: { hardness: 0.5, appearance: "earth" },
-    rock: { hardness: 6.0, appearance: "grey_stone" },
-    // The stone that's soft (spec 0130): looks like rock, feels like chalk.
-    chalk: { hardness: 1.0, appearance: "grey_stone" },
+    soil: {
+      substance: { hardness: 0.5, roughness: 0.6, coarseness: 0.65, slipperiness: 0.15 },
+      appearance: "earth",
+    },
+    rock: {
+      substance: { hardness: 6.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },
+      appearance: "grey_stone",
+    },
+    // The stone that's soft (spec 0130): looks like rock; feels soft, smoother, finer and a
+    // little slicker.
+    chalk: {
+      substance: { hardness: 1.0, roughness: 0.4, coarseness: 0.1, slipperiness: 0.35 },
+      appearance: "grey_stone",
+    },
   },
 }

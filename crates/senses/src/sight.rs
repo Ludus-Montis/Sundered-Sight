@@ -1,4 +1,4 @@
-use super::{RegionWatch, Sense, Tracker, sight_colour::colour_of};
+use super::{RegionWatch, Sense, Tracker, appearance_features::appearance_features};
 
 use form::sample_spacing;
 use game_sim::world::{EntityId, World};
@@ -68,10 +68,11 @@ impl Sense for Sight {
         let mut noticed = self.presences(world);
         // THROWAWAY until 4: sight sees terrain only at its own spacing; slice 4 resamples at
         // its acuity.
-        if world.terrain().spacing() == sample_spacing() {
+        let sight = world.sight_of(self.observer);
+        if let Some(sight) = sight.filter(|_| world.terrain().spacing() == sample_spacing()) {
             let materials = world.materials();
-            let colour = |material| colour_of(materials, material);
-            noticed.extend(self.terrain.places(world.terrain(), colour));
+            let look = |material| appearance_features(materials, material, sight);
+            noticed.extend(self.terrain.places(world.terrain(), look));
         }
         noticed
     }

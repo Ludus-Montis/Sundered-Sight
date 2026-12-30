@@ -11,7 +11,9 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use game_sim::materials::{Appearance, Hardness, MaterialEntry, Materials, SrgbColour};
+use game_sim::materials::{
+    Appearance, Fraction, Hardness, MaterialEntry, Materials, SrgbColour, Substance,
+};
 use std::num::NonZeroU16;
 use std::{sync::Arc, time::Duration};
 
@@ -31,11 +33,18 @@ use view::{Belief, BeliefContent};
 /// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2);
 /// appearances under the game's own labels, as the stand-in looks find them (R7).
 fn materials() -> Materials {
+    let substance = |hardness, roughness, coarseness, slipperiness| Substance {
+        hardness: Hardness::from_scale(hardness).expect("test hardness is on the scale"),
+        roughness: Fraction::new(roughness).expect("test fraction lies from 0 to 1"),
+        coarseness: Fraction::new(coarseness).expect("test fraction lies from 0 to 1"),
+        slipperiness: Fraction::new(slipperiness).expect("test fraction lies from 0 to 1"),
+    };
     let appearance = |red, green, blue| Appearance {
         colour: SrgbColour { red, green, blue },
+        substance: substance(6.0, 0.6, 0.35, 0.15),
     };
     let entry = |scale, appearance: &str| MaterialEntry {
-        hardness: Hardness::from_scale(scale).expect("test hardness is on the scale"),
+        substance: substance(scale, 0.6, 0.35, 0.15),
         appearance: appearance.to_owned(),
     };
     Materials::new(
@@ -110,6 +119,9 @@ fn session() -> PlaySession {
         touch: SenseAbility {
             acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
         },
+        sight: SenseAbility {
+            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+        },
     };
     let character = world
         .spawn_creature(at(2.5, 2.5, 0.0), physique)
@@ -147,7 +159,14 @@ fn seen_at(volumes: &[Arc<SampledVolume>], point: WorldPosition) -> (bool, Vec<F
         .iter()
         .find_map(|volume| {
             let sample = volume.sample_at(point)?;
-            let features = volume.palette().features(sample.seen)?.to_vec();
+            // Its colour: what these tests check (3b.3a adds apparent values after it).
+            let features = volume
+                .palette()
+                .features(sample.seen)?
+                .iter()
+                .filter(|feature| matches!(feature, Feature::Colour(_)))
+                .copied()
+                .collect();
             Some((sample.distance.is_solid(), features))
         })
         .expect("a region sent holds the point")

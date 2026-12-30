@@ -14,7 +14,7 @@ use crate::{
     cue::{self, CueMesh},
     patches::{Patches, Pinged},
     play::Game,
-    terrain_mesh,
+    terrain_mesh::drawn,
 };
 
 /// The camera, the light, what everything is drawn with, and what has been drawn; `draw`
@@ -188,13 +188,14 @@ fn spawn_for(
             vec![marker]
         }
         BeliefContent::Place(PlaceForm::Region(volume)) => {
-            let mesh = terrain_mesh(volume);
+            let (mesh, looks) = drawn(volume);
             if mesh.count_vertices() == 0 {
                 return Vec::new();
             }
             let terrain = commands
                 .spawn((
                     Pingable(Pinged::Surface),
+                    looks,
                     Mesh3d(meshes.add(mesh)),
                     MeshMaterial3d(assets.terrain.clone()),
                 ))

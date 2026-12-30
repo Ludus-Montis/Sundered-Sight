@@ -37,7 +37,7 @@ impl Perception {
     /// as [`Patches::judge`] says.
     pub fn believe(&mut self, observation: &Observation) {
         let Some(evidence) = Evidence::of(observation) else {
-            self.feel(observation);
+            self.hold_contact(observation);
             return;
         };
         match self.beliefs_by_evidence.get(&evidence) {
@@ -71,8 +71,8 @@ impl Perception {
         self.records.insert(id, record);
     }
 
-    /// Holds a touch contact as a new patch, if it is new (Decision 0130-3).
-    fn feel(&mut self, observation: &Observation) {
+    /// Holds a contact as a new patch, if it is new (Decision 0130-3).
+    fn hold_contact(&mut self, observation: &Observation) {
         let Noticed::Contact {
             part,
             position: PerceivedPosition::At { at, .. },

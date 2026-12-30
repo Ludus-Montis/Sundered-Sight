@@ -134,6 +134,14 @@ impl World {
             .map(|creature| creature.physique.touch)
     }
 
+    /// The effective sight of the creature with `id`, as `touch_of` is for touch. `None` if
+    /// no creature has `id`.
+    pub fn sight_of(&self, id: EntityId) -> Option<SenseAbility> {
+        self.creatures
+            .get(&id)
+            .map(|creature| creature.physique.sight)
+    }
+
     /// Every creature, with where it stands, in id order: read-only state for the senses
     /// (Decision 0086-1).
     pub fn creatures(&self) -> impl Iterator<Item = (EntityId, WorldPosition)> + '_ {

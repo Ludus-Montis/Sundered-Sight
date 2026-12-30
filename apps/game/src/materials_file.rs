@@ -1,6 +1,6 @@
 //! `materials.json5`: appearances and the materials that name them (Decisions 0094-1, 0109-1).
 
-use game_sim::materials::{Appearance, Hardness, MaterialEntry, SrgbColour};
+use game_sim::materials::{Appearance, Fraction, Hardness, MaterialEntry, SrgbColour, Substance};
 use serde::Deserialize;
 
 use crate::{
@@ -24,13 +24,25 @@ struct MaterialsFile {
 #[serde(deny_unknown_fields)]
 struct AppearanceFile {
     colour: String,
+    /// Its apparent substance (Decision 0130-4).
+    substance: SubstanceFile,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MaterialFile {
-    hardness: f64,
+    substance: SubstanceFile,
     appearance: String,
+}
+
+/// A substance: hardness on its scale from 0 to 10, the rest each from 0 to 1.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SubstanceFile {
+    hardness: f64,
+    roughness: f64,
+    coarseness: f64,
+    slipperiness: f64,
 }
 
 /// One pack's appearances and materials, under their full labels (`pack:label`), its
@@ -83,7 +95,13 @@ fn appearance(
             entry.colour
         ))
     })?;
-    Ok((full, Appearance { colour }))
+    Ok((
+        full,
+        Appearance {
+            colour,
+            substance: substance(label, &entry.substance)?,
+        },
+    ))
 }
 
 fn material(
@@ -92,9 +110,6 @@ fn material(
     entry: &MaterialFile,
 ) -> Result<(String, MaterialEntry), FileError> {
     let full = full_label(pack, label)?;
-    let hardness = Hardness::from_scale(entry.hardness).map_err(|error| {
-        FileError::Invalid(format!("{label}: hardness {}: {error}", entry.hardness))
-    })?;
     let appearance = reference(pack, &entry.appearance).ok_or_else(|| {
         FileError::Invalid(format!(
             "{label}: appearance {:?} isn't a label",
@@ -104,10 +119,26 @@ fn material(
     Ok((
         full,
         MaterialEntry {
-            hardness,
+            substance: substance(label, &entry.substance)?,
             appearance,
         },
     ))
+}
+
+/// Entry `label`'s substance, or an error naming the value that is off its scale.
+fn substance(label: &str, entry: &SubstanceFile) -> Result<Substance, FileError> {
+    let invalid = |name: &str, value: f64, error: &dyn std::error::Error| {
+        FileError::Invalid(format!("{label}: {name} {value}: {error}"))
+    };
+    let axis =
+        |name: &str, value: f64| Fraction::new(value).map_err(|error| invalid(name, value, &error));
+    Ok(Substance {
+        hardness: Hardness::from_scale(entry.hardness)
+            .map_err(|error| invalid("hardness", entry.hardness, &error))?,
+        roughness: axis("roughness", entry.roughness)?,
+        coarseness: axis("coarseness", entry.coarseness)?,
+        slipperiness: axis("slipperiness", entry.slipperiness)?,
+    })
 }
 
 /// `"#rrggbb"` as a colour, or `None` if it isn't one.

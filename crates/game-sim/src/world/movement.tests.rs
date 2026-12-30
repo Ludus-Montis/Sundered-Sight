@@ -1,4 +1,4 @@
-use super::{Creature, Intent, Terrain, next_stride};
+use super::{Creature, Intent, Terrain, along_wall, next_stride};
 use crate::{
     materials::test_table::soil,
     motion::Speed,
@@ -34,6 +34,9 @@ fn walker(position: WorldPosition, intent: Intent) -> Creature {
             walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
             radius: distance(0.25),
             touch: SenseAbility {
+                acuity: Acuity::new(std::num::NonZeroU16::MIN),
+            },
+            sight: SenseAbility {
                 acuity: Acuity::new(std::num::NonZeroU16::MIN),
             },
         },
@@ -84,4 +87,45 @@ fn one_tick_of_moving_east_goes_one_tick_of_travel() {
 
     assert!((next.x.metres() - 0.05).abs() <= 1e-9, "moved to {next:?}");
     assert_eq!((next.y.metres(), next.z.metres()), (0.0, 0.0));
+}
+
+/// Asserts `found` slides along `x`, `y` at `share` of the pace.
+fn assert_slides(found: Option<(Direction, f64)>, (x, y): (f64, f64), share: f64) {
+    let (along, found_share) = found.expect("it slides");
+    assert!(
+        (along.x() - x).abs() < 1e-12 && (along.y() - y).abs() < 1e-12 && along.z().abs() < 1e-12,
+        "slides along {along:?}, not ({x}, {y})"
+    );
+    assert!(
+        (found_share - share).abs() < 1e-12,
+        "at {found_share} of the pace, not {share}"
+    );
+}
+
+#[test]
+fn along_a_wall_to_the_north_a_heading_keeps_its_east() {
+    let half = std::f64::consts::FRAC_1_SQRT_2;
+    let found = along_wall(heading(1.0, 1.0, 0.0), heading(0.0, 1.0, 0.0));
+    assert_slides(found, (1.0, 0.0), half);
+}
+
+#[test]
+fn along_a_slanting_wall_the_part_into_it_goes() {
+    // A wall lying (0.6, 0.8): walking east, 0.6 of the heading is into it, so the slide
+    // keeps (1, 0) - 0.6 (0.6, 0.8) = (0.64, -0.48), 0.8 of the pace.
+    let found = along_wall(heading(1.0, 0.0, 0.0), heading(0.6, 0.8, 0.0));
+    assert_slides(found, (0.8, -0.6), 0.8);
+}
+
+#[test]
+fn walking_all_but_straight_at_a_wall_slides_not_at_all() {
+    // A millionth of a radian off the wall's normal leaves a share below the least slide.
+    let found = along_wall(heading(1.0, 1e-7, 0.0), heading(1.0, 0.0, 0.0));
+    assert_eq!(found, None);
+}
+
+#[test]
+fn walking_away_from_a_wall_is_not_slowed_by_it() {
+    let found = along_wall(heading(-1.0, 0.0, 0.0), heading(1.0, 0.0, 0.0));
+    assert_slides(found, (-1.0, 0.0), 1.0);
 }
