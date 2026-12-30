@@ -1019,6 +1019,13 @@ hash), never merged; once it is on main, that branch is deleted (owner).
 3b.3b's point 3 of 2026-12-29 (#149): Shift+Q names the kind a surface is believed to be. Its API and
 requirements are added at its start.
 
+Also in scope, to be settled at its start (owner, 2026-12-30): **being told what something
+is.** Being told or reading that a particular thing is a kind ("that cliff is chalk") is a
+third way of knowing, beside sight and touch: its reading is the kind, "by what you were
+told", shown as plain "Chalk", until touching it disagrees, which is a surprise as any other.
+A name, however learned, reaches every reading of its kind (3b.3b settled point 10). First
+question then: where being told comes from before there are people or texts to tell it.
+
 ## Throwaway, by step
 - **3b.1 PR 2:** sight's mapping from appearance label to the stand-in `Look`, until PR 3.
 - **3b.3a:** the client's `worded`, its wording of bands, and its taking a palette as known by sight, until 3b.3b's readings.
