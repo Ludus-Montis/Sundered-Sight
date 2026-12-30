@@ -17,8 +17,8 @@
    with the rule that reads it"; the rest of that point stands.
 5. **CLAUDE.md's rule reads:** "No speculative features. Speculative means not settled with
    the owner: what a step's settled choices name is in scope, and a piece nothing reads yet
-   has an issue naming the rule that will. Whole systems no step has settled (planes,
-   manifestation, fluids, collapse and so on) wait until a slice needs them."
+   has an issue naming the rule that will (Decision 0130-6). Whole systems no step has settled
+   (planes, manifestation, fluids, collapse and so on) wait until a slice needs them."
 
 ## Rationale
 The old rule kept cutting discussions of touch short: texture's axes, provenance on patches
