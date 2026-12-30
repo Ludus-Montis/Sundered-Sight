@@ -223,3 +223,32 @@ fn an_older_stretch_learns_what_it_could_be() {
         "it could be the soft stuff, learned after it formed"
     );
 }
+
+#[test]
+fn a_shallow_groove_does_not_break_a_stretch() {
+    // Open air at x = 3 m in the face's own layer only: the solid behind still joins the sides.
+    let grooved = wall(0, |x, y, _| {
+        if (x - 3.0).abs() < 1e-9 && y < 2.1 {
+            Made::Air
+        } else {
+            Made::Grey
+        }
+    });
+    let perception = after(
+        background(),
+        &[
+            seen(&grooved, 1),
+            touched(on_face(2.5, 2.0), felt_chalk(), 2),
+        ],
+    );
+
+    let samples = the_stretch(&perception);
+    assert!(
+        samples.contains(&surface(3.25, 2.0)),
+        "across the groove, joined behind it"
+    );
+    assert!(
+        samples.contains(&at(3.0, 2.25, 2.0)),
+        "the groove's floor is surface too"
+    );
+}

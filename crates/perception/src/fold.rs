@@ -65,3 +65,7 @@ fn narrower(kept: Feature, other: Feature) -> Feature {
         kept
     }
 }
+
+#[cfg(test)]
+#[path = "fold.tests.rs"]
+mod tests;

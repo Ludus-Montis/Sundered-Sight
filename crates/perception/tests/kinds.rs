@@ -364,3 +364,29 @@ fn an_older_patch_learns_what_it_could_be() {
     );
     assert!(!rock_stood_out, "whether it stood out stays as it was");
 }
+
+#[test]
+fn a_surprise_unlike_any_learned_kind_teaches_another() {
+    // Soft like the chalk, but rough and coarse where the chalk was smooth and fine.
+    let gritty = vec![
+        Feature::Hardness(of_four(0, 1)),
+        Feature::Roughness(of_four(3, 4)),
+        Feature::Coarseness(of_four(3, 4)),
+        Feature::Slipperiness(of_four(0, 1)),
+    ];
+    let perception = after(
+        background(),
+        &[
+            seen(&grey_wall(0), 1),
+            touched(on_face(1.0, 1.0), felt_chalk(), 2),
+            touched(on_face(3.5, 3.5), gritty, 3),
+        ],
+    );
+
+    let reading = look_reading(&perception, &grey());
+    assert_eq!(
+        reading.others.len(),
+        2,
+        "the soft stuff and the gritty stuff"
+    );
+}

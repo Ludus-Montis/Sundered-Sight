@@ -127,3 +127,57 @@ fn a_place_with_a_new_volume_is_changed_even_if_its_samples_match() {
         "compared by identity, never sample by sample"
     );
 }
+
+/// Belief `id` of a stretch over `samples`, read as `stone`'s name says.
+fn stretch(id: u64, samples: &Arc<[WorldPosition]>, name: &str) -> Belief {
+    let kind = view::KnownKind {
+        id: view::KindId::new(0),
+        name: Some(name.to_owned()),
+        apart: Vec::new(),
+    };
+    Belief {
+        id: BeliefId::new(id),
+        content: BeliefContent::Stretch {
+            samples: Arc::clone(samples),
+            reading: view::Reading {
+                broader: None,
+                guess: None,
+                others: vec![kind],
+                features: Vec::new(),
+            },
+        },
+    }
+}
+
+fn samples() -> Arc<[WorldPosition]> {
+    let coordinate = |m| WorldCoordinate::from_metres(m).expect("test value is a coordinate");
+    Arc::from([WorldPosition::new(
+        coordinate(1.0),
+        coordinate(2.0),
+        coordinate(0.5),
+    )])
+}
+
+#[test]
+fn a_stretch_is_changed_when_its_samples_or_its_reading_change() {
+    let mut shown = Shown::default();
+    let held = samples();
+    instruct(&mut shown, &[stretch(1, &held, "stone")]);
+
+    assert_eq!(
+        instruct(&mut shown, &[stretch(1, &held, "stone")]),
+        [],
+        "the same samples, by identity, and the same reading"
+    );
+    let resampled = samples();
+    assert_eq!(
+        instruct(&mut shown, &[stretch(1, &resampled, "stone")]),
+        [Update::Change(stretch(1, &resampled, "stone"))],
+        "new samples, even if they match"
+    );
+    assert_eq!(
+        instruct(&mut shown, &[stretch(1, &resampled, "slate")]),
+        [Update::Change(stretch(1, &resampled, "slate"))],
+        "the same samples, read anew"
+    );
+}

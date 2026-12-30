@@ -1009,3 +1009,58 @@ fn each_unreadable_kind_or_background_is_refused_by_name() {
         );
     }
 }
+
+#[test]
+fn an_unknown_category_lists_the_categories() {
+    let backgrounds = BACKGROUNDS.replace("profession", "guild");
+    let dir = knowing(
+        "unknown_category_listed",
+        KINDS,
+        &backgrounds,
+        DEBUG_AND_MASON,
+    );
+
+    let message = refusal(&dir).to_string();
+    for category in ["heritage", "upbringing", "age", "profession", "faith"] {
+        assert!(message.contains(category), "lists {category}: {message}");
+    }
+}
+
+#[test]
+fn teaching_a_kind_teaches_what_it_is_a_kind_of() {
+    let only_stone = r#"{ upbringing: { debug: { teaches: ["stone"] } } }"#;
+    let dir = knowing(
+        "teaches_broader",
+        KINDS,
+        only_stone,
+        r#"{ upbringing: "debug" }"#,
+    );
+    let knowledge = Content::load(&dir).expect("loads").into_parts().knowledge;
+
+    assert_eq!(
+        taken_for(knowledge, 6.0, [0.6, 0.35, 0.15]),
+        (Some("stone".to_owned()), Some("rock".to_owned())),
+        "stone, a kind of rock, though only stone was taught"
+    );
+}
+
+#[test]
+fn a_kind_may_give_one_sense_its_own_range() {
+    // Slate looks soft to sight, whatever its hardness to touch: grey stone, which looks hard,
+    // isn't slate; without the range for sight, it would be.
+    let kinds = r#"{
+      kinds: {
+        slate: { name: "slate", hardness: [5, 10], by_sense: { sight: { hardness: [0, 2.5] } } },
+      },
+    }"#;
+    let backgrounds = r#"{ upbringing: { debug: { teaches: ["slate"] } } }"#;
+    let dir = knowing("by_sense", kinds, backgrounds, r#"{ upbringing: "debug" }"#);
+    let knowledge = || Content::load(&dir).expect("loads").into_parts().knowledge;
+
+    assert_eq!(taken_for(knowledge(), 6.0, [0.6, 0.35, 0.15]), (None, None));
+    assert_eq!(
+        taken_for(knowledge(), 1.0, [0.6, 0.35, 0.15]),
+        (Some("slate".to_owned()), None),
+        "what looks soft is slate"
+    );
+}

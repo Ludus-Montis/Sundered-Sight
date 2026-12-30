@@ -88,3 +88,7 @@ pub(crate) fn position(step: Step) -> Option<WorldPosition> {
 fn steps_of(metres: f64) -> i64 {
     (metres / sample_spacing().metres()).floor() as i64
 }
+
+#[cfg(test)]
+#[path = "surfaces.tests.rs"]
+mod tests;
