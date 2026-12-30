@@ -12,7 +12,7 @@ use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 use crate::{
     axes::bevy_position,
     cue::{self, CueMesh},
-    patches::{Patches, Pinged},
+    known::{Known, Pinged},
     play::Game,
     terrain_mesh::drawn,
 };
@@ -100,17 +100,17 @@ fn setup_assets(
     });
 }
 
-/// What `draw` keeps up to date besides what it draws: the patches the probe reads, and what a
-/// cue is drawn with.
+/// What `draw` keeps up to date besides what it draws: the readings the probe reads, and what
+/// a cue is drawn with.
 type Patching<'w> = (
-    ResMut<'w, Patches>,
+    ResMut<'w, Known>,
     Res<'w, CueMesh>,
     ResMut<'w, Assets<StandardMaterial>>,
 );
 
 // Every frame: does what the session's updates say, by belief id: draws a belief, moves a
-// presence's marker, redraws a place's mesh, or removes what was drawn; holds each patch for
-// the probe, and cues one that stood out. What is drawn comes only from the updates, never
+// presence's marker, redraws a place's mesh, or removes what was drawn; holds each reading for
+// the probe, and cues a patch that stood out. What is drawn comes only from the updates, never
 // from the world.
 pub(crate) fn draw(
     mut commands: Commands,
@@ -119,10 +119,10 @@ pub(crate) fn draw(
     assets: Res<DrawAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut markers: Query<&mut Transform, With<Character>>,
-    (mut patches, cue_mesh, mut materials): Patching,
+    (mut known, cue_mesh, mut materials): Patching,
 ) {
     for update in game.0.updates() {
-        patches.apply(&update);
+        known.apply(&update);
         match update {
             Update::Add(belief) => {
                 if let BeliefContent::Patch {
@@ -148,9 +148,11 @@ pub(crate) fn draw(
                     let entities = spawn_for(&mut commands, &assets, &mut meshes, &belief);
                     drawn.0.insert(belief.id, entities);
                 }
-                // A patch stays as it was made out; it isn't drawn on the surface (Decision
-                // 0130-1: the pattern comes in 3b.3).
-                BeliefContent::Patch { .. } => {}
+                // Patches, looks and stretches aren't drawn on the surface yet: the pattern
+                // draws the guess in 3b.3c.
+                BeliefContent::Patch { .. }
+                | BeliefContent::Look { .. }
+                | BeliefContent::Stretch { .. } => {}
             },
             Update::Remove(id) => despawn_all(&mut commands, drawn.0.remove(&id)),
         }
@@ -158,7 +160,8 @@ pub(crate) fn draw(
 }
 
 /// Draws `belief`: a presence as its marker, standing at its feet, and a place as its
-/// region's mesh, or nothing for a region with no surface. A patch draws nothing here.
+/// region's mesh, or nothing for a region with no surface. A patch, look or stretch draws
+/// nothing here.
 ///
 /// Cost: a place meshes its region (Decision 0117-2) and adds one mesh asset; only when it
 /// is added or changed, never on a quiet frame.
@@ -202,7 +205,9 @@ fn spawn_for(
                 .id();
             vec![terrain]
         }
-        BeliefContent::Patch { .. } => Vec::new(),
+        BeliefContent::Patch { .. }
+        | BeliefContent::Look { .. }
+        | BeliefContent::Stretch { .. } => Vec::new(),
     }
 }
 

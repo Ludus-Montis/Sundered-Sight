@@ -1,41 +1,106 @@
-//! THROWAWAY until 3b.3b: perception sends readings, saying how each feature is known, and
-//! this wording of bands goes.
+//! How the probe lays out a reading perception sent (spec 0130, 3b.3b; Decision 0130-5 point
+//! 9): "{broader}: {guess} {how} ({features}); could be {others}", each part left out when it
+//! has nothing. It words what perception decided, and decides nothing itself.
 //!
-//! Watched (#153): how what the character knows reaches the player; it will need to work with
-//! knowledge as readings grow.
+//! Watched (#153): how what the character knows reaches the player; names (#149) and
+//! languages (#148) will come through here.
 //!
-//! How the probe words what it reads (spec 0130, 3b.3a settled point 2): each property by
-//! the middle of its bands. Hardness is "soft", "firm" or "hard" (below 0.3, below 0.55,
-//! else); roughness, coarseness and slipperiness each one of two words, by whether the middle
-//! is below or above 0.5, and left out at exactly 0.5, where the bands were blurred across it.
+//! Each property is worded by the middle of its bands (3b.3a settled point 2): hardness is
+//! "soft", "firm" or "hard" (below 0.3, below 0.55, else); roughness, coarseness and
+//! slipperiness each one of two words, by whether the middle is below or above 0.5, and left
+//! out at exactly 0.5, where the bands were blurred across it.
 
 use form::{Bands, Feature, SenseKind};
-use view::KnownFeature;
+use view::{Guess, KnownFeature, KnownKind, Reading};
 
-/// How whatever is held is worded, by whichever sense made it out: "felt" by touch, "looks"
-/// by sight, from how its first feature is known, then a word for each property; its colour
-/// isn't worded. "nothing made out" with nothing to word.
-pub fn worded(features: &[KnownFeature]) -> String {
-    let words = words_for(features.iter().map(|known| known.feature));
-    let Some(how) = features
-        .first()
-        .map(|known| known.by)
-        .filter(|_| !words.is_empty())
-    else {
+/// What stands for the guess when there is none.
+const UNKNOWN: &str = "nothing known looks like this";
+
+/// How `reading` is laid out for the player; "nothing made out" when it holds nothing.
+///
+/// Cost: a few small allocations, only when a ping reads.
+pub fn worded(reading: &Reading) -> String {
+    let features = features_worded(&reading.features);
+    let others = reading.others.iter().map(kind_worded).collect::<Vec<_>>();
+    if reading.guess.is_none() && features.is_empty() && others.is_empty() {
         return "nothing made out".to_owned();
+    }
+    let broader = reading.broader.as_ref().map(kind_worded);
+    let guess = reading
+        .guess
+        .as_ref()
+        .map_or_else(|| UNKNOWN.to_owned(), guess_worded);
+    let mut worded = match broader {
+        Some(broader) => format!("{broader}: {guess}"),
+        None => guess,
     };
-    let verb = match how {
-        SenseKind::Touch => "felt",
-        SenseKind::Sight => "looks",
-    };
-    format!("{verb} {}", words.join(", "))
+    if !features.is_empty() {
+        worded = format!("{worded} ({features})");
+    }
+    if !others.is_empty() {
+        worded = format!("{worded}; could be {}", others.join(" or "));
+    }
+    worded
 }
 
-/// A word for each feature that has one, in order.
-///
-/// Cost: one small allocation, at most one word a feature; only when a ping reads.
-fn words_for(features: impl Iterator<Item = Feature>) -> Vec<&'static str> {
-    features.filter_map(word_for).collect()
+/// A guess: its kind, and how it is known.
+fn guess_worded(guess: &Guess) -> String {
+    let how = match (guess.by, guess.nearby) {
+        (SenseKind::Sight, _) => "by the look of it",
+        (SenseKind::Touch, false) => "by the feel of it",
+        (SenseKind::Touch, true) => "by what was felt nearby",
+    };
+    format!("{} {how}", kind_worded(&guess.kind))
+}
+
+/// A kind: its name; else, for one touch taught, what set it apart ("the soft, smooth
+/// stuff").
+fn kind_worded(kind: &KnownKind) -> String {
+    if let Some(name) = &kind.name {
+        return name.clone();
+    }
+    let words = kind
+        .apart
+        .iter()
+        .filter_map(|&feature| word_for(feature))
+        .collect::<Vec<_>>();
+    if words.is_empty() {
+        "something unnamed".to_owned()
+    } else {
+        format!("the {} stuff", words.join(", "))
+    }
+}
+
+/// Each feature with a word, in order, its verb said again only where the senses change:
+/// "looks hard, rough", "looks hard, feels soft", "looks and feels hard".
+fn features_worded(features: &[KnownFeature]) -> String {
+    let mut parts = Vec::new();
+    let mut last_verb = None;
+    for known in features {
+        let Some(word) = word_for(known.feature) else {
+            continue;
+        };
+        let verb = verb_for(&known.by);
+        if last_verb.as_ref() == Some(&verb) {
+            parts.push(word.to_owned());
+        } else {
+            parts.push(format!("{verb} {word}"));
+            last_verb = Some(verb);
+        }
+    }
+    parts.join(", ")
+}
+
+/// The verb for what `by` made out: "looks" by sight, "feels" by touch, joined by "and".
+fn verb_for(by: &[SenseKind]) -> String {
+    let verbs = by
+        .iter()
+        .map(|sense| match sense {
+            SenseKind::Sight => "looks",
+            SenseKind::Touch => "feels",
+        })
+        .collect::<Vec<_>>();
+    verbs.join(" and ")
 }
 
 /// The word for one feature, or `None` for a colour or a middle exactly between two words.

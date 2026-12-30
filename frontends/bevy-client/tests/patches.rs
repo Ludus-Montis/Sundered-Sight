@@ -65,7 +65,8 @@ fn grey_stone() -> Vec<Feature> {
     ]
 }
 
-/// Chalk as touch feels it: soft, smooth, fine, slick.
+/// Chalk as touch feels it: soft, smooth, fine, grippy (a little slicker than stone, still
+/// below the middle).
 fn chalk() -> Vec<Feature> {
     vec![
         Feature::Hardness(of_four(0, 1)),
@@ -173,7 +174,7 @@ const LOOK: &str = "rock: stone by the look of it (looks hard, rough, fine, grip
                     could be the soft, smooth stuff";
 const CHALK: &str = "rock: the soft, smooth stuff by the feel of it (looks hard, feels soft, \
                      looks rough, feels smooth, looks fine, feels fine, looks grippy, feels \
-                     slick); could be stone";
+                     grippy); could be stone";
 const NEARBY: &str = "rock: the soft, smooth stuff by what was felt nearby (looks hard, rough, \
                       fine, grippy); could be stone";
 
