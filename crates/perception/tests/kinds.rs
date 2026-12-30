@@ -336,3 +336,31 @@ fn agreeing_senses_keep_the_narrower_bands() {
         })
     );
 }
+
+// Settled point 10: what is learned reaches the patches felt before it.
+
+#[test]
+fn an_older_patch_learns_what_it_could_be() {
+    let perception = after(
+        background(),
+        &[
+            seen(&grey_wall(0), 1),
+            touched(on_face(1.0, 1.0), felt_rock(), 2),
+            touched(on_face(3.5, 3.5), felt_chalk(), 3),
+        ],
+    );
+
+    let held = patches(&perception);
+    let (_, rock, rock_stood_out) = held.first().expect("the rock felt first");
+    assert_eq!(
+        rock.guess.as_ref().map(|guess| name(&guess.kind)),
+        Some("stone")
+    );
+    let others = rock.others.iter().map(described).collect::<Vec<_>>();
+    assert_eq!(
+        others,
+        [(None, soft_and_smooth().as_slice())],
+        "it could be the soft stuff, learned after it was felt"
+    );
+    assert!(!rock_stood_out, "whether it stood out stays as it was");
+}

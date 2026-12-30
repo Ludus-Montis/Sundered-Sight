@@ -194,3 +194,32 @@ fn a_guess_changes_only_when_a_patch_is_felt() {
 
     assert_eq!(perception.beliefs().collect::<Vec<_>>(), before);
 }
+
+#[test]
+fn an_older_stretch_learns_what_it_could_be() {
+    let perception = after(
+        background(),
+        &[
+            seen(&grey_wall(0), 1),
+            touched(on_face(0.5, 0.5), felt_rock(), 2),
+            touched(on_face(3.5, 3.5), felt_chalk(), 3),
+        ],
+    );
+
+    let held = stretches(&perception);
+    let (_, rock) = held.first().expect("the rock's stretch, formed first");
+    assert_eq!(
+        rock.guess.as_ref().map(|guess| name(&guess.kind)),
+        Some("stone")
+    );
+    let others = rock
+        .others
+        .iter()
+        .map(|kind| kind.name.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        others,
+        [None],
+        "it could be the soft stuff, learned after it formed"
+    );
+}
