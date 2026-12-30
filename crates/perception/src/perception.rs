@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use form::{PlaceForm, RegionIndex, SampledVolume};
+use form::{Feature, PlaceForm, RegionIndex, SampledVolume};
 use observation::{Noticed, Observation};
 use quantities::time::SimTime;
 use view::{Belief, BeliefContent, BeliefId};
@@ -13,6 +13,13 @@ use super::{
 };
 
 mod contact;
+
+/// A patch, as perception reads it again: its belief, the look it met, and what was felt.
+struct Felt {
+    belief: BeliefId,
+    look: Option<Vec<Feature>>,
+    features: Vec<Feature>,
+}
 
 /// One character's knowledge and beliefs about what is around it, formed and revised only
 /// from observations, never from the truth (Decisions 0020-1, 0021-1, 0130-5).
@@ -32,6 +39,9 @@ pub struct Perception {
     looks: Looks,
     /// The stretches guessed from patches; their beliefs are among `records`.
     stretches: Stretches,
+    /// Each patch's belief, the look it met and what was felt, to read it again when a kind
+    /// is learned (spec 0130, 3b.3b settled point 10).
+    felt: Vec<Felt>,
     /// The number the next belief formed will get.
     next: u64,
 }

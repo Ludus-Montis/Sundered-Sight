@@ -36,6 +36,11 @@ impl Looks {
         self.held.iter_mut().find(|look| look.features == features)
     }
 
+    /// Every look held.
+    pub(crate) fn each(&self) -> impl Iterator<Item = &Look> {
+        self.held.iter()
+    }
+
     /// Holds `look`.
     pub(crate) fn hold(&mut self, look: Look) {
         self.held.push(look);

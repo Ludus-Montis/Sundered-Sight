@@ -258,6 +258,17 @@ fn a_stretch(belief: &Belief) -> bool {
     matches!(belief.content, BeliefContent::Stretch { .. })
 }
 
+/// The readings of the looks `updates` change.
+fn looks_changed(updates: &[Update]) -> Vec<&view::Reading> {
+    sent(updates, false, a_look)
+        .into_iter()
+        .filter_map(|belief| match &belief.content {
+            BeliefContent::Look { reading, .. } => Some(reading),
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
 fn the_session_sends_looks_and_stretches() {
     let mut session = session_knowing(knowing_ground());
@@ -279,19 +290,22 @@ fn the_session_sends_looks_and_stretches() {
     session.command(Command::Move(east));
     let walked = run(&mut session, 3);
 
-    let changed = sent(&walked, false, a_look);
-    assert_eq!(
-        changed.len(),
-        1,
-        "the rock's look, after the wall surprised"
+    // Ground had no broader kind, so the surprise formed one over it and the kind it taught:
+    // both looks change, and only the rock's gains what else it could be.
+    let readings = looks_changed(&walked);
+    assert_eq!(readings.len(), 2, "earth's look and the rock's");
+    assert!(
+        readings.iter().all(|reading| reading.broader.is_some()),
+        "each now under the kind formed over ground"
     );
-    let BeliefContent::Look { reading, .. } = &changed[0].content else {
-        unreachable!("chosen as a look");
-    };
+    let others = readings
+        .iter()
+        .map(|reading| reading.others.len())
+        .collect::<Vec<_>>();
     assert_eq!(
-        reading.others.len(),
+        others.iter().sum::<usize>(),
         1,
-        "it could be the kind the wall taught"
+        "one look could be the kind the wall taught"
     );
     assert!(
         !sent(&walked, true, a_stretch).is_empty(),

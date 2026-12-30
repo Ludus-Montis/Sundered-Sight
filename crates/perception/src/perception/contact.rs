@@ -6,7 +6,7 @@ use observation::{ContactPart, Noticed, Observation, PerceivedPosition};
 use quantities::{spatial::WorldPosition, time::SimTime};
 use view::{BeliefContent, BeliefLocation};
 
-use super::Perception;
+use super::{Felt, Perception};
 use crate::{BeliefRecord, contiguity, patches::PATCH, readings, stretches, surfaces::Surfaces};
 
 impl Perception {
@@ -73,12 +73,37 @@ impl Perception {
         }
         let learned = self.knowledge.learn(look, felt, expected);
         held.others.push(learned);
-        let content = BeliefContent::Look {
-            features: held.features.clone(),
-            reading: readings::of_look(&self.knowledge, held),
-        };
-        if let Some(record) = self.records.get_mut(&held.belief) {
-            record.hold(content, when);
+        self.reread(when);
+    }
+
+    /// Reads every look, patch and stretch again from what it rests on, after a kind is
+    /// learned (spec 0130, 3b.3b settled point 10). Whether a patch stood out stays as it was;
+    /// a reading that comes out the same isn't sent again, since the session compares by
+    /// value.
+    ///
+    /// Cost: O(l + p + s) readings rebuilt over l looks, p patches and s stretches, each a
+    /// few small allocations; once per kind learned, which is rare.
+    fn reread(&mut self, when: SimTime) {
+        let knowledge = &self.knowledge;
+        let looks = &self.looks;
+        let mut readings = Vec::new();
+        for look in looks.each() {
+            readings.push((look.belief, readings::of_look(knowledge, look)));
+        }
+        for patch in &self.felt {
+            let look = patch.look.as_deref().and_then(|look| looks.get(look));
+            let (reading, _) = readings::of_patch(knowledge, look, &patch.features);
+            readings.push((patch.belief, reading));
+        }
+        for (belief, look, kind) in self.stretches.each() {
+            if let Some(look) = looks.get(look) {
+                readings.push((belief, readings::of_stretch(knowledge, look, kind)));
+            }
+        }
+        for (belief, reading) in readings {
+            if let Some(record) = self.records.get_mut(&belief) {
+                record.reread(reading, when);
+            }
         }
     }
 
@@ -104,6 +129,11 @@ impl Perception {
         let id = self.next_id();
         self.records.insert(id, BeliefRecord::new(content, when));
         self.patches.hold(part, at, felt.to_vec());
+        self.felt.push(Felt {
+            belief: id,
+            look: look.map(<[Feature]>::to_vec),
+            features: felt.to_vec(),
+        });
         taken
     }
 
@@ -121,7 +151,7 @@ impl Perception {
         let steps = contiguity::trace(&surfaces, start, look, at);
         let samples = stretches::positions(&steps);
         let id = self.next_id();
-        for (earlier, left) in self.stretches.take(id, steps) {
+        for (earlier, left) in self.stretches.take(id, steps, (look, kind)) {
             if let Some(record) = self.records.get_mut(&earlier) {
                 record.resample(left, when);
             }
