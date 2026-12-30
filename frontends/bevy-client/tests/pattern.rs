@@ -258,3 +258,37 @@ fn a_change_says_what_it_touches() {
         Touched::Nothing
     );
 }
+
+#[test]
+fn a_look_touches_faces_only_when_its_substance_changes() {
+    let mut known = Known::default();
+    assert_eq!(
+        known.apply(&Update::Add(look(1))),
+        Touched::Look(grey()),
+        "a look new"
+    );
+
+    let mut reread = look(1);
+    if let BeliefContent::Look { reading, .. } = &mut reread.content {
+        reading.features = Vec::new();
+    }
+    assert_eq!(
+        known.apply(&Update::Change(reread)),
+        Touched::Nothing,
+        "read again, as when a kind is learned, but taken to be the same"
+    );
+
+    let mut swapped = look(1);
+    if let BeliefContent::Look { reading, .. } = &mut swapped.content {
+        reading.substance = chalk();
+    }
+    assert_eq!(
+        known.apply(&Update::Change(swapped)),
+        Touched::Look(grey()),
+        "taken to be something else now"
+    );
+    assert_eq!(
+        known.apply(&Update::Remove(BeliefId::new(1))),
+        Touched::Look(grey())
+    );
+}
