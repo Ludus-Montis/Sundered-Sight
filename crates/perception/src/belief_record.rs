@@ -1,3 +1,4 @@
+use form::{PlaceForm, SampledVolume};
 use observation::{Noticed, Observation, PerceivedPosition};
 use quantities::time::SimTime;
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
@@ -34,6 +35,19 @@ impl BeliefRecord {
         if let Some(revised) = Self::from_observation(observation) {
             *self = revised;
         }
+    }
+
+    /// The volume it holds, if it is of a region.
+    pub(crate) fn volume(&self) -> Option<&SampledVolume> {
+        match &self.content {
+            BeliefContent::Place(PlaceForm::Region(volume)) => Some(volume),
+            _ => None,
+        }
+    }
+
+    /// Holds `content` in place of what it held, as of `when`.
+    pub(crate) fn hold(&mut self, content: BeliefContent, when: SimTime) {
+        *self = Self::new(content, when);
     }
 
     /// The belief as a frontend sees it.

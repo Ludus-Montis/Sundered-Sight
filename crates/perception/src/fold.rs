@@ -1,0 +1,63 @@
+use form::{Feature, SenseKind};
+use view::KnownFeature;
+
+use crate::knowledge::kind::banded;
+
+/// What `seen` (by sight) and `felt` (by touch) made out of one surface, as a reading holds it
+/// (spec 0130, 3b.3b settled point 6): in property order, sight before touch within one. Where
+/// the senses agree, their bands fitting each other, one feature names both and keeps the
+/// narrower bands, sight's on a tie; where they disagree, each keeps its own.
+///
+/// Cost: O(f log f) to order f features, a handful, and one allocation.
+pub(crate) fn fold(seen: &[Feature], felt: &[Feature]) -> Vec<KnownFeature> {
+    let mut each = seen
+        .iter()
+        .map(|&feature| (feature, SenseKind::Sight))
+        .chain(felt.iter().map(|&feature| (feature, SenseKind::Touch)))
+        .collect::<Vec<_>>();
+    each.sort_by_key(|(feature, _)| order(*feature)); // stable: sight stays first
+    let mut folded: Vec<KnownFeature> = Vec::with_capacity(each.len());
+    for (feature, by) in each {
+        match folded.last_mut() {
+            Some(last) if agree(last.feature, feature) => {
+                last.feature = narrower(last.feature, feature);
+                last.by.push(by);
+            }
+            _ => folded.push(KnownFeature {
+                feature,
+                by: vec![by],
+            }),
+        }
+    }
+    folded
+}
+
+/// Where a feature's property comes in a reading: colour, hardness, roughness, coarseness,
+/// slipperiness.
+fn order(feature: Feature) -> u8 {
+    match feature {
+        Feature::Colour(_) => 0,
+        Feature::Hardness(_) => 1,
+        Feature::Roughness(_) => 2,
+        Feature::Coarseness(_) => 3,
+        Feature::Slipperiness(_) => 4,
+    }
+}
+
+/// Whether `a` and `b` are of one property and agree: colours alike, or bands fitting each
+/// other.
+fn agree(a: Feature, b: Feature) -> bool {
+    match (banded(a), banded(b)) {
+        (Some((property_a, bands_a)), Some((property_b, bands_b))) => {
+            property_a == property_b && bands_a.fits(bands_b.from(), bands_b.to())
+        }
+        (None, None) => a == b,
+        _ => false,
+    }
+}
+
+/// The one of `kept` and `other` placed in narrower bands; `kept` on a tie.
+fn narrower(kept: Feature, other: Feature) -> Feature {
+    let width = |feature| banded(feature).map_or(f64::INFINITY, |(_, b)| b.to() - b.from());
+    if width(other) < width(kept) { other } else { kept }
+}

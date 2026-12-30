@@ -5,8 +5,7 @@
 //! fractions from 0 to 1. Knowledge links kinds by label, which it doesn't keep.
 #![expect(
     clippy::expect_used,
-    clippy::panic,
-    reason = "test helpers fail the test on invalid fixtures, or on the wrong outcome"
+    reason = "test helpers fail the test on invalid fixtures"
 )]
 
 use form::Property;

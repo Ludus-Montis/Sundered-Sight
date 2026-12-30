@@ -269,12 +269,13 @@ fn a_patch_reads_what_was_felt_and_seen() {
     assert_eq!(others, ["stone"]);
 
     // The look agrees with nothing felt: each property twice, by sight then by touch.
-    let [colour, seen_bands @ ..] = grey().try_into().expect("five features");
+    let look = grey();
+    let (&colour, seen_bands) = look.split_first().expect("a colour first");
     let mut expected = vec![KnownFeature {
         feature: colour,
         by: vec![Sight],
     }];
-    for (seen_feature, felt_feature) in seen_bands.into_iter().zip(felt_chalk()) {
+    for (&seen_feature, felt_feature) in seen_bands.iter().zip(felt_chalk()) {
         expected.push(KnownFeature {
             feature: seen_feature,
             by: vec![Sight],

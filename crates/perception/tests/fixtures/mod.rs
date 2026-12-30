@@ -111,6 +111,11 @@ pub fn taught(label: &str, kind_of: Option<&str>, ranges: Vec<(Property, Range)>
     }
 }
 
+/// Rock: hardness 2.5 to 10, as the content gives it.
+pub fn rock() -> TaughtKind {
+    taught("rock", None, vec![(Property::Hardness, range(0.25, 1.0))])
+}
+
 /// Stone, a kind of rock: hardness 5 to 10, rough. As the content gives it, in fractions.
 pub fn stone() -> TaughtKind {
     taught(
@@ -137,7 +142,7 @@ pub fn earth() -> TaughtKind {
 
 /// The debug background's kinds: rock, stone under it, and earth.
 pub fn background() -> Knowledge {
-    Knowledge::new(vec![taught("rock", None, Vec::new()), stone(), earth()])
+    Knowledge::new(vec![rock(), stone(), earth()])
         .expect("the background's kinds are knowable")
 }
 

@@ -6,11 +6,19 @@
 
 mod belief_record;
 mod evidence;
+mod fold;
+mod knowledge;
+mod looks;
 mod patches;
 mod perception;
+mod readings;
 mod sensed_presence;
+mod surfaces;
 
 use belief_record::BeliefRecord;
+pub use knowledge::{
+    Knowledge, knowledge_error::KnowledgeError, range::Range, taught_kind::TaughtKind,
+};
 use evidence::Evidence;
 use patches::Patches;
 pub use perception::Perception;
