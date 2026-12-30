@@ -992,7 +992,9 @@ soft, smooth stuff".
 ### 3b.3c The pattern draws the guess
 3b.3b's point 4 of 2026-12-29 and 0130-5 point 10: a surface is drawn by its guess's substance,
 through the shader's texture axes and the bumps' shape. Its API and requirements are added
-at its start.
+at its start. The shader is taken from the closed spike's branch `chore/surface-axes-spike`
+(`4bd20dd`: `surface_axes.wesl`, with the exact noise gradient, the cubic fade and the pcg3d
+hash), never merged; once it is on main, that branch is deleted (owner).
 
 ### 3b.3d Naming
 3b.3b's point 3 of 2026-12-29 (#149): Shift+Q names the kind a surface is believed to be. Its API and
