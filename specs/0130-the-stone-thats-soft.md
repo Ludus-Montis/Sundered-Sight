@@ -1024,10 +1024,105 @@ soft, smooth rock", on the rock beside it "looks like soft, smooth rock", and on
 
 ### 3b.3c The pattern draws the guess
 3b.3b's point 4 of 2026-12-29 and 0130-5 point 10: a surface is drawn by its guess's substance,
-through the shader's texture axes and the bumps' shape. Its API and requirements are added
-at its start. The shader is taken from the closed spike's branch `chore/surface-axes-spike`
-(`4bd20dd`: `surface_axes.wesl`, with the exact noise gradient, the cubic fade and the pcg3d
-hash), never merged; once it is on main, that branch is deleted (owner).
+through the shader's texture axes and the bumps' shape. The shader is taken from the closed
+spike's branch `chore/surface-axes-spike` (`4bd20dd`: `surface_axes.wesl`, with the exact noise
+gradient, the cubic fade and the pcg3d hash), never merged; once it is on main, that branch is
+deleted (owner). Colour stays what sight reports (0130-1 point 1): only the pattern changes.
+
+This session builds no Bevy: the shader and its material are compiled by CI's `bevy` job and
+checked by eye by the owner, in the room and in an example made for it.
+
+#### Settled at 3b.3c's start (owner, 2026-12-31)
+1. **Perception sends what a surface is taken to be like:** `Reading.substance`, one banded
+   feature per property. A look's is the look as sight made it out, so untouched stone is
+   drawn as it looks; a patch's is what was felt there; a stretch's is what was felt at the
+   patch that formed it, which is its guess (3b.3b settled point 2). The client maps each
+   band's middle to a shader input and decides nothing. *Risk:* `substance` and `features`
+   say the same for a look (accepted: one is what was made out, the other what the thing is
+   taken to be, and they part where the guess is by touch).
+2. **Each face's four values ride in the mesh's two UV channels:** `UV_0` is roughness and
+   coarseness, `UV_1` slipperiness and hardness, carried to the fragment shader by Bevy's
+   own vertex shader. The terrain has no textures, so they are free. *Risk:* a texture that
+   needs UVs (revisit: #163).
+3. **Drawn values are refreshed in place:** the client keeps each quad's centre beside its
+   palette entry, and when a reading changes it rewrites only the UV buffers of the regions
+   it touches: a patch's region and those within its reach, the regions of a stretch's
+   samples before and after, every region holding a look. A place's mesh is built only when
+   the place changes. `Known` indexes stretch samples by region. *Risk:* a refresh misses a
+   region (warning sign: a guessed stretch drawn hard up to a region's edge).
+4. **Hardness shapes the relief:** soft is the spike's smooth noise with its peaks flattened,
+   slumped; hard is ridged noise, folded about its middle, with sharp creases; hardness
+   between blends them, and roughness sets the strength as before. Both have exact gradients.
+   A kept example, `surface_pattern`, draws soft, firm and hard by smooth and rough with the
+   terrain's own material, to tune by eye. *Risks:* ridges shimmer at a distance (guard: fade
+   them by `fwidth`, as the spike fades grain); soft and smooth shows little (then a loss of
+   sheen, or #150); rounded relief reads as wet (then tune against wetness later).
+5. **Drafted for review:**
+   - A property `substance` lacks is drawn at the middle of its scale, 0.5.
+   - The shader is embedded in the binary (`embedded_asset!`), since the client has no assets
+     folder and releases package none.
+   - The pattern is anchored in world space, as the terrain's meshes are, so it runs on
+     across region edges; the spike's wetness and porosity stay out (0130-4 point 4).
+   - The example takes the spike's place; the spike's own example isn't brought over.
+
+#### Public API the tests assume
+
+##### `view`
+| Item | Shape |
+|---|---|
+| `Reading` | Gains public field `substance: Vec<Feature>`: what it is taken to be like, one banded feature per property, as settled point 1 says |
+
+##### `perception`
+Each reading's `substance` is as settled point 1 says, and is read again with the rest when a
+kind is learned (3b.3b settled point 10).
+
+##### `bevy-client`
+| Item | Shape |
+|---|---|
+| `terrain_mesh(volume)` | Also carries `UV_0` and `UV_1`, each face's look as sight made it out, by settled point 2 |
+| `Looks` | Also holds each quad's centre: `centre(&self, quad: usize) -> Option<WorldPosition>` |
+| `Known::apply(&mut self, update: &Update) -> Touched` | As before, and says what the change touches |
+| `Touched` | `Nothing`, `Regions(BTreeSet<RegionIndex>)` (a patch's or a stretch's, settled point 3) or `Look(Vec<Feature>)` (every region holding that look) |
+| `Known::substance_at(&self, at: WorldPosition, look: &[Feature]) -> &[Feature]` | The substance of the reading `at` would read, in the ping's order; `look` itself with nothing held |
+| `pattern(looks: &Looks, known: &Known) -> Pattern` | Each quad's four values from the substance at its centre, as the two UV buffers, four vertices a quad: `Pattern { uv_0: Vec<[f32; 2]>, uv_1: Vec<[f32; 2]> }` |
+| `TerrainPattern` | The terrain's material extension (`ExtendedMaterial<StandardMaterial, TerrainPattern>`), its fragment shader the spike's with hardness added; public fields `bump_frequency` and `grain_contrast`, for the example to tune |
+| Example `surface_pattern` | Soft, firm and hard by smooth and rough, each a patch of terrain drawn with `TerrainPattern`. Kept, compiled by CI |
+
+#### Requirements and acceptance criteria
+Test names in brackets.
+
+##### R28: Readings say what a surface is taken to be like (`perception/tests/kinds.rs`, `contiguity.rs`)
+- A look's substance is its banded features as sight made them out, without its colour.
+  [`a_looks_substance_is_as_it_looks`]
+- A patch's is what was felt; a stretch's, what was felt at its patch.
+  [`a_patch_and_its_stretch_are_taken_to_be_as_felt`]
+- Learning a kind changes no substance. [`learning_a_kind_changes_no_substance`]
+
+##### R29: The mesh carries each face's look (`bevy-client/tests/terrain_mesh.rs`)
+- Every vertex of a face carries, in `UV_0` and `UV_1`, the middles of its look's roughness,
+  coarseness, slipperiness and hardness bands; a property the look lacks is 0.5.
+  [`a_mesh_carries_each_faces_look`]
+- A region's looks give each quad's centre. [`looks_give_each_quads_centre`]
+
+##### R30: Faces are drawn by their guess (`bevy-client/tests/pattern.rs`)
+- A quad is drawn by the substance of the patch reaching its centre, else of a stretch with a
+  sample within a spacing, else of its look. [`each_face_is_drawn_by_what_it_is_taken_to_be`]
+- A patch's change touches its region and those within its reach; a stretch's, the regions of
+  its samples before and after; a look's, every region holding it; a presence's or a place's,
+  nothing. [`a_change_says_what_it_touches`]
+
+##### R31: The pattern, by eye (owner; CI compiles it)
+- In `surface_pattern`: soft reads rounded and slumped, hard crisp, firm between; rough shows
+  more relief than smooth; coarse speckles; slick shines. No shimmer when the camera backs off.
+- In the room: the chalk you touched, and the rock guessed from it nearby, are drawn smoother
+  and softer than the stone around them; their colour is unchanged; the stone past the stretch
+  is drawn as before.
+
+#### Done when
+The tests of every headless crate and the client pass, clippy is clean, CI's `bevy` job builds
+the client and the example, and the owner has seen R31 in `cargo run -p sundered-sight` and in
+`cargo run -p bevy-client --example surface_pattern`. The spike's branch is then deleted, once
+its shader is on main.
 
 ### 3b.3d Naming
 3b.3b's point 3 of 2026-12-29 (#149): Shift+Q names the kind a surface is believed to be. Its API and
