@@ -45,6 +45,13 @@ impl Bands {
         f64::midpoint(self.from(), self.to())
     }
 
+    /// Whether they overlap the range from `from` to `to`, fractions of the scale: some of the
+    /// range lies within them, and touching only at an edge doesn't count (spec 0130, 3b.3b
+    /// settled point 4).
+    pub fn fits(self, from: f64, to: f64) -> bool {
+        self.from() < to && self.to() > from
+    }
+
     /// Where the edge before band `index` lies, as a fraction of the range.
     fn fraction(self, index: u16) -> f64 {
         f64::from(index) / f64::from(self.of.get())
