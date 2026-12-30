@@ -842,6 +842,13 @@ these (owner, 2026-12-29), which 3b.3b's own settled point 1 splits among 3b.3b,
    - **A stretch's reading:** the look's, with the guess of the patch that formed it, by
      touch and nearby; the look's guess, if it differs, joins its others.
 
+10. **What is learned reaches what was believed before** (owner, 2026-12-30): when a kind is
+    learned, every look, patch and stretch is read again from what it rests on (its look,
+    and what was felt), so a rock patch felt before the chalk could be the soft stuff too.
+    Whether a patch stood out stays as it was. The same holds when 3b.3d names a kind: the
+    name reaches every reading of it, wherever it was met. *Risk:* a burst of changed
+    readings on each surprise (accepted: surprises are rare; 0130-5's premortem).
+
 #### Public API the tests assume
 
 ##### `form`
@@ -946,6 +953,8 @@ Test names in brackets.
 - Where the guess has no broader kind, an unnamed one is formed over both.
   [`a_surprise_without_a_broader_kind_forms_one`]
 - A second surprise felt the same adds no kind. [`a_kind_already_learned_is_not_learned_again`]
+- A patch felt before a kind is learned could be that kind too, and still stood out as it
+  did (settled point 10). [`an_older_patch_learns_what_it_could_be`]
 
 ##### R23: A patch's reading (`perception/tests/kinds.rs`)
 - A patch of chalk reads: guess the learned kind by touch, broader rock, others stone;
@@ -965,6 +974,8 @@ Test names in brackets.
   [`a_stretch_reaches_into_the_next_region`]
 - A later patch takes its stretch's samples from an earlier stretch, which changes.
   [`the_last_patch_felt_guesses`]
+- A stretch formed before a kind is learned could be that kind too (settled point 10).
+  [`an_older_stretch_learns_what_it_could_be`]
 - Nothing changes a stretch but a new patch: walking away changes no reading.
   [`a_guess_changes_only_when_a_patch_is_felt`]
 
