@@ -1,6 +1,8 @@
 //! How the probe lays out a reading perception sent (spec 0130, 3b.3b; Decision 0130-5 point
-//! 9): "{broader}: {guess} {how} ({features}); could be {others}", each part left out when it
-//! has nothing. It words what perception decided, and decides nothing itself.
+//! 9): "{how} {guess} ({features}); could be {others}", each part left out when it has
+//! nothing. Only the most specific kinds are worded; the broader kind waits for a view of what
+//! is known (3b.3b settled point 11, #154). It words what perception decided, and decides
+//! nothing itself.
 //!
 //! Watched (#153): how what the character knows reaches the player; names (#149) and
 //! languages (#148) will come through here.
@@ -25,15 +27,10 @@ pub fn worded(reading: &Reading) -> String {
     if reading.guess.is_none() && features.is_empty() && others.is_empty() {
         return "nothing made out".to_owned();
     }
-    let broader = reading.broader.as_ref().map(kind_worded);
-    let guess = reading
+    let mut worded = reading
         .guess
         .as_ref()
         .map_or_else(|| UNKNOWN.to_owned(), guess_worded);
-    let mut worded = match broader {
-        Some(broader) => format!("{broader}: {guess}"),
-        None => guess,
-    };
     if !features.is_empty() {
         worded = format!("{worded} ({features})");
     }
@@ -43,14 +40,14 @@ pub fn worded(reading: &Reading) -> String {
     worded
 }
 
-/// A guess: its kind, and how it is known.
+/// A guess: "feels like" its kind where touch says so here, else "looks like" it, by sight or
+/// by what was felt nearby. Wording how it is known in more detail waits (#153).
 fn guess_worded(guess: &Guess) -> String {
     let how = match (guess.by, guess.nearby) {
-        (SenseKind::Sight, _) => "by the look of it",
-        (SenseKind::Touch, false) => "by the feel of it",
-        (SenseKind::Touch, true) => "by what was felt nearby",
+        (SenseKind::Touch, false) => "feels like",
+        (SenseKind::Sight, _) | (SenseKind::Touch, true) => "looks like",
     };
-    format!("{} {how}", kind_worded(&guess.kind))
+    format!("{how} {}", kind_worded(&guess.kind))
 }
 
 /// A kind: its name; else, for one touch taught, what set it apart ("the soft, smooth

@@ -36,13 +36,28 @@ pub fn reading(pinged: Pinged, at: WorldPosition, known: &Known, look: &[Feature
     }
 }
 
-/// The readings the client has been sent, by belief id: each patch's, where it is and how far
-/// it reaches; each look's; and each stretch's, with its samples.
+/// The readings the client has been sent, by belief id: each patch's, with where it is and
+/// how far it reaches; each look's, with its features; each stretch's, with its samples.
 #[derive(Resource, Default)]
 pub struct Known {
-    patches: BTreeMap<BeliefId, (WorldPosition, WorldDistance, Reading)>,
-    looks: BTreeMap<BeliefId, (Vec<Feature>, Reading)>,
-    stretches: BTreeMap<BeliefId, (Arc<[WorldPosition]>, Reading)>,
+    held: BTreeMap<BeliefId, Held>,
+}
+
+/// One belief's reading, and what a ping finds it by.
+enum Held {
+    Patch {
+        at: WorldPosition,
+        reach: WorldDistance,
+        reading: Reading,
+    },
+    Look {
+        features: Vec<Feature>,
+        reading: Reading,
+    },
+    Stretch {
+        samples: Arc<[WorldPosition]>,
+        reading: Reading,
+    },
 }
 
 impl Known {
@@ -51,29 +66,12 @@ impl Known {
     pub fn apply(&mut self, update: &Update) {
         match update {
             Update::Add(belief) | Update::Change(belief) => {
-                let id = belief.id;
-                match &belief.content {
-                    BeliefContent::Patch {
-                        location: BeliefLocation::At { at, precision },
-                        reading,
-                        ..
-                    } => {
-                        self.patches.insert(id, (*at, *precision, reading.clone()));
-                    }
-                    BeliefContent::Look { features, reading } => {
-                        self.looks.insert(id, (features.clone(), reading.clone()));
-                    }
-                    BeliefContent::Stretch { samples, reading } => {
-                        self.stretches
-                            .insert(id, (Arc::clone(samples), reading.clone()));
-                    }
-                    BeliefContent::Presence { .. } | BeliefContent::Place(_) => {}
+                if let Some(held) = Held::of(&belief.content) {
+                    self.held.insert(belief.id, held);
                 }
             }
             Update::Remove(id) => {
-                self.patches.remove(id);
-                self.looks.remove(id);
-                self.stretches.remove(id);
+                self.held.remove(id);
             }
         }
     }
@@ -82,20 +80,28 @@ impl Known {
     /// settled point 5): the nearest patch that reaches it, as far as its own size; else the
     /// stretch with the sample nearest it, within a sample's spacing; else the look.
     ///
-    /// Cost: O(p + s + l) over p patches, s stretch samples and l looks held, walked once;
+    /// Cost: O(n + s) over n beliefs held and s stretch samples, walked at most three times;
     /// asked only when a ping strikes.
     pub fn at(&self, at: WorldPosition, look: &[Feature]) -> Option<&Reading> {
-        let patch = self
-            .patches
-            .values()
-            .map(|(held, reach, reading)| (held.distance_to(at), *reach, reading))
-            .filter(|(distance, reach, _)| *distance <= *reach)
-            .map(|(distance, _, reading)| (distance.metres(), reading))
-            .fold(None, nearer);
+        let spacing = sample_spacing().metres();
+        let patch = self.held.values().filter_map(|held| match held {
+            Held::Patch {
+                at: held,
+                reach,
+                reading,
+            } => {
+                let distance = held.distance_to(at);
+                (distance <= *reach).then_some((distance.metres(), reading))
+            }
+            Held::Look { .. } | Held::Stretch { .. } => None,
+        });
         let stretch = || {
-            let spacing = sample_spacing().metres();
-            self.stretches
+            self.held
                 .values()
+                .filter_map(|held| match held {
+                    Held::Stretch { samples, reading } => Some((samples, reading)),
+                    Held::Patch { .. } | Held::Look { .. } => None,
+                })
                 .flat_map(|(samples, reading)| {
                     samples
                         .iter()
@@ -105,13 +111,44 @@ impl Known {
                 .fold(None, nearer)
         };
         let seen = || {
-            let mut looks = self.looks.values();
-            looks.find(|(features, _)| !look.is_empty() && features == look)
+            self.held.values().find_map(|held| match held {
+                Held::Look { features, reading } if !look.is_empty() && features == look => {
+                    Some(reading)
+                }
+                Held::Patch { .. } | Held::Look { .. } | Held::Stretch { .. } => None,
+            })
         };
         patch
+            .fold(None, nearer)
             .or_else(stretch)
             .map(|(_, reading)| reading)
-            .or_else(|| seen().map(|(_, reading)| reading))
+            .or_else(seen)
+    }
+}
+
+impl Held {
+    /// What is held of a belief with `content`; `None` for a presence or a place.
+    fn of(content: &BeliefContent) -> Option<Held> {
+        match content {
+            BeliefContent::Patch {
+                location: BeliefLocation::At { at, precision },
+                reading,
+                ..
+            } => Some(Held::Patch {
+                at: *at,
+                reach: *precision,
+                reading: reading.clone(),
+            }),
+            BeliefContent::Look { features, reading } => Some(Held::Look {
+                features: features.clone(),
+                reading: reading.clone(),
+            }),
+            BeliefContent::Stretch { samples, reading } => Some(Held::Stretch {
+                samples: Arc::clone(samples),
+                reading: reading.clone(),
+            }),
+            BeliefContent::Presence { .. } | BeliefContent::Place(_) => None,
+        }
     }
 }
 
