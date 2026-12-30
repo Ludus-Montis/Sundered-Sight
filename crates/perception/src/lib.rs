@@ -5,6 +5,7 @@
 //! only believe what the senses report. Its outward view is `view::Belief`.
 
 mod belief_record;
+mod contiguity;
 mod evidence;
 mod fold;
 mod knowledge;
@@ -13,6 +14,7 @@ mod patches;
 mod perception;
 mod readings;
 mod sensed_presence;
+mod stretches;
 mod surfaces;
 
 use belief_record::BeliefRecord;

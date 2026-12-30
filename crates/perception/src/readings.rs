@@ -1,5 +1,5 @@
 //! The readings perception sends (Decision 0130-5 point 9; spec 0130, 3b.3b settled point 9):
-//! of a look and of a patch.
+//! of a look, a patch and a stretch.
 
 use form::{Feature, SenseKind};
 use view::{Guess, KnownFeature, Reading};
@@ -33,6 +33,20 @@ pub(crate) fn of_patch(
     let guess = taken.map(|kind| (kind, SenseKind::Touch, false));
     let features = fold(&look.features, felt);
     (reading(knowledge, guess, candidates, features), taken)
+}
+
+/// A stretch's reading, on `look`, guessed as `kind` by what was felt nearby; the look's
+/// candidates are its others.
+pub(crate) fn of_stretch(knowledge: &Knowledge, look: &Look, kind: usize) -> Reading {
+    let mut candidates = vec![kind];
+    candidates.extend(look.candidates().filter(|&other| other != kind));
+    let features = fold(&look.features, &[]);
+    reading(
+        knowledge,
+        Some((kind, SenseKind::Touch, true)),
+        candidates,
+        features,
+    )
 }
 
 /// A reading of `features`, guessed as `guess` (its kind, by which sense, whether nearby)

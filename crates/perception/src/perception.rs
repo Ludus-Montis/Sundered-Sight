@@ -9,6 +9,7 @@ use super::{
     BeliefRecord, Evidence, Knowledge, Patches,
     looks::{Look, Looks},
     readings,
+    stretches::Stretches,
 };
 
 mod contact;
@@ -29,6 +30,8 @@ pub struct Perception {
     knowledge: Knowledge,
     /// The looks it has seen and what each may be; their beliefs are among `records`.
     looks: Looks,
+    /// The stretches guessed from patches; their beliefs are among `records`.
+    stretches: Stretches,
     /// The number the next belief formed will get.
     next: u64,
 }

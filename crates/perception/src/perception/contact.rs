@@ -7,7 +7,7 @@ use quantities::{spatial::WorldPosition, time::SimTime};
 use view::{BeliefContent, BeliefLocation};
 
 use super::Perception;
-use crate::{BeliefRecord, patches::PATCH, readings, surfaces::Surfaces};
+use crate::{BeliefRecord, contiguity, patches::PATCH, readings, stretches, surfaces::Surfaces};
 
 impl Perception {
     /// Holds a contact as a new patch, if it is new (Decision 0130-3): judged against what its
@@ -33,7 +33,11 @@ impl Perception {
         if let (Some(look), Some(expected)) = (look.as_deref(), surprised) {
             self.learn(look, features, expected, observation.when);
         }
-        self.form_patch(*part, *at, features, look.as_deref(), (stood_out, observation.when));
+        let held = (*part, *at, features.as_slice());
+        let taken = self.form_patch(held, look.as_deref(), (stood_out, observation.when));
+        if let (Some(look), Some(kind)) = (look.as_deref(), taken) {
+            self.guess_nearby(*at, look, kind, observation.when);
+        }
     }
 
     /// The look a contact at `at` meets: what was made out at the believed solid sample
@@ -76,17 +80,16 @@ impl Perception {
         }
     }
 
-    /// Forms a patch's belief, and holds the patch.
+    /// Forms a patch's belief, and holds the patch: `part` felt `felt` at `at`. The kind it
+    /// is taken to be, if any.
     fn form_patch(
         &mut self,
-        part: ContactPart,
-        at: WorldPosition,
-        felt: &[Feature],
+        (part, at, felt): (ContactPart, WorldPosition, &[Feature]),
         look: Option<&[Feature]>,
         (stood_out, when): (bool, SimTime),
-    ) {
+    ) -> Option<usize> {
         let held = look.and_then(|look| self.looks.get(look));
-        let (reading, _) = readings::of_patch(&self.knowledge, held, felt);
+        let (reading, taken) = readings::of_patch(&self.knowledge, held, felt);
         let location = BeliefLocation::At { at, precision: PATCH };
         let content = BeliefContent::Patch {
             location,
@@ -96,5 +99,29 @@ impl Perception {
         let id = self.next_id();
         self.records.insert(id, BeliefRecord::new(content, when));
         self.patches.hold(part, at, felt.to_vec());
+        taken
+    }
+
+    /// Forms the stretch of `look` joined to a patch felt at `at` as `kind` (spec 0130, 3b.3b
+    /// settled points 2 and 8), taking its samples from earlier stretches, which change.
+    fn guess_nearby(&mut self, at: WorldPosition, look: &[Feature], kind: usize, when: SimTime) {
+        let Some(held) = self.looks.get(look) else {
+            return;
+        };
+        let reading = readings::of_stretch(&self.knowledge, held, kind);
+        let surfaces = Surfaces::around(at, |region| self.volume(region));
+        let Some((start, _)) = surfaces.solid_nearest(at) else {
+            return;
+        };
+        let steps = contiguity::trace(&surfaces, start, look, at);
+        let samples = stretches::positions(&steps);
+        let id = self.next_id();
+        for (earlier, left) in self.stretches.take(id, steps) {
+            if let Some(record) = self.records.get_mut(&earlier) {
+                record.resample(left, when);
+            }
+        }
+        let content = BeliefContent::Stretch { samples, reading };
+        self.records.insert(id, BeliefRecord::new(content, when));
     }
 }

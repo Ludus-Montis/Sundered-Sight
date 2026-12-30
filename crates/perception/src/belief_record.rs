@@ -1,6 +1,8 @@
+use std::sync::Arc;
+
 use form::{PlaceForm, SampledVolume};
 use observation::{Noticed, Observation, PerceivedPosition};
-use quantities::time::SimTime;
+use quantities::{spatial::WorldPosition, time::SimTime};
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
 /// Perception's own record of one belief: what it holds, and what it is based on. Private to
@@ -48,6 +50,15 @@ impl BeliefRecord {
     /// Holds `content` in place of what it held, as of `when`.
     pub(crate) fn hold(&mut self, content: BeliefContent, when: SimTime) {
         *self = Self::new(content, when);
+    }
+
+    /// A stretch's belief with `samples` in place of its own, as of `when`; any other
+    /// belief is left as it is.
+    pub(crate) fn resample(&mut self, samples: Arc<[WorldPosition]>, when: SimTime) {
+        if let BeliefContent::Stretch { samples: held, .. } = &mut self.content {
+            *held = samples;
+            self.when = when;
+        }
     }
 
     /// The belief as a frontend sees it.
