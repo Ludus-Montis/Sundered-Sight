@@ -1047,7 +1047,9 @@ checked by eye by the owner, in the room and in an example made for it.
 3. **Drawn values are refreshed in place:** the client keeps each quad's centre beside its
    palette entry, and when a reading changes it rewrites only the UV buffers of the regions
    it touches: a patch's region and those within its reach, the regions of a stretch's
-   samples before and after, every region holding a look. A place's mesh is built only when
+   samples before and after, and every region holding a look, but only when the look's
+   substance changes (owner, 2026-12-31): read again when a kind is learned, it is drawn as
+   before; magic swapping a substance one day would change it. A place's mesh is built only when
    the place changes. `Known` indexes stretch samples by region. *Risk:* a refresh misses a
    region (warning sign: a guessed stretch drawn hard up to a region's edge).
 4. **Hardness shapes the relief:** soft is the spike's smooth noise with its peaks flattened,
@@ -1082,7 +1084,7 @@ kind is learned (3b.3b settled point 10).
 | `terrain_mesh(volume)` | Also carries `UV_0` and `UV_1`, each face's look as sight made it out, by settled point 2 |
 | `Looks` | Also holds each quad's centre: `centre(&self, quad: usize) -> Option<WorldPosition>` |
 | `Known::apply(&mut self, update: &Update) -> Touched` | As before, and says what the change touches |
-| `Touched` | `Nothing`, `Regions(BTreeSet<RegionIndex>)` (a patch's or a stretch's, settled point 3) or `Look(Vec<Feature>)` (every region holding that look) |
+| `Touched` | `Nothing`, `Regions(BTreeSet<RegionIndex>)` (a patch's or a stretch's, settled point 3) or `Look(Vec<Feature>)` (every region holding that look: one new, gone, or whose substance changed) |
 | `Known::substance_at(&self, at: WorldPosition, look: &[Feature]) -> &[Feature]` | The substance of the reading `at` would read, in the ping's order; `look` itself with nothing held |
 | `pattern(looks: &Looks, known: &Known) -> Pattern` | Each quad's four values from the substance at its centre, as the two UV buffers, four vertices a quad: `Pattern { uv_0: Vec<[f32; 2]>, uv_1: Vec<[f32; 2]> }` |
 | `TerrainPattern` | The terrain's material extension (`ExtendedMaterial<StandardMaterial, TerrainPattern>`), its fragment shader the spike's with hardness added; public fields `bump_frequency` and `grain_contrast`, for the example to tune |
@@ -1110,6 +1112,8 @@ Test names in brackets.
 - A patch's change touches its region and those within its reach; a stretch's, the regions of
   its samples before and after; a look's, every region holding it; a presence's or a place's,
   nothing. [`a_change_says_what_it_touches`]
+- A look read again but taken to be the same touches nothing; one whose substance changes
+  touches every region holding it. [`a_look_touches_faces_only_when_its_substance_changes`]
 
 ##### R31: The pattern, by eye (owner; CI compiles it)
 - In `surface_pattern`: soft reads rounded and slumped, hard crisp, firm between; rough shows
