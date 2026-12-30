@@ -28,7 +28,7 @@ when it starts.
 |---|---|---|
 | **3b.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Content as data (JSON5, Decision 0109-1); materials with a true hardness and a shared appearance (Decisions 0021-3, 0094-1, 0094-3); chalk in the north wall; colour as sRGB, seen as OKLab (0094-2); terrain sensing apart from sight, and samples as a distance and a palette entry (0110-1) |
 | **3b.2 Touch** | Walking into a wall feels it; what stands out is cued, and a probe says how a patch felt | Touch from collision, with a body radius, and acuity as a count of bands (0018-2, 0130-3); patches in `perception`, each feature known by its sense; the probe (0130-1) and the cue |
-| **3b.3 Touch teaches** | 3b.3a: surfaces look and feel rough, fine or slick; the body slides along walls; the ping reads an untouched surface's look. 3b.3b: the touched patch shown as soft; other stone-looking patches still look like stone, and the probe tells the character's doubt about them | 3b.3a: texture axes and apparent values (0130-4), sight's acuity, sliding, patches by region (#146). 3b.3b: kinds from a background, expectation, surprise, the working guess and readings in `perception` (0130-5); hardness drawn in the bumps |
+| **3b.3 Touch teaches** | 3b.3a: surfaces look and feel rough, fine or slick; the body slides along walls; the ping reads an untouched surface's look. 3b.3b: the probe tells the character's doubt about stone-looking walls. 3b.3c: the touched patch shown as soft; other stone-looking patches still look like stone. 3b.3d: Shift+Q names a kind | 3b.3a: texture axes and apparent values (0130-4), sight's acuity, sliding, patches by region (#146). 3b.3b: kinds from a background, expectation, surprise, the working guess and readings in `perception` (0130-5); 3b.3c: hardness drawn in the bumps; 3b.3d: naming |
 
 ## Settled
 1. **A new spec for slice 3b** (owner, 2026-12-28), numbered after #130. Spec 0006 covers
@@ -555,6 +555,7 @@ Decisions 0130-4, 0130-5 and 0130-6 hold these with their premortems.
    a stand-in reading for untouched surfaces; then **3b.3b, touch teaches**
    (`feature/touch-teaches`): points 6 and 7. Each is red tests first, then the code step by
    step for the owner's review. 3b.3b's API and requirements are added at its start.
+   3b.3b split again at its start, into 3b.3b, 3b.3c and 3b.3d (3b.3b settled point 1).
 
 ### 3b.3a Look and feel
 Materials and appearances gain texture, and appearances an apparent hardness. Touch feels
@@ -727,7 +728,8 @@ the chalk and "looks hard, rough, fine, grippy" on stone not yet touched.
 
 ### 3b.3b Touch teaches
 Its public API and requirements are added at its start, from settled points 6 and 7, and
-these (owner, 2026-12-29):
+these (owner, 2026-12-29), which 3b.3b's own settled point 1 splits among 3b.3b, 3b.3c and
+3b.3d:
 
 1. **A reading says how each feature is known:** which senses made it out, and whether they
    agree. A feature two senses agree on is confirmed: looks rough and felt rough. Where they
@@ -754,9 +756,252 @@ these (owner, 2026-12-29):
    through the shader's texture axes and the bumps' shape (0130-5 point 10), so a touched patch
    and its contiguous stretch look as they were felt.
 
+#### Settled at 3b.3b's start (owner, 2026-12-30)
+1. **3b.3 splits again, in three** (owner): 3b.3 as settled came to about 3,000 lines, and the
+   surface-axes shader isn't on main (#147 closed as a spike).
+   - **3b.3b, touch teaches** (`feature/touch-teaches`): settled points 1 and 2 above, and
+     0130-5 points 1 to 9: kinds, the background, expectation, surprise, learning, the
+     working guess with contiguity, and readings, which the probe lays out.
+   - **3b.3c, the pattern draws the guess** (`feature/draw-the-guess`): point 4 above and
+     0130-5 point 10, with the shader.
+   - **3b.3d, naming** (`feature/naming-kinds`): point 3 above.
+
+   Each adds its API and requirements at its start. *Risk:* 3b.3b changes only what the probe
+   says (accepted: its reading is the step's showcase).
+2. **Kinds are a content table** (owner). `kinds.json5`, any pack may have one, holds kinds
+   by label: each gives `name`, the character's word for it, which the player reads; an
+   optional `kind_of`, a broader kind's label; and the properties it describes, each a range
+   `[from, to]` in that property's own content scale (hardness 0 to 10, texture 0 to 1). One
+   description serves every sense; `by_sense: { sight: {…}, touch: {…} }` gives a sense's
+   ranges where they differ. A property a kind doesn't describe, colour included, matches
+   anything. Labels are namespaced by pack and developer-only, as materials' are. *Risks:*
+   two sources for a word once languages arrive (#148; then the word moves to languages);
+   kinds without colour match any hard-looking thing (then a colour range, settled first).
+3. **A debug background** (owner). `backgrounds.json5` holds elements by category, each with
+   `teaches: [kind labels]`; the character gives `background: { upbringing: "debug" }` in
+   `room.json5`. The one element is `upbringing: debug`, teaching rock, stone and earth,
+   THROWAWAY until #148. An unknown category, element or kind is refused; that every core
+   category is given waits for #148. *Risk:* the debug element ships as real content (guard:
+   its marker).
+4. **A feature fits a range when its bands overlap it,** edges not counting (owner): bands
+   from *a* to *b* fit a range from *f* to *t*, both as fractions of the scale, when
+   *a* < *t* and *b* > *f*. One rule for matching looks, for surprise and for agreement
+   between senses. *Risk:* a coarse sense never surprises (accepted: it is honest).
+5. **Readings are beliefs of their own** (owner). A patch carries its reading; each distinct
+   look gets a `Look` belief, formed when first seen and changed when what it may be changes;
+   each felt patch's contiguous stretch is a `Stretch` belief, its surface samples and their
+   reading. Place beliefs keep their shared volume, unchanged. The client reads a surface as
+   the patch that reaches it, else the stretch holding the solid sample nearest the point hit,
+   else the look whose features equal the hit's palette entry; it weighs nothing. *Risks:* the
+   client's order grows into knowledge rules (guard: #153); stretches pile up (warning sign:
+   hundreds after a walk; then merge a region's stretches that share a guess).
+6. **Confirmation is the senses a feature lists** (owner): `KnownFeature { feature, by }`, `by`
+   the senses that made it out. Senses whose bands fit each other share one entry, which keeps
+   the narrower bands (the first sense's on a tie), and two or more senses confirm it. Senses
+   that disagree give one entry each for that property: chalk's hardness is
+   two entries, by sight and by touch. *Risk:* keeping the narrower bands hides the coarser
+   report (then keep both; #154 may want them).
+7. **A kind in a reading is `KnownKind { id, name, apart }`** (owner): `name` is `None` for a
+   kind touch taught, until 3b.3d; `apart` is what set a learned kind apart when it was
+   learned, the features felt that the expected kind didn't allow, and is empty for a kind
+   from the background. The client words an unnamed kind from `apart` ("the soft, smooth
+   stuff"). *Risk:* a refined kind's wording changes between pings (accepted: that is
+   learning).
+8. **Contiguity, in detail** (owner): the reach is 2 m from the patch; "joined" is the six face
+   neighbours with the same palette entry; a stretch holds surface samples only, solid samples
+   with an open face neighbour, about 200 a stretch. Every new patch on a surface with a
+   look forms its stretch, and a later stretch takes its samples from earlier ones, so a
+   sample is in one stretch at most and the last patch felt near it guesses. *Risk:* a wall's
+   outside corner breaks a stretch (warning sign: chalk reading "stone" round a corner; then
+   26 neighbours).
+9. **The rules between those,** drafted for review:
+   - **Matching a look:** a kind is a candidate for a look when every banded feature of the
+     look fits the kind's ranges for sight. Of the candidates, a kind broader than another
+     candidate is dropped, so stone is the candidate and rock its broader kind.
+   - **The look's guess** is fixed when it is first matched: its one candidate, or none when
+     it has several or none. A kind learned later joins its others and never becomes its
+     guess (0130-5 point 8).
+   - **A reading's broader kind** is the nearest kind broader than every candidate, its
+     guess included; none where they share none.
+   - **Expectation and surprise:** a contact's look is the palette entry of the believed
+     place's solid sample nearest the contact, within one sample spacing. Where that look has
+     a guess, the new patch stands out when a felt feature doesn't fit the guess's ranges for
+     touch; that is a surprise. Where it has none, or the place isn't believed, 3b.2's rule
+     stays (0130-5 point 6).
+   - **Learning:** a surprise teaches an unnamed kind whose sight ranges are the look's bands
+     and whose touch ranges are the bands felt, unless a kind among the look's others already
+     fits what was felt, which is then the patch's kind and nothing is added. The new kind
+     goes under the guess's broader kind, or, where it has none, an unnamed broader kind is
+     formed over both (0130-5 point 7).
+   - **A patch's reading:** its features are what was felt and the look there, folded as
+     point 6 says; its guess, by touch, is the kind among the look's candidates and others
+     whose ranges for touch fit what was felt, the guess first, then the others in the order
+     they were learned; none if none fits.
+   - **A stretch's reading:** the look's, with the guess of the patch that formed it, by
+     touch and nearby; the look's guess, if it differs, joins its others.
+
+#### Public API the tests assume
+
+##### `form`
+| Item | Shape |
+|---|---|
+| `Property` | `Copy`, `Debug`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`: `Hardness`, `Roughness`, `Coarseness`, `Slipperiness`, the banded properties a range can describe |
+| `Bands::fits(self, from: f64, to: f64) -> bool` | Settled point 4, the range as fractions of the scale |
+
+##### `view`
+| Item | Shape |
+|---|---|
+| `KnownFeature` | `by: SenseKind` becomes `by: Vec<SenseKind>`, the senses that made it out (settled point 6); no longer `Copy` |
+| `KindId` | As `BeliefId`: perception's own number for a kind, stable while it is held |
+| `KnownKind` | Public fields `id: KindId`, `name: Option<String>`, `apart: Vec<Feature>` (settled point 7) |
+| `Guess` | Public fields `kind: KnownKind`, `by: SenseKind`, `nearby: bool`: what it is taken to be, the sense that says so, and whether by what was felt nearby |
+| `Reading` | Public fields `broader: Option<KnownKind>`, `guess: Option<Guess>`, `others: Vec<KnownKind>`, `features: Vec<KnownFeature>` |
+| `BeliefContent::Patch` | `features` becomes `reading: Reading`; `stood_out` is the surprise where the look has a guess |
+| `BeliefContent::Look` | Public fields `features: Vec<Feature>`, the look as sight made it out, and `reading: Reading` |
+| `BeliefContent::Stretch` | Public fields `samples: Vec<WorldPosition>`, its surface samples, and `reading: Reading` |
+
+##### `perception`
+| Item | Shape |
+|---|---|
+| `Range` | `Copy`, `Debug`, `PartialEq`: `new(from: f64, to: f64) -> Option<Range>`, fractions of the scale with 0 ≤ `from` < `to` ≤ 1; `from(self)`, `to(self)` |
+| `TaughtKind` | Plain data, public fields `label: String`, `name: String`, `kind_of: Option<String>`, `ranges: Vec<(Property, Range)>` for every sense, `by_sense: Vec<(SenseKind, Property, Range)>` |
+| `Knowledge::new(kinds: Vec<TaughtKind>) -> Result<Knowledge, KnowledgeError>` | What a character knows at the start. Labels serve only to link `kind_of`, and are not kept |
+| `KnowledgeError` | `DuplicateLabel(String)`, `UnknownBroader { kind, broader }`, `Cycle(String)`, with `Display` and `Error` |
+| `Perception::knowing(knowledge: Knowledge) -> Perception` | A character who knows those kinds and believes nothing yet; `new()` knows no kind |
+| `Perception::believe` | A place's palette entries not yet matched form `Look` beliefs; a contact forms a patch as settled point 9 says, learns from a surprise, and forms its stretch |
+
+##### `host`
+`PlaySession::new(world, character, knowledge: Knowledge)`: its character perceives knowing
+`knowledge`. `Look` and `Stretch` beliefs are sent as patches are: never moved, changed when
+their reading changes.
+
+##### `game` and the content
+- `kinds.json5` and `backgrounds.json5`, as settled points 2 and 3; `room.json5`'s character
+  gains `background`. Content:
+
+  | Kind | Name | Kind of | Ranges |
+  |---|---|---|---|
+  | `rock` | rock | | |
+  | `stone` | stone | `rock` | hardness 5 to 10, roughness 0.5 to 1 |
+  | `earth` | earth | | hardness 0 to 2.5, coarseness 0.5 to 1 |
+
+  Grey stone looks like stone and earth like earth; rock feels like stone and soil like earth;
+  chalk feels like neither, outside stone's hardness and roughness.
+- `ContentParts` gains `knowledge: Knowledge`, the kinds the character's background teaches,
+  each once however many elements teach it.
+- Refused, naming the file: a kind's range outside its scale or not rising, an unknown
+  property, a `kind_of` naming no kind, a background naming an unknown category, element or
+  kind, and a missing `name` or `teaches`.
+
+##### `bevy-client`
+| Item | Shape |
+|---|---|
+| `worded(reading: &Reading) -> String` | Replaces 3b.3a's: "{broader}: {guess} {how} ({features}); could be {others}", each part left out when it has nothing. `how` is "by the look of it" by sight, "by the feel of it" by touch, "by what was felt nearby" when nearby. A kind is its name, else "the {words of apart} stuff". Each feature is "looks …" by sight, "feels …" by touch, "looks and feels …" by both, worded as 3b.3a settled point 2; colour isn't worded. With no guess, "nothing known looks like this" stands for the guess |
+| `reading(pinged, at, known: &Known, look: &[Feature]) -> String` | A surface by settled point 5's order; a creature as before |
+| `Known` | Replaces `Patches`: the patches, looks and stretches sent, by belief id; `apply(&Update)`. Not THROWAWAY; #153 watches it |
+
+#### Requirements and acceptance criteria
+Test names in brackets.
+
+##### R18: Ranges and knowledge (`form/tests/bands.rs`, `perception/tests/knowledge.rs`)
+- Bands fit a range they overlap, not one they only touch at an edge.
+  [`bands_fit_a_range_they_overlap`]
+- A range lies within 0 to 1 and rises. [`a_range_rises_within_the_scale`]
+- Knowledge refuses a label twice, a broader kind it doesn't hold, and a kind that is its own
+  broader kind, however far round. [`knowledge_refuses_what_cannot_be_known`]
+
+##### R19: Content teaches kinds (`apps/game/tests/content.rs`)
+- The content loads rock, stone under rock, and earth, from the debug upbringing.
+  [`the_background_teaches_kinds`]
+- A kind taught by two elements is known once. [`a_kind_taught_twice_is_known_once`]
+- `each_invalid_value_is_refused_with_its_file` gains settled point 3's refusals and the
+  game's: a range outside its scale or falling, an unknown property, an unknown `kind_of`,
+  category, element or kind.
+
+##### R20: A look is matched once (`perception/tests/kinds.rs`)
+- A place first seen forms one `Look` belief for each look in it, nothing made out excepted,
+  and a second place with the same look forms none. [`each_look_is_matched_once`]
+- A look whose features fit stone reads: broader rock, guess stone by sight, no others, its
+  features by sight. [`a_look_reads_as_the_kind_it_fits`]
+- A look that fits no kind has no guess and no broader kind.
+  [`a_look_that_fits_nothing_has_no_guess`]
+- A look that fits two kinds neither broader than the other has no guess, and both as
+  others; one broader than the other is dropped. [`a_look_that_fits_two_kinds_has_no_guess`]
+
+##### R21: Surprise (`perception/tests/kinds.rs`)
+- Touching a look whose guess fits what is felt stands out against nothing: a patch of rock
+  beside soil doesn't stand out. [`what_feels_as_expected_does_not_stand_out`]
+- Felt outside the guess's ranges, it stands out. [`what_feels_unexpected_stands_out`]
+- Where the look has no guess, or no place is believed there, 3b.2's rule stands: R6's tests
+  pass. [`without_a_guess_patches_stand_out_as_before`]
+
+##### R22: A surprise teaches a kind (`perception/tests/kinds.rs`)
+- After a surprise on stone's look, the look reads guess stone, others an unnamed kind apart
+  by soft and smooth, broader rock; the `Look` belief changes, once.
+  [`a_surprise_teaches_an_unnamed_kind`]
+- Where the guess has no broader kind, an unnamed one is formed over both.
+  [`a_surprise_without_a_broader_kind_forms_one`]
+- A second surprise felt the same adds no kind. [`a_kind_already_learned_is_not_learned_again`]
+
+##### R23: A patch's reading (`perception/tests/kinds.rs`)
+- A patch of chalk reads: guess the learned kind by touch, broader rock, others stone;
+  hardness two entries, looks hard and feels soft; a property both senses place alike one
+  entry by both. [`a_patch_reads_what_was_felt_and_seen`]
+- A patch of rock reads guess stone by touch, its features confirmed where the bands fit.
+  [`a_patch_felt_as_expected_is_confirmed`]
+
+##### R24: Contiguity (`perception/tests/contiguity.rs`)
+- A patch forms a stretch of the surface samples with its look, joined to it and within 2 m;
+  its reading's guess is the patch's, by touch and nearby, with the look's guess among the
+  others. [`a_patch_guesses_the_surface_joined_to_it`]
+- A sample of another look, one cut off by a sample of another look or by open air, and one
+  past 2 m are left out. [`a_stretch_stops_at_a_break_and_at_its_reach`]
+- Only the patch's region and its neighbours are traced.
+  [`a_stretch_stays_in_the_regions_near_its_patch`]
+- A later patch takes its stretch's samples from an earlier stretch, which changes.
+  [`the_last_patch_felt_guesses`]
+- Nothing changes a stretch but a new patch: walking away changes no reading.
+  [`a_guess_changes_only_when_a_patch_is_felt`]
+
+##### R25: The session sends readings (`host/tests/touch.rs`)
+- Looks and stretches are added, and changed when their reading changes, as patches are.
+  [`the_session_sends_looks_and_stretches`]
+- Every test session is made knowing nothing, unless it tests what is known.
+
+##### R26: In the room (`apps/game/tests/play.rs`)
+- `the_chalk_and_the_rock_both_stand_out_against_the_floor` becomes
+  `only_the_chalk_stands_out`: walking into the rock and the floor surprises nothing.
+- After touching the chalk, the grey stone look reads stone by sight, could be the learned
+  kind; the chalk's patch reads the learned kind by touch; rock 1 m past the seam reads the
+  learned kind by what was felt nearby; rock 4 m off reads stone.
+  [`touching_the_chalk_leaves_the_stone_in_doubt`]
+
+##### R27: The client lays readings out (`bevy-client/tests/patches.rs`)
+- Each part of a reading is worded as the API says, and left out when empty.
+  [`a_reading_is_worded_in_parts`]
+- A ping reads the patch that reaches it, else its stretch, else its look.
+  [`a_ping_reads_what_it_hit`, changed]
+
+#### Done when
+The tests of every headless crate and the client pass, clippy is clean, and in
+`cargo run -p sundered-sight`, after walking into the chalk, Q reads on the chalk "rock: the
+soft, smooth stuff by the feel of it (…); could be stone", on the rock beside it "… by what
+was felt nearby …", and on the far walls "rock: stone by the look of it (…); could be the
+soft, smooth stuff".
+
+### 3b.3c The pattern draws the guess
+3b.3b's point 4 of 2026-12-29 and 0130-5 point 10: a surface is drawn by its guess's substance,
+through the shader's texture axes and the bumps' shape. Its API and requirements are added
+at its start.
+
+### 3b.3d Naming
+3b.3b's point 3 of 2026-12-29 (#149): Shift+Q names the kind a surface is believed to be. Its API and
+requirements are added at its start.
+
 ## Throwaway, by step
 - **3b.1 PR 2:** sight's mapping from appearance label to the stand-in `Look`, until PR 3.
 - **3b.3a:** the client's `worded`, its wording of bands, and its taking a palette as known by sight, until 3b.3b's readings.
+- **3b.3b:** the debug background element in `backgrounds.json5`, until #148.
 
 ## Showcase moments
 - **Still (3b.1):** the room from the start view, the chalk stretch ahead looking like the
