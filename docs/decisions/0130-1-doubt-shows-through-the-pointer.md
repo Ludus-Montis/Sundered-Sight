@@ -6,6 +6,9 @@
   once the distinction is learned)
 
 > Superseded in part by Decision 0130-3: point 6, the pointer ships in 3b.2 as the probe.
+>
+> Superseded in part by Decision 0130-7: point 5, the ping no longer says what else a surface
+> could be; that waits for a view of what is known (#154).
 
 ## Decision
 1. **A surface is drawn in layers.** Its colour is what sight reports. Its surface pattern is

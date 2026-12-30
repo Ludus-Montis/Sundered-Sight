@@ -855,9 +855,13 @@ these (owner, 2026-12-29), which 3b.3b's own settled point 1 splits among 3b.3b,
     "looks like" it by sight or by what was felt nearby; how it is known in more detail
     waits for wording to be addressed (#153). What each sense made out is left out after a
     guess, the belief leading, and waits for that view too; with no guess it is all there is
-    to say, so it stays (owner, 2026-12-31). *Risks:* the player can't tell a guess by sight
-    from one by what was felt nearby (then word "nearby" again); a guess hides that the look
-    says otherwise (accepted: "could be" carries the doubt, the view the detail).
+    to say, so it stays (owner, 2026-12-31). *Risk:* the player can't tell a guess by sight
+    from one by what was felt nearby (then word "nearby" again).
+12. **The ping asserts the guess** (owner, 2026-12-31; Decision 0130-7): never "could be";
+    an unnamed kind under a named broader kind is worded by it ("feels like soft, smooth
+    rock"), and with no kind to group it under the ping describes ("feels soft and smooth",
+    "looks hard, rough, fine and grippy"), never "stuff". *Risk:* no doubt shows anywhere until
+    #154 (0130-7's premortem).
 
 #### Public API the tests assume
 
@@ -916,7 +920,7 @@ their reading changes.
 ##### `bevy-client`
 | Item | Shape |
 |---|---|
-| `worded(reading: &Reading) -> String` | Replaces 3b.3a's: "{how} {guess}; could be {others}", each part left out when it has nothing (settled point 11). `how` is "feels like" by touch here, else "looks like". A kind is its name, else "the {words of apart} stuff", else "something unnamed". With no guess, "nothing known looks like this ({features})": features in order, the verb ("looks", "feels", "looks and feels") said again only where it changes, colour unworded; with nothing at all, "nothing made out" |
+| `worded(reading: &Reading) -> String` | Replaces 3b.3a's (settled points 11 and 12): a named guess "{how} {name}", `how` "feels like" by touch here, else "looks like"; an unnamed guess under a named broader kind "{how} {words of apart, by commas} {broader}"; an unnamed guess under none, its apart words, "{feels or looks} {words}"; no guess, what was made out, "{verb} {words}" for each run of features made out by the same senses, the verb "looks", "feels" or "looks and feels", runs joined by commas; words joined by commas and a last "and"; colour unworded; others never worded; nothing at all, "nothing made out" |
 | `reading(pinged, at, known: &Known, look: &[Feature]) -> String` | A surface by settled point 5's order; a creature as before |
 | `Known` | Replaces `Patches`: the patches, looks and stretches sent, by belief id; `apply(&Update)`. Not THROWAWAY; #153 watches it |
 
@@ -1014,9 +1018,8 @@ Test names in brackets.
 #### Done when
 The tests of every headless crate and the client pass, clippy is clean, and in
 `cargo run -p sundered-sight`, after walking into the chalk, Q reads on the chalk "feels like
-the soft, smooth stuff; could be stone", on the rock beside it "looks like the soft, smooth
-stuff; could be stone", and on the far walls "looks like stone; could be the soft, smooth
-stuff".
+soft, smooth rock", on the rock beside it "looks like soft, smooth rock", and on the far walls
+"looks like stone".
 
 ### 3b.3c The pattern draws the guess
 3b.3b's point 4 of 2026-12-29 and 0130-5 point 10: a surface is drawn by its guess's substance,
