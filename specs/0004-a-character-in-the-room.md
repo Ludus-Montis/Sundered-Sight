@@ -281,7 +281,8 @@ How the tests are met is the owner's choice. A route that fits:
 ## Known limits (accepted for this slice)
 - A wall thinner than one tick's travel (about 5 cm at walking pace) could be walked
   through.
-- Walking into a wall at an angle stops the character; it doesn't slide along.
+- Walking into a wall at an angle stops the character; it doesn't slide along. Lifted by
+  Decision 0130-4 point 5 (3b.3a).
 - Characters don't block each other.
 - Climbing doesn't slow a character; speed is horizontal.
 

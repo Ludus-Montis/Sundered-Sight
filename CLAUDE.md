@@ -60,8 +60,10 @@ code. Each step, the owner says who writes the tests and who writes the implemen
   being the issue that captures them, or the PR that adds them when there is none: then
   open it as a draft first to learn the number. The PR body links the issue (`Closes #N`
   or `Refs #N`); `ci/number_docs.py <number>` renames placeholders and their references.
-- **No speculative features.** Planes, manifestation, fluids, collapse and so on wait until
-  a slice needs them.
+- **No speculative features.** Speculative means not settled with the owner: what a step's
+  settled choices name is in scope, and a piece nothing reads yet has an issue naming the
+  rule that will (Decision 0130-6). Whole systems no step has settled (planes,
+  manifestation, fluids, collapse and so on) wait until a slice needs them.
 - **Throwaway code says so.** Code meant to be replaced starts with a
   `THROWAWAY until <step>: <what replaces it>` comment, in the file's own comment syntax,
   so the step that replaces it finds it all with one search.
