@@ -175,3 +175,104 @@ fn looks_follow_the_mesh() {
         }
     }
 }
+
+// Spec 0130, 3b.3c R29: the mesh carries each face's look, its four values in the two UV
+// channels: UV_0 roughness and coarseness, UV_1 slipperiness and hardness, each the middle of
+// its bands; a property the look lacks is 0.5.
+
+/// Region (0, 0, 0), solid below z = 0.875 m, made out as `look`.
+fn floor(look: &[form::Feature]) -> form::SampledVolume {
+    let mut palette = form::Palette::new();
+    let seen = palette.entry_for(look).expect("room in the palette");
+    let distance = |m| quantities::spatial::SurfaceDistance::from_metres(m).expect("finite");
+    let mut samples = Vec::new();
+    for _ in 0..20 {
+        for _ in 0..20 {
+            for k in 0..20_u32 {
+                let z = -0.5 + 0.25 * f64::from(k);
+                samples.push(form::VolumeSample {
+                    distance: distance(z - 0.875),
+                    seen,
+                });
+            }
+        }
+    }
+    let region = form::RegionIndex { x: 0, y: 0, z: 0 };
+    form::SampledVolume::new(region, samples, palette).expect("every sample")
+}
+
+/// Bands `from` up to `to` of 4.
+fn of_four(from: u16, to: u16) -> form::Bands {
+    let four = std::num::NonZeroU16::new(4).expect("not zero");
+    form::Bands::new(from, to, four).expect("within 4")
+}
+
+/// The mesh's values in UV channel `channel`, one per vertex.
+fn uvs(mesh: &Mesh, channel: bevy::mesh::MeshVertexAttribute) -> Vec<[f32; 2]> {
+    let Some(VertexAttributeValues::Float32x2(values)) = mesh.attribute(channel) else {
+        panic!("the mesh carries UV values");
+    };
+    values.clone()
+}
+
+#[test]
+fn a_mesh_carries_each_faces_look() {
+    use form::Feature::{Coarseness, Colour, Hardness, Roughness, Slipperiness};
+    let grey = Colour(PerceivedColour::from_srgb(STONE));
+    let look = [
+        grey,
+        Hardness(of_four(2, 3)),
+        Roughness(of_four(2, 3)),
+        Coarseness(of_four(1, 2)),
+        Slipperiness(of_four(0, 1)),
+    ];
+
+    let mesh = terrain_mesh(&floor(&look));
+    let (first, second) = (
+        uvs(&mesh, Mesh::ATTRIBUTE_UV_0),
+        uvs(&mesh, Mesh::ATTRIBUTE_UV_1),
+    );
+    assert!(!first.is_empty(), "the floor has a surface");
+    assert!(
+        first.iter().all(|&uv| uv == [0.625, 0.375]),
+        "roughness, coarseness"
+    );
+    assert!(
+        second.iter().all(|&uv| uv == [0.125, 0.625]),
+        "slipperiness, hardness"
+    );
+
+    let colour_only = terrain_mesh(&floor(&[grey]));
+    assert!(
+        uvs(&colour_only, Mesh::ATTRIBUTE_UV_0)
+            .iter()
+            .chain(&uvs(&colour_only, Mesh::ATTRIBUTE_UV_1))
+            .all(|&uv| uv == [0.5, 0.5]),
+        "what a look lacks is drawn at the middle"
+    );
+}
+
+#[test]
+fn looks_give_each_quads_centre() {
+    let grey = form::Feature::Colour(PerceivedColour::from_srgb(STONE));
+    let volume = floor(&[grey]);
+    let mesh = terrain_mesh(&volume);
+    let looks = Looks::of(&volume);
+    let Some(VertexAttributeValues::Float32x3(positions)) =
+        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+    else {
+        panic!("the floor has positions");
+    };
+
+    let quads = positions.len() / 4;
+    for (quad, corners) in positions.chunks_exact(4).enumerate() {
+        let mean = |axis: usize| corners.iter().map(|c| c[axis]).sum::<f32>() / 4.0;
+        let expected = world(mean(0), -mean(2), mean(1));
+        let centre = looks.centre(quad).expect("a quad's centre");
+        assert!(
+            centre.distance_to(expected).metres() < 1e-4,
+            "quad {quad}: {centre:?}, not {expected:?}"
+        );
+    }
+    assert_eq!(looks.centre(quads), None, "nothing past the mesh's end");
+}

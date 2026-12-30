@@ -108,6 +108,7 @@ fn look_reading() -> Reading {
         guess: guess(named(2, "stone"), Sight, false),
         others: vec![soft_stuff()],
         features: known(&grey_stone(), &[Sight]),
+        substance: grey_stone()[1..].to_vec(),
     }
 }
 
@@ -123,6 +124,7 @@ fn chalk_reading() -> Reading {
         guess: guess(soft_stuff(), Touch, false),
         others: vec![named(2, "stone")],
         features,
+        substance: chalk(),
     }
 }
 
@@ -131,6 +133,7 @@ fn nearby_reading() -> Reading {
     Reading {
         guess: guess(soft_stuff(), Touch, true),
         others: vec![named(2, "stone")],
+        substance: chalk(),
         ..look_reading()
     }
 }
@@ -201,6 +204,7 @@ fn a_reading_is_worded_in_parts() {
         guess: None,
         others: Vec::new(),
         features: known(&grey_stone(), &[Sight]),
+        substance: Vec::new(),
     };
     assert_eq!(
         worded(&unknown),
@@ -213,6 +217,7 @@ fn a_reading_is_worded_in_parts() {
         guess: None,
         others: vec![named(2, "stone"), named(3, "slate")],
         features: Vec::new(),
+        substance: Vec::new(),
     };
     assert_eq!(
         worded(&two),
@@ -225,6 +230,7 @@ fn a_reading_is_worded_in_parts() {
         guess: None,
         others: Vec::new(),
         features: Vec::new(),
+        substance: Vec::new(),
     };
     assert_eq!(worded(&nothing), "nothing made out");
 
@@ -258,6 +264,7 @@ fn a_reading_is_worded_in_parts() {
         guess: None,
         others: Vec::new(),
         features: chalk_reading().features,
+        substance: Vec::new(),
     };
     assert_eq!(
         worded(&mixed),
@@ -275,6 +282,7 @@ fn each_axis_is_worded_by_its_middle() {
             guess: None,
             others: Vec::new(),
             features: known(features, &[Touch]),
+            substance: Vec::new(),
         })
     };
     let hardness = |from, to, of| felt(&[Feature::Hardness(bands(from, to, of))]);

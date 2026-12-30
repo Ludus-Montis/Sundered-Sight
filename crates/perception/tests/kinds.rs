@@ -390,3 +390,40 @@ fn a_surprise_unlike_any_learned_kind_teaches_another() {
         "the soft stuff and the gritty stuff"
     );
 }
+
+// Spec 0130, 3b.3c R28: readings say what a surface is taken to be like.
+
+#[test]
+fn a_looks_substance_is_as_it_looks() {
+    let perception = after(background(), &[seen(&grey_wall(0), 1)]);
+
+    let reading = look_reading(&perception, &grey());
+    assert_eq!(
+        reading.substance,
+        grey()[1..],
+        "its bands, without its colour"
+    );
+}
+
+#[test]
+fn learning_a_kind_changes_no_substance() {
+    let perception = after(
+        background(),
+        &[
+            seen(&grey_wall(0), 1),
+            touched(on_face(1.0, 1.0), felt_rock(), 2),
+            touched(on_face(3.5, 3.5), felt_chalk(), 3),
+        ],
+    );
+
+    assert_eq!(look_reading(&perception, &grey()).substance, grey()[1..]);
+    let substances = patches(&perception)
+        .into_iter()
+        .map(|(_, reading, _)| reading.substance)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        substances,
+        [felt_rock(), felt_chalk()],
+        "each as it was felt"
+    );
+}

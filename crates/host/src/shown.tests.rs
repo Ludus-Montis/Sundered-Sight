@@ -144,6 +144,7 @@ fn stretch(id: u64, samples: &Arc<[WorldPosition]>, name: &str) -> Belief {
                 guess: None,
                 others: vec![kind],
                 features: Vec::new(),
+                substance: Vec::new(),
             },
         },
     }

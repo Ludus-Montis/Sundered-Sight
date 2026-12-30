@@ -252,3 +252,29 @@ fn a_shallow_groove_does_not_break_a_stretch() {
         "the groove's floor is surface too"
     );
 }
+
+// Spec 0130, 3b.3c R28: a patch and its stretch are taken to be as felt.
+
+#[test]
+fn a_patch_and_its_stretch_are_taken_to_be_as_felt() {
+    let perception = after(
+        background(),
+        &[
+            seen(&grey_wall(0), 1),
+            touched(on_face(2.0, 2.0), felt_chalk(), 2),
+        ],
+    );
+
+    let held = fixtures::patches(&perception);
+    let (_, patch, _) = held.first().expect("a patch");
+    assert_eq!(patch.substance, felt_chalk());
+    let (_, stretch) = stretches(&perception)
+        .into_iter()
+        .next()
+        .expect("a stretch");
+    assert_eq!(
+        stretch.substance,
+        felt_chalk(),
+        "what was felt at its patch"
+    );
+}
