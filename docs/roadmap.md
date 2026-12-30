@@ -63,7 +63,7 @@ the body's pose is the simulation's truth, and the client draws it.
 
 | Step | What the player sees | New pieces |
 |---|---|---|
-| **4.1 Physics** | The capsule walks as before, and falls and jumps: across the trench, off a ledge | A physics engine settled in slice 4's spec, deterministic and behind the movement seam (#28) |
+| **4.1 Physics** | The capsule walks as before, and falls and jumps: across the trench, off a ledge | A physics engine settled in slice 4's spec, deterministic and behind the movement seam (#28); how a reload or return reseeds the world, so it doesn't play out the same (#158) |
 | **4.2 A mannequin** | A figure of simple shapes (torso, head, arms, legs) in place of the capsule | Anatomy as data: parts, sizes and joints in content; the body's extent from its parts; senses on parts (#141) |
 | **4.3 Postures** | Running, crouching, and crawling through the tunnel | Postures arrange the parts (#74); pace by posture |
 | **4.4 Hands** | Reaching for a wall on purpose, mantling a ledge, climbing the wall | Reaching (#140); hands at the ends of the arms; mantle and climb |
