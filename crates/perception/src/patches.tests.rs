@@ -64,3 +64,21 @@ fn the_neighbouring_regions_are_twenty_seven() {
             .all(|axis| (-1..=1).contains(axis))
     }));
 }
+
+#[test]
+fn a_patch_never_reaches_past_the_next_region() {
+    // Every point within a patch's reach of another lies in its region or the next, so the
+    // 27 regions searched hold every patch that could match: here along x across 12 m.
+    let reach = PATCH.metres();
+    for step in 0..1200_u32 {
+        let x = f64::from(step) * 0.01 - 4.0;
+        let (here, there) = (
+            RegionIndex::containing(at(x, 0.0, 0.0)),
+            RegionIndex::containing(at(x + reach, 0.0, 0.0)),
+        );
+        assert!(
+            there.x - here.x <= 1,
+            "{reach} m from x = {x} m lies two regions on"
+        );
+    }
+}

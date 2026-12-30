@@ -68,17 +68,7 @@ fn slid(
     heading: Direction,
     pressing: Pressing,
 ) -> Option<WorldPosition> {
-    let into = pressing.into?;
-    let across = (heading.x() * into.x() + heading.y() * into.y()).max(0.0);
-    let (x, y) = (
-        heading.x() - across * into.x(),
-        heading.y() - across * into.y(),
-    );
-    let share = x.hypot(y);
-    if share < LEAST_SLIDE {
-        return None;
-    }
-    let along = Direction::from_components(x, y, 0.0).ok()?;
+    let (along, share) = along_wall(heading, pressing.into?)?;
     let standing = target(terrain, creature, along, share)?;
     let extent = creature.physique.extent();
     body_contact::pressed_against(terrain, standing, extent, along)
@@ -90,6 +80,22 @@ fn slid(
 /// walks. `None` if it has none.
 fn horizontal(direction: Direction) -> Option<Direction> {
     Direction::from_components(direction.x(), direction.y(), 0.0).ok()
+}
+
+/// Which way, and at what share of the pace, `heading` slides along a wall lying `into`: the
+/// heading with its part into the wall taken out. `None` if all but nothing is left, as when
+/// it walked straight at the wall.
+fn along_wall(heading: Direction, into: Direction) -> Option<(Direction, f64)> {
+    let across = (heading.x() * into.x() + heading.y() * into.y()).max(0.0);
+    let (x, y) = (
+        heading.x() - across * into.x(),
+        heading.y() - across * into.y(),
+    );
+    let share = x.hypot(y);
+    if share < LEAST_SLIDE {
+        return None;
+    }
+    Some((Direction::from_components(x, y, 0.0).ok()?, share))
 }
 
 /// Where one tick's walk along `heading`, at `share` of the walking speed, would stand

@@ -114,3 +114,33 @@ fn solid_all_round_lies_no_one_way() {
 
     assert_eq!(pressing.into, None, "every way cancels out");
 }
+
+#[test]
+fn a_wall_to_the_north_lies_north() {
+    let terrain = solid((-3.0, 0.2, 0.0), (3.0, 3.0, 3.0));
+
+    let into = pressed_against(&terrain, at(0.0, 0.0, 0.0), body(), heading(1.0, 1.0))
+        .expect("the side meets the wall")
+        .into
+        .expect("the wall lies one way");
+    assert!(
+        into.x().abs() < 1e-9 && (into.y() - 1.0).abs() < 1e-9,
+        "into the wall is {into:?}, not +y"
+    );
+}
+
+#[test]
+fn of_a_level_the_point_most_ahead_along_a_slant_is_pressed() {
+    // Heading (0.6, 0.8), 53° round: of the sixteen points, the one at 45° is most ahead.
+    let terrain = solid((-3.0, -3.0, 0.25), (3.0, 3.0, 3.0));
+    let half = std::f64::consts::FRAC_1_SQRT_2 * 0.25;
+
+    let contact = pressed_against(&terrain, at(0.0, 0.0, 0.0), body(), heading(0.6, 0.8))
+        .expect("the side meets solid")
+        .contact;
+    let found = (contact.at.x.metres(), contact.at.y.metres());
+    assert!(
+        (found.0 - half).abs() < 1e-9 && (found.1 - half).abs() < 1e-9,
+        "pressed at {found:?}, not the point at 45°"
+    );
+}

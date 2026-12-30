@@ -76,7 +76,9 @@ impl Patches {
     }
 }
 
-/// `region` and the 26 regions around it, in index order.
+/// `region` and the 26 regions around it, in index order: every patch within a patch's
+/// reach of a point in `region`, since a region (4 m) is wider than a patch reaches (`PATCH`,
+/// 0.5 m), which `a_patch_never_reaches_past_the_next_region` pins.
 fn nearby(region: RegionIndex) -> impl Iterator<Item = RegionIndex> {
     let steps = [-1_i64, 0, 1];
     steps.into_iter().flat_map(move |x| {
