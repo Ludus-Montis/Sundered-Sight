@@ -89,9 +89,24 @@ impl Taught {
         self.kinds.iter().any(|(_, kind)| kind.label == label)
     }
 
-    /// Checks every `kind_of` and every kind an element teaches names a kind.
+    /// Checks no kind's label is given twice, and every `kind_of` and every kind an element
+    /// teaches names a kind.
+    ///
+    /// Cost: O(k²) in k kinds to find a label given twice, and O(k · (k + e)) for the links;
+    /// once at start, over a handful.
     fn check_links(&self) -> Result<(), ContentError> {
-        for (file, kind) in &self.kinds {
+        for (at, (file, kind)) in self.kinds.iter().enumerate() {
+            if self
+                .kinds
+                .iter()
+                .take(at)
+                .any(|(_, earlier)| earlier.label == kind.label)
+            {
+                return Err(ContentError::Invalid {
+                    file: file.clone(),
+                    what: format!("{} is given twice", kind.label),
+                });
+            }
             if let Some(broader) = kind.kind_of.as_ref().filter(|broader| !self.has(broader)) {
                 return Err(ContentError::Invalid {
                     file: file.clone(),
@@ -112,15 +127,19 @@ impl Taught {
 
     /// The kinds labelled in `known` and every kind they are kinds of, in the order given.
     fn with_broader(self, mut known: BTreeSet<String>) -> Vec<TaughtKind> {
-        // Each round adds the broader kinds of those known; as many rounds as kinds reach the
-        // broadest, and a cycle is left for `Knowledge` to refuse.
+        // Each round adds the broader kinds of those known, until a round adds none; at most
+        // as many rounds as kinds, so a cycle is left for `Knowledge` to refuse.
         for _ in 0..self.kinds.len() {
             let broader = self
                 .kinds
                 .iter()
                 .filter(|(_, kind)| known.contains(&kind.label))
                 .filter_map(|(_, kind)| kind.kind_of.clone())
+                .filter(|broader| !known.contains(broader))
                 .collect::<Vec<_>>();
+            if broader.is_empty() {
+                break;
+            }
             known.extend(broader);
         }
         self.kinds
