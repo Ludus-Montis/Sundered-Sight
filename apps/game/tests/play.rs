@@ -1,6 +1,7 @@
 //! Spec 0006, 3a.5 R2: `game` builds the session and hands it over (`specs/0006-the-split.md`).
 //! Spec 0130, 3b.1 R4: it builds it from the repository's content (`content/`); 3b.2 R8:
-//! walking into its walls is felt; 3b.3a R16: with texture, and sliding along them.
+//! walking into its walls is felt; 3b.3a R16: with texture, and sliding along them; 3b.3b
+//! R26: the character expects stone and earth, and the chalk leaves the stone in doubt.
 //!
 //! Written before the implementation. Fake frontends stand in for the client: each records
 //! what the session sends it, and can drive the session, then ends as the test asks. The
@@ -90,7 +91,10 @@ fn character(updates: &[Update]) -> WorldPosition {
         BeliefContent::Presence {
             location: BeliefLocation::At { at, .. },
         } => Some(at),
-        BeliefContent::Place(_) | BeliefContent::Patch { .. } => None,
+        BeliefContent::Place(_)
+        | BeliefContent::Patch { .. }
+        | BeliefContent::Look { .. }
+        | BeliefContent::Stretch { .. } => None,
     });
     let at = presences.next().expect("the character is in the updates");
     assert!(
@@ -222,7 +226,10 @@ fn the_room_is_seen_by_its_contents_colours() {
                 // Colour is the first feature of an entry (3b.3a R14).
                 volume.palette().features(sample.seen)?.first().copied()
             }
-            BeliefContent::Presence { .. } | BeliefContent::Patch { .. } => None,
+            BeliefContent::Presence { .. }
+            | BeliefContent::Patch { .. }
+            | BeliefContent::Look { .. }
+            | BeliefContent::Stretch { .. } => None,
         })
     };
     let colour = |srgb| {
@@ -250,6 +257,16 @@ fn the_room_is_seen_by_its_contents_colours() {
 
 // Spec 0130, 3b.2 R8: in the room, walking into the walls is felt.
 
+/// What a reading holds as felt: its features touch made out, alone or with sight.
+fn felt(reading: &view::Reading) -> Vec<form::Feature> {
+    reading
+        .features
+        .iter()
+        .filter(|known| known.by.contains(&form::SenseKind::Touch))
+        .map(|known| known.feature)
+        .collect()
+}
+
 /// The patches that `updates` add on a wall, at least 0.5 m above the floor: how each
 /// felt, and whether it stood out.
 fn felt_on_walls(updates: &[Update]) -> Vec<(Vec<form::Feature>, bool)> {
@@ -257,15 +274,14 @@ fn felt_on_walls(updates: &[Update]) -> Vec<(Vec<form::Feature>, bool)> {
         .filter_map(|belief| match &belief.content {
             BeliefContent::Patch {
                 location: BeliefLocation::At { at, .. },
-                features,
+                reading,
                 stood_out,
-            } if at.z.metres() >= 0.5 => Some((
-                features.iter().map(|known| known.feature).collect(),
-                *stood_out,
-            )),
+            } if at.z.metres() >= 0.5 => Some((felt(reading), *stood_out)),
             BeliefContent::Patch { .. }
             | BeliefContent::Presence { .. }
-            | BeliefContent::Place(_) => None,
+            | BeliefContent::Place(_)
+            | BeliefContent::Look { .. }
+            | BeliefContent::Stretch { .. } => None,
         })
         .collect()
 }
@@ -314,10 +330,9 @@ fn rock() -> Vec<form::Feature> {
 }
 
 #[test]
-fn the_chalk_and_the_rock_both_stand_out_against_the_floor() {
-    // The soil underfoot feels soft, rough, coarse and grippy: the chalk is finer and
-    // smoother, the rock harder, so each body's first contact stands out (3b.3a settled
-    // point 5). 3b.3b's expectation makes the chalk stand out for the right reason.
+fn only_the_chalk_stands_out() {
+    // 3b.3b R26: grey stone is expected to feel like stone, and earth like earth. The rock
+    // and the floor feel as expected; the chalk is softer and smoother than stone.
     assert_eq!(
         walk_into_a_wall(0.0, 1.0),
         vec![(chalk(), true)],
@@ -325,7 +340,7 @@ fn the_chalk_and_the_rock_both_stand_out_against_the_floor() {
     );
     assert_eq!(
         walk_into_a_wall(-1.0, 0.0),
-        vec![(rock(), true)],
+        vec![(rock(), false)],
         "west, into the rock of the west wall"
     );
 }
@@ -347,15 +362,14 @@ fn patches_along_walls(x: f64, y: f64, seconds: u64) -> Vec<(f64, Vec<form::Feat
         .filter_map(|belief| match &belief.content {
             BeliefContent::Patch {
                 location: BeliefLocation::At { at, .. },
-                features,
+                reading,
                 ..
-            } if at.z.metres() >= 0.5 => Some((
-                at.x.metres(),
-                features.iter().map(|known| known.feature).collect(),
-            )),
+            } if at.z.metres() >= 0.5 => Some((at.x.metres(), felt(reading))),
             BeliefContent::Patch { .. }
             | BeliefContent::Presence { .. }
-            | BeliefContent::Place(_) => None,
+            | BeliefContent::Place(_)
+            | BeliefContent::Look { .. }
+            | BeliefContent::Stretch { .. } => None,
         })
         .collect()
 }
@@ -385,5 +399,94 @@ fn sliding_along_the_north_wall_feels_it() {
             .iter()
             .any(|(x, features)| *x > 4.0 && *features == rock()),
         "then the rock felt hard: {patches:?}"
+    );
+}
+
+// 3b.3b R26: touching the chalk leaves the stone in doubt.
+
+/// Every belief the session last sent, by id: the first updates, then those after driving.
+fn held_after(seen: &Seen) -> Vec<Belief> {
+    let mut held = std::collections::BTreeMap::new();
+    for update in seen.first.iter().chain(&seen.after_driving) {
+        match update {
+            Update::Add(belief) | Update::Change(belief) => {
+                held.insert(belief.id, belief.clone());
+            }
+            Update::Remove(id) => {
+                held.remove(id);
+            }
+        }
+    }
+    held.into_values().collect()
+}
+
+/// The name of the kind a reading guesses, or `None` for an unnamed one; how, and whether
+/// by what was felt nearby.
+fn guessed(reading: &view::Reading) -> (Option<String>, form::SenseKind, bool) {
+    let guess = reading.guess.as_ref().expect("a guess");
+    (guess.kind.name.clone(), guess.by, guess.nearby)
+}
+
+#[test]
+fn touching_the_chalk_leaves_the_stone_in_doubt() {
+    use form::SenseKind::{Sight, Touch};
+
+    let seen = Rc::new(RefCell::new(Seen::default()));
+    let north = Direction::from_components(0.0, 1.0, 0.0).expect("a direction");
+    let frontend = Box::new(Fake {
+        seen: Rc::clone(&seen),
+        drive: Some((Command::Move(north), Duration::from_secs(6))),
+        ending: Ok(()),
+    });
+    play(frontend, &content()).expect("the game plays and ends");
+    let held = held_after(&seen.borrow());
+
+    let grey = form::Feature::Colour(form::PerceivedColour::from_srgb([0xc7, 0xc7, 0xbd]));
+    let look = held
+        .iter()
+        .find_map(|belief| match &belief.content {
+            BeliefContent::Look { features, reading } if features.first() == Some(&grey) => {
+                Some(reading)
+            }
+            _ => None,
+        })
+        .expect("grey stone's look");
+    assert_eq!(guessed(look), (Some("stone".to_owned()), Sight, false));
+    let others = look
+        .others
+        .iter()
+        .map(|kind| kind.name.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(others, [None], "or the kind the chalk taught");
+
+    let chalk_patch = held
+        .iter()
+        .find_map(|belief| match &belief.content {
+            BeliefContent::Patch { reading, .. } if felt(reading) == chalk() => Some(reading),
+            _ => None,
+        })
+        .expect("the chalk felt");
+    assert_eq!(guessed(chalk_patch), (None, Touch, false));
+
+    let stretches = held
+        .iter()
+        .filter_map(|belief| match &belief.content {
+            BeliefContent::Stretch { samples, reading } if guessed(reading).0.is_none() => {
+                Some(samples)
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    let xs = stretches
+        .iter()
+        .flat_map(|samples| samples.iter().map(|sample| sample.x.metres()))
+        .collect::<Vec<_>>();
+    assert!(
+        xs.iter().any(|x| *x < 2.0),
+        "rock past the seam at x = 2 m is guessed soft by what was felt nearby: {xs:?}"
+    );
+    assert!(
+        xs.iter().all(|x| *x < 5.0),
+        "rock 2.5 m past the chalk's end still reads as its look, stone: {xs:?}"
     );
 }

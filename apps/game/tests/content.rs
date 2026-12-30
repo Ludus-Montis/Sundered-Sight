@@ -1,7 +1,8 @@
 //! Spec 0130 (3b.1) R3: content loads from JSON5 (`specs/0130-the-stone-thats-soft.md`,
 //! Decision 0109-1); R3b: in packs, each named by a manifest (Decision 0109-3). 3b.3a R16:
 //! materials and appearances give their substance, an appearance's apparent, and the
-//! character a sight acuity (Decision 0130-4).
+//! character a sight acuity (Decision 0130-4). 3b.3b R19: kinds, and the background that
+//! teaches them (settled points 2 and 3).
 //!
 //! Written before the implementation. The repository's `content/` must hold one pack,
 //! `sundered_sight`, with spec 0006's room (spec 0003's fills, the character at (2.5, 2.5)
@@ -186,6 +187,7 @@ fn the_content_is_spec_0006s_room() {
         world,
         spawn_point,
         physique,
+        ..
     } = parts();
     let terrain = world.terrain();
     let expected = expected_room(world.materials());
@@ -716,4 +718,228 @@ fn two_rooms_are_refused() {
         message.contains("first_folder") && message.contains("second_folder"),
         "names both packs' folders: {message}"
     );
+}
+
+// 3b.3b R19: content teaches kinds, through the character's background.
+
+/// What a character knowing `knowledge` takes a look to be on first sight: the name of its
+/// guess and of its broader kind. The look is sight's report at acuity 4 of an appearance
+/// with apparent hardness `hardness` (0 to 10) and texture `texture`.
+fn taken_for(
+    knowledge: perception::Knowledge,
+    hardness: f64,
+    texture: [f64; 3],
+) -> (Option<String>, Option<String>) {
+    use std::sync::Arc;
+
+    use form::{Bands, Feature, Palette, PlaceForm, RegionIndex, SampledVolume, VolumeSample};
+    use observation::{Noticed, Observation, ObserverId, SenseKind};
+    use quantities::{spatial::SurfaceDistance, time::SimTime};
+
+    let four = NonZeroU16::new(4).expect("4 is not zero");
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "0 to 3"
+    )]
+    let band = |fraction: f64| {
+        let index = (fraction * 4.0).floor().min(3.0) as u16;
+        Bands::new(index, index + 1, four).expect("within 4")
+    };
+    let [roughness, coarseness, slipperiness] = texture;
+    let look = [
+        Feature::Hardness(band(hardness / 10.0)),
+        Feature::Roughness(band(roughness)),
+        Feature::Coarseness(band(coarseness)),
+        Feature::Slipperiness(band(slipperiness)),
+    ];
+    let mut palette = Palette::new();
+    let seen = palette.entry_for(&look).expect("room in the palette");
+    let solid = VolumeSample {
+        distance: SurfaceDistance::from_metres(-1.0).expect("finite"),
+        seen,
+    };
+    let region = RegionIndex { x: 0, y: 0, z: 0 };
+    let volume = SampledVolume::new(region, vec![solid; 20 * 20 * 20], palette).expect("whole");
+    let mut perception = perception::Perception::knowing(knowledge);
+    perception.believe(&Observation {
+        observer: ObserverId::new(0),
+        sense: SenseKind::Sight,
+        when: SimTime::START,
+        noticed: Noticed::Place(PlaceForm::Region(Arc::new(volume))),
+    });
+    perception
+        .beliefs()
+        .find_map(|belief| match belief.content {
+            view::BeliefContent::Look { reading, .. } => Some((
+                reading.guess.and_then(|guess| guess.kind.name),
+                reading.broader.and_then(|kind| kind.name),
+            )),
+            _ => None,
+        })
+        .expect("the look is matched")
+}
+
+#[test]
+fn the_background_teaches_kinds() {
+    let knowledge = || parts().knowledge;
+    assert_eq!(
+        taken_for(knowledge(), 6.0, [0.6, 0.35, 0.15]),
+        (Some("stone".to_owned()), Some("rock".to_owned())),
+        "grey stone looks like stone, a kind of rock"
+    );
+    assert_eq!(
+        taken_for(knowledge(), 1.0, [0.6, 0.65, 0.15]),
+        (Some("earth".to_owned()), None),
+        "earth looks like earth"
+    );
+}
+
+/// Kinds as the repository gives them, in a pack of their own.
+const KINDS: &str = r#"{
+  kinds: {
+    rock: { name: "rock" },
+    stone: { name: "stone", kind_of: "rock", hardness: [5, 10], roughness: [0.5, 1] },
+    earth: { name: "earth", hardness: [0, 2.5], coarseness: [0.5, 1] },
+  },
+}"#;
+const BACKGROUNDS: &str = r#"{
+  upbringing: { debug: { teaches: ["rock", "stone", "earth"] } },
+  profession: { mason: { teaches: ["stone", "rock"] } },
+}"#;
+
+/// A content folder for `test` whose one pack gives `kinds`, `backgrounds` and a room whose
+/// character has `background`.
+fn knowing(test: &str, kinds: &str, backgrounds: &str, background: &str) -> PathBuf {
+    let room = ROOM_FILE.replace(
+        "sight: { acuity: 3 },",
+        &format!("sight: {{ acuity: 3 }}, background: {background},"),
+    );
+    let content = fresh(test);
+    let files = [
+        ("materials.json5", MATERIALS),
+        ("room.json5", room.as_str()),
+        ("kinds.json5", kinds),
+        ("backgrounds.json5", backgrounds),
+    ];
+    pack(&content, "base", "test_pack", &files);
+    content
+}
+
+const DEBUG_AND_MASON: &str = r#"{ upbringing: "debug", profession: ["mason"] }"#;
+
+#[test]
+fn a_kind_taught_twice_is_known_once() {
+    let dir = knowing("a_kind_taught_twice", KINDS, BACKGROUNDS, DEBUG_AND_MASON);
+    let knowledge = Content::load(&dir).expect("loads").into_parts().knowledge;
+
+    assert_eq!(
+        taken_for(knowledge, 6.0, [0.6, 0.35, 0.15]),
+        (Some("stone".to_owned()), Some("rock".to_owned())),
+        "one stone, not two candidates"
+    );
+}
+
+#[test]
+fn a_room_without_a_background_knows_nothing() {
+    let dir = folder("a_room_without_a_background", MATERIALS, ROOM_FILE);
+    let knowledge = Content::load(&dir).expect("loads").into_parts().knowledge;
+
+    assert_eq!(taken_for(knowledge, 6.0, [0.6, 0.35, 0.15]), (None, None));
+}
+
+#[test]
+fn each_invalid_kind_or_background_is_refused() {
+    let invalid = [
+        (
+            "hardness_off_the_scale",
+            KINDS.replace("[5, 10]", "[5, 11]"),
+            BACKGROUNDS.to_owned(),
+            DEBUG_AND_MASON,
+            ("kinds.json5", "stone"),
+        ),
+        (
+            "range_falling",
+            KINDS.replace("coarseness: [0.5, 1]", "coarseness: [1, 0.5]"),
+            BACKGROUNDS.to_owned(),
+            DEBUG_AND_MASON,
+            ("kinds.json5", "earth"),
+        ),
+        (
+            "unknown_broader",
+            KINDS.replace("kind_of: \"rock\"", "kind_of: \"granite\""),
+            BACKGROUNDS.to_owned(),
+            DEBUG_AND_MASON,
+            ("kinds.json5", "granite"),
+        ),
+        (
+            "unknown_kind_taught",
+            KINDS.to_owned(),
+            BACKGROUNDS.replace("\"stone\", \"rock\"", "\"stone\", \"slate\""),
+            DEBUG_AND_MASON,
+            ("backgrounds.json5", "slate"),
+        ),
+        (
+            "unknown_element",
+            KINDS.to_owned(),
+            BACKGROUNDS.to_owned(),
+            r#"{ upbringing: "palace" }"#,
+            ("room.json5", "palace"),
+        ),
+    ];
+    for (name, kinds, backgrounds, background, (file, what)) in invalid {
+        let dir = knowing(&format!("invalid_{name}"), &kinds, &backgrounds, background);
+        assert_invalid(&refusal(&dir), file, what);
+    }
+
+    let unparsed = [
+        (
+            "unknown_property",
+            KINDS.replace("coarseness", "wetness"),
+            BACKGROUNDS.to_owned(),
+            DEBUG_AND_MASON,
+            ("kinds.json5", "wetness"),
+        ),
+        (
+            "missing_name",
+            KINDS.replace("name: \"earth\", ", ""),
+            BACKGROUNDS.to_owned(),
+            DEBUG_AND_MASON,
+            ("kinds.json5", "name"),
+        ),
+        (
+            "unknown_category",
+            KINDS.to_owned(),
+            BACKGROUNDS.replace("profession", "guild"),
+            DEBUG_AND_MASON,
+            ("backgrounds.json5", "guild"),
+        ),
+        (
+            "missing_teaches",
+            KINDS.to_owned(),
+            BACKGROUNDS.replace("{ teaches: [\"stone\", \"rock\"] }", "{}"),
+            DEBUG_AND_MASON,
+            ("backgrounds.json5", "teaches"),
+        ),
+    ];
+    for (name, kinds, backgrounds, background, (file, what)) in unparsed {
+        let error = refusal(&knowing(
+            &format!("unparsed_{name}"),
+            &kinds,
+            &backgrounds,
+            background,
+        ));
+        let ContentError::Parse { file: path, .. } = &error else {
+            panic!("{name}: a parse error, not {error:?}");
+        };
+        assert!(
+            path.ends_with(file),
+            "{name}: in {file}: {}",
+            path.display()
+        );
+        assert!(
+            error.to_string().contains(what),
+            "{name}: names {what}: {error}"
+        );
+    }
 }

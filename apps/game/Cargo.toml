@@ -18,6 +18,7 @@ serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 form = { path = "../../crates/form" }
+observation = { path = "../../crates/observation" }
 view = { path = "../../crates/view" }
 
 # A headless crate: game-sim's rules (Decision 0080). No panics, deterministic.

@@ -1,16 +1,15 @@
-//! Spec 0130, 3b.2 R9: the client words patches, finds them, and reads what a Q ping hits
-//! (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3).
+//! Spec 0130, 3b.2 R9 and 3b.3a R17: the client finds what a Q ping hits; 3b.3b R27: it lays
+//! out the reading perception sent for it (`specs/0130-the-stone-thats-soft.md`, Decisions
+//! 0130-3, 0130-5).
 //!
-//! Written before the implementation. The client holds the patches it is sent, by
-//! belief id, and the probe reads the nearest within 0.5 m of where it points. A patch is
-//! worded by how its hardness is known (felt, by touch) and the middle of its bands, as a
-//! fraction of the scale: below 0.3 soft, below 0.55 firm, else hard.
-//!
-//! 3b.3a R17: one wording for whatever is known, by whichever sense ("felt" by touch,
-//! "looks" by sight). Every axis is worded: roughness smooth or rough, coarseness fine or
-//! coarse, slipperiness grippy or slick, by whether its middle is below or above 0.5, and left
-//! out at exactly 0.5. An untouched surface reads its look, as known by sight; a patch is
-//! looked for as far as its own size (#146).
+//! Written before the implementation. The client holds the patches, looks and stretches it
+//! is sent, by belief id. A ping on a surface reads the patch that reaches it, as far as its
+//! own size, else the stretch with a sample within a sample's spacing (0.25 m) of it, else the
+//! look whose features equal what was drawn there. A reading is worded "{broader}: {guess}
+//! {how} ({features}); could be {others}", each part left out when it has nothing. Each axis
+//! is worded by the middle of its bands: hardness soft, firm or hard (below 0.3, below 0.55,
+//! else); roughness smooth or rough, coarseness fine or coarse, slipperiness grippy or slick,
+//! by whether the middle is below or above 0.5, and left out at exactly 0.5.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -19,141 +18,40 @@
 use std::num::NonZeroU16;
 
 use api::Update;
-use bevy_client::{Patches, Pinged, reading, worded};
+use bevy_client::{Known, Pinged, reading, worded};
 use form::{Bands, Feature, SenseKind};
 use quantities::spatial::{WorldCoordinate, WorldDistance, WorldPosition};
-use view::{Belief, BeliefContent, BeliefId, BeliefLocation, KnownFeature};
+use view::{
+    Belief, BeliefContent, BeliefId, BeliefLocation, Guess, KindId, KnownFeature, KnownKind,
+    Reading,
+};
+
+use SenseKind::{Sight, Touch};
 
 fn at(x: f64, y: f64, z: f64) -> WorldPosition {
     let c = |m| WorldCoordinate::from_metres(m).expect("a coordinate");
     WorldPosition::new(c(x), c(y), c(z))
 }
 
-/// A hardness felt as bands `from` up to `to` of `of`.
-fn band(from: u16, to: u16, of: u16) -> Vec<KnownFeature> {
+/// Bands `from` up to `to` of `of`.
+fn bands(from: u16, to: u16, of: u16) -> Bands {
     let of = NonZeroU16::new(of).expect("a count");
-    vec![KnownFeature {
-        feature: Feature::Hardness(Bands::new(from, to, of).expect("bands within their count")),
-        by: SenseKind::Touch,
-    }]
+    Bands::new(from, to, of).expect("bands within their count")
 }
 
-fn patch(id: u64, place: WorldPosition, features: Vec<KnownFeature>) -> Belief {
-    patch_of_size(id, place, features, 0.5)
-}
-
-/// A patch `size` metres round.
-fn patch_of_size(id: u64, place: WorldPosition, features: Vec<KnownFeature>, size: f64) -> Belief {
-    Belief {
-        id: BeliefId::new(id),
-        content: BeliefContent::Patch {
-            location: BeliefLocation::At {
-                at: place,
-                precision: WorldDistance::from_metres(size).expect("a distance"),
-            },
-            features,
-            stood_out: false,
-        },
-    }
-}
-
-fn holding(updates: &[Update]) -> Patches {
-    let mut patches = Patches::default();
-    for update in updates {
-        patches.apply(update);
-    }
-    patches
-}
-
-#[test]
-fn the_reading_follows_the_band_and_the_sense() {
-    assert_eq!(worded(&band(0, 1, 4)), "felt soft", "a middle of 0.125");
-    assert_eq!(worded(&band(0, 2, 4)), "felt soft", "a middle of 0.25");
-    assert_eq!(
-        worded(&band(2, 4, 10)),
-        "felt firm",
-        "a middle of 0.3 is firm"
-    );
-    assert_eq!(worded(&band(1, 3, 4)), "felt firm", "a middle of 0.5");
-    assert_eq!(
-        worded(&band(5, 6, 10)),
-        "felt hard",
-        "a middle of 0.55 is hard"
-    );
-    assert_eq!(worded(&band(2, 3, 4)), "felt hard");
-    assert_eq!(worded(&band(3, 4, 4)), "felt hard");
-    assert_eq!(worded(&[]), "nothing made out");
-}
-
-#[test]
-fn the_nearest_patch_is_found() {
-    let patches = holding(&[
-        Update::Add(patch(1, at(0.0, 0.0, 0.0), band(0, 1, 4))),
-        Update::Add(patch(2, at(1.0, 0.0, 0.0), band(2, 3, 4))),
-    ]);
-
-    assert_eq!(
-        patches.nearest(at(0.25, 0.0, 0.0)),
-        Some(band(0, 1, 4).as_slice())
-    );
-    assert_eq!(
-        patches.nearest(at(0.75, 0.25, 0.0)),
-        Some(band(2, 3, 4).as_slice())
-    );
-    assert_eq!(
-        patches.nearest(at(3.0, 0.0, 0.0)),
-        None,
-        "none within 0.5 m"
-    );
-}
-
-#[test]
-fn patches_follow_updates() {
-    let presence = Belief {
-        id: BeliefId::new(3),
-        content: BeliefContent::Presence {
-            location: BeliefLocation::At {
-                at: at(0.0, 0.0, 0.0),
-                precision: WorldDistance::ZERO,
-            },
-        },
-    };
-    let mut patches = holding(&[
-        Update::Add(patch(1, at(0.0, 0.0, 0.0), band(0, 1, 4))),
-        Update::Add(presence),
-    ]);
-    assert_eq!(
-        patches.nearest(at(0.0, 0.0, 0.0)),
-        Some(band(0, 1, 4).as_slice()),
-        "a presence is not a patch"
-    );
-
-    patches.apply(&Update::Change(patch(1, at(0.0, 0.0, 0.0), band(2, 3, 4))));
-    assert_eq!(
-        patches.nearest(at(0.0, 0.0, 0.0)),
-        Some(band(2, 3, 4).as_slice())
-    );
-
-    patches.apply(&Update::Remove(BeliefId::new(1)));
-    assert_eq!(patches.nearest(at(0.0, 0.0, 0.0)), None);
-}
-
-/// Bands `from` up to `to` of 4.
 fn of_four(from: u16, to: u16) -> Bands {
-    Bands::new(from, to, NonZeroU16::new(4).expect("4 is not zero")).expect("bands within 4")
+    bands(from, to, 4)
 }
 
-/// Each feature, known `by` a sense.
-fn known(features: &[Feature], by: SenseKind) -> Vec<KnownFeature> {
+/// Each feature, known by the senses `by`.
+fn known(features: &[Feature], by: &[SenseKind]) -> Vec<KnownFeature> {
     features
         .iter()
-        .map(|&feature| KnownFeature { feature, by })
+        .map(|&feature| KnownFeature {
+            feature,
+            by: by.to_vec(),
+        })
         .collect()
-}
-
-/// Each feature, known by touch.
-fn known_by_touch(features: &[Feature]) -> Vec<KnownFeature> {
-    known(features, SenseKind::Touch)
 }
 
 /// Grey stone's look at 4 bands: its colour, then hard, rough, fine and grippy.
@@ -167,83 +65,274 @@ fn grey_stone() -> Vec<Feature> {
     ]
 }
 
+/// Chalk as touch feels it: soft, smooth, fine, slick.
+fn chalk() -> Vec<Feature> {
+    vec![
+        Feature::Hardness(of_four(0, 1)),
+        Feature::Roughness(of_four(1, 2)),
+        Feature::Coarseness(of_four(0, 1)),
+        Feature::Slipperiness(of_four(1, 2)),
+    ]
+}
+
+fn named(id: u64, name: &str) -> KnownKind {
+    KnownKind {
+        id: KindId::new(id),
+        name: Some(name.to_owned()),
+        apart: Vec::new(),
+    }
+}
+
+/// The kind chalk taught: unnamed, set apart by soft and smooth.
+fn soft_stuff() -> KnownKind {
+    KnownKind {
+        id: KindId::new(9),
+        name: None,
+        apart: chalk().into_iter().take(2).collect(),
+    }
+}
+
+fn guess(kind: KnownKind, by: SenseKind, nearby: bool) -> Option<Guess> {
+    Some(Guess { kind, by, nearby })
+}
+
+/// Grey stone's look, after the chalk: stone by sight, could be the soft stuff.
+fn look_reading() -> Reading {
+    Reading {
+        broader: Some(named(1, "rock")),
+        guess: guess(named(2, "stone"), Sight, false),
+        others: vec![soft_stuff()],
+        features: known(&grey_stone(), &[Sight]),
+    }
+}
+
+/// The chalk's patch: the soft stuff by touch; looks and feels differ on every axis.
+fn chalk_reading() -> Reading {
+    let mut features = known(&grey_stone()[..1], &[Sight]);
+    for (seen, felt) in grey_stone().into_iter().skip(1).zip(chalk()) {
+        features.extend(known(&[seen], &[Sight]));
+        features.extend(known(&[felt], &[Touch]));
+    }
+    Reading {
+        broader: Some(named(1, "rock")),
+        guess: guess(soft_stuff(), Touch, false),
+        others: vec![named(2, "stone")],
+        features,
+    }
+}
+
+/// Rock beside the chalk: the soft stuff by what was felt nearby.
+fn nearby_reading() -> Reading {
+    Reading {
+        guess: guess(soft_stuff(), Touch, true),
+        others: vec![named(2, "stone")],
+        ..look_reading()
+    }
+}
+
+fn patch(id: u64, place: WorldPosition, reading: Reading, size: f64) -> Belief {
+    Belief {
+        id: BeliefId::new(id),
+        content: BeliefContent::Patch {
+            location: BeliefLocation::At {
+                at: place,
+                precision: WorldDistance::from_metres(size).expect("a distance"),
+            },
+            reading,
+            stood_out: false,
+        },
+    }
+}
+
+fn look(id: u64, features: Vec<Feature>, reading: Reading) -> Belief {
+    Belief {
+        id: BeliefId::new(id),
+        content: BeliefContent::Look { features, reading },
+    }
+}
+
+fn stretch(id: u64, samples: Vec<WorldPosition>, reading: Reading) -> Belief {
+    Belief {
+        id: BeliefId::new(id),
+        content: BeliefContent::Stretch { samples, reading },
+    }
+}
+
+fn holding(updates: &[Update]) -> Known {
+    let mut known = Known::default();
+    for update in updates {
+        known.apply(update);
+    }
+    known
+}
+
+const LOOK: &str = "rock: stone by the look of it (looks hard, rough, fine, grippy); \
+                    could be the soft, smooth stuff";
+const CHALK: &str = "rock: the soft, smooth stuff by the feel of it (looks hard, feels soft, \
+                     looks rough, feels smooth, looks fine, feels fine, looks grippy, feels \
+                     slick); could be stone";
+const NEARBY: &str = "rock: the soft, smooth stuff by what was felt nearby (looks hard, rough, \
+                      fine, grippy); could be stone";
+
+#[test]
+fn a_reading_is_worded_in_parts() {
+    assert_eq!(worded(&look_reading()), LOOK);
+    assert_eq!(worded(&chalk_reading()), CHALK);
+    assert_eq!(worded(&nearby_reading()), NEARBY);
+
+    let confirmed = Reading {
+        guess: guess(named(2, "stone"), Touch, false),
+        others: Vec::new(),
+        features: known(&grey_stone()[1..3], &[Sight, Touch]),
+        ..look_reading()
+    };
+    assert_eq!(
+        worded(&confirmed),
+        "rock: stone by the feel of it (looks and feels hard, rough)",
+        "senses that agree are worded together"
+    );
+
+    let unknown = Reading {
+        broader: None,
+        guess: None,
+        others: Vec::new(),
+        features: known(&grey_stone(), &[Sight]),
+    };
+    assert_eq!(
+        worded(&unknown),
+        "nothing known looks like this (looks hard, rough, fine, grippy)"
+    );
+
+    let two = Reading {
+        broader: None,
+        guess: None,
+        others: vec![named(2, "stone"), named(3, "slate")],
+        features: Vec::new(),
+    };
+    assert_eq!(
+        worded(&two),
+        "nothing known looks like this; could be stone or slate"
+    );
+
+    let nothing = Reading {
+        broader: None,
+        guess: None,
+        others: Vec::new(),
+        features: Vec::new(),
+    };
+    assert_eq!(worded(&nothing), "nothing made out");
+}
+
+#[test]
+fn each_axis_is_worded_by_its_middle() {
+    let felt = |features: &[Feature]| {
+        worded(&Reading {
+            broader: None,
+            guess: None,
+            others: Vec::new(),
+            features: known(features, &[Touch]),
+        })
+    };
+    let hardness = |from, to, of| felt(&[Feature::Hardness(bands(from, to, of))]);
+    let tail = |words: &str| format!("nothing known looks like this ({words})");
+    assert_eq!(hardness(0, 2, 4), tail("feels soft"), "a middle of 0.25");
+    assert_eq!(hardness(2, 4, 10), tail("feels firm"), "a middle of 0.3");
+    assert_eq!(hardness(5, 6, 10), tail("feels hard"), "a middle of 0.55");
+    assert_eq!(
+        felt(&[
+            Feature::Hardness(of_four(3, 4)),
+            Feature::Roughness(of_four(2, 3)),
+            Feature::Coarseness(of_four(3, 4)),
+            Feature::Slipperiness(of_four(2, 4)),
+        ]),
+        tail("feels hard, rough, coarse, slick")
+    );
+    assert_eq!(
+        felt(&[
+            Feature::Hardness(of_four(0, 1)),
+            Feature::Roughness(of_four(1, 3)),
+        ]),
+        tail("feels soft"),
+        "an axis blurred across its middle, 0.5, is left out"
+    );
+}
+
 #[test]
 fn a_ping_reads_what_it_hit() {
-    let patches = holding(&[Update::Add(patch(1, at(0.0, 0.0, 0.0), band(0, 1, 4)))]);
+    let known = holding(&[
+        Update::Add(look(1, grey_stone(), look_reading())),
+        Update::Add(patch(2, at(0.0, 2.0, 1.0), chalk_reading(), 0.5)),
+        Update::Add(stretch(
+            3,
+            vec![at(-1.0, 2.0, 1.0), at(-1.25, 2.0, 1.0)],
+            nearby_reading(),
+        )),
+    ]);
+    let ping = |x: f64, look: &[Feature]| reading(Pinged::Surface, at(x, 1.9, 1.0), &known, look);
 
     assert_eq!(
-        reading(Pinged::Surface, at(0.25, 0.0, 0.0), &patches, &grey_stone()),
-        "felt soft",
-        "a surface reads as its nearest patch"
+        ping(0.25, &grey_stone()),
+        CHALK,
+        "the patch that reaches it"
     );
+    assert_eq!(ping(-1.0, &grey_stone()), NEARBY, "else its stretch");
+    assert_eq!(ping(-3.0, &grey_stone()), LOOK, "else its look");
+    assert_eq!(ping(-3.0, &[]), "nothing made out", "nor a look");
     assert_eq!(
-        reading(Pinged::Surface, at(3.0, 0.0, 0.0), &patches, &grey_stone()),
-        "looks hard, rough, fine, grippy",
-        "a surface with no patch near reads its look"
-    );
-    assert_eq!(
-        reading(Pinged::Surface, at(3.0, 0.0, 0.0), &patches, &[]),
-        "nothing made out",
-        "nor a look"
-    );
-    assert_eq!(
-        reading(Pinged::Creature, at(0.0, 0.0, 0.0), &patches, &grey_stone()),
+        reading(Pinged::Creature, at(0.0, 2.0, 1.0), &known, &grey_stone()),
         "a creature",
         "a creature reads as one, whatever patch is near"
     );
 }
 
 #[test]
-fn the_reading_words_every_axis() {
-    assert_eq!(
-        worded(&known_by_touch(&[
-            Feature::Hardness(of_four(0, 1)),
-            Feature::Roughness(of_four(1, 2)),
-            Feature::Coarseness(of_four(0, 1)),
-            Feature::Slipperiness(of_four(1, 2)),
-        ])),
-        "felt soft, smooth, fine, grippy",
-        "chalk, as the character feels it"
-    );
-    assert_eq!(
-        worded(&known_by_touch(&[
-            Feature::Hardness(of_four(3, 4)),
-            Feature::Roughness(of_four(2, 3)),
-            Feature::Coarseness(of_four(3, 4)),
-            Feature::Slipperiness(of_four(2, 4)),
-        ])),
-        "felt hard, rough, coarse, slick"
-    );
-    assert_eq!(
-        worded(&known_by_touch(&[
-            Feature::Hardness(of_four(0, 1)),
-            Feature::Roughness(of_four(1, 3)),
-        ])),
-        "felt soft",
-        "an axis blurred across its middle, 0.5, is left out"
-    );
-    assert_eq!(
-        worded(&known(&grey_stone(), SenseKind::Sight)),
-        "looks hard, rough, fine, grippy",
-        "what sight made out is worded the same, as a look, its colour unworded"
-    );
+fn a_patch_is_found_as_far_as_its_size() {
+    let known = holding(&[
+        Update::Add(look(1, grey_stone(), look_reading())),
+        Update::Add(patch(2, at(0.0, 0.0, 0.0), chalk_reading(), 1.0)),
+        Update::Add(patch(3, at(5.0, 0.0, 0.0), chalk_reading(), 0.25)),
+    ]);
+    let ping = |x| reading(Pinged::Surface, at(x, 0.0, 0.0), &known, &grey_stone());
+
+    assert_eq!(ping(0.8), CHALK, "a patch 1 m round reaches 0.8 m");
+    assert_eq!(ping(5.4), LOOK, "one 0.25 m round doesn't reach 0.4 m");
 }
 
 #[test]
-fn a_patch_is_found_as_far_as_its_size() {
-    let patches = holding(&[
-        Update::Add(patch_of_size(1, at(0.0, 0.0, 0.0), band(0, 1, 4), 1.0)),
-        Update::Add(patch_of_size(2, at(5.0, 0.0, 0.0), band(2, 3, 4), 0.25)),
+fn what_is_known_follows_updates() {
+    let presence = Belief {
+        id: BeliefId::new(4),
+        content: BeliefContent::Presence {
+            location: BeliefLocation::At {
+                at: at(0.0, 0.0, 0.0),
+                precision: WorldDistance::ZERO,
+            },
+        },
+    };
+    let mut known = holding(&[
+        Update::Add(look(1, grey_stone(), look_reading())),
+        Update::Add(patch(2, at(0.0, 0.0, 0.0), chalk_reading(), 0.5)),
+        Update::Add(presence),
     ]);
+    let ping = |known: &Known| reading(Pinged::Surface, at(0.0, 0.0, 0.0), known, &grey_stone());
+    assert_eq!(ping(&known), CHALK, "a presence is not a patch");
 
+    known.apply(&Update::Change(patch(
+        2,
+        at(0.0, 0.0, 0.0),
+        nearby_reading(),
+        0.5,
+    )));
+    assert_eq!(ping(&known), NEARBY);
+
+    known.apply(&Update::Remove(BeliefId::new(2)));
+    assert_eq!(ping(&known), LOOK);
+
+    let mut learned = look_reading();
+    learned.others.clear();
+    known.apply(&Update::Change(look(1, grey_stone(), learned)));
     assert_eq!(
-        patches.nearest(at(0.8, 0.0, 0.0)),
-        Some(band(0, 1, 4).as_slice()),
-        "a patch 1 m round reaches 0.8 m"
-    );
-    assert_eq!(
-        patches.nearest(at(5.4, 0.0, 0.0)),
-        None,
-        "one 0.25 m round doesn't reach 0.4 m"
+        ping(&known),
+        "rock: stone by the look of it (looks hard, rough, fine, grippy)"
     );
 }
