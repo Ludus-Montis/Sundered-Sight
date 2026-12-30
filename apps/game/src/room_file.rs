@@ -13,7 +13,12 @@ use quantities::{
 use serde::Deserialize;
 use std::num::NonZeroU16;
 
-use crate::{file_error::FileError, naming::reference};
+use crate::{
+    categories::{self, Count, category},
+    file_error::FileError,
+    labelled,
+    naming::reference,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,30 +47,18 @@ struct CharacterFile {
     radius: f64,
     touch: SenseAbilityFile,
     sight: SenseAbilityFile,
-    /// Its background: none knows no kind (spec 0130, 3b.3b settled point 3).
-    #[serde(default)]
-    background: BackgroundFile,
+    /// Its background by category: none knows no kind (spec 0130, 3b.3b settled point 3).
+    #[serde(default, deserialize_with = "labelled::entries")]
+    background: Vec<(String, GivenFile)>,
 }
 
-/// A character's background: one element of each core category it gives, any number of each
-/// optional one, by label. An unknown category is refused.
-#[derive(Deserialize, Default)]
-#[serde(deny_unknown_fields)]
-struct BackgroundFile {
-    heritage: Option<String>,
-    place_of_origin: Option<String>,
-    species: Option<String>,
-    upbringing: Option<String>,
-    languages: Option<String>,
-    age: Option<String>,
-    #[serde(default)]
-    profession: Vec<String>,
-    #[serde(default)]
-    significant_events: Vec<String>,
-    #[serde(default)]
-    training: Vec<String>,
-    #[serde(default)]
-    faith: Vec<String>,
+/// What a character's background gives for one category: one element's label for a core
+/// category, a list for an optional one (`categories`).
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum GivenFile {
+    One(String),
+    Many(Vec<String>),
 }
 
 /// One of the character's senses, as a `SenseAbility` (Decision 0018-2).
@@ -146,43 +139,41 @@ fn add(
     })
 }
 
-/// Each element `given` names, with its category, by its full label.
+/// Each element `given` names, with its category, by its full label: one for a core category,
+/// a list for an optional one, each category once.
 fn background(
     pack: &str,
-    given: &BackgroundFile,
+    given: &[(String, GivenFile)],
 ) -> Result<Vec<(&'static str, String)>, FileError> {
-    let core = [
-        ("heritage", &given.heritage),
-        ("place_of_origin", &given.place_of_origin),
-        ("species", &given.species),
-        ("upbringing", &given.upbringing),
-        ("languages", &given.languages),
-        ("age", &given.age),
-    ];
-    let optional = [
-        ("profession", &given.profession),
-        ("significant_events", &given.significant_events),
-        ("training", &given.training),
-        ("faith", &given.faith),
-    ];
-    let named = core
-        .into_iter()
-        .flat_map(|(category, label)| label.iter().map(move |label| (category, label)))
-        .chain(
-            optional
-                .into_iter()
-                .flat_map(|(category, labels)| labels.iter().map(move |label| (category, label))),
-        );
-    named
-        .map(|(category, label)| {
-            let full = reference(pack, label).ok_or_else(|| {
-                FileError::Invalid(format!(
-                    "the character's {category} {label:?} isn't a label"
-                ))
-            })?;
-            Ok((category, full))
-        })
-        .collect()
+    let invalid = |what: String| FileError::Invalid(format!("the character's background: {what}"));
+    let mut elements = Vec::new();
+    for (at, (name, labels)) in given.iter().enumerate() {
+        let (category, count) = category(name).ok_or_else(|| {
+            invalid(format!(
+                "{name:?} isn't a category; the categories are {}",
+                categories::names()
+            ))
+        })?;
+        if given.iter().take(at).any(|(earlier, _)| earlier == name) {
+            return Err(invalid(format!("{category} is given twice")));
+        }
+        let labels = match (count, labels) {
+            (Count::Core, GivenFile::One(label)) => std::slice::from_ref(label),
+            (Count::Optional, GivenFile::Many(labels)) => labels.as_slice(),
+            (Count::Core, GivenFile::Many(_)) => {
+                return Err(invalid(format!("{category} names one element, not a list")));
+            }
+            (Count::Optional, GivenFile::One(_)) => {
+                return Err(invalid(format!("{category} is a list of elements")));
+            }
+        };
+        for label in labels {
+            let full = reference(pack, label)
+                .ok_or_else(|| invalid(format!("{category} {label:?} isn't a label")))?;
+            elements.push((category, full));
+        }
+    }
+    Ok(elements)
 }
 
 fn position(what: &str, [x, y, z]: [f64; 3]) -> Result<WorldPosition, FileError> {

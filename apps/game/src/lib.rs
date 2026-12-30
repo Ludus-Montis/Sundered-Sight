@@ -4,6 +4,7 @@
 //! `sundered-sight`.
 
 mod backgrounds_file;
+mod categories;
 mod content;
 mod content_dir;
 mod content_error;

@@ -4,36 +4,22 @@
 use serde::Deserialize;
 
 use crate::{
+    categories::{self, category},
     file_error::FileError,
     labelled,
     naming::{own, reference},
 };
 
-/// The file's shape: each category's elements by label. An unknown category is refused.
+/// The file's shape: each category's elements by label, categories as `categories` lists
+/// them. Read as pairs, so neither a category nor an element given twice is dropped.
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BackgroundsFile {
-    #[serde(default, deserialize_with = "labelled::entries")]
-    heritage: Vec<(String, ElementFile)>,
-    #[serde(default, deserialize_with = "labelled::entries")]
-    place_of_origin: Vec<(String, ElementFile)>,
-    #[serde(default, deserialize_with = "labelled::entries")]
-    species: Vec<(String, ElementFile)>,
-    #[serde(default, deserialize_with = "labelled::entries")]
-    upbringing: Vec<(String, ElementFile)>,
-    #[serde(default, deserialize_with = "labelled::entries")]
-    languages: Vec<(String, ElementFile)>,
-    #[serde(default, deserialize_with = "labelled::entries")]
-    age: Vec<(String, ElementFile)>,
-    #[serde(default, deserialize_with = "labelled::entries")]
-    profession: Vec<(String, ElementFile)>,
-    #[serde(default, deserialize_with = "labelled::entries")]
-    significant_events: Vec<(String, ElementFile)>,
-    #[serde(default, deserialize_with = "labelled::entries")]
-    training: Vec<(String, ElementFile)>,
-    #[serde(default, deserialize_with = "labelled::entries")]
-    faith: Vec<(String, ElementFile)>,
-}
+#[serde(transparent)]
+struct BackgroundsFile(#[serde(deserialize_with = "labelled::entries")] Vec<(String, Elements)>);
+
+/// One category's elements by label.
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct Elements(#[serde(deserialize_with = "labelled::entries")] Vec<(String, ElementFile)>);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -48,26 +34,20 @@ pub(crate) struct Element {
     pub(crate) teaches: Vec<String>,
 }
 
-/// The elements `pack`'s `text` describes, in category order, then file order.
+/// The elements `pack`'s `text` describes, in file order.
 pub(crate) fn read(text: &str, pack: &str) -> Result<Vec<Element>, FileError> {
-    let file: BackgroundsFile =
+    let BackgroundsFile(by_category) =
         json5::from_str(text).map_err(|error| FileError::Parse(error.to_string()))?;
-    let categories = [
-        ("heritage", file.heritage),
-        ("place_of_origin", file.place_of_origin),
-        ("species", file.species),
-        ("upbringing", file.upbringing),
-        ("languages", file.languages),
-        ("age", file.age),
-        ("profession", file.profession),
-        ("significant_events", file.significant_events),
-        ("training", file.training),
-        ("faith", file.faith),
-    ];
     let mut elements = Vec::new();
-    for (category, entries) in categories {
-        for (label, element) in entries {
-            elements.push(read_element(pack, category, &label, &element)?);
+    for (name, Elements(entries)) in by_category {
+        let (category, _) = category(&name).ok_or_else(|| {
+            FileError::Invalid(format!(
+                "{name:?} isn't a category; the categories are {}",
+                categories::names()
+            ))
+        })?;
+        for (label, element) in &entries {
+            elements.push(read_element(pack, category, label, element)?);
         }
     }
     Ok(elements)

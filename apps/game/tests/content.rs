@@ -884,7 +884,7 @@ fn refused(prefix: &str, (name, file, from, to, _): Case) -> ContentError {
     refusal(&dir)
 }
 
-const INVALID: [Case; 5] = [
+const INVALID: [Case; 10] = [
     ("hardness_off", "kinds.json5", "[5, 10]", "[5, 11]", "stone"),
     (
         "falling",
@@ -914,6 +914,41 @@ const INVALID: [Case; 5] = [
         r#"{ upbringing: "palace" }"#,
         "palace",
     ),
+    (
+        "unknown_category",
+        "backgrounds.json5",
+        "profession",
+        "guild",
+        "guild",
+    ),
+    (
+        "unknown_category_in_room",
+        "room.json5",
+        "",
+        r#"{ guild: ["mason"] }"#,
+        "guild",
+    ),
+    (
+        "core_as_a_list",
+        "room.json5",
+        "",
+        r#"{ upbringing: ["debug"] }"#,
+        "one element",
+    ),
+    (
+        "optional_as_one",
+        "room.json5",
+        "",
+        r#"{ upbringing: "debug", profession: "mason" }"#,
+        "list",
+    ),
+    (
+        "category_twice",
+        "room.json5",
+        "",
+        r#"{ upbringing: "debug", upbringing: "debug" }"#,
+        "twice",
+    ),
 ];
 
 #[test]
@@ -924,7 +959,7 @@ fn each_invalid_kind_or_background_is_refused() {
     }
 }
 
-const UNREADABLE: [Case; 4] = [
+const UNREADABLE: [Case; 3] = [
     (
         "unknown_property",
         "kinds.json5",
@@ -938,13 +973,6 @@ const UNREADABLE: [Case; 4] = [
         "name: \"earth\", ",
         "",
         "name",
-    ),
-    (
-        "unknown_category",
-        "backgrounds.json5",
-        "profession",
-        "guild",
-        "guild",
     ),
     (
         "missing_teaches",
