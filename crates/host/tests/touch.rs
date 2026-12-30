@@ -137,10 +137,12 @@ fn patches_added(updates: &[Update]) -> Vec<(Vec<Feature>, bool)> {
                 BeliefContent::Patch {
                     reading, stood_out, ..
                 } => Some((
-                    // Its hardness: what these tests check (3b.3a adds texture after it).
+                    // Its hardness as felt: what these tests check (3b.3a adds texture after
+                    // it, and 3b.3b the look's beside it).
                     reading
                         .features
                         .iter()
+                        .filter(|known| known.by.contains(&SenseKind::Touch))
                         .map(|known| known.feature)
                         .filter(|feature| matches!(feature, Feature::Hardness(_)))
                         .collect(),

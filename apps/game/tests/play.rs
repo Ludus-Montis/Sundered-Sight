@@ -427,10 +427,8 @@ fn guessed(reading: &view::Reading) -> (Option<String>, form::SenseKind, bool) {
     (guess.kind.name.clone(), guess.by, guess.nearby)
 }
 
-#[test]
-fn touching_the_chalk_leaves_the_stone_in_doubt() {
-    use form::SenseKind::{Sight, Touch};
-
+/// Every belief held after walking from the spawn point north into the chalk for 6 s.
+fn held_after_touching_the_chalk() -> Vec<Belief> {
     let seen = Rc::new(RefCell::new(Seen::default()));
     let north = Direction::from_components(0.0, 1.0, 0.0).expect("a direction");
     let frontend = Box::new(Fake {
@@ -439,18 +437,46 @@ fn touching_the_chalk_leaves_the_stone_in_doubt() {
         ending: Ok(()),
     });
     play(frontend, &content()).expect("the game plays and ends");
-    let held = held_after(&seen.borrow());
+    held_after(&seen.borrow())
+}
 
-    let grey = form::Feature::Colour(form::PerceivedColour::from_srgb([0xc7, 0xc7, 0xbd]));
-    let look = held
-        .iter()
+/// The first reading of a belief `chosen` picks.
+fn read(held: &[Belief], chosen: impl Fn(&BeliefContent) -> bool) -> &view::Reading {
+    held.iter()
+        .filter(|belief| chosen(&belief.content))
         .find_map(|belief| match &belief.content {
-            BeliefContent::Look { features, reading } if features.first() == Some(&grey) => {
-                Some(reading)
+            BeliefContent::Patch { reading, .. }
+            | BeliefContent::Look { reading, .. }
+            | BeliefContent::Stretch { reading, .. } => Some(reading),
+            BeliefContent::Presence { .. } | BeliefContent::Place(_) => None,
+        })
+        .expect("a belief so chosen")
+}
+
+/// Where along x the stretches guessed as the kind the chalk taught reach.
+fn guessed_soft_along(held: &[Belief]) -> Vec<f64> {
+    held.iter()
+        .filter_map(|belief| match &belief.content {
+            BeliefContent::Stretch { samples, reading } if guessed(reading).0.is_none() => {
+                Some(samples)
             }
             _ => None,
         })
-        .expect("grey stone's look");
+        .flat_map(|samples| samples.iter().map(|sample| sample.x.metres()))
+        .collect()
+}
+
+#[test]
+fn touching_the_chalk_leaves_the_stone_in_doubt() {
+    use form::SenseKind::{Sight, Touch};
+
+    let held = held_after_touching_the_chalk();
+
+    let grey = form::Feature::Colour(form::PerceivedColour::from_srgb([0xc7, 0xc7, 0xbd]));
+    let look = read(
+        &held,
+        |content| matches!(content, BeliefContent::Look { features, .. } if features.first() == Some(&grey)),
+    );
     assert_eq!(guessed(look), (Some("stone".to_owned()), Sight, false));
     let others = look
         .others
@@ -459,28 +485,13 @@ fn touching_the_chalk_leaves_the_stone_in_doubt() {
         .collect::<Vec<_>>();
     assert_eq!(others, [None], "or the kind the chalk taught");
 
-    let chalk_patch = held
-        .iter()
-        .find_map(|belief| match &belief.content {
-            BeliefContent::Patch { reading, .. } if felt(reading) == chalk() => Some(reading),
-            _ => None,
-        })
-        .expect("the chalk felt");
+    let chalk_patch = read(
+        &held,
+        |content| matches!(content, BeliefContent::Patch { reading, .. } if felt(reading) == chalk()),
+    );
     assert_eq!(guessed(chalk_patch), (None, Touch, false));
 
-    let stretches = held
-        .iter()
-        .filter_map(|belief| match &belief.content {
-            BeliefContent::Stretch { samples, reading } if guessed(reading).0.is_none() => {
-                Some(samples)
-            }
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    let xs = stretches
-        .iter()
-        .flat_map(|samples| samples.iter().map(|sample| sample.x.metres()))
-        .collect::<Vec<_>>();
+    let xs = guessed_soft_along(&held);
     assert!(
         xs.iter().any(|x| *x < 2.0),
         "rock past the seam at x = 2 m is guessed soft by what was felt nearby: {xs:?}"

@@ -84,6 +84,9 @@ fn bands_fit_a_range_they_overlap() {
     assert!(second_of_four.fits(0.1, 0.3), "overlapping its bottom");
     assert!(second_of_four.fits(0.3, 0.4), "holding the range");
     assert!(!second_of_four.fits(0.5, 1.0), "touching its top edge only");
-    assert!(!second_of_four.fits(0.0, 0.25), "touching its bottom edge only");
+    assert!(
+        !second_of_four.fits(0.0, 0.25),
+        "touching its bottom edge only"
+    );
     assert!(!second_of_four.fits(0.6, 0.8), "beyond it");
 }

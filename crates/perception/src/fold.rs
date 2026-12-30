@@ -59,5 +59,9 @@ fn agree(a: Feature, b: Feature) -> bool {
 /// The one of `kept` and `other` placed in narrower bands; `kept` on a tie.
 fn narrower(kept: Feature, other: Feature) -> Feature {
     let width = |feature| banded(feature).map_or(f64::INFINITY, |(_, b)| b.to() - b.from());
-    if width(other) < width(kept) { other } else { kept }
+    if width(other) < width(kept) {
+        other
+    } else {
+        kept
+    }
 }

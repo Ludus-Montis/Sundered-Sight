@@ -38,11 +38,20 @@ impl Knowledge {
             .collect::<Result<Vec<_>, _>>()?;
         let (mut labels, mut known) = (Vec::new(), Vec::new());
         for (kind, broader) in kinds.into_iter().zip(broaders) {
-            known.push(Kind::new(Some(kind.name), broader, kind.ranges, kind.by_sense));
+            known.push(Kind::new(
+                Some(kind.name),
+                broader,
+                kind.ranges,
+                kind.by_sense,
+            ));
             labels.push(kind.label);
         }
         let knowledge = Knowledge { kinds: known };
-        match labels.into_iter().zip(0..).find(|(_, at)| knowledge.in_a_cycle(*at)) {
+        match labels
+            .into_iter()
+            .zip(0..)
+            .find(|(_, at)| knowledge.in_a_cycle(*at))
+        {
             Some((label, _)) => Err(KnowledgeError::Cycle(label)),
             None => Ok(knowledge),
         }
@@ -180,7 +189,11 @@ fn broader_in(
         kind: kind.label.clone(),
         broader: label.clone(),
     };
-    index.get(label.as_str()).copied().map(Some).ok_or_else(unknown)
+    index
+        .get(label.as_str())
+        .copied()
+        .map(Some)
+        .ok_or_else(unknown)
 }
 
 /// The ranges `sense` made out in `features`: exactly their bands, for a kind learned from

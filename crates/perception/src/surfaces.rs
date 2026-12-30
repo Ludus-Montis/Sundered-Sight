@@ -54,8 +54,7 @@ impl<'a> Surfaces<'a> {
                     let Some((sample, features)) = self.sample(step) else {
                         continue;
                     };
-                    let Some(distance) = position(step).map(|p| p.distance_to(at).metres())
-                    else {
+                    let Some(distance) = position(step).map(|p| p.distance_to(at).metres()) else {
                         continue;
                     };
                     let nearer = best.is_none_or(|(held, _, _)| distance < held);
@@ -72,7 +71,10 @@ impl<'a> Surfaces<'a> {
 /// Where `step` is.
 pub(crate) fn position(step: Step) -> Option<WorldPosition> {
     let spacing = sample_spacing().metres();
-    #[expect(clippy::cast_precision_loss, reason = "steps within the world are far below 2^53")]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "steps within the world are far below 2^53"
+    )]
     let axis = |steps: i64| WorldCoordinate::from_metres(steps as f64 * spacing).ok();
     let [x, y, z] = step;
     Some(WorldPosition::new(axis(x)?, axis(y)?, axis(z)?))

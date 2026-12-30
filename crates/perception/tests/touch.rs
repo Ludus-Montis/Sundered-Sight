@@ -91,7 +91,10 @@ fn patches(perception: &Perception) -> Vec<(WorldPosition, Vec<Feature>, bool)> 
                     features.iter().all(|known| known.by == [SenseKind::Touch]),
                     "known by touch alone: {features:?}"
                 );
-                assert_eq!(reading.guess, None, "with no place seen, no kind is guessed");
+                assert_eq!(
+                    reading.guess, None,
+                    "with no place seen, no kind is guessed"
+                );
                 let made_out = features.iter().map(|known| known.feature).collect();
                 assert_eq!(
                     precision,

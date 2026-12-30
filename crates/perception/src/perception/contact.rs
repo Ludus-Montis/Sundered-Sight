@@ -25,7 +25,9 @@ impl Perception {
             return;
         };
         let look = self.look_at(*at);
-        let surprised = look.as_deref().and_then(|look| self.surprise(look, features));
+        let surprised = look
+            .as_deref()
+            .and_then(|look| self.surprise(look, features));
         let stood_out = match look.as_deref().and_then(|look| self.looks.get(look)) {
             Some(held) if held.guess.is_some() => surprised.is_some(),
             _ => unlike_nearest,
@@ -90,7 +92,10 @@ impl Perception {
     ) -> Option<usize> {
         let held = look.and_then(|look| self.looks.get(look));
         let (reading, taken) = readings::of_patch(&self.knowledge, held, felt);
-        let location = BeliefLocation::At { at, precision: PATCH };
+        let location = BeliefLocation::At {
+            at,
+            precision: PATCH,
+        };
         let content = BeliefContent::Patch {
             location,
             reading,

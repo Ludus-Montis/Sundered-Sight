@@ -142,8 +142,7 @@ pub fn earth() -> TaughtKind {
 
 /// The debug background's kinds: rock, stone under it, and earth.
 pub fn background() -> Knowledge {
-    Knowledge::new(vec![rock(), stone(), earth()])
-        .expect("the background's kinds are knowable")
+    Knowledge::new(vec![rock(), stone(), earth()]).expect("the background's kinds are knowable")
 }
 
 /// What a wall's sample is made out as.

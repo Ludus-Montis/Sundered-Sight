@@ -722,14 +722,9 @@ fn two_rooms_are_refused() {
 
 // 3b.3b R19: content teaches kinds, through the character's background.
 
-/// What a character knowing `knowledge` takes a look to be on first sight: the name of its
-/// guess and of its broader kind. The look is sight's report at acuity 4 of an appearance
-/// with apparent hardness `hardness` (0 to 10) and texture `texture`.
-fn taken_for(
-    knowledge: perception::Knowledge,
-    hardness: f64,
-    texture: [f64; 3],
-) -> (Option<String>, Option<String>) {
+/// Sight's report at acuity 4 of a region solid throughout, looking as an appearance with
+/// apparent hardness `hardness` (0 to 10) and texture `texture`.
+fn seen_solid(hardness: f64, texture: [f64; 3]) -> observation::Observation {
     use std::sync::Arc;
 
     use form::{Bands, Feature, Palette, PlaceForm, RegionIndex, SampledVolume, VolumeSample};
@@ -755,19 +750,27 @@ fn taken_for(
     ];
     let mut palette = Palette::new();
     let seen = palette.entry_for(&look).expect("room in the palette");
-    let solid = VolumeSample {
-        distance: SurfaceDistance::from_metres(-1.0).expect("finite"),
-        seen,
-    };
+    let distance = SurfaceDistance::from_metres(-1.0).expect("finite");
+    let samples = vec![VolumeSample { distance, seen }; 20 * 20 * 20];
     let region = RegionIndex { x: 0, y: 0, z: 0 };
-    let volume = SampledVolume::new(region, vec![solid; 20 * 20 * 20], palette).expect("whole");
-    let mut perception = perception::Perception::knowing(knowledge);
-    perception.believe(&Observation {
+    let volume = SampledVolume::new(region, samples, palette).expect("whole");
+    Observation {
         observer: ObserverId::new(0),
         sense: SenseKind::Sight,
         when: SimTime::START,
         noticed: Noticed::Place(PlaceForm::Region(Arc::new(volume))),
-    });
+    }
+}
+
+/// What a character knowing `knowledge` takes a look to be on first sight, as
+/// [`seen_solid`] gives it: the name of its guess and of its broader kind.
+fn taken_for(
+    knowledge: perception::Knowledge,
+    hardness: f64,
+    texture: [f64; 3],
+) -> (Option<String>, Option<String>) {
+    let mut perception = perception::Perception::knowing(knowledge);
+    perception.believe(&seen_solid(hardness, texture));
     perception
         .beliefs()
         .find_map(|belief| match belief.content {
@@ -848,87 +851,115 @@ fn a_room_without_a_background_knows_nothing() {
     assert_eq!(taken_for(knowledge, 6.0, [0.6, 0.35, 0.15]), (None, None));
 }
 
+/// One change to the kinds, backgrounds or room of a pack that loads, and the file and word
+/// its refusal names: `(name, file changed, text replaced, replacement, word named)`.
+type Case = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
+/// The content `case` changes, refused as its `ContentError`.
+fn refused(prefix: &str, (name, file, from, to, _): Case) -> ContentError {
+    let change = |text: &str, which| {
+        if file == which {
+            text.replace(from, to)
+        } else {
+            text.to_owned()
+        }
+    };
+    let background = if file == "room.json5" {
+        to
+    } else {
+        DEBUG_AND_MASON
+    };
+    let dir = knowing(
+        &format!("{prefix}_{name}"),
+        &change(KINDS, "kinds.json5"),
+        &change(BACKGROUNDS, "backgrounds.json5"),
+        background,
+    );
+    refusal(&dir)
+}
+
+const INVALID: [Case; 5] = [
+    ("hardness_off", "kinds.json5", "[5, 10]", "[5, 11]", "stone"),
+    (
+        "falling",
+        "kinds.json5",
+        "coarseness: [0.5, 1]",
+        "coarseness: [1, 0.5]",
+        "earth",
+    ),
+    (
+        "unknown_broader",
+        "kinds.json5",
+        "kind_of: \"rock\"",
+        "kind_of: \"granite\"",
+        "granite",
+    ),
+    (
+        "unknown_kind",
+        "backgrounds.json5",
+        "\"stone\", \"rock\"",
+        "\"stone\", \"slate\"",
+        "slate",
+    ),
+    (
+        "unknown_element",
+        "room.json5",
+        "",
+        r#"{ upbringing: "palace" }"#,
+        "palace",
+    ),
+];
+
 #[test]
 fn each_invalid_kind_or_background_is_refused() {
-    let invalid = [
-        (
-            "hardness_off_the_scale",
-            KINDS.replace("[5, 10]", "[5, 11]"),
-            BACKGROUNDS.to_owned(),
-            DEBUG_AND_MASON,
-            ("kinds.json5", "stone"),
-        ),
-        (
-            "range_falling",
-            KINDS.replace("coarseness: [0.5, 1]", "coarseness: [1, 0.5]"),
-            BACKGROUNDS.to_owned(),
-            DEBUG_AND_MASON,
-            ("kinds.json5", "earth"),
-        ),
-        (
-            "unknown_broader",
-            KINDS.replace("kind_of: \"rock\"", "kind_of: \"granite\""),
-            BACKGROUNDS.to_owned(),
-            DEBUG_AND_MASON,
-            ("kinds.json5", "granite"),
-        ),
-        (
-            "unknown_kind_taught",
-            KINDS.to_owned(),
-            BACKGROUNDS.replace("\"stone\", \"rock\"", "\"stone\", \"slate\""),
-            DEBUG_AND_MASON,
-            ("backgrounds.json5", "slate"),
-        ),
-        (
-            "unknown_element",
-            KINDS.to_owned(),
-            BACKGROUNDS.to_owned(),
-            r#"{ upbringing: "palace" }"#,
-            ("room.json5", "palace"),
-        ),
-    ];
-    for (name, kinds, backgrounds, background, (file, what)) in invalid {
-        let dir = knowing(&format!("invalid_{name}"), &kinds, &backgrounds, background);
-        assert_invalid(&refusal(&dir), file, what);
+    for case in INVALID {
+        let (_, file, _, _, what) = case;
+        assert_invalid(&refused("kinds_invalid", case), file, what);
     }
+}
 
-    let unparsed = [
-        (
-            "unknown_property",
-            KINDS.replace("coarseness", "wetness"),
-            BACKGROUNDS.to_owned(),
-            DEBUG_AND_MASON,
-            ("kinds.json5", "wetness"),
-        ),
-        (
-            "missing_name",
-            KINDS.replace("name: \"earth\", ", ""),
-            BACKGROUNDS.to_owned(),
-            DEBUG_AND_MASON,
-            ("kinds.json5", "name"),
-        ),
-        (
-            "unknown_category",
-            KINDS.to_owned(),
-            BACKGROUNDS.replace("profession", "guild"),
-            DEBUG_AND_MASON,
-            ("backgrounds.json5", "guild"),
-        ),
-        (
-            "missing_teaches",
-            KINDS.to_owned(),
-            BACKGROUNDS.replace("{ teaches: [\"stone\", \"rock\"] }", "{}"),
-            DEBUG_AND_MASON,
-            ("backgrounds.json5", "teaches"),
-        ),
-    ];
-    for (name, kinds, backgrounds, background, (file, what)) in unparsed {
-        let error = refusal(&knowing(
-            &format!("unparsed_{name}"),
-            &kinds,
-            &backgrounds,
-            background,
-        ));
+const UNREADABLE: [Case; 4] = [
+    (
+        "unknown_property",
+        "kinds.json5",
+        "coarseness",
+        "wetness",
+        "wetness",
+    ),
+    (
+        "missing_name",
+        "kinds.json5",
+        "name: \"earth\", ",
+        "",
+        "name",
+    ),
+    (
+        "unknown_category",
+        "backgrounds.json5",
+        "profession",
+        "guild",
+        "guild",
+    ),
+    (
+        "missing_teaches",
+        "backgrounds.json5",
+        "{ teaches: [\"stone\", \"rock\"] }",
+        "{}",
+        "teaches",
+    ),
+];
+
+#[test]
+fn each_unreadable_kind_or_background_is_refused_by_name() {
+    for case in UNREADABLE {
+        let (name, file, _, _, what) = case;
+        let error = refused("kinds_unparsed", case);
         let ContentError::Parse { file: path, .. } = &error else {
             panic!("{name}: a parse error, not {error:?}");
         };

@@ -2965,6 +2965,7 @@ dependencies = [
  "host",
  "json5",
  "observation",
+ "perception",
  "quantities",
  "serde",
  "view",

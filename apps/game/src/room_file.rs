@@ -42,6 +42,30 @@ struct CharacterFile {
     radius: f64,
     touch: SenseAbilityFile,
     sight: SenseAbilityFile,
+    /// Its background: none knows no kind (spec 0130, 3b.3b settled point 3).
+    #[serde(default)]
+    background: BackgroundFile,
+}
+
+/// A character's background: one element of each core category it gives, any number of each
+/// optional one, by label. An unknown category is refused.
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct BackgroundFile {
+    heritage: Option<String>,
+    place_of_origin: Option<String>,
+    species: Option<String>,
+    upbringing: Option<String>,
+    languages: Option<String>,
+    age: Option<String>,
+    #[serde(default)]
+    profession: Vec<String>,
+    #[serde(default)]
+    significant_events: Vec<String>,
+    #[serde(default)]
+    training: Vec<String>,
+    #[serde(default)]
+    faith: Vec<String>,
 }
 
 /// One of the character's senses, as a `SenseAbility` (Decision 0018-2).
@@ -57,6 +81,8 @@ pub(crate) struct Room {
     pub(crate) terrain: Terrain,
     pub(crate) spawn_point: WorldPosition,
     pub(crate) physique: Physique,
+    /// The character's background: each element's category and full label.
+    pub(crate) background: Vec<(&'static str, String)>,
 }
 
 /// The room `pack`'s `text` describes, its fills naming materials in `materials`: a bare
@@ -74,6 +100,7 @@ pub(crate) fn read(text: &str, pack: &str, materials: &Materials) -> Result<Room
     let character = &file.character;
     Ok(Room {
         terrain,
+        background: background(pack, &character.background)?,
         spawn_point: position("the character's spawn", character.spawn)?,
         physique: Physique {
             height: distance("the character's height", character.height)?,
@@ -117,6 +144,45 @@ fn add(
             invalid(&what, error)
         }
     })
+}
+
+/// Each element `given` names, with its category, by its full label.
+fn background(
+    pack: &str,
+    given: &BackgroundFile,
+) -> Result<Vec<(&'static str, String)>, FileError> {
+    let core = [
+        ("heritage", &given.heritage),
+        ("place_of_origin", &given.place_of_origin),
+        ("species", &given.species),
+        ("upbringing", &given.upbringing),
+        ("languages", &given.languages),
+        ("age", &given.age),
+    ];
+    let optional = [
+        ("profession", &given.profession),
+        ("significant_events", &given.significant_events),
+        ("training", &given.training),
+        ("faith", &given.faith),
+    ];
+    let named = core
+        .into_iter()
+        .flat_map(|(category, label)| label.iter().map(move |label| (category, label)))
+        .chain(
+            optional
+                .into_iter()
+                .flat_map(|(category, labels)| labels.iter().map(move |label| (category, label))),
+        );
+    named
+        .map(|(category, label)| {
+            let full = reference(pack, label).ok_or_else(|| {
+                FileError::Invalid(format!(
+                    "the character's {category} {label:?} isn't a label"
+                ))
+            })?;
+            Ok((category, full))
+        })
+        .collect()
 }
 
 fn position(what: &str, [x, y, z]: [f64; 3]) -> Result<WorldPosition, FileError> {

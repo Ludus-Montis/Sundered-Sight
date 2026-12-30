@@ -18,10 +18,10 @@ mod stretches;
 mod surfaces;
 
 use belief_record::BeliefRecord;
+use evidence::Evidence;
 pub use knowledge::{
     Knowledge, knowledge_error::KnowledgeError, range::Range, taught_kind::TaughtKind,
 };
-use evidence::Evidence;
 use patches::Patches;
 pub use perception::Perception;
 use sensed_presence::SensedPresence;

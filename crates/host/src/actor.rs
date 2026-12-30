@@ -2,7 +2,7 @@ use game_sim::{
     intent::Intent,
     world::{EntityId, World, WorldError},
 };
-use perception::Perception;
+use perception::{Knowledge, Perception};
 use senses::{Sense, Sight, Touch};
 use view::Belief;
 
@@ -20,12 +20,13 @@ pub(crate) struct Actor {
 }
 
 impl Actor {
-    /// An actor for `body`, seeing with sight and believing in nothing yet.
-    pub(crate) fn new(body: EntityId) -> Self {
+    /// An actor for `body`, seeing and touching, knowing `knowledge` and believing in nothing
+    /// yet.
+    pub(crate) fn new(body: EntityId, knowledge: Knowledge) -> Self {
         Self {
             body,
             senses: vec![Box::new(Sight::new(body)), Box::new(Touch::new(body))],
-            perception: Perception::new(),
+            perception: Perception::knowing(knowledge),
         }
     }
 
