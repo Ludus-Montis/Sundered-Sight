@@ -1,3 +1,5 @@
+use form::Feature;
+
 use crate::{Guess, KnownFeature, KnownKind};
 
 /// What the character makes of something, as perception sends it (Decision 0130-5 point 9):
@@ -13,4 +15,8 @@ pub struct Reading {
     pub others: Vec<KnownKind>,
     /// What was made out, each with the senses that made it out (3b.3b settled point 6).
     pub features: Vec<KnownFeature>,
+    /// What it is taken to be like, one banded feature per property: a look as it looks, a
+    /// patch as it was felt, a stretch as its patch was felt (spec 0130, 3b.3c settled point
+    /// 1). What the frontend draws it by.
+    pub substance: Vec<Feature>,
 }

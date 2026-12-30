@@ -38,7 +38,7 @@ impl Perception {
         let held = (*part, *at, features.as_slice());
         let taken = self.form_patch(held, look.as_deref(), (stood_out, observation.when));
         if let (Some(look), Some(kind)) = (look.as_deref(), taken) {
-            self.guess_nearby(*at, look, kind, observation.when);
+            self.guess_nearby(*at, (look, kind, features), observation.when);
         }
     }
 
@@ -95,9 +95,9 @@ impl Perception {
             let (reading, _) = readings::of_patch(knowledge, look, &patch.features);
             readings.push((patch.belief, reading));
         }
-        for (belief, look, kind) in self.stretches.each() {
+        for (belief, look, kind, felt) in self.stretches.each() {
             if let Some(look) = looks.get(look) {
-                readings.push((belief, readings::of_stretch(knowledge, look, kind)));
+                readings.push((belief, readings::of_stretch(knowledge, look, (kind, felt))));
             }
         }
         for (belief, reading) in readings {
@@ -139,11 +139,16 @@ impl Perception {
 
     /// Forms the stretch of `look` joined to a patch felt at `at` as `kind` (spec 0130, 3b.3b
     /// settled points 2 and 8), taking its samples from earlier stretches, which change.
-    fn guess_nearby(&mut self, at: WorldPosition, look: &[Feature], kind: usize, when: SimTime) {
+    fn guess_nearby(
+        &mut self,
+        at: WorldPosition,
+        (look, kind, felt): (&[Feature], usize, &[Feature]),
+        when: SimTime,
+    ) {
         let Some(held) = self.looks.get(look) else {
             return;
         };
-        let reading = readings::of_stretch(&self.knowledge, held, kind);
+        let reading = readings::of_stretch(&self.knowledge, held, (kind, felt));
         let surfaces = Surfaces::around(at, |region| self.volume(region));
         let Some((start, _)) = surfaces.solid_nearest(at) else {
             return;
@@ -151,7 +156,7 @@ impl Perception {
         let steps = contiguity::trace(&surfaces, start, look, at);
         let samples = stretches::positions(&steps);
         let id = self.next_id();
-        for (earlier, left) in self.stretches.take(id, steps, (look, kind)) {
+        for (earlier, left) in self.stretches.take(id, steps, (look, kind, felt)) {
             if let Some(record) = self.records.get_mut(&earlier) {
                 record.resample(left, when);
             }

@@ -16,14 +16,16 @@ pub(crate) struct Stretches {
 struct Held {
     belief: BeliefId,
     steps: BTreeSet<Step>,
-    /// The look it shares with its patch, and the kind it is guessed as, to read it again
-    /// when a kind is learned.
+    /// The look it shares with its patch, the kind it is guessed as, and what was felt at the
+    /// patch, to read it again when a kind is learned.
     look: Vec<Feature>,
     kind: usize,
+    felt: Vec<Feature>,
 }
 
 impl Stretches {
-    /// Holds `steps` as `belief`'s stretch, of `look` and guessed as `kind`, taking them from
+    /// Holds `steps` as `belief`'s stretch, of `look`, guessed as `kind` from what was `felt`,
+    /// taking them from
     /// any earlier stretch. Returns each earlier stretch that lost samples, with the samples
     /// it has left.
     ///
@@ -32,7 +34,7 @@ impl Stretches {
         &mut self,
         belief: BeliefId,
         steps: BTreeSet<Step>,
-        (look, kind): (&[Feature], usize),
+        (look, kind, felt): (&[Feature], usize, &[Feature]),
     ) -> Vec<(BeliefId, Arc<[WorldPosition]>)> {
         let mut changed = Vec::new();
         for held in &mut self.held {
@@ -42,21 +44,23 @@ impl Stretches {
                 changed.push((held.belief, positions(&held.steps)));
             }
         }
-        let look = look.to_vec();
+        let (look, felt) = (look.to_vec(), felt.to_vec());
         self.held.push(Held {
             belief,
             steps,
             look,
             kind,
+            felt,
         });
         changed
     }
 
-    /// Each stretch's belief, its look and the kind it is guessed as.
-    pub(crate) fn each(&self) -> impl Iterator<Item = (BeliefId, &[Feature], usize)> {
-        self.held
-            .iter()
-            .map(|held| (held.belief, held.look.as_slice(), held.kind))
+    /// Each stretch's belief, its look, the kind it is guessed as and what was felt.
+    pub(crate) fn each(&self) -> impl Iterator<Item = (BeliefId, &[Feature], usize, &[Feature])> {
+        self.held.iter().map(|held| {
+            let (look, felt) = (held.look.as_slice(), held.felt.as_slice());
+            (held.belief, look, held.kind, felt)
+        })
     }
 }
 
