@@ -860,8 +860,9 @@ these (owner, 2026-12-29), which 3b.3b's own settled point 1 splits among 3b.3b,
 12. **The ping asserts the guess** (owner, 2026-12-31; Decision 0130-7): never "could be";
     an unnamed kind under a named broader kind is worded by it ("feels like soft, smooth
     rock"), and with no kind to group it under the ping describes ("feels soft and smooth",
-    "looks hard, rough, fine and grippy"), never "stuff". *Risk:* no doubt shows anywhere until
-    #154 (0130-7's premortem).
+    "looks hard, rough, fine and grippy"), never "stuff". How much of a look to word is to be
+    revisited (owner, 2026-12-31; #153): every axis is worded for now. *Risk:* no doubt shows
+    anywhere until #154 (0130-7's premortem).
 
 #### Public API the tests assume
 
