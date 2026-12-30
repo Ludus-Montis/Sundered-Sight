@@ -31,13 +31,13 @@ impl Sight {
         }
     }
 
-    // THROWAWAY until 4: sight sees every creature in the world, exactly; slice 4 makes out
+    // THROWAWAY until 6: sight sees every creature in the world, exactly; slice 6 makes out
     // by apparent size within a vision cone (Decision 0023-1, #84), its range and precision
     // from the creature's sight `SenseAbility`.
     //
     // Cost: O(n log n) time in n creatures (a presence-number lookup each), O(n) space for
     // what is noticed. Creatures come in id order, which is also presence-number order until
-    // slice 4 renews numbers, so no sort is needed (spec 0006, 3a.2 R3).
+    // slice 6 renews numbers, so no sort is needed (spec 0006, 3a.2 R3).
     fn presences(&mut self, world: &World) -> Vec<Noticed> {
         world
             .creatures()
@@ -66,7 +66,7 @@ impl Sense for Sight {
     /// terrain is new to these eyes.
     fn notice(&mut self, world: &World) -> Vec<Noticed> {
         let mut noticed = self.presences(world);
-        // THROWAWAY until 4: sight sees terrain only at its own spacing; slice 4 resamples at
+        // THROWAWAY until 6: sight sees terrain only at its own spacing; slice 6 resamples at
         // its acuity.
         let sight = world.sight_of(self.observer);
         if let Some(sight) = sight.filter(|_| world.terrain().spacing() == sample_spacing()) {

@@ -12,8 +12,10 @@ The slices grow one small dungeon room. Its walls and floor are built from terra
 | 1½ | **The showcase** | Stills of the spike at a scenario's moments, on each PR, each release and a Pages site (spec 0005) | A capture flag in the spike, `scenarios/`, CI capture on a software renderer |
 | 2 | **A character in the room** | A character standing, then walking, in a room built from fills | Entities, continuous movement over surfaces, a fixed-step clock, a displacement type |
 | 3 | **The stone that's soft** | Two patches that both look like stone; touching one shows it's soft, and the character remembers it and doubts the rest | Appearance separate from material, the `api`/`host`/`perception` split, a touch ability, character knowledge and belief |
-| 4 | **Something in the dark** | A creature perceived from silhouette to shape to identity, by distance and what the character knows | Creatures, level of perceived detail, recognition |
-| 5 | **Then choose** | — | Combat, locks and objects, blocked views with out-of-date memory, or excavation and deposition (Step E) |
+| 4 | **A body that moves** | In a grown room (a long run, a crawl-height tunnel, a trench, ledges, a tall wall): running, jumping, falling, crouching, crawling, mantling and climbing, by a body made of parts | A physics engine behind the movement seam (#28, #51), anatomy as data, postures (#74), senses on body parts (#141), reaching (#140) |
+| 5 | **Combat** | A second creature, and blows that land on body parts | A minimal mind, hits by part, what hardness and edges do (#89) |
+| 6 | **Something in the dark** | A creature perceived from silhouette to shape to identity, by distance and what the character knows | Light, level of perceived detail, recognition |
+| 7 | **Then choose** | — | A larger world (a building tool, #156; generated terrain), locks and objects, blocked views with out-of-date memory, quests (#128), or excavation and deposition (Step E) |
 
 ## Slices 2 and 3 in steps
 The intent of slices 2 and 3 together (agreed 2026-12-19): a character in the world who can
@@ -30,7 +32,7 @@ which comes in six steps (spec 0006), and 3b, the soft stone, which comes in thr
 | **3b.2 Touch** | Walking into a wall feels it; what stands out is cued, and a probe says how a felt patch felt | Touch from collision, with a body radius, and acuity as a band width (0018-2, 0130-3); felt patches in `perception`; the probe (0130-1) and the cue |
 | **3b.3 Touch teaches** | 3b.3a: surfaces look and feel rough, fine or slick; the body slides along walls; the ping reads an untouched surface's look. 3b.3b: the touched patch shown as soft; other stone-looking patches still look like stone, and the probe tells the character's doubt about them | 3b.3a: texture axes and apparent values, sight's acuity, sliding, patches by region (Decision 0130-4, #146). 3b.3b: kinds from a background, expectation, surprise, the working guess and readings in `perception`; hardness drawn in the bumps (Decision 0130-5) |
 
-Until slice 4 (Decisions 0023-1, 0023-2), the character sees the whole room and sight
+Until slice 6 (Decisions 0023-1, 0023-2), the character sees the whole room and sight
 reports appearance only, so rock and the soft material look the same (Decision 0018-1).
 
 ## Open, to settle in each slice's spec
@@ -45,11 +47,29 @@ reports appearance only, so rock and the soft material look the same (Decision 0
   observation API, and materials become data (Decisions 0021-1 and 0021-3). The soft
   material's label ("chalk") is only a content label; what the character calls it is
   knowledge.
-- **Slice 4:** settled in Decisions 0023-1 and 0023-2, taking Abhelm's perception design
-  as inspiration: sight makes out elements by apparent size against acuity and light;
+- **Slice 4:** a body that moves, in steps above; its physics engine and anatomy's shape
+  are settled in its spec.
+- **Slice 6 (was 4):** settled in Decisions 0023-1 and 0023-2, which stand, taking Abhelm's
+  perception design as inspiration: sight makes out elements by apparent size against acuity and light;
   recognition by best overlap, where ties give candidate sets; ambient light and a carried
   torch; motion as the first sign of life; a wandering creature with a minimal mind; a
   known kind and a lookalike.
+
+## Slice 4 in steps
+Reshaped after 3b (owner, 2026-12-30): bodies, movement and combat come before the dark,
+because they give the most gameplay. The room grows by content fills alone, so no building
+tool is needed yet (#156). Anatomy starts simple and gains detail only as a move needs it;
+the body's pose is the simulation's truth, and the client draws it.
+
+| Step | What the player sees | New pieces |
+|---|---|---|
+| **4.1 Physics** | The capsule walks as before, and falls and jumps: across the trench, off a ledge | A physics engine settled in slice 4's spec, deterministic and behind the movement seam (#28) |
+| **4.2 A mannequin** | A figure of simple shapes (torso, head, arms, legs) in place of the capsule | Anatomy as data: parts, sizes and joints in content; the body's extent from its parts; senses on parts (#141) |
+| **4.3 Postures** | Running, crouching, and crawling through the tunnel | Postures arrange the parts (#74); pace by posture |
+| **4.4 Hands** | Reaching for a wall on purpose, mantling a ledge, climbing the wall | Reaching (#140); hands at the ends of the arms; mantle and climb |
+
+Real models come later, skinned over the same skeleton: they change only how the body is
+drawn.
 
 ## Deferred
 Work put off until a slice needs it is tracked as issues labelled [`deferred`][deferred],

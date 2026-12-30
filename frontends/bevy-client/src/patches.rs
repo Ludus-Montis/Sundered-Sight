@@ -23,7 +23,7 @@ pub enum Pinged {
 
 /// What a ping that hit `pinged` at `at` says: a surface by the patch held nearest there, or
 /// else by `look`, the features of the palette entry drawn where it struck, as known by
-/// sight; a creature as one, until slice 4 makes out more of it.
+/// sight; a creature as one, until slice 6 makes out more of it.
 pub fn reading(pinged: Pinged, at: WorldPosition, patches: &Patches, look: &[Feature]) -> String {
     match pinged {
         Pinged::Surface => patches

@@ -9,7 +9,7 @@
 //! from x = 5 m, rock but for a stretch of chalk where y < 1 m. Rock and chalk share one
 //! appearance, grey stone; soil looks like earth. Sight covers it grown by one sample on its
 //! low side, so that faces on its low edge are seen: twelve regions, x -1 to 1, y -1 and 0,
-//! z -1 and 0. Truth is read from the world, as sight reports it exactly until slice 4.
+//! z -1 and 0. Truth is read from the world, as sight reports it exactly until slice 6.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -516,7 +516,7 @@ fn a_new_sight_takes_a_full_first_look() {
 
 #[test]
 fn terrain_at_another_spacing_is_not_seen() {
-    // Until acuity resamples (slice 4), sight reads only terrain stored at its own spacing.
+    // Until acuity resamples (slice 6), sight reads only terrain stored at its own spacing.
     let (world, creature) = room_at(0.5);
     let seen = look(&mut Sight::new(creature), &world);
     assert_eq!(places(&seen), []);
