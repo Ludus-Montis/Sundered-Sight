@@ -1,8 +1,9 @@
-//! How the probe lays out a reading perception sent (spec 0130, 3b.3b; Decision 0130-5 point
-//! 9): the overall belief, "{how} {guess}; could be {others}", its most specific kinds only.
-//! What each sense made out, and the broader kind, wait for a view of what is known (3b.3b
-//! settled point 11, #154), except where nothing known fits: then what was made out is all
-//! there is to say, "nothing known looks like this ({features})". It words what perception
+//! How the probe words a reading perception sent (spec 0130, 3b.3b; Decision 0130-7): what
+//! the character takes a surface to be, and nothing else. A named kind by its name ("looks
+//! like stone"); an unnamed one by what set it apart and the named kind it is grouped under
+//! ("feels like soft, smooth rock"), else described ("feels soft and smooth"); with no guess,
+//! what was made out ("looks hard, rough, fine and grippy"). What else it could be, and how
+//! each sense knows it, wait for a view of what is known (#154). It words what perception
 //! decided, and decides nothing itself.
 //!
 //! Watched (#153): how what the character knows reaches the player; names (#149) and
@@ -16,75 +17,76 @@
 use form::{Bands, Feature, SenseKind};
 use view::{Guess, KnownFeature, KnownKind, Reading};
 
-/// What stands for the guess when there is none.
-const UNKNOWN: &str = "nothing known looks like this";
-
-/// How `reading` is laid out for the player; "nothing made out" when it holds nothing.
+/// How `reading` is worded for the player; "nothing made out" when it says nothing.
 ///
 /// Cost: a few small allocations, only when a ping reads.
 pub fn worded(reading: &Reading) -> String {
-    let features = features_worded(&reading.features);
-    let others = reading.others.iter().map(kind_worded).collect::<Vec<_>>();
-    if reading.guess.is_none() && features.is_empty() && others.is_empty() {
-        return "nothing made out".to_owned();
+    // A guess with nothing to word it by is described as a reading with none is.
+    let worded = reading
+        .guess
+        .as_ref()
+        .map(|guess| guess_worded(guess, reading.broader.as_ref()))
+        .filter(|worded| !worded.is_empty())
+        .unwrap_or_else(|| features_worded(&reading.features));
+    if worded.is_empty() {
+        "nothing made out".to_owned()
+    } else {
+        worded
     }
-    let mut worded = match &reading.guess {
-        Some(guess) => guess_worded(guess),
-        None if features.is_empty() => UNKNOWN.to_owned(),
-        None => format!("{UNKNOWN} ({features})"),
-    };
-    if !others.is_empty() {
-        worded = format!("{worded}; could be {}", others.join(" or "));
-    }
-    worded
 }
 
-/// A guess: "feels like" its kind where touch says so here, else "looks like" it, by sight or
-/// by what was felt nearby. Wording how it is known in more detail waits (#153).
-fn guess_worded(guess: &Guess) -> String {
-    let how = match (guess.by, guess.nearby) {
-        (SenseKind::Touch, false) => "feels like",
-        (SenseKind::Sight, _) | (SenseKind::Touch, true) => "looks like",
+/// A guess, asserted: "feels" where touch says so here, else "looks"; like a named kind or
+/// like an unnamed one under the named kind `broader`; else described by what set it apart;
+/// empty when nothing set it apart either.
+fn guess_worded(guess: &Guess, broader: Option<&KnownKind>) -> String {
+    let verb = match (guess.by, guess.nearby) {
+        (SenseKind::Touch, false) => "feels",
+        (SenseKind::Sight, _) | (SenseKind::Touch, true) => "looks",
     };
-    format!("{how} {}", kind_worded(&guess.kind))
-}
-
-/// A kind: its name; else, for one touch taught, what set it apart ("the soft, smooth
-/// stuff").
-fn kind_worded(kind: &KnownKind) -> String {
-    if let Some(name) = &kind.name {
-        return name.clone();
-    }
-    let words = kind
+    let kind = &guess.kind;
+    let apart = kind
         .apart
         .iter()
         .filter_map(|&feature| word_for(feature))
         .collect::<Vec<_>>();
-    if words.is_empty() {
-        "something unnamed".to_owned()
-    } else {
-        format!("the {} stuff", words.join(", "))
+    match (&kind.name, broader.and_then(|kind| kind.name.as_ref())) {
+        (Some(name), _) => format!("{verb} like {name}"),
+        (None, Some(broader)) if !apart.is_empty() => {
+            format!("{verb} like {} {broader}", apart.join(", "))
+        }
+        (None, _) if !apart.is_empty() => format!("{verb} {}", listed(&apart)),
+        (None, _) => String::new(),
     }
 }
 
-/// Each feature with a word, in order, its verb said again only where the senses change:
-/// "looks hard, rough", "looks hard, feels soft", "looks and feels hard".
+/// What was made out, each run of features made out by the same senses under its own verb:
+/// "looks hard and rough", "looks hard, feels soft", "looks and feels hard"; empty for none.
 fn features_worded(features: &[KnownFeature]) -> String {
-    let mut parts = Vec::new();
-    let mut last_verb = None;
+    let mut runs: Vec<(String, Vec<&'static str>)> = Vec::new();
     for known in features {
         let Some(word) = word_for(known.feature) else {
             continue;
         };
         let verb = verb_for(&known.by);
-        if last_verb.as_ref() == Some(&verb) {
-            parts.push(word.to_owned());
-        } else {
-            parts.push(format!("{verb} {word}"));
-            last_verb = Some(verb);
+        match runs.last_mut() {
+            Some((last, words)) if *last == verb => words.push(word),
+            _ => runs.push((verb, vec![word])),
         }
     }
-    parts.join(", ")
+    let worded = runs
+        .iter()
+        .map(|(verb, words)| format!("{verb} {}", listed(words)))
+        .collect::<Vec<_>>();
+    worded.join(", ")
+}
+
+/// `words` as a list: "a", "a and b", "a, b and c".
+fn listed(words: &[&str]) -> String {
+    match words.split_last() {
+        None => String::new(),
+        Some((last, [])) => (*last).to_owned(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+    }
 }
 
 /// The verb for what `by` made out: "looks" by sight, "feels" by touch, joined by "and".
