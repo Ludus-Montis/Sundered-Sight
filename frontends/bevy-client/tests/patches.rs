@@ -5,11 +5,12 @@
 //! Written before the implementation. The client holds the patches, looks and stretches it
 //! is sent, by belief id. A ping on a surface reads the patch that reaches it, as far as its
 //! own size, else the stretch with a sample within a sample's spacing (0.25 m) of it, else the
-//! look whose features equal what was drawn there. A reading is worded "{how} {guess}; could
-//! be {others}": the overall belief, its most specific kind only (3b.3b settled point 11), a
-//! guess "looks like" it by sight or by what was felt nearby, "feels like" it by touch. What
-//! each sense made out waits for a view of what is known (#154), except where nothing known
-//! fits: "nothing known looks like this ({features})". Each axis
+//! look whose features equal what was drawn there. The ping asserts the guess and nothing else
+//! (Decision 0130-7): "looks like" it by sight or by what was felt nearby, "feels like" it by
+//! touch; a named kind by its name, an unnamed one by what set it apart and the named kind it
+//! is grouped under ("soft, smooth rock"), else described ("feels soft and smooth"); with no
+//! guess, what was made out ("looks hard, rough, fine and grippy"). Words are joined by commas
+//! and a last "and". Each axis
 //! is worded by the middle of its bands: hardness soft, firm or hard (below 0.3, below 0.55,
 //! else); roughness smooth or rough, coarseness fine or coarse, slipperiness grippy or slick,
 //! by whether the middle is below or above 0.5, and left out at exactly 0.5.
@@ -173,9 +174,9 @@ fn holding(updates: &[Update]) -> Known {
     known
 }
 
-const LOOK: &str = "looks like stone; could be the soft, smooth stuff";
-const CHALK: &str = "feels like the soft, smooth stuff; could be stone";
-const NEARBY: &str = "looks like the soft, smooth stuff; could be stone";
+const LOOK: &str = "looks like stone";
+const CHALK: &str = "feels like soft, smooth rock";
+const NEARBY: &str = "looks like soft, smooth rock";
 
 #[test]
 fn a_reading_is_worded_in_parts() {
@@ -191,7 +192,7 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(
         worded(&confirmed),
-        "nothing known looks like this (looks and feels hard, rough)",
+        "looks and feels hard and rough",
         "senses that agree are worded together"
     );
 
@@ -203,7 +204,8 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(
         worded(&unknown),
-        "nothing known looks like this (looks hard, rough, fine, grippy)"
+        "looks hard, rough, fine and grippy",
+        "with no guess, what was made out"
     );
 
     let two = Reading {
@@ -214,7 +216,8 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(
         worded(&two),
-        "nothing known looks like this; could be stone or slate"
+        "nothing made out",
+        "what else it could be is never worded"
     );
 
     let nothing = Reading {
@@ -225,18 +228,42 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(worded(&nothing), "nothing made out");
 
-    let unnamed = Reading {
-        others: vec![KnownKind {
+    let ungrouped = Reading {
+        broader: None,
+        guess: guess(soft_stuff(), Touch, false),
+        ..chalk_reading()
+    };
+    assert_eq!(
+        worded(&ungrouped),
+        "feels soft and smooth",
+        "an unnamed kind under no named kind is described"
+    );
+
+    let under_unnamed = Reading {
+        broader: Some(KnownKind {
             id: KindId::new(7),
             name: None,
             apart: Vec::new(),
-        }],
-        ..look_reading()
+        }),
+        ..nearby_reading()
     };
     assert_eq!(
-        worded(&unnamed),
-        "looks like stone; could be something unnamed",
-        "an unnamed kind set apart by nothing, as a kind formed over two is"
+        worded(&under_unnamed),
+        "looks soft and smooth",
+        "nor under an unnamed one"
+    );
+
+    let mixed = Reading {
+        broader: None,
+        guess: None,
+        others: Vec::new(),
+        features: chalk_reading().features,
+    };
+    assert_eq!(
+        worded(&mixed),
+        "looks hard, feels soft, looks rough, feels smooth, looks fine, feels fine, looks \
+         grippy, feels grippy",
+        "each run of one sense's features under its own verb"
     );
 }
 
@@ -251,7 +278,7 @@ fn each_axis_is_worded_by_its_middle() {
         })
     };
     let hardness = |from, to, of| felt(&[Feature::Hardness(bands(from, to, of))]);
-    let tail = |words: &str| format!("nothing known looks like this ({words})");
+    let tail = |words: &str| words.to_owned();
     assert_eq!(hardness(0, 2, 4), tail("feels soft"), "a middle of 0.25");
     assert_eq!(hardness(2, 4, 10), tail("feels firm"), "a middle of 0.3");
     assert_eq!(hardness(5, 6, 10), tail("feels hard"), "a middle of 0.55");
@@ -262,7 +289,7 @@ fn each_axis_is_worded_by_its_middle() {
             Feature::Coarseness(of_four(3, 4)),
             Feature::Slipperiness(of_four(2, 4)),
         ]),
-        tail("feels hard, rough, coarse, slick")
+        tail("feels hard, rough, coarse and slick")
     );
     assert_eq!(
         felt(&[
