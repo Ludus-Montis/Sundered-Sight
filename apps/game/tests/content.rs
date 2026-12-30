@@ -884,7 +884,7 @@ fn refused(prefix: &str, (name, file, from, to, _): Case) -> ContentError {
     refusal(&dir)
 }
 
-const INVALID: [Case; 10] = [
+const INVALID: [Case; 11] = [
     ("hardness_off", "kinds.json5", "[5, 10]", "[5, 11]", "stone"),
     (
         "falling",
@@ -948,6 +948,13 @@ const INVALID: [Case; 10] = [
         "",
         r#"{ upbringing: "debug", upbringing: "debug" }"#,
         "twice",
+    ),
+    (
+        "label_twice",
+        "kinds.json5",
+        "    earth: {",
+        "    stone: { name: \"stone\" },\n    earth: {",
+        "stone",
     ),
 ];
 
