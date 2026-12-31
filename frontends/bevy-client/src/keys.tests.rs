@@ -131,5 +131,9 @@ fn a_held_key_gives_its_command_once() {
     input.press(KeyCode::Space);
     input.press(KeyCode::KeyI);
     input.clear();
-    assert_eq!(presses_from(&input).count(), 0, "held since an earlier frame");
+    assert_eq!(
+        presses_from(&input).count(),
+        0,
+        "held since an earlier frame"
+    );
 }
