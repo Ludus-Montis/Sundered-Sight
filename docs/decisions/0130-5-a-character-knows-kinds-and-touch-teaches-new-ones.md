@@ -5,6 +5,9 @@
 - **Settles:** #138's questions for 3b.3; the knowledge Decision 0130-1 point 3 assumes
   ("knows stone")
 
+> Superseded in part by Decision 0130-9: point 8, a look is taken to be what it was last felt
+> as, everywhere it is seen; no stretches.
+
 ## Decision
 1. **What a character knows of things is kinds** (owner, 2026-12-29). A kind says what
    something looks like and feels like: a range for each property it describes, over the

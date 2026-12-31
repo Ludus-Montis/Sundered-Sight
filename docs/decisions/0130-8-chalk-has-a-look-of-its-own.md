@@ -6,6 +6,9 @@
   the rock around it", sharing grey stone's appearance); 3b.3b settled points 2 and 8 (a
   stretch reaches 2 m from its patch, and rock beside the chalk is guessed soft past the seam)
 
+> Superseded in part by Decision 0130-9: points 3 and 4, a touch teaches the whole look; no
+> stretches.
+
 ## Decision
 1. **What the slice teaches** (owner, 2026-12-31): not "surprise, it is another material", but
    that sight makes out what it can and expects a thing to be as it looks, and interacting
