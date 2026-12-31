@@ -293,8 +293,8 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(
         worded(&mixed),
-        "looks light grey, hard, feels soft, looks rough, feels smooth, looks fine, feels fine, \
-         looks grippy, feels grippy",
+        "looks light grey and hard, feels soft, looks rough, feels smooth, looks fine, feels \
+         fine, looks grippy, feels grippy",
         "each run of one sense's features under its own verb"
     );
 }
