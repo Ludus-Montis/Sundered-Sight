@@ -1,31 +1,21 @@
-//! Contiguity (spec 0130, 3b.3b settled points 2 and 8): the surface joined to a felt patch,
-//! looking the same and within reach of it.
+//! Contiguity (spec 0130, 3b.3b settled points 2 and 8; Decision 0130-8): the surface joined
+//! to a felt patch, looking the same, within the patch's region and its neighbours.
 
 use std::collections::BTreeSet;
 
+use crate::surfaces::{Step, Surfaces};
 use form::Feature;
-use quantities::spatial::{WorldDistance, WorldPosition};
-
-use crate::surfaces::{Step, Surfaces, position};
-
-/// How far from a felt patch its stretch reaches.
-pub(crate) const REACH: WorldDistance = WorldDistance::from_centimetres(200);
 
 /// The surface samples joined to `start` through face neighbours that are solid and look as
-/// `look` does, within [`REACH`] of `felt`: solid samples with open air beside them.
+/// `look` does, within the regions `surfaces` holds: solid samples with open air beside them.
 ///
-/// Cost: O(s log s) in the s solid samples within reach, a couple of thousand at 0.25 m, each
-/// read once and its six neighbours looked at; it runs once per new patch, never per tick.
-/// Allocates the set walked and the set kept.
-pub(crate) fn trace(
-    surfaces: &Surfaces<'_>,
-    start: Step,
-    look: &[Feature],
-    felt: WorldPosition,
-) -> BTreeSet<Step> {
+/// Cost: O(s log s) in the s solid samples of that look joined to `start`, at most the
+/// 27 regions' solid samples of it (about 4,000 a region full of it), each read once and its
+/// six neighbours looked at; it runs once per new patch, never per tick. Allocates the set
+/// walked and the set kept.
+pub(crate) fn trace(surfaces: &Surfaces<'_>, start: Step, look: &[Feature]) -> BTreeSet<Step> {
     let joined = |step: Step| {
-        let near = position(step).is_some_and(|at| at.distance_to(felt) <= REACH);
-        near && surfaces
+        surfaces
             .sample(step)
             .is_some_and(|(sample, made)| sample.distance.is_solid() && made == look)
     };

@@ -2,7 +2,8 @@
 //! the character takes a surface to be, and nothing else. A named kind by its name ("looks
 //! like stone"); an unnamed one by what set it apart and the named kind it is grouped under
 //! ("feels like soft, smooth rock"), else described ("feels soft and smooth"); with no guess,
-//! what was made out ("looks hard, rough, fine and grippy"). What else it could be, and how
+//! what was made out ("looks hard, rough, fine and grippy"); a look's lightness leads where it
+//! is well off the middle ("looks like white stone"). What else it could be, and how
 //! each sense knows it, wait for a view of what is known (#154). It words what perception
 //! decided, and decides nothing itself.
 //!
@@ -14,7 +15,7 @@
 //! slipperiness each one of two words, by whether the middle is below or above 0.5, and left
 //! out at exactly 0.5, where the bands were blurred across it.
 
-use form::{Bands, Feature, SenseKind};
+use form::{Bands, Feature, PerceivedColour, SenseKind};
 use view::{Guess, KnownFeature, KnownKind, Reading};
 
 /// How `reading` is worded for the player; "nothing made out" when it says nothing.
@@ -25,7 +26,7 @@ pub fn worded(reading: &Reading) -> String {
     let worded = reading
         .guess
         .as_ref()
-        .map(|guess| guess_worded(guess, reading.broader.as_ref()))
+        .map(|guess| guess_worded(guess, reading.broader.as_ref(), lightness_of(reading)))
         .filter(|worded| !worded.is_empty())
         .unwrap_or_else(|| features_worded(&reading.features));
     if worded.is_empty() {
@@ -37,20 +38,23 @@ pub fn worded(reading: &Reading) -> String {
 
 /// A guess, asserted: "feels" where touch says so here, else "looks"; like a named kind or
 /// like an unnamed one under the named kind `broader`; else described by what set it apart;
-/// empty when nothing set it apart either.
-fn guess_worded(guess: &Guess, broader: Option<&KnownKind>) -> String {
-    let verb = match (guess.by, guess.nearby) {
-        (SenseKind::Touch, false) => "feels",
-        (SenseKind::Sight, _) | (SenseKind::Touch, true) => "looks",
+/// empty when nothing set it apart either. A look's `light`ness leads where it is "looks"
+/// (Decision 0130-8): touch doesn't make out colour.
+fn guess_worded(guess: &Guess, broader: Option<&KnownKind>, light: Option<&str>) -> String {
+    let (verb, light) = match (guess.by, guess.nearby) {
+        (SenseKind::Touch, false) => ("feels", None),
+        (SenseKind::Sight, _) | (SenseKind::Touch, true) => ("looks", light),
     };
     let kind = &guess.kind;
-    let apart = kind
-        .apart
-        .iter()
-        .filter_map(|&feature| word_for(feature))
+    let apart = light
+        .into_iter()
+        .chain(kind.apart.iter().filter_map(|&feature| word_for(feature)))
         .collect::<Vec<_>>();
     match (&kind.name, broader.and_then(|kind| kind.name.as_ref())) {
-        (Some(name), _) => format!("{verb} like {name}"),
+        (Some(name), _) => match light {
+            Some(light) => format!("{verb} like {light} {name}"),
+            None => format!("{verb} like {name}"),
+        },
         (None, Some(broader)) if !apart.is_empty() => {
             format!("{verb} like {} {broader}", apart.join(", "))
         }
@@ -101,10 +105,38 @@ fn verb_for(by: &[SenseKind]) -> String {
     verbs.join(" and ")
 }
 
-/// The word for one feature, or `None` for a colour or a middle exactly between two words.
+/// The lightness word for what sight made out in `reading`, if any.
+fn lightness_of(reading: &Reading) -> Option<&'static str> {
+    reading
+        .features
+        .iter()
+        .find_map(|known| match known.feature {
+            Feature::Colour(colour) => lightness(colour),
+            Feature::Hardness(_)
+            | Feature::Roughness(_)
+            | Feature::Coarseness(_)
+            | Feature::Slipperiness(_) => None,
+        })
+}
+
+/// "white" at an OKLab lightness of 0.9 or more, "dark" at 0.4 or less, nothing between
+/// (Decision 0130-8): grey stone gets no word, chalk "white".
+fn lightness(colour: PerceivedColour) -> Option<&'static str> {
+    let [lightness, _, _] = colour.oklab();
+    if lightness >= 0.9 {
+        Some("white")
+    } else if lightness <= 0.4 {
+        Some("dark")
+    } else {
+        None
+    }
+}
+
+/// The word for one feature: a colour by its lightness, a banded property by its middle;
+/// `None` for a colour near the middle, or a middle exactly between two words.
 fn word_for(feature: Feature) -> Option<&'static str> {
     match feature {
-        Feature::Colour(_) => None,
+        Feature::Colour(colour) => lightness(colour),
         Feature::Hardness(bands) => Some(hardness_word(bands.middle())),
         Feature::Roughness(bands) => either(bands, "smooth", "rough"),
         Feature::Coarseness(bands) => either(bands, "fine", "coarse"),

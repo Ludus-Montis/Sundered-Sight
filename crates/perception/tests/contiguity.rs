@@ -51,10 +51,9 @@ fn a_patch_guesses_the_surface_joined_to_it() {
         assert!(samples.contains(&sample), "{sample:?} is joined and near");
     }
     assert!(
-        samples.iter().all(|sample| {
-            let on_surface = (sample.y.metres() - SURFACE).abs() < 1e-9;
-            on_surface
-        }),
+        samples
+            .iter()
+            .all(|sample| { (sample.y.metres() - SURFACE).abs() < 1e-9 }),
         "only surface samples, however far they are joined"
     );
     assert!(

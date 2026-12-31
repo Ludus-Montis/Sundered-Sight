@@ -138,7 +138,8 @@ impl Perception {
     }
 
     /// Forms the stretch of `look` joined to a patch felt at `at` as `kind` (spec 0130, 3b.3b
-    /// settled points 2 and 8), taking its samples from earlier stretches, which change.
+    /// settled points 2 and 8; Decision 0130-8), taking its samples from earlier stretches,
+    /// which change, or are dropped when left with none.
     fn guess_nearby(
         &mut self,
         at: WorldPosition,
@@ -153,11 +154,13 @@ impl Perception {
         let Some((start, _)) = surfaces.solid_nearest(at) else {
             return;
         };
-        let steps = contiguity::trace(&surfaces, start, look, at);
+        let steps = contiguity::trace(&surfaces, start, look);
         let samples = stretches::positions(&steps);
         let id = self.next_id();
         for (earlier, left) in self.stretches.take(id, steps, (look, kind, felt)) {
-            if let Some(record) = self.records.get_mut(&earlier) {
+            if left.is_empty() {
+                self.records.remove(&earlier);
+            } else if let Some(record) = self.records.get_mut(&earlier) {
                 record.resample(left, when);
             }
         }

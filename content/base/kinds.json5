@@ -6,7 +6,8 @@
 {
   kinds: {
     rock: { name: "rock", hardness: [2.5, 10] },
-    stone: { name: "stone", kind_of: "rock", hardness: [5, 10], roughness: [0.5, 1] },
+    // Stone is any but the smoothest: chalk looks it, smooth as it is (Decision 0130-8).
+    stone: { name: "stone", kind_of: "rock", hardness: [5, 10], roughness: [0.25, 1] },
     earth: { name: "earth", hardness: [0, 2.5], coarseness: [0.5, 1] },
   },
 }

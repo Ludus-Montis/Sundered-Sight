@@ -27,7 +27,7 @@ impl Stretches {
     /// Holds `steps` as `belief`'s stretch, of `look`, guessed as `kind` from what was `felt`,
     /// taking them from
     /// any earlier stretch. Returns each earlier stretch that lost samples, with the samples
-    /// it has left.
+    /// it has left; one left with none is no longer held.
     ///
     /// Cost: O(h · s log s) over h stretches held of s samples, once per new patch.
     pub(crate) fn take(
@@ -44,6 +44,8 @@ impl Stretches {
                 changed.push((held.belief, positions(&held.steps)));
             }
         }
+        // A stretch left with nothing is dropped (Decision 0130-8); its caller drops its belief.
+        self.held.retain(|held| !held.steps.is_empty());
         let (look, felt) = (look.to_vec(), felt.to_vec());
         self.held.push(Held {
             belief,

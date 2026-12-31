@@ -467,27 +467,30 @@ fn guessed_soft_along(held: &[Belief]) -> Vec<f64> {
         .collect()
 }
 
+/// The reading of the look whose colour is `srgb`.
+fn look_of(held: &[Belief], srgb: [u8; 3]) -> &view::Reading {
+    let colour = form::Feature::Colour(form::PerceivedColour::from_srgb(srgb));
+    read(
+        held,
+        move |content| matches!(content, BeliefContent::Look { features, .. } if features.first() == Some(&colour)),
+    )
+}
+
+/// The names of what else `reading` could be, `None` for an unnamed kind.
+fn names(reading: &view::Reading) -> Vec<Option<String>> {
+    reading
+        .others
+        .iter()
+        .map(|kind| kind.name.clone())
+        .collect()
+}
+
 #[test]
 fn touching_the_chalk_teaches_its_look_and_no_more() {
     use form::SenseKind::{Sight, Touch};
 
     let held = held_after_touching_the_chalk();
-    let look_of = |srgb: [u8; 3]| {
-        let colour = form::Feature::Colour(form::PerceivedColour::from_srgb(srgb));
-        read(
-            &held,
-            move |content| matches!(content, BeliefContent::Look { features, .. } if features.first() == Some(&colour)),
-        )
-    };
-    let names = |reading: &view::Reading| {
-        reading
-            .others
-            .iter()
-            .map(|kind| kind.name.clone())
-            .collect::<Vec<_>>()
-    };
-
-    let white = look_of([0xec, 0xeb, 0xe4]);
+    let white = look_of(&held, [0xec, 0xeb, 0xe4]);
     assert_eq!(
         guessed(white),
         (Some("stone".to_owned()), Sight, false),
@@ -498,7 +501,7 @@ fn touching_the_chalk_teaches_its_look_and_no_more() {
         [None],
         "it could be the kind the chalk taught"
     );
-    let grey = look_of([0xc7, 0xc7, 0xbd]);
+    let grey = look_of(&held, [0xc7, 0xc7, 0xbd]);
     assert_eq!(guessed(grey), (Some("stone".to_owned()), Sight, false));
     assert!(
         names(grey).is_empty(),
