@@ -39,7 +39,7 @@ pub(crate) struct Drawn(BTreeMap<BeliefId, Vec<Entity>>);
 pub(crate) struct Pingable(pub(crate) Pinged);
 
 /// Marks the character's marker, which the camera follows. Its transform is at the feet.
-// THROWAWAY until slice 5: the only presence is the character's own (spec 0006, 3a.6).
+// THROWAWAY until slice 4: the only presence is the character's own (spec 0006, 3a.6).
 #[derive(Component)]
 pub(crate) struct Character;
 
@@ -60,7 +60,7 @@ const MARKER_CENTRE: f32 = MARKER_RADIUS + MARKER_LENGTH / 2.0;
 // `camera::follow`, and the room's one light.
 fn setup_scene(mut commands: Commands) {
     commands.spawn((Camera3d::default(), Transform::default()));
-    // THROWAWAY until slice 6: light becomes part of the world, and sight is limited by it.
+    // THROWAWAY until slice 4: light becomes part of the world, and sight is limited by it.
     // A sun from the south-west, 45 degrees up, casting shadows so a step stands out from the
     // floor; and a dim fill from the north-east, without shadows, so what lies in shadow
     // keeps its colour and its faces still differ.

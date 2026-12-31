@@ -26,7 +26,7 @@ pub enum Pinged {
 
 /// What a ping that hit `pinged` at `at` says: a surface by the reading `known` holds there,
 /// `look` being the features of the palette entry drawn where it struck; a creature as one,
-/// until slice 6 makes out more of it.
+/// until slice 4 makes out more of it.
 pub fn reading(pinged: Pinged, at: WorldPosition, known: &Known, look: &[Feature]) -> String {
     match pinged {
         Pinged::Surface => known

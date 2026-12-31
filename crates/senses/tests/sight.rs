@@ -3,7 +3,7 @@
 //! Written before the implementation. Every world here is a flat soil floor with its top at
 //! 0 m. Tests tell creatures apart by where they stand, never by their ids, as perception
 //! must; where a creature stands is read from `World::position_of`, the truth sight reports
-//! exactly until slice 6. Sight also sees the terrain (3a.4); these tests read only the
+//! exactly until slice 4. Sight also sees the terrain (3a.4); these tests read only the
 //! presences it reports, and its terrain is tested in `sight_of_terrain.rs`.
 #![expect(
     clippy::expect_used,

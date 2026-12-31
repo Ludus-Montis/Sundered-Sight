@@ -2,7 +2,7 @@
 //! has little colour, else a hue, each lighter or darker at the extremes. Words only: they
 //! decide nothing.
 //!
-//! Watched (#153, #168): the thresholds are tuned to the room's colours, and light (slice 6)
+//! Watched (#153, #168): the thresholds are tuned to the room's colours, and light (slice 4)
 //! changes what sight makes out.
 
 use form::PerceivedColour;

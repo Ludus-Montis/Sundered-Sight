@@ -79,7 +79,7 @@ fn equal_colours_are_seen_equal() {
 
 #[test]
 fn the_step_is_fine_enough_for_3b1() {
-    // Decision 0094-2: 3b.1 bands finely; slice 6 coarsens with acuity and light.
+    // Decision 0094-2: 3b.1 bands finely; slice 4 coarsens with acuity and light.
     // Checked as the test compiles: `STEP` is a constant.
     const { assert!(PerceivedColour::STEP > 0.0 && PerceivedColour::STEP <= 1.0 / 256.0) };
 }
