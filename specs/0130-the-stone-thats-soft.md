@@ -1140,6 +1140,40 @@ R14's `rock_and_chalk_are_seen_alike` for the room (the senses' own fixtures kee
 that a shared appearance is seen alike), R24's reach and R26's expectations: the soft guess
 lies within the chalk.
 
+### After the frame drops of 3b.3c (2026-12-31)
+Tracing stretches cost up to 69 ms a tick in a dev build. Decision 0130-9 drops them: a look is
+taken to be what it was last felt as, everywhere it is seen (by touch, felt elsewhere), and like
+what was felt there; a new patch on it is judged against that guess. `BeliefContent::Stretch`
+goes and `Guess::nearby` becomes `Guess::elsewhere`. The requirements change so:
+
+- **R24** becomes *A touch teaches the whole look* (`perception/tests/touched_looks.rs`, which
+  replaces `contiguity.rs`):
+  - A patch taken to be a kind makes it the look's guess, by touch, felt elsewhere; the kind
+    the look was taken for before is among its others; the look's features stay as seen.
+    [`a_touch_takes_the_whole_look_as_felt`]
+  - A patch felt as the look expected does so too. [`a_touch_that_confirms_takes_the_look_as_felt`]
+  - Other looks keep their guess by sight. [`other_looks_keep_their_guess_by_sight`]
+  - The last patch felt on a look decides it. [`the_look_is_taken_as_last_felt`]
+  - A new patch is judged against the look's guess as it stands: the chalk touched again
+    surprises nothing. [`a_look_expects_what_it_was_felt_as`]
+  - Nothing changes a look but a new patch. [`a_guess_changes_only_when_a_patch_is_felt`]
+- **R22:** a surprise's look reads the learned kind, by touch, felt elsewhere, and could be the
+  kind it was taken for. [`a_surprise_teaches_an_unnamed_kind`,
+  `a_surprise_without_a_broader_kind_forms_one`]; a second touch of the same stuff doesn't stand
+  out. [`a_kind_already_learned_is_not_learned_again`]
+- **R25:** the session sends looks, changed when their reading changes.
+  [`the_session_sends_looks_and_their_changes`]
+- **R26:** after touching the chalk, the white stone look reads the learned kind, by touch, felt
+  elsewhere, and could be stone; the grey stone look still reads stone.
+  [`touching_the_chalk_teaches_its_look_and_no_more`]
+- **R27:** a ping reads the patch that reaches it, else its look. [`a_ping_reads_what_it_hit`]
+- **R28:** a look's substance is as it looks until a patch on it is felt, then as that patch
+  was felt; a patch's is what was felt there. [`a_looks_substance_is_as_it_looks`,
+  `a_look_is_taken_to_be_as_last_felt`]
+- **R30:** a quad is drawn by the patch reaching its centre, else its look; a patch's change
+  touches its region and those within its reach, a look's every region holding it.
+  [`each_face_is_drawn_by_what_it_is_taken_to_be`, `a_change_says_what_it_touches`]
+
 ### 3b.3d Naming
 3b.3b's point 3 of 2026-12-29 (#149): Shift+Q names the kind a surface is believed to be. Its API and
 requirements are added at its start.
