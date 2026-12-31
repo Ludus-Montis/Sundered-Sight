@@ -35,14 +35,14 @@ use quantities::{
 };
 
 /// Spec 0003's room as spec 0006 built it, `(min, max, material)`, then the chalk stretch; since
-/// spec 0184 (4.1 point 5) the dungeon's entry, its east wall opened by a 2 m door.
+/// spec 0184 (4.1 point 5) the dungeon's entry, its east wall opened by a 1.75 m door.
 const ROOM: [([f64; 3], [f64; 3], &str); 10] = [
     ([0.0, 0.0, -0.5], [10.0, 8.0, 0.0], "soil"),
     ([0.0, 0.0, 0.0], [10.0, 1.0, 2.0], "rock"),
     ([0.0, 7.0, 0.0], [10.0, 8.0, 2.0], "rock"),
     ([0.0, 1.0, 0.0], [1.0, 7.0, 2.0], "rock"),
-    ([9.0, 1.0, 0.0], [10.0, 4.5, 2.0], "rock"),
-    ([9.0, 6.5, 0.0], [10.0, 7.0, 2.0], "rock"),
+    ([9.0, 1.0, 0.0], [10.0, 4.0, 2.0], "rock"),
+    ([9.0, 5.75, 0.0], [10.0, 7.0, 2.0], "rock"),
     ([6.0, 1.0, 0.0], [9.0, 4.0, 0.5], "rock"),
     ([7.0, 1.0, 0.0], [9.0, 2.0, 1.0], "rock"),
     ([2.0, 5.0, 0.0], [4.0, 6.0, 0.25], "soil"),
