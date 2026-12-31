@@ -6,6 +6,10 @@
 //! A kind with narrower kinds under it is a category: it allows what its narrower kinds span,
 //! property by property, and states no range of its own. Looks of a chosen make are seen as
 //! presences, which are matched as places are (Decision 0169-3).
+#![expect(
+    clippy::expect_used,
+    reason = "test helpers fail the test on invalid fixtures"
+)]
 
 mod fixtures;
 

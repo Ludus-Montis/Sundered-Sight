@@ -35,26 +35,14 @@ impl Kind {
         }
     }
 
-    /// Whether everything `sense` made out of it, `features`, fits the ranges it allows that
-    /// sense (spec 0130, 3b.3b settled point 4); a property it doesn't describe fits anything.
-    ///
-    /// Cost: O(f · r) in f features and r ranges, both a handful.
-    pub(crate) fn fits(&self, sense: SenseKind, features: &[Feature]) -> bool {
-        features
-            .iter()
-            .all(|&feature| self.fits_one(sense, feature))
+    /// Whether it states any range: a category may not (Decision 0169-4).
+    pub(crate) fn states_ranges(&self) -> bool {
+        !self.every.is_empty() || !self.by_sense.is_empty()
     }
 
-    /// Whether `feature`, as `sense` made it out, fits the range allowed it.
-    pub(crate) fn fits_one(&self, sense: SenseKind, feature: Feature) -> bool {
-        banded(feature).is_none_or(|(property, bands)| {
-            self.range(sense, property)
-                .is_none_or(|range| bands.fits(range.from(), range.to()))
-        })
-    }
-
-    /// The range allowed `property` as `sense` makes it out, if it describes it.
-    fn range(&self, sense: SenseKind, property: Property) -> Option<Range> {
+    /// The range it states for `property` as `sense` makes it out, if it describes it; a
+    /// category's is what its kinds span ([`Knowledge::fit`](crate::Knowledge)).
+    pub(crate) fn range(&self, sense: SenseKind, property: Property) -> Option<Range> {
         let own = self
             .by_sense
             .iter()

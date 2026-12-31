@@ -22,7 +22,7 @@ pub(crate) fn of_look(knowledge: &Knowledge, look: &Look) -> Reading {
 }
 
 /// A patch's reading, made out as `made` on `look`, and the kind it is taken to be: the first
-/// of the look's candidates whose ranges for `made`'s sense fit what it made out. Its guess is
+/// of the look's candidates that what `made`'s sense made out matches (Decision 0169-4). Its guess is
 /// its look's. With no look, guessed by `made`'s sense alone.
 pub(crate) fn of_patch(
     knowledge: &Knowledge,
@@ -32,11 +32,9 @@ pub(crate) fn of_patch(
     let Some(look) = look else {
         return of_patch_without_look(knowledge, made);
     };
-    let taken = look.candidates().find(|&kind| {
-        knowledge
-            .kind(kind)
-            .is_some_and(|kind| kind.fits(made.by, made.features))
-    });
+    let taken = look
+        .candidates()
+        .find(|&kind| knowledge.fit(kind, made.by, made.features).is_match());
     let found = taken.map(|kind| (made.by, kind)).into_iter().collect();
     let reading = reading(knowledge, look, &found, fold(&[look.made_out(), made]));
     (reading, taken)

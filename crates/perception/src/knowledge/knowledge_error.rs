@@ -14,6 +14,9 @@ pub enum KnowledgeError {
     },
     /// This kind is, through its broader kinds, a kind of itself.
     Cycle(String),
+    /// This kind has kinds under it, so it spans theirs, yet states a range of its own
+    /// (Decision 0169-4).
+    RangedCategory(String),
 }
 
 impl fmt::Display for KnowledgeError {
@@ -26,6 +29,10 @@ impl fmt::Display for KnowledgeError {
             Self::Cycle(label) => {
                 write!(f, "{label} is, through its broader kinds, a kind of itself")
             }
+            Self::RangedCategory(label) => write!(
+                f,
+                "{label} has kinds under it, so it spans theirs and can state no range"
+            ),
         }
     }
 }

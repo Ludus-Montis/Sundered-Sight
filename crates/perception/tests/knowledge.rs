@@ -24,6 +24,14 @@ fn kind(label: &str, kind_of: Option<&str>) -> TaughtKind {
     }
 }
 
+/// A kind with kinds under it: it spans theirs, so it states no range (Decision 0169-4).
+fn category(label: &str) -> TaughtKind {
+    TaughtKind {
+        ranges: Vec::new(),
+        ..kind(label, None)
+    }
+}
+
 #[test]
 fn a_range_rises_within_the_scale() {
     let range = Range::new(0.0, 1.0).expect("the whole scale is a range");
@@ -51,10 +59,10 @@ fn knowledge_refuses_what_cannot_be_known() {
     };
 
     assert!(
-        Knowledge::new(vec![kind("rock", None), kind("stone", Some("rock"))]).is_ok(),
+        Knowledge::new(vec![category("rock"), kind("stone", Some("rock"))]).is_ok(),
         "a kind of a broader kind, in either order"
     );
-    assert!(Knowledge::new(vec![kind("stone", Some("rock")), kind("rock", None)]).is_ok());
+    assert!(Knowledge::new(vec![kind("stone", Some("rock")), category("rock")]).is_ok());
 
     assert_eq!(
         refused(vec![kind("rock", None), kind("rock", None)]),
