@@ -5,12 +5,13 @@
 //! Written before the implementation. The client holds the patches and looks it is sent, by
 //! belief id. A ping on a surface reads the patch that reaches it, as far as its own size, else
 //! the look whose features equal what was drawn there (Decision 0130-9: no stretches). The ping
-//! asserts the guess and nothing else (Decision 0130-7): "looks like" it by sight or by what was
-//! felt elsewhere on its look, "feels like" it by touch here; a named kind by its name, an unnamed one by what set it apart and the named kind it
-//! is grouped under ("soft, smooth rock"), else described ("feels soft and smooth"); with no
-//! guess, what was made out ("looks hard, rough, fine and grippy"). Words are joined by commas
-//! and a last "and". Each axis
-//! is worded by the middle of its bands: hardness soft, firm or hard (below 0.3, below 0.55,
+//! says what is seen, then on a line of its own what was felt (Decisions 0130-7, 0130-10):
+//! "looks like" the guess, "felt like" the kind touch found. A named kind is worded by its
+//! name; an unnamed guess by what set it apart and the named kind it is grouped under ("soft,
+//! smooth rock"), else described ("looks soft and smooth"); an unnamed kind felt by what set it
+//! apart ("felt soft and smooth"). With no guess, the first line is what was made out ("looks
+//! hard, rough, fine and grippy"). Words are joined by commas and a last "and". Each axis is
+//! worded by the middle of its bands: hardness soft, firm or hard (below 0.3, below 0.55,
 //! else); roughness smooth or rough, coarseness fine or coarse, slipperiness grippy or slick,
 //! by whether the middle is below or above 0.5, and left out at exactly 0.5.
 #![expect(
@@ -25,8 +26,7 @@ use bevy_client::{Known, Pinged, reading, worded};
 use form::{Bands, Feature, SenseKind};
 use quantities::spatial::{WorldCoordinate, WorldDistance, WorldPosition};
 use view::{
-    Belief, BeliefContent, BeliefId, BeliefLocation, Guess, KindId, KnownFeature, KnownKind,
-    Reading,
+    Belief, BeliefContent, BeliefId, BeliefLocation, KindId, KnownFeature, KnownKind, Reading,
 };
 
 use SenseKind::{Sight, Touch};
@@ -96,26 +96,19 @@ fn soft_stuff() -> KnownKind {
     }
 }
 
-fn guess(kind: KnownKind, by: SenseKind, elsewhere: bool) -> Option<Guess> {
-    Some(Guess {
-        kind,
-        by,
-        elsewhere,
-    })
-}
-
-/// Grey stone's look, after the chalk: stone by sight, could be the soft stuff.
+/// Grey stone's look, nothing felt on it: stone by sight.
 fn look_reading() -> Reading {
     Reading {
         broader: Some(named(1, "rock")),
-        guess: guess(named(2, "stone"), Sight, false),
-        others: vec![soft_stuff()],
+        guess: Some(named(2, "stone")),
+        felt: None,
+        others: Vec::new(),
         features: known(&grey_stone(), &[Sight]),
-        substance: grey_stone()[1..].to_vec(),
     }
 }
 
-/// The chalk's patch: the soft stuff by touch; looks and feels differ on every axis.
+/// The chalk's patch: stone by sight, felt as the soft stuff; looks and feels differ on every
+/// axis.
 fn chalk_reading() -> Reading {
     let mut features = known(&grey_stone()[..1], &[Sight]);
     for (seen, felt) in grey_stone().into_iter().skip(1).zip(chalk()) {
@@ -124,20 +117,26 @@ fn chalk_reading() -> Reading {
     }
     Reading {
         broader: Some(named(1, "rock")),
-        guess: guess(soft_stuff(), Touch, false),
-        others: vec![named(2, "stone")],
+        guess: Some(named(2, "stone")),
+        felt: Some(soft_stuff()),
+        others: Vec::new(),
         features,
-        substance: chalk(),
     }
 }
 
-/// A look once the chalk was felt on it: the soft stuff by what was felt elsewhere on it
-/// (Decision 0130-9).
-fn elsewhere_reading() -> Reading {
+/// A look once the chalk was felt on it: stone by sight, felt as the soft stuff (Decision
+/// 0130-10).
+fn felt_reading() -> Reading {
     Reading {
-        guess: guess(soft_stuff(), Touch, true),
-        others: vec![named(2, "stone")],
-        substance: chalk(),
+        felt: Some(soft_stuff()),
+        ..look_reading()
+    }
+}
+
+/// A look felt as it looked: stone by sight, felt as stone.
+fn confirmed_reading() -> Reading {
+    Reading {
+        felt: Some(named(2, "stone")),
         ..look_reading()
     }
 }
@@ -172,14 +171,19 @@ fn holding(updates: &[Update]) -> Known {
 }
 
 const LOOK: &str = "looks like stone";
-const CHALK: &str = "feels like soft, smooth rock";
-const ELSEWHERE: &str = "looks like soft, smooth rock";
+const FELT: &str = "looks like stone\nfelt soft and smooth";
+const CONFIRMED: &str = "looks like stone\nfelt like stone";
 
 #[test]
 fn a_reading_is_worded_in_parts() {
     assert_eq!(worded(&look_reading()), LOOK);
-    assert_eq!(worded(&chalk_reading()), CHALK);
-    assert_eq!(worded(&elsewhere_reading()), ELSEWHERE);
+    assert_eq!(
+        worded(&chalk_reading()),
+        FELT,
+        "what is seen, then what was felt"
+    );
+    assert_eq!(worded(&felt_reading()), FELT);
+    assert_eq!(worded(&confirmed_reading()), CONFIRMED, "a named kind felt");
 
     let confirmed = Reading {
         guess: None,
@@ -198,7 +202,7 @@ fn a_reading_is_worded_in_parts() {
         guess: None,
         others: Vec::new(),
         features: known(&grey_stone(), &[Sight]),
-        substance: Vec::new(),
+        felt: None,
     };
     assert_eq!(
         worded(&unknown),
@@ -211,7 +215,7 @@ fn a_reading_is_worded_in_parts() {
         guess: None,
         others: vec![named(2, "stone"), named(3, "slate")],
         features: Vec::new(),
-        substance: Vec::new(),
+        felt: None,
     };
     assert_eq!(
         worded(&two),
@@ -224,19 +228,29 @@ fn a_reading_is_worded_in_parts() {
         guess: None,
         others: Vec::new(),
         features: Vec::new(),
-        substance: Vec::new(),
+        felt: None,
     };
     assert_eq!(worded(&nothing), "nothing made out");
 
     let ungrouped = Reading {
         broader: None,
-        guess: guess(soft_stuff(), Touch, false),
-        ..chalk_reading()
+        guess: Some(soft_stuff()),
+        ..look_reading()
     };
     assert_eq!(
         worded(&ungrouped),
-        "feels soft and smooth",
+        "looks soft and smooth",
         "an unnamed kind under no named kind is described"
+    );
+
+    let felt_unguessed = Reading {
+        guess: None,
+        ..felt_reading()
+    };
+    assert_eq!(
+        worded(&felt_unguessed),
+        "looks hard, rough, fine and grippy\nfelt soft and smooth",
+        "with no guess, what was made out, then what was felt"
     );
 
     let under_unnamed = Reading {
@@ -245,7 +259,8 @@ fn a_reading_is_worded_in_parts() {
             name: None,
             apart: Vec::new(),
         }),
-        ..elsewhere_reading()
+        guess: Some(soft_stuff()),
+        ..look_reading()
     };
     assert_eq!(
         worded(&under_unnamed),
@@ -258,7 +273,7 @@ fn a_reading_is_worded_in_parts() {
         guess: None,
         others: Vec::new(),
         features: chalk_reading().features,
-        substance: Vec::new(),
+        felt: None,
     };
     assert_eq!(
         worded(&mixed),
@@ -276,7 +291,7 @@ fn each_axis_is_worded_by_its_middle() {
             guess: None,
             others: Vec::new(),
             features: known(features, &[Touch]),
-            substance: Vec::new(),
+            felt: None,
         })
     };
     let hardness = |from, to, of| felt(&[Feature::Hardness(bands(from, to, of))]);
@@ -311,11 +326,7 @@ fn a_ping_reads_what_it_hit() {
     ]);
     let ping = |x: f64, look: &[Feature]| reading(Pinged::Surface, at(x, 1.9, 1.0), &known, look);
 
-    assert_eq!(
-        ping(0.25, &grey_stone()),
-        CHALK,
-        "the patch that reaches it"
-    );
+    assert_eq!(ping(0.25, &grey_stone()), FELT, "the patch that reaches it");
     assert_eq!(ping(-3.0, &grey_stone()), LOOK, "else its look");
     assert_eq!(ping(-3.0, &[]), "nothing made out", "nor a look");
     assert_eq!(
@@ -334,7 +345,7 @@ fn a_patch_is_found_as_far_as_its_size() {
     ]);
     let ping = |x| reading(Pinged::Surface, at(x, 0.0, 0.0), &known, &grey_stone());
 
-    assert_eq!(ping(0.8), CHALK, "a patch 1 m round reaches 0.8 m");
+    assert_eq!(ping(0.8), FELT, "a patch 1 m round reaches 0.8 m");
     assert_eq!(ping(5.4), LOOK, "one 0.25 m round doesn't reach 0.4 m");
 }
 
@@ -355,30 +366,28 @@ fn what_is_known_follows_updates() {
         Update::Add(presence),
     ]);
     let ping = |known: &Known| reading(Pinged::Surface, at(0.0, 0.0, 0.0), known, &grey_stone());
-    assert_eq!(ping(&known), CHALK, "a presence is not a patch");
+    assert_eq!(ping(&known), FELT, "a presence is not a patch");
 
     known.apply(&Update::Change(patch(
         2,
         at(0.0, 0.0, 0.0),
-        elsewhere_reading(),
+        confirmed_reading(),
         0.5,
     )));
-    assert_eq!(ping(&known), ELSEWHERE);
+    assert_eq!(ping(&known), CONFIRMED);
 
     known.apply(&Update::Remove(BeliefId::new(2)));
     assert_eq!(ping(&known), LOOK);
 
-    let mut learned = look_reading();
-    learned.others.clear();
-    known.apply(&Update::Change(look(1, grey_stone(), learned)));
-    assert_eq!(ping(&known), "looks like stone");
+    known.apply(&Update::Change(look(1, grey_stone(), felt_reading())));
+    assert_eq!(ping(&known), FELT, "the look, felt since");
 }
 
 // Decision 0130-8: a look's lightness is worded when well off the middle: "white" at an OKLab
 // lightness of 0.9 or more, "dark" at 0.4 or less.
 
 /// A reading of a look in `srgb`, hard and rough to sight, guessed `guess`.
-fn coloured(srgb: [u8; 3], guess: Option<Guess>) -> Reading {
+fn coloured(srgb: [u8; 3], guess: Option<KnownKind>) -> Reading {
     let mut features = grey_stone();
     features[0] = Feature::Colour(form::PerceivedColour::from_srgb(srgb));
     Reading {
@@ -386,13 +395,13 @@ fn coloured(srgb: [u8; 3], guess: Option<Guess>) -> Reading {
         guess,
         others: Vec::new(),
         features: known(&features, &[Sight]),
-        substance: Vec::new(),
+        felt: None,
     }
 }
 
 #[test]
 fn a_looks_lightness_is_worded() {
-    let stone = || guess(named(2, "stone"), Sight, false);
+    let stone = || Some(named(2, "stone"));
     assert_eq!(
         worded(&coloured([0xec, 0xeb, 0xe4], stone())),
         "looks like white stone"
@@ -406,19 +415,17 @@ fn a_looks_lightness_is_worded() {
         "looks like dark stone"
     );
     assert_eq!(
-        worded(&coloured(
-            [0xec, 0xeb, 0xe4],
-            guess(soft_stuff(), Touch, true)
-        )),
+        worded(&coloured([0xec, 0xeb, 0xe4], Some(soft_stuff()))),
         "looks like white, soft, smooth rock",
-        "by what was felt elsewhere, still as it looks"
+        "an unnamed kind, as it looks"
     );
+    let felt = Reading {
+        felt: Some(soft_stuff()),
+        ..coloured([0xec, 0xeb, 0xe4], stone())
+    };
     assert_eq!(
-        worded(&coloured(
-            [0xec, 0xeb, 0xe4],
-            guess(soft_stuff(), Touch, false)
-        )),
-        "feels like soft, smooth rock",
+        worded(&felt),
+        "looks like white stone\nfelt soft and smooth",
         "touch doesn't make out colour"
     );
     assert_eq!(

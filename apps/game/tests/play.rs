@@ -415,11 +415,13 @@ fn held_after(seen: &Seen) -> Vec<Belief> {
     held.into_values().collect()
 }
 
-/// The name of the kind a reading guesses, or `None` for an unnamed one; how, and whether
-/// by what was felt elsewhere on its look.
-fn guessed(reading: &view::Reading) -> (Option<String>, form::SenseKind, bool) {
-    let guess = reading.guess.as_ref().expect("a guess");
-    (guess.kind.name.clone(), guess.by, guess.elsewhere)
+/// A kind's name, `None` for an unnamed kind; the outer `None` where there is no kind.
+type Named = Option<Option<String>>;
+
+/// What a reading is guessed as by sight, and what it was felt as.
+fn guessed_and_felt(reading: &view::Reading) -> (Named, Named) {
+    let named = |kind: &Option<view::KnownKind>| kind.as_ref().map(|kind| kind.name.clone());
+    (named(&reading.guess), named(&reading.felt))
 }
 
 /// Every belief held after walking from the spawn point north into the chalk for 6 s.
@@ -468,22 +470,17 @@ fn names(reading: &view::Reading) -> Vec<Option<String>> {
 
 #[test]
 fn touching_the_chalk_teaches_its_look_and_no_more() {
-    use form::SenseKind::{Sight, Touch};
-
+    let stone = || Some(Some("stone".to_owned()));
     let held = held_after_touching_the_chalk();
     let white = look_of(&held, [0xec, 0xeb, 0xe4]);
     assert_eq!(
-        guessed(white),
-        (None, Touch, true),
-        "the white stone, as the chalk felt (Decision 0130-9)"
+        guessed_and_felt(white),
+        (stone(), Some(None)),
+        "white stone by sight, felt as the kind the chalk taught (Decision 0130-10)"
     );
-    assert_eq!(
-        names(white),
-        [Some("stone".to_owned())],
-        "it could be what it was taken for by sight"
-    );
+    assert!(names(white).is_empty());
     let grey = look_of(&held, [0xc7, 0xc7, 0xbd]);
-    assert_eq!(guessed(grey), (Some("stone".to_owned()), Sight, false));
+    assert_eq!(guessed_and_felt(grey), (stone(), None));
     assert!(
         names(grey).is_empty(),
         "the rock's look learned nothing from the chalk's"
@@ -493,5 +490,5 @@ fn touching_the_chalk_teaches_its_look_and_no_more() {
         &held,
         |content| matches!(content, BeliefContent::Patch { reading, .. } if felt(reading) == chalk()),
     );
-    assert_eq!(guessed(chalk_patch), (None, Touch, false));
+    assert_eq!(guessed_and_felt(chalk_patch), (stone(), Some(None)));
 }

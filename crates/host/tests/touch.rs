@@ -264,14 +264,12 @@ fn look_readings(updates: &[Update], adds: bool) -> Vec<&view::Reading> {
         .collect()
 }
 
-/// The names of the kinds `readings` guess by what was felt elsewhere on their look, `None`
-/// for an unnamed kind.
-fn felt_elsewhere(readings: &[&view::Reading]) -> Vec<Option<String>> {
+/// The names of the kinds `readings` were felt as, `None` for an unnamed kind.
+fn felt(readings: &[&view::Reading]) -> Vec<Option<String>> {
     readings
         .iter()
-        .filter_map(|reading| reading.guess.as_ref())
-        .filter(|guess| (guess.by, guess.elsewhere) == (SenseKind::Touch, true))
-        .map(|guess| guess.kind.name.clone())
+        .filter_map(|reading| reading.felt.as_ref())
+        .map(|kind| kind.name.clone())
         .collect()
 }
 
@@ -288,9 +286,9 @@ fn the_session_sends_looks_and_their_changes() {
         "as expected"
     );
     assert_eq!(
-        felt_elsewhere(&looks),
+        felt(&looks),
         [Some("ground".to_owned())],
-        "the floor's look, as the ground underfoot felt (Decision 0130-9)"
+        "the floor's look, as the ground underfoot felt (Decision 0130-10)"
     );
 
     let east = Direction::from_components(1.0, 0.0, 0.0).expect("test value is a direction");
@@ -298,23 +296,24 @@ fn the_session_sends_looks_and_their_changes() {
     let walked = run(&mut session, 3);
 
     // Ground had no broader kind, so the surprise formed one over it and the kind it taught:
-    // both looks change, and only the rock's is taken for the kind it taught, and could be
-    // ground, what it was taken for before.
+    // both looks change, and the rock's, still ground by sight, is felt as the kind it taught.
     let readings = look_readings(&walked, false);
     assert_eq!(readings.len(), 2, "earth's look and the rock's");
     assert!(
         readings.iter().all(|reading| reading.broader.is_some()),
         "each now under the kind formed over ground"
     );
-    let others = readings.iter().map(|reading| reading.others.len());
     assert_eq!(
-        others.sum::<usize>(),
-        1,
-        "one look could be what it was taken for"
+        felt(&readings),
+        [Some("ground".to_owned()), None],
+        "the floor's look as before; the rock's as the wall felt"
     );
     assert!(
-        felt_elsewhere(&readings).contains(&None),
-        "the rock's look, as the wall felt"
+        readings.iter().all(|reading| reading
+            .guess
+            .as_ref()
+            .is_some_and(|kind| kind.name.as_deref() == Some("ground"))),
+        "both still ground by sight"
     );
     assert!(
         patches_added(&walked).contains(&(band(2, 3, 4), true)),

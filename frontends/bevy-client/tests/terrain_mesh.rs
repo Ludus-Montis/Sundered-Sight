@@ -251,28 +251,3 @@ fn a_mesh_carries_each_faces_look() {
         "what a look lacks is drawn at the middle"
     );
 }
-
-#[test]
-fn looks_give_each_quads_centre() {
-    let grey = form::Feature::Colour(PerceivedColour::from_srgb(STONE));
-    let volume = floor(&[grey]);
-    let mesh = terrain_mesh(&volume);
-    let looks = Looks::of(&volume);
-    let Some(VertexAttributeValues::Float32x3(positions)) =
-        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
-    else {
-        panic!("the floor has positions");
-    };
-
-    let quads = positions.len() / 4;
-    for (quad, corners) in positions.chunks_exact(4).enumerate() {
-        let mean = |axis: usize| corners.iter().map(|c| c[axis]).sum::<f32>() / 4.0;
-        let expected = world(mean(0), -mean(2), mean(1));
-        let centre = looks.centre(quad).expect("a quad's centre");
-        assert!(
-            centre.distance_to(expected).metres() < 1e-4,
-            "quad {quad}: {centre:?}, not {expected:?}"
-        );
-    }
-    assert_eq!(looks.centre(quads), None, "nothing past the mesh's end");
-}

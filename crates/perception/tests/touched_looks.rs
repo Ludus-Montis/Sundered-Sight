@@ -1,10 +1,10 @@
-//! Spec 0130, 3b.3b R24 as Decision 0130-9 revises it: a touch teaches the whole look
-//! (`specs/0130-the-stone-thats-soft.md`, "After the frame drops of 3b.3c").
+//! Spec 0130, 3b.3b R24 as Decisions 0130-9 and 0130-10 revise it: a touch tells the whole look
+//! (`specs/0130-the-stone-thats-soft.md`, "After the owner's second play of 3b.3c").
 //!
-//! Written before the implementation. A patch taken to be a kind makes it its look's guess,
-//! everywhere the look is seen, by touch, felt elsewhere; the look is taken to be like what was
-//! felt there. Sight sees the wall (`fixtures`); touch feels chalk or rock on its face. Here
-//! chalk and rock share grey stone's look, as two materials of one appearance would.
+//! Written before the implementation. A patch taken to be a kind makes it what its look was
+//! felt as, everywhere the look is seen; the look's guess stays what sight takes it to be.
+//! Sight sees the wall (`fixtures`); touch feels chalk or rock on its face. Here chalk and rock
+//! share grey stone's look, as two materials of one appearance would.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -16,14 +16,16 @@ use fixtures::{
     Made, after, background, brown, described, felt_chalk, felt_rock, grey, grey_wall, known_by,
     look_reading, name, on_face, patches, seen, soft_and_smooth, touched, wall,
 };
-use observation::SenseKind::{Sight, Touch};
+use observation::SenseKind::Sight;
 use view::Reading;
 
-/// The name of the kind `reading` guesses, `None` for an unnamed one; by which sense, and
-/// whether by what was felt elsewhere.
-fn guessed(reading: &Reading) -> (Option<&str>, observation::SenseKind, bool) {
-    let guess = reading.guess.as_ref().expect("a guess");
-    (guess.kind.name.as_deref(), guess.by, guess.elsewhere)
+/// A kind's name, `None` for an unnamed kind; the outer `None` where there is no kind.
+type Named<'a> = Option<Option<&'a str>>;
+
+/// What a reading is guessed as by sight, and what it was felt as.
+fn guessed_and_felt(reading: &Reading) -> (Named<'_>, Named<'_>) {
+    let named = |kind: &Option<view::KnownKind>| kind.as_ref().map(|kind| kind.name.as_deref());
+    (named(&reading.guess), named(&reading.felt))
 }
 
 /// The names of what else `reading` could be, `None` for an unnamed kind.
@@ -44,7 +46,7 @@ fn stood_out(perception: &perception::Perception) -> Vec<bool> {
 }
 
 #[test]
-fn a_touch_takes_the_whole_look_as_felt() {
+fn a_touch_tells_the_whole_look() {
     let perception = after(
         background(),
         &[
@@ -55,24 +57,23 @@ fn a_touch_takes_the_whole_look_as_felt() {
 
     let reading = look_reading(&perception, &grey());
     assert_eq!(
-        guessed(&reading),
-        (None, Touch, true),
-        "the kind the chalk taught"
+        guessed_and_felt(&reading),
+        (Some(Some("stone")), Some(None)),
+        "stone by sight, felt as the kind the chalk taught"
     );
-    let soft = &reading.guess.as_ref().expect("a guess").kind;
-    assert_eq!(described(soft), (None, soft_and_smooth().as_slice()));
+    let felt = reading.felt.as_ref().expect("felt as a kind");
+    assert_eq!(described(felt), (None, soft_and_smooth().as_slice()));
     assert_eq!(reading.broader.as_ref().map(name), Some("rock"));
-    assert_eq!(others(&reading), [Some("stone")], "what it was taken for");
+    assert!(reading.others.is_empty());
     assert_eq!(
         reading.features,
         known_by(&grey(), Sight),
         "made out as seen"
     );
-    assert_eq!(reading.substance, felt_chalk(), "like what was felt");
 }
 
 #[test]
-fn a_touch_that_confirms_takes_the_look_as_felt() {
+fn a_touch_that_confirms_tells_the_look() {
     let perception = after(
         background(),
         &[
@@ -82,13 +83,15 @@ fn a_touch_that_confirms_takes_the_look_as_felt() {
     );
 
     let reading = look_reading(&perception, &grey());
-    assert_eq!(guessed(&reading), (Some("stone"), Touch, true));
+    assert_eq!(
+        guessed_and_felt(&reading),
+        (Some(Some("stone")), Some(Some("stone")))
+    );
     assert!(reading.others.is_empty());
-    assert_eq!(reading.substance, felt_rock());
 }
 
 #[test]
-fn other_looks_keep_their_guess_by_sight() {
+fn other_looks_are_felt_as_nothing() {
     let two_looks = wall(0, |x, _, _| if x < 2.0 { Made::Grey } else { Made::Brown });
     let perception = after(
         background(),
@@ -99,13 +102,12 @@ fn other_looks_keep_their_guess_by_sight() {
     );
 
     let earth = look_reading(&perception, &brown());
-    assert_eq!(guessed(&earth), (Some("earth"), Sight, false));
+    assert_eq!(guessed_and_felt(&earth), (Some(Some("earth")), None));
     assert!(earth.others.is_empty());
-    assert_eq!(earth.substance, brown()[1..], "as it looks");
 }
 
 #[test]
-fn the_look_is_taken_as_last_felt() {
+fn the_look_is_felt_as_last_felt() {
     let perception = after(
         background(),
         &[
@@ -116,9 +118,11 @@ fn the_look_is_taken_as_last_felt() {
     );
 
     let reading = look_reading(&perception, &grey());
-    assert_eq!(guessed(&reading), (Some("stone"), Touch, true));
+    assert_eq!(
+        guessed_and_felt(&reading),
+        (Some(Some("stone")), Some(Some("stone")))
+    );
     assert_eq!(others(&reading), [None], "the kind the chalk taught");
-    assert_eq!(reading.substance, felt_rock());
 }
 
 #[test]
@@ -163,7 +167,7 @@ fn a_guess_changes_only_when_a_patch_is_felt() {
     );
     let before = perception.beliefs().collect::<Vec<_>>();
 
-    // Seen again, and felt again where it was felt: no new patch, so no new guess.
+    // Seen again, and felt again where it was felt: no new patch, so nothing new is told.
     perception.believe(&seen(&grey_wall(0), 3));
     perception.believe(&touched(on_face(2.0, 2.0), felt_chalk(), 4));
     perception.believe(&touched(on_face(2.25, 2.0), felt_chalk(), 5));

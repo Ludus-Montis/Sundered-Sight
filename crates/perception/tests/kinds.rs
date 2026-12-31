@@ -25,9 +25,8 @@ use view::{KnownFeature, Reading};
 
 /// What grey stone's look leads the character to expect: stone, by sight, under rock.
 fn assert_reads_stone_by_sight(reading: &Reading) {
-    let guess = reading.guess.as_ref().expect("a guess");
-    assert_eq!(name(&guess.kind), "stone");
-    assert_eq!((guess.by, guess.elsewhere), (Sight, false));
+    assert_eq!(reading.guess.as_ref().map(name), Some("stone"));
+    assert_eq!(reading.felt, None, "nothing felt on it");
     assert_eq!(reading.broader.as_ref().map(name), Some("rock"));
 }
 
@@ -68,7 +67,7 @@ fn a_look_reads_as_the_kind_it_fits() {
         &brown(),
     );
     assert_eq!(
-        earth.guess.map(|guess| name(&guess.kind).to_owned()),
+        earth.guess.as_ref().map(|kind| name(kind).to_owned()),
         Some("earth".to_owned())
     );
     assert_eq!(earth.broader, None, "earth is a kind of nothing known");
@@ -170,15 +169,17 @@ fn a_surprise_teaches_an_unnamed_kind() {
         ],
     );
 
-    // The look is taken to be what was felt (Decision 0130-9), and could be what it was taken
-    // for before.
+    // The look is still stone by sight, and felt as the kind the chalk taught (Decision
+    // 0130-10).
     let reading = look_reading(&perception, &grey());
-    let guess = reading.guess.as_ref().expect("a guess");
-    assert_eq!(described(&guess.kind), (None, soft_and_smooth().as_slice()));
-    assert_eq!((guess.by, guess.elsewhere), (Touch, true));
+    assert_eq!(reading.guess.as_ref().map(name), Some("stone"));
+    let felt = reading.felt.as_ref().expect("felt as a kind");
+    assert_eq!(described(felt), (None, soft_and_smooth().as_slice()));
     assert_eq!(reading.broader.as_ref().map(name), Some("rock"));
-    let others = reading.others.iter().map(name).collect::<Vec<_>>();
-    assert_eq!(others, ["stone"]);
+    assert!(
+        reading.others.is_empty(),
+        "nothing else known looks or felt so"
+    );
     assert_eq!(
         reading.features,
         known_by(&grey(), Sight),
@@ -208,13 +209,13 @@ fn a_surprise_without_a_broader_kind_forms_one() {
         (None, &[][..]),
         "unnamed, and apart by nothing"
     );
+    assert_eq!(reading.guess.as_ref().map(name), Some("stone"));
     assert_eq!(
-        reading.guess.map(|guess| guess.kind.name),
+        reading.felt.map(|kind| kind.name),
         Some(None),
-        "the kind the chalk taught (Decision 0130-9)"
+        "felt as the kind the chalk taught (Decision 0130-10)"
     );
-    let others = reading.others.iter().map(name).collect::<Vec<_>>();
-    assert_eq!(others, ["stone"]);
+    assert!(reading.others.is_empty());
 }
 
 #[test]
@@ -260,12 +261,15 @@ fn a_patch_reads_what_was_felt_and_seen() {
 
     let held = patches(&perception);
     let (_, reading, _) = held.first().expect("a patch");
-    let guess = reading.guess.as_ref().expect("a guess");
-    assert_eq!(described(&guess.kind), (None, soft_and_smooth().as_slice()));
-    assert_eq!((guess.by, guess.elsewhere), (Touch, false));
+    assert_eq!(
+        reading.guess.as_ref().map(name),
+        Some("stone"),
+        "its look's guess, by sight"
+    );
+    let felt = reading.felt.as_ref().expect("felt as a kind");
+    assert_eq!(described(felt), (None, soft_and_smooth().as_slice()));
     assert_eq!(reading.broader.as_ref().map(name), Some("rock"));
-    let others = reading.others.iter().map(name).collect::<Vec<_>>();
-    assert_eq!(others, ["stone"]);
+    assert!(reading.others.is_empty());
 
     // The look agrees with nothing felt: each property twice, by sight then by touch.
     let look = grey();
@@ -299,9 +303,8 @@ fn a_patch_felt_as_expected_is_confirmed() {
 
     let held = patches(&perception);
     let (_, reading, _) = held.first().expect("a patch");
-    let guess = reading.guess.as_ref().expect("a guess");
-    assert_eq!(name(&guess.kind), "stone");
-    assert_eq!((guess.by, guess.elsewhere), (Touch, false));
+    assert_eq!(reading.guess.as_ref().map(name), Some("stone"));
+    assert_eq!(reading.felt.as_ref().map(name), Some("stone"), "confirmed");
     assert!(reading.others.is_empty());
 
     let mut expected = known_by(&grey()[..1], Sight);
@@ -352,8 +355,8 @@ fn an_older_patch_learns_what_it_could_be() {
     let held = patches(&perception);
     let (_, rock, rock_stood_out) = held.first().expect("the rock felt first");
     assert_eq!(
-        rock.guess.as_ref().map(|guess| name(&guess.kind)),
-        Some("stone")
+        (rock.guess.as_ref().map(name), rock.felt.as_ref().map(name)),
+        (Some("stone"), Some("stone"))
     );
     let others = rock.others.iter().map(described).collect::<Vec<_>>();
     assert_eq!(
@@ -385,48 +388,7 @@ fn a_surprise_unlike_any_learned_kind_teaches_another() {
     let reading = look_reading(&perception, &grey());
     assert_eq!(
         reading.others.len(),
-        2,
-        "the soft stuff and the gritty stuff"
-    );
-}
-
-// Spec 0130, 3b.3c R28: readings say what a surface is taken to be like.
-
-#[test]
-fn a_looks_substance_is_as_it_looks() {
-    let perception = after(background(), &[seen(&grey_wall(0), 1)]);
-
-    let reading = look_reading(&perception, &grey());
-    assert_eq!(
-        reading.substance,
-        grey()[1..],
-        "its bands, without its colour"
-    );
-}
-
-#[test]
-fn a_look_is_taken_to_be_as_last_felt() {
-    let perception = after(
-        background(),
-        &[
-            seen(&grey_wall(0), 1),
-            touched(on_face(1.0, 1.0), felt_rock(), 2),
-            touched(on_face(3.5, 3.5), felt_chalk(), 3),
-        ],
-    );
-
-    assert_eq!(
-        look_reading(&perception, &grey()).substance,
-        felt_chalk(),
-        "the look, as its last patch was felt (Decision 0130-9)"
-    );
-    let substances = patches(&perception)
-        .into_iter()
-        .map(|(_, reading, _)| reading.substance)
-        .collect::<Vec<_>>();
-    assert_eq!(
-        substances,
-        [felt_rock(), felt_chalk()],
-        "each as it was felt"
+        1,
+        "the soft stuff, beside the gritty stuff it was last felt as"
     );
 }
