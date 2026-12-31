@@ -5,9 +5,9 @@ status: draft
 # Spec 0130: The stone that's soft
 
 Roadmap slice 3b. In spec 0006's room, a stretch of one wall is a soft material that
-looks just like the rock around it. Sight shows the two alike. Touch tells them apart, and
-the character remembers what it felt and doubts every other wall that looks the same
-(Decision 0018-1). Truth, appearance, knowledge and belief stay four separate things: the
+looks like stone, a little paler than the rock around it (Decision 0130-8; it looked just
+like the rock until then). Sight takes it for stone. Touch confirms what sight could tell and
+corrects what it couldn't, and the character remembers what it felt (Decision 0018-1). Truth, appearance, knowledge and belief stay four separate things: the
 simulation holds materials, senses report features, and perception holds what the
 character knows and believes. No material ever reaches the frontend.
 
@@ -1127,6 +1127,16 @@ The tests of every headless crate and the client pass, clippy is clean, CI's `be
 the client and the example, and the owner has seen R31 in `cargo run -p sundered-sight` and in
 `cargo run -p bevy-client --example surface_pattern`. The spike's branch is then deleted, once
 its shader is on main.
+
+### After the owner's play of 3b.3c (2026-12-31)
+Decision 0130-8 gives chalk its own look, `white_stone` (`#ecebe4`, apparent texture as chalk
+is, apparent hardness 6), and takes the reach out of contiguity: a stretch is all of its look
+joined to its patch within the patch's region and its neighbours, and one left with no
+samples is removed. The ping words a look's lightness ("looks like white stone"). These
+change 3b.3a settled point 1's values for chalk's appearance, 3b.3b settled points 2 and 8,
+R14's `rock_and_chalk_are_seen_alike` for the room (the senses' own fixtures keep testing
+that a shared appearance is seen alike), R24's reach and R26's expectations: the soft guess
+lies within the chalk.
 
 ### 3b.3d Naming
 3b.3b's point 3 of 2026-12-29 (#149): Shift+Q names the kind a surface is believed to be. Its API and
