@@ -10,6 +10,8 @@
 //! Since 3a.4 the session sends only what changed, so the tests watch it as a frontend
 //! does (`Watched`), keeping what each belief was last drawn as, and they follow the
 //! character's own belief: presences, never places. Terrain is tested in `terrain.rs`.
+//!
+//! Spec 0184, 4.1 R10: the jump's commands and the development commands reach the world.
 #![expect(
     clippy::expect_used,
     clippy::panic,
@@ -25,7 +27,7 @@ use std::{
     time::Duration,
 };
 
-use api::{Command, Session, Update};
+use api::{Command, Develop, Session, Side, Update};
 use game_sim::{
     terrain::Terrain,
     world::{Acuity, Capsule, EntityId, Physique, SenseAbility, World, WorldError},
@@ -503,5 +505,97 @@ fn a_session_needs_a_creature_to_drive() {
     assert_eq!(
         PlaySession::new(world, stranger, Knowledge::default()).err(),
         Some(WorldError::UnknownEntity)
+    );
+}
+
+// --- Spec 0184, 4.1 R10: the jump's commands and the development commands ---
+
+/// A session whose character has the character's real legs, 500 N for 80 kg, so a push isn't
+/// cancelled within a tick and walking takes time to reach its speed.
+fn real_session() -> Watched {
+    let mut world = floor_world();
+    let character = world
+        .spawn_creature(
+            WorldPosition::new(coordinate(0.0), coordinate(0.0), coordinate(0.0)),
+            Physique {
+                strength: Force::from_newtons(500.0).expect("test value is a force"),
+                ..physique()
+            },
+        )
+        .expect("the floor is free");
+    Watched::new(world, character)
+}
+
+/// How high the session shows the character's feet, now.
+fn shown_height(session: &mut Watched) -> f64 {
+    session.updates();
+    let believed = session
+        .drawn
+        .values()
+        .find(|b| is_presence(b))
+        .expect("the character believes in itself");
+    placed(believed).0.z.metres()
+}
+
+#[test]
+fn jump_commands_make_the_character_jump() {
+    let mut session = real_session();
+
+    session.command(Command::BeginJump);
+    play(&mut session, Duration::from_millis(300));
+    session.command(Command::Jump);
+    play(&mut session, Duration::from_millis(300));
+
+    assert!(shown_height(&mut session) > 0.2, "it is in the air");
+}
+
+#[test]
+fn development_pushes_come_from_each_side_of_the_facing() {
+    // The character starts facing north (+y).
+    for (side, way) in [
+        (Side::Front, (0.0, -1.0)),
+        (Side::Behind, (0.0, 1.0)),
+        (Side::Left, (1.0, 0.0)),
+        (Side::Right, (-1.0, 0.0)),
+    ] {
+        let mut session = real_session();
+        let before = shown(&mut session);
+
+        session.command(Command::Develop(Develop::Push(side)));
+        play(&mut session, Duration::from_millis(500));
+
+        let after = shown(&mut session);
+        let (dx, dy) = (after.0 - before.0, after.1 - before.1);
+        assert!(
+            dx * way.0 + dy * way.1 > 0.005 && (dx * way.1 - dy * way.0).abs() < 1e-9,
+            "a push from {side:?} moved it by ({dx}, {dy}), not along {way:?}"
+        );
+    }
+}
+
+#[test]
+fn development_toggles_change_the_trial() {
+    // Release cuts the rise launches at the press: one cycle from the settled style.
+    let mut cycled = real_session();
+    cycled.command(Command::Develop(Develop::CycleJumpStyle));
+    cycled.command(Command::BeginJump);
+    play(&mut cycled, Duration::from_millis(300));
+    assert!(shown_height(&mut cycled) > 0.2, "jumped at the press");
+
+    // Unweighted, walking reaches its speed at once.
+    let mut unweighted = real_session();
+    unweighted.command(Command::Develop(Develop::ToggleWeighted));
+    let before = shown(&mut unweighted);
+    unweighted.command(east());
+    play(&mut unweighted, Duration::from_millis(200));
+    let after = shown(&mut unweighted);
+    let mut weighted = real_session();
+    let start = shown(&mut weighted);
+    weighted.command(east());
+    play(&mut weighted, Duration::from_millis(200));
+    let went = shown(&mut weighted);
+    assert!(
+        after.0 - before.0 > went.0 - start.0 + 0.05,
+        "unweighted walking went further in the same time"
     );
 }
