@@ -321,7 +321,7 @@ fn a_patch_felt_as_expected_is_confirmed() {
 fn agreeing_senses_keep_the_narrower_bands() {
     // Felt at acuity 8 within what sight placed at 4: they agree, and touch's finer bands are kept.
     let mut finer = felt_rock();
-    finer[0] = Feature::Hardness(of_eight(5, 6));
+    finer[0] = Feature::Banded(Property::Hardness, of_eight(5, 6));
     let perception = after(
         background(),
         &[seen(&grey_wall(0), 1), touched(on_face(2.0, 1.0), finer, 2)],
@@ -332,7 +332,7 @@ fn agreeing_senses_keep_the_narrower_bands() {
     assert_eq!(
         reading.features.get(1),
         Some(&KnownFeature {
-            feature: Feature::Hardness(of_eight(5, 6)),
+            feature: Feature::Banded(Property::Hardness, of_eight(5, 6)),
             by: vec![Sight, Touch],
         })
     );
@@ -370,10 +370,10 @@ fn an_older_patch_learns_what_it_could_be() {
 fn a_surprise_unlike_any_learned_kind_teaches_another() {
     // Soft like the chalk, but rough and coarse where the chalk was smooth and fine.
     let gritty = vec![
-        Feature::Hardness(of_four(0, 1)),
-        Feature::Roughness(of_four(3, 4)),
-        Feature::Coarseness(of_four(3, 4)),
-        Feature::Slipperiness(of_four(0, 1)),
+        Feature::Banded(Property::Hardness, of_four(0, 1)),
+        Feature::Banded(Property::Roughness, of_four(3, 4)),
+        Feature::Banded(Property::Coarseness, of_four(3, 4)),
+        Feature::Banded(Property::Slipperiness, of_four(0, 1)),
     ];
     let perception = after(
         background(),

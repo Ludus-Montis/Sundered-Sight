@@ -64,10 +64,10 @@ pub fn of_eight(from: u16, to: u16) -> Bands {
 pub fn grey() -> Vec<Feature> {
     vec![
         Feature::Colour(PerceivedColour::from_srgb([0xc7, 0xc7, 0xbd])),
-        Feature::Hardness(of_four(2, 3)),
-        Feature::Roughness(of_four(2, 3)),
-        Feature::Coarseness(of_four(1, 2)),
-        Feature::Slipperiness(of_four(0, 1)),
+        Feature::Banded(Property::Hardness, of_four(2, 3)),
+        Feature::Banded(Property::Roughness, of_four(2, 3)),
+        Feature::Banded(Property::Coarseness, of_four(1, 2)),
+        Feature::Banded(Property::Slipperiness, of_four(0, 1)),
     ]
 }
 
@@ -75,10 +75,10 @@ pub fn grey() -> Vec<Feature> {
 pub fn brown() -> Vec<Feature> {
     vec![
         Feature::Colour(PerceivedColour::from_srgb([0x9e, 0x6b, 0x3d])),
-        Feature::Hardness(of_four(0, 1)),
-        Feature::Roughness(of_four(2, 3)),
-        Feature::Coarseness(of_four(2, 3)),
-        Feature::Slipperiness(of_four(0, 1)),
+        Feature::Banded(Property::Hardness, of_four(0, 1)),
+        Feature::Banded(Property::Roughness, of_four(2, 3)),
+        Feature::Banded(Property::Coarseness, of_four(2, 3)),
+        Feature::Banded(Property::Slipperiness, of_four(0, 1)),
     ]
 }
 
@@ -90,10 +90,10 @@ pub fn felt_rock() -> Vec<Feature> {
 /// Chalk as touch feels it: soft, smooth, fine, a little slick.
 pub fn felt_chalk() -> Vec<Feature> {
     vec![
-        Feature::Hardness(of_four(0, 1)),
-        Feature::Roughness(of_four(1, 2)),
-        Feature::Coarseness(of_four(0, 1)),
-        Feature::Slipperiness(of_four(1, 2)),
+        Feature::Banded(Property::Hardness, of_four(0, 1)),
+        Feature::Banded(Property::Roughness, of_four(1, 2)),
+        Feature::Banded(Property::Coarseness, of_four(0, 1)),
+        Feature::Banded(Property::Slipperiness, of_four(1, 2)),
     ]
 }
 
@@ -277,8 +277,8 @@ pub fn patches(perception: &Perception) -> Vec<(WorldPosition, Reading, bool)> {
 /// it teaches apart.
 pub fn soft_and_smooth() -> Vec<Feature> {
     vec![
-        Feature::Hardness(of_four(0, 1)),
-        Feature::Roughness(of_four(1, 2)),
+        Feature::Banded(Property::Hardness, of_four(0, 1)),
+        Feature::Banded(Property::Roughness, of_four(1, 2)),
     ]
 }
 

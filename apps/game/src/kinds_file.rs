@@ -1,6 +1,8 @@
 //! `kinds.json5`: the kinds a character can know things as (Decision 0130-5; spec 0130,
 //! 3b.3b settled point 2).
 
+use std::collections::BTreeMap;
+
 use form::{Property, SenseKind};
 use perception::{Range, TaughtKind};
 use serde::Deserialize;
@@ -18,35 +20,23 @@ struct KindsFile {
     kinds: Vec<(String, KindFile)>,
 }
 
-/// One kind: its word, its broader kind, and the ranges it allows every sense, each in its
-/// property's own scale; `by_sense` gives one sense's where they differ.
+/// One kind: its word, its broader kind, and the ranges it allows every sense, each under its
+/// property's name in that property's own scale; `by_sense` gives one sense's where they
+/// differ. Every other key is taken as a property's name, and refused unless it is one.
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct KindFile {
     name: String,
     kind_of: Option<String>,
-    hardness: Option<[f64; 2]>,
-    roughness: Option<[f64; 2]>,
-    coarseness: Option<[f64; 2]>,
-    slipperiness: Option<[f64; 2]>,
     by_sense: Option<BySenseFile>,
+    #[serde(flatten)]
+    ranges: BTreeMap<String, [f64; 2]>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BySenseFile {
-    sight: Option<SenseRangesFile>,
-    touch: Option<SenseRangesFile>,
-}
-
-/// One sense's ranges, its unknown fields refused.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SenseRangesFile {
-    hardness: Option<[f64; 2]>,
-    roughness: Option<[f64; 2]>,
-    coarseness: Option<[f64; 2]>,
-    slipperiness: Option<[f64; 2]>,
+    sight: Option<BTreeMap<String, [f64; 2]>>,
+    touch: Option<BTreeMap<String, [f64; 2]>>,
 }
 
 /// The kinds `pack`'s `text` describes, under their full labels, each `kind_of` resolved to a
@@ -67,15 +57,9 @@ fn taught(pack: &str, label: &str, kind: KindFile) -> Result<TaughtKind, FileErr
         Some(written) => Some(reference(pack, written).ok_or_else(|| not_a_label(written))?),
         None => None,
     };
-    let every = [
-        kind.hardness,
-        kind.roughness,
-        kind.coarseness,
-        kind.slipperiness,
-    ];
     Ok(TaughtKind {
         label: full,
-        ranges: ranges_of(label, every)?,
+        ranges: ranges_of(label, &kind.ranges)?,
         by_sense: by_sense(label, kind.by_sense.as_ref())?,
         name: kind.name,
         kind_of,
@@ -96,12 +80,6 @@ fn by_sense(
         (SenseKind::Touch, &senses.touch),
     ] {
         let Some(given) = given else { continue };
-        let given = [
-            given.hardness,
-            given.roughness,
-            given.coarseness,
-            given.slipperiness,
-        ];
         let of_sense = ranges_of(label, given)?;
         ranges.extend(
             of_sense
@@ -112,26 +90,45 @@ fn by_sense(
     Ok(ranges)
 }
 
-/// The ranges `given` in content's scales, hardness first, as fractions of each scale.
+/// The ranges `given` in content's scales, under each property's name, as fractions of each
+/// scale, in [`Property`]'s order; a name that isn't a property's is refused as a parse error.
+///
+/// Cost: O(n · p) over n names given and p properties, both a handful, each name looked up
+/// once; then a sort of the n ranges.
 fn ranges_of(
     label: &str,
-    given: [Option<[f64; 2]>; 4],
+    given: &BTreeMap<String, [f64; 2]>,
 ) -> Result<Vec<(Property, Range)>, FileError> {
-    let properties = [
-        (Property::Hardness, "hardness", 10.0),
-        (Property::Roughness, "roughness", 1.0),
-        (Property::Coarseness, "coarseness", 1.0),
-        (Property::Slipperiness, "slipperiness", 1.0),
-    ];
-    let mut ranges = Vec::new();
-    for ((property, name, scale), range) in properties.into_iter().zip(given) {
-        let Some([from, to]) = range else { continue };
-        let range = Range::new(from / scale, to / scale).ok_or_else(|| {
-            FileError::Invalid(format!(
-                "{label}: {name} [{from}, {to}] isn't a rising range from 0 to {scale}"
-            ))
-        })?;
-        ranges.push((property, range));
-    }
+    let mut ranges = given
+        .iter()
+        .map(|(name, &[from, to])| {
+            let property = Property::ALL
+                .into_iter()
+                .find(|&property| content_name(property).0 == name)
+                // An unknown key, as serde refuses one in a struct: a parse error, as it was.
+                .ok_or_else(|| {
+                    FileError::Parse(format!("{label}: unknown field {name:?}, not a property"))
+                })?;
+            let (_, scale) = content_name(property);
+            let range = Range::new(from / scale, to / scale).ok_or_else(|| {
+                FileError::Invalid(format!(
+                    "{label}: {name} [{from}, {to}] isn't a rising range from 0 to {scale}"
+                ))
+            })?;
+            Ok((property, range))
+        })
+        .collect::<Result<Vec<_>, FileError>>()?;
+    ranges.sort_by_key(|&(property, _)| property);
     Ok(ranges)
+}
+
+/// What content calls `property`, and the top of the scale content writes it in (Decision
+/// 0169-1): the one place a property's content name lives.
+fn content_name(property: Property) -> (&'static str, f64) {
+    match property {
+        Property::Hardness => ("hardness", 10.0),
+        Property::Roughness => ("roughness", 1.0),
+        Property::Coarseness => ("coarseness", 1.0),
+        Property::Slipperiness => ("slipperiness", 1.0),
+    }
 }

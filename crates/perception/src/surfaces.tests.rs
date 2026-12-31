@@ -2,7 +2,9 @@
 //! nearest it, within one spacing; on a tie, the first in x, then y, then z.
 use std::num::NonZeroU16;
 
-use form::{Bands, EntryIndex, Feature, Palette, RegionIndex, SampledVolume, VolumeSample};
+use form::{
+    Bands, EntryIndex, Feature, Palette, Property, RegionIndex, SampledVolume, VolumeSample,
+};
 use quantities::spatial::{SurfaceDistance, WorldCoordinate, WorldPosition};
 
 use super::*;
@@ -15,7 +17,8 @@ fn at(x: f64, y: f64, z: f64) -> WorldPosition {
 /// A look told apart by its hardness band, `index` of 4.
 fn look(index: u16) -> Vec<Feature> {
     let four = NonZeroU16::new(4).expect("not zero");
-    vec![Feature::Hardness(
+    vec![Feature::Banded(
+        Property::Hardness,
         Bands::new(index, index + 1, four).expect("within 4"),
     )]
 }

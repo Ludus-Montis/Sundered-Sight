@@ -11,7 +11,7 @@
 
 use std::num::NonZeroU16;
 
-use form::{Bands, Feature};
+use form::{Bands, Feature, Property};
 
 fn count(of: u16) -> NonZeroU16 {
     NonZeroU16::new(of).expect("test count is not zero")
@@ -37,8 +37,8 @@ fn bands_are_some_of_a_count() {
     assert_fraction(bands(0, 1, 1).to(), 1.0);
     assert_fraction(bands(601, 602, 1000).from(), 0.601);
     assert_eq!(
-        Feature::Hardness(bands(0, 1, 4)),
-        Feature::Hardness(bands(0, 1, 4)),
+        Feature::Banded(Property::Hardness, bands(0, 1, 4)),
+        Feature::Banded(Property::Hardness, bands(0, 1, 4)),
         "bands are what a hardness feature holds"
     );
     assert_ne!(bands(0, 1, 4), bands(0, 2, 4));

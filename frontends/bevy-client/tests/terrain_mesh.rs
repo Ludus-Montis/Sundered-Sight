@@ -217,14 +217,17 @@ fn uvs(mesh: &Mesh, channel: bevy::mesh::MeshVertexAttribute) -> Vec<[f32; 2]> {
 
 #[test]
 fn a_mesh_carries_each_faces_look() {
-    use form::Feature::{Coarseness, Colour, Hardness, Roughness, Slipperiness};
+    use form::{
+        Feature::{Banded, Colour},
+        Property::{Coarseness, Hardness, Roughness, Slipperiness},
+    };
     let grey = Colour(PerceivedColour::from_srgb(STONE));
     let look = [
         grey,
-        Hardness(of_four(2, 3)),
-        Roughness(of_four(2, 3)),
-        Coarseness(of_four(1, 2)),
-        Slipperiness(of_four(0, 1)),
+        Banded(Hardness, of_four(2, 3)),
+        Banded(Roughness, of_four(2, 3)),
+        Banded(Coarseness, of_four(1, 2)),
+        Banded(Slipperiness, of_four(0, 1)),
     ];
 
     let mesh = terrain_mesh(&floor(&look));

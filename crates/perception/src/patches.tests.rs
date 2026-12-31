@@ -2,7 +2,7 @@
 //! count, so one farther off is never compared (#146).
 use std::num::NonZeroU16;
 
-use form::{Bands, Feature};
+use form::{Bands, Feature, Property};
 use observation::ContactPart::{Body, Underfoot};
 use quantities::spatial::{WorldCoordinate, WorldPosition};
 
@@ -17,7 +17,8 @@ fn at(x: f64, y: f64, z: f64) -> WorldPosition {
 /// Band `index` of 4 of hardness.
 fn band(index: u16) -> Vec<Feature> {
     let four = NonZeroU16::new(4).expect("4 is not zero");
-    vec![Feature::Hardness(
+    vec![Feature::Banded(
+        Property::Hardness,
         Bands::new(index, index + 1, four).expect("test band is within 4"),
     )]
 }

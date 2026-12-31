@@ -4,7 +4,7 @@
 //! `surface_pattern.wesl` reads them back in that order. A UV channel, not an attribute of its
 //! own, so Bevy's own vertex shader carries them (#163).
 
-use form::{EntryIndex, Feature, Palette};
+use form::{EntryIndex, Feature, Palette, Property};
 
 /// The middle of a scale: what a property a look doesn't show is drawn at.
 const UNKNOWN: f32 = 0.5;
@@ -46,10 +46,7 @@ fn values(look: &[Feature]) -> [f32; 4] {
     let mut values = [UNKNOWN; 4];
     for &feature in look {
         let (at, bands) = match feature {
-            Feature::Roughness(bands) => (0, bands),
-            Feature::Coarseness(bands) => (1, bands),
-            Feature::Slipperiness(bands) => (2, bands),
-            Feature::Hardness(bands) => (3, bands),
+            Feature::Banded(property, bands) => (slot(property), bands),
             Feature::Colour(_) => continue,
         };
         if let Some(value) = values.get_mut(at) {
@@ -57,4 +54,16 @@ fn values(look: &[Feature]) -> [f32; 4] {
         }
     }
     values
+}
+
+/// Where `property`'s value goes among the four the shader reads: `UV_0` roughness and
+/// coarseness, `UV_1` slipperiness and hardness. The one place a property meets the shader
+/// (Decision 0169-1); a fifth needs a channel of its own (#169, fix 9).
+fn slot(property: Property) -> usize {
+    match property {
+        Property::Roughness => 0,
+        Property::Coarseness => 1,
+        Property::Slipperiness => 2,
+        Property::Hardness => 3,
+    }
 }

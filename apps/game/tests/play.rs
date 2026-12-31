@@ -308,20 +308,20 @@ fn of_four(from: u16, to: u16) -> form::Bands {
 /// point 1, at 4 bands).
 fn chalk() -> Vec<form::Feature> {
     vec![
-        form::Feature::Hardness(of_four(0, 1)),
-        form::Feature::Roughness(of_four(1, 2)),
-        form::Feature::Coarseness(of_four(0, 1)),
-        form::Feature::Slipperiness(of_four(1, 2)),
+        form::Feature::Banded(form::Property::Hardness, of_four(0, 1)),
+        form::Feature::Banded(form::Property::Roughness, of_four(1, 2)),
+        form::Feature::Banded(form::Property::Coarseness, of_four(0, 1)),
+        form::Feature::Banded(form::Property::Slipperiness, of_four(1, 2)),
     ]
 }
 
 /// Rock as the character feels it: hard, rough, fine and grippy.
 fn rock() -> Vec<form::Feature> {
     vec![
-        form::Feature::Hardness(of_four(2, 3)),
-        form::Feature::Roughness(of_four(2, 3)),
-        form::Feature::Coarseness(of_four(1, 2)),
-        form::Feature::Slipperiness(of_four(0, 1)),
+        form::Feature::Banded(form::Property::Hardness, of_four(2, 3)),
+        form::Feature::Banded(form::Property::Roughness, of_four(2, 3)),
+        form::Feature::Banded(form::Property::Coarseness, of_four(1, 2)),
+        form::Feature::Banded(form::Property::Slipperiness, of_four(0, 1)),
     ]
 }
 

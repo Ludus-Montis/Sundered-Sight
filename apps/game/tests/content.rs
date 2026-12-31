@@ -750,7 +750,9 @@ fn two_rooms_are_refused() {
 fn seen_solid(hardness: f64, texture: [f64; 3]) -> observation::Observation {
     use std::sync::Arc;
 
-    use form::{Bands, Feature, Palette, PlaceForm, RegionIndex, SampledVolume, VolumeSample};
+    use form::{
+        Bands, Feature, Palette, PlaceForm, Property, RegionIndex, SampledVolume, VolumeSample,
+    };
     use observation::{Noticed, Observation, ObserverId, SenseKind};
     use quantities::{spatial::SurfaceDistance, time::SimTime};
 
@@ -766,10 +768,10 @@ fn seen_solid(hardness: f64, texture: [f64; 3]) -> observation::Observation {
     };
     let [roughness, coarseness, slipperiness] = texture;
     let look = [
-        Feature::Hardness(band(hardness / 10.0)),
-        Feature::Roughness(band(roughness)),
-        Feature::Coarseness(band(coarseness)),
-        Feature::Slipperiness(band(slipperiness)),
+        Feature::Banded(Property::Hardness, band(hardness / 10.0)),
+        Feature::Banded(Property::Roughness, band(roughness)),
+        Feature::Banded(Property::Coarseness, band(coarseness)),
+        Feature::Banded(Property::Slipperiness, band(slipperiness)),
     ];
     let mut palette = Palette::new();
     let entry = palette.entry_for(&look).expect("room in the palette");
