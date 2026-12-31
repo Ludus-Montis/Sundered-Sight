@@ -116,8 +116,9 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
 (Decision 0184-1): position, velocity, whether it is on the ground, and facing.
 
 ### Settled at its start (owner, 2026-12-31)
-1. **Today's movement, extended** (choice A). On the ground, walking is as now, starting and
-   stopping at once, and a knock-back adds a velocity that the ground's friction slows. In the
+1. **Today's movement, extended** (choice A). On the ground, walking is as now, but speeding
+   up and slowing down by point 8, and a knock-back adds a velocity that the ground's friction
+   slows. In the
    air, gravity acts on the vertical speed, the horizontal one carries on, a wall still stops
    and slides it, a ceiling stops a rise, and landing is checked along the tick's whole path
    (#50). A drop deeper than a step is a fall, no longer refused (Decision 0016-2's one rule
@@ -129,12 +130,12 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    distance field (#88) is the alternative then).
 2. **A jump's push is set before take-off, and committed in the air** (owner, 2026-12-31,
    choice C2). A new `Command::Jump` (Space), carried out once, only from the ground. Holding
-   it sets the push, from a hop to the full jump height (content: 0.5 m, so 3.1 m/s) over
-   about 0.25 s; releasing launches. No steering in the air; the horizontal speed carries on.
+   it sets the push, from a hop to the full push over about 0.25 s; releasing launches. The
+   take-off speed is the push over the mass (point 8): about 0.5 m high, 3.1 m/s, for the
+   character unloaded. No steering in the air; the horizontal speed carries on.
    Standing, the hold shows as a crouch (4.2's pose); moving, there is no separate crouch: the
    walk carries on, the last stride lowers, and release launches at once. A jump just after an
-   edge still counts for a tick or two. The legs' strength sets the full push once anatomy has
-   it. *Risks:* jumps feeling late (guard: a tap hops within a tick or two; the full hold stays
+   edge still counts for a tick or two. *Risks:* jumps feeling late (guard: a tap hops within a tick or two; the full hold stays
    short); fiddly to judge (guard: a full hold always clears the trench, with a margin).
 3. **The jump's elements can be toggled while playing, to judge the feel** (owner,
    2026-12-31). Development keys, sent through the session as a development command so the
@@ -173,6 +174,18 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    follow it. Facing something while moving another way waits for slice 5's fight. *Risks:*
    sluggish turns (guard: the rate is content, tuned in play); striding one way while moving
    another after a sharp turn (guard: 4.2 steps round within the turn).
+8. **Handling comes from the body's mass and strength** (owner, 2026-12-31: weight felt,
+   and body shape and load affecting handling). The legs push with a capped strength, and
+   push over mass gives everything: walking reaches its speed over a fraction of a second
+   (80 kg and 500 N: 1.5 m/s in about a quarter of a second) and slows the same way; the turn
+   rate follows the mass and how it is spread; a jump's take-off speed is its push over the
+   mass. Load (4.4) adds mass, so a loaded body starts, turns and jumps more sluggishly with no
+   rule of its own. In 4.1 the capsule's mass and leg strength are content; from 4.2 the
+   anatomy gives them, and content stops authoring them (as for size, Decision 0184-1); from
+   4.3 a hurt leg's strength is lower. F7 toggles weighted and instant walking to compare,
+   marked throwaway until the owner chooses. *Risks:* heavy feeling miserable (guard: masses
+   and strength tuned in play, F7 to compare); numbers drifting from human (guard: start from
+   80 kg and about 500 N, and a test that walking reaches speed within a set time).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
