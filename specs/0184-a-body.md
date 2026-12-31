@@ -59,6 +59,10 @@ criteria when it starts.
 7. **`physics` adapts Rapier** (owner, 2026-12-31; Decision 0184-3), pinned, swappable
    behind the crate; its build and determinism feature follow later choices. *Risks:* in
    Decision 0184-3's premortem.
+8. **Physics gives the same results on every platform** (owner, 2026-12-31; Decision
+   0184-4): `enhanced-determinism` on, a Linux and Windows hash job, chaos by reseeding
+   (#158), and the simulation's trigonometry through `libm`. A spike put its cost at 0 to 6%.
+   *Risks:* in Decision 0184-4's premortem.
 
 ## The owner's wants
 From Decision 0157-2, to become acceptance criteria in the step that delivers each. They hold
@@ -81,8 +85,7 @@ premortem (Decision 0103).
 1. ~~Where 4.1 and 4.2 meet~~: settled, point 5 above.
 2. ~~The physics engine's boundary~~: settled, point 6 above.
 2a. ~~Which physics engine~~: settled, point 7 above.
-2b. **How deterministic physics must be** (owner, 2026-12-31): world history and events
-   deterministic, close-up physics allowed a little chaos.
+2b. ~~How deterministic physics must be~~: settled, point 8 above.
 2c. **How the hips hold the body up** (owner, 2026-12-31): beyond hips carried rigidly, a
    body that keeps its pose under impulses until it can't, then falls.
 3. **Terrain as collision shapes** (#88): what shape the terrain takes for the engine, and
