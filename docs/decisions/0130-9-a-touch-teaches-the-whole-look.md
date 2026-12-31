@@ -7,6 +7,9 @@
   (a stretch is the surface joined to its patch through its look); spec 0130 3b.3b settled
   points 2 and 8 (contiguity and `Stretch` beliefs)
 
+> Superseded in part by Decision 0130-10: points 1 and 4, a look's guess stays sight's and is
+> drawn as it looks; what was felt is told beside it.
+
 ## Decision
 1. **A look is taken to be what it was last felt as** (owner, 2026-12-31, after the frame
    drops of 3b.3c). When a new patch on a look is taken to be a kind, that kind becomes the
