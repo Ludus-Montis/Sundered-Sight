@@ -222,7 +222,7 @@ fn the_room_is_seen_by_its_contents_colours() {
             BeliefContent::Place(form::PlaceForm::Region(volume)) => {
                 let sample = volume.sample_at(at)?;
                 // Colour is the first feature of an entry (3b.3a R14).
-                volume.palette().features(sample.seen)?.first().copied()
+                volume.palette().features(sample.entry)?.first().copied()
             }
             BeliefContent::Presence { .. }
             | BeliefContent::Patch { .. }

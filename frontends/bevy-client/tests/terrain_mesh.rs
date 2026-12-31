@@ -183,7 +183,7 @@ fn looks_follow_the_mesh() {
 /// Region (0, 0, 0), solid below z = 0.875 m, made out as `look`.
 fn floor(look: &[form::Feature]) -> form::SampledVolume {
     let mut palette = form::Palette::new();
-    let seen = palette.entry_for(look).expect("room in the palette");
+    let entry = palette.entry_for(look).expect("room in the palette");
     let distance = |m| quantities::spatial::SurfaceDistance::from_metres(m).expect("finite");
     let mut samples = Vec::new();
     for _ in 0..20 {
@@ -192,7 +192,7 @@ fn floor(look: &[form::Feature]) -> form::SampledVolume {
                 let z = -0.5 + 0.25 * f64::from(k);
                 samples.push(form::VolumeSample {
                     distance: distance(z - 0.875),
-                    seen,
+                    entry,
                 });
             }
         }

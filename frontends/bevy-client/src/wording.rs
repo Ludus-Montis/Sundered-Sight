@@ -33,20 +33,17 @@ pub fn worded(reading: &Reading) -> String {
         .found
         .as_ref()
         .filter(|found| differs(reading.guess.as_ref(), found))
-        .map(|found| with_verb(past(found.by), phrase(&found.kind, None, None)))
+        .map(|found| with_verb(found.by.past(), phrase(&found.kind, None, None)))
         .filter(|worded| !worded.is_empty());
     // A guess with nothing to word it by is described as a reading with none is.
     let first = reading
         .guess
         .as_ref()
         .map(|guess| {
-            let colour = match guess.by {
-                SenseKind::Sight => colour_of(reading),
-                SenseKind::Touch => None,
-            };
+            let colour = colour_of(reading, guess.by);
             let phrase = phrase(&guess.kind, reading.broader.as_ref(), colour);
             if later.is_some() {
-                with_verb(present(guess.by), phrase)
+                with_verb(guess.by.present(), phrase)
             } else {
                 phrase.text
             }
@@ -74,7 +71,7 @@ struct Phrase {
 }
 
 /// `kind`, its words in English order (Decision 0130-13): what set it apart, a physical
-/// quality, then `colour` where sight made one out, then the noun. By its name; unnamed, by the
+/// quality, then `colour` where the guessing sense made one out, then the noun. By its name; unnamed, by the
 /// named kind `broader`; else by its words alone, listed ("soft, smooth and white"), empty when
 /// it has none.
 fn phrase(kind: &KnownKind, broader: Option<&KnownKind>, colour: Option<String>) -> Phrase {
@@ -127,19 +124,28 @@ fn with_verb(verb: &str, phrase: Phrase) -> String {
     }
 }
 
-/// The verb for a guess by `sense`.
-fn present(sense: SenseKind) -> &'static str {
-    match sense {
-        SenseKind::Sight => "looks",
-        SenseKind::Touch => "feels",
-    }
+/// How the client words a sense: in English today, by language later (#148). The one place
+/// a sense is worded, kept in the client so `form`'s `SenseKind` carries no words.
+trait SenseWords {
+    /// The verb for what it takes something to be: "looks", "feels".
+    fn present(self) -> &'static str;
+    /// The verb for what it found: "looked", "felt".
+    fn past(self) -> &'static str;
 }
 
-/// The verb for what a later `sense` found.
-fn past(sense: SenseKind) -> &'static str {
-    match sense {
-        SenseKind::Sight => "looked",
-        SenseKind::Touch => "felt",
+impl SenseWords for SenseKind {
+    fn present(self) -> &'static str {
+        match self {
+            SenseKind::Sight => "looks",
+            SenseKind::Touch => "feels",
+        }
+    }
+
+    fn past(self) -> &'static str {
+        match self {
+            SenseKind::Sight => "looked",
+            SenseKind::Touch => "felt",
+        }
     }
 }
 
@@ -183,15 +189,17 @@ fn listed<S: AsRef<str>>(words: &[S]) -> String {
 
 /// The verb for what `by` made out: "looks" by sight, "feels" by touch, joined by "and".
 fn verb_for(by: &[SenseKind]) -> String {
-    let verbs = by.iter().map(|&sense| present(sense)).collect::<Vec<_>>();
+    let verbs = by.iter().map(|&sense| sense.present()).collect::<Vec<_>>();
     verbs.join(" and ")
 }
 
-/// The name of the colour sight made out in `reading`, if any (Decision 0130-13).
-fn colour_of(reading: &Reading) -> Option<String> {
+/// The name of the colour `sense` made out in `reading`, if it made one out (Decision
+/// 0130-13): whichever sense made the guess, never assuming which senses see colour.
+fn colour_of(reading: &Reading, sense: SenseKind) -> Option<String> {
     reading
         .features
         .iter()
+        .filter(|known| known.by.contains(&sense))
         .find_map(|known| match known.feature {
             Feature::Colour(colour) => Some(colour_name(colour)),
             Feature::Hardness(_)

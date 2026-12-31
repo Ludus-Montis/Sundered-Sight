@@ -13,7 +13,7 @@
 )]
 
 use form::{
-    Feature, Palette, PerceivedColour, RegionIndex, SampledVolume, SeenIndex, VolumeSample,
+    EntryIndex, Feature, Palette, PerceivedColour, RegionIndex, SampledVolume, VolumeSample,
 };
 use mesh_cases::{
     Case, EARTH, STONE, Triangle, doubled_triangles, farthest_from_surface, nearest_corner,
@@ -30,7 +30,7 @@ fn world([x, y, z]: [f32; 3]) -> WorldPosition {
 }
 
 /// The colour `volume`'s palette gives entry `seen`: a meshed face's is always a colour.
-fn colour_in(volume: &SampledVolume, seen: SeenIndex) -> PerceivedColour {
+fn colour_in(volume: &SampledVolume, seen: EntryIndex) -> PerceivedColour {
     let features = volume
         .palette()
         .features(seen)
@@ -56,7 +56,7 @@ fn triangles_of(surface: &Surface, volume: &SampledVolume) -> Vec<Triangle> {
         .chunks_exact(3)
         .map(|t| Triangle {
             corners: [corner(t[0]), corner(t[1]), corner(t[2])],
-            colour: colour_in(volume, surface.seen()[t[0] as usize / 4]),
+            colour: colour_in(volume, surface.entries()[t[0] as usize / 4]),
         })
         .collect()
 }
@@ -93,12 +93,12 @@ fn flat_in(
                 let z = min.z.metres() + f64::from(k) * 0.25;
                 let d = if solid_below { z - top } else { top - z };
                 let distance = SurfaceDistance::from_metres(d).expect("finite");
-                let seen = if distance.is_solid() {
+                let entry = if distance.is_solid() {
                     solid
                 } else {
-                    SeenIndex::NOTHING
+                    EntryIndex::NOTHING
                 };
-                samples.push(VolumeSample { distance, seen });
+                samples.push(VolumeSample { distance, entry });
             }
         }
     }
@@ -232,7 +232,7 @@ fn each_quad_has_four_points_four_normals_one_palette_entry_and_two_triangles() 
     for case in MESHED {
         for volume in case.regions() {
             let surface = Surface::of(&volume);
-            let quads = surface.seen().len();
+            let quads = surface.entries().len();
             assert_eq!(surface.points().len(), 4 * quads, "{}", case.name());
             assert_eq!(surface.normals().len(), 4 * quads, "{}", case.name());
             assert_eq!(surface.indices().len(), 6 * quads, "{}", case.name());
@@ -257,21 +257,21 @@ fn a_surfaces_parts_are_what_it_shows() {
         .regions()
         .iter()
         .map(Surface::of)
-        .find(|s| !s.seen().is_empty())
+        .find(|s| !s.entries().is_empty())
         .expect("the room has a surface");
-    let (points, normals, seen, indices) = (
+    let (points, normals, entries, indices) = (
         surface.points().to_vec(),
         surface.normals().to_vec(),
-        surface.seen().to_vec(),
+        surface.entries().to_vec(),
         surface.indices().to_vec(),
     );
     let SurfaceParts {
         points: p,
         normals: n,
-        seen: s,
+        entries: s,
         indices: i,
     } = surface.into_parts();
-    assert_eq!((p, n, s, i), (points, normals, seen, indices));
+    assert_eq!((p, n, s, i), (points, normals, entries, indices));
 }
 
 #[test]
@@ -318,7 +318,7 @@ fn triangles_face_their_normals_way_but_where_a_quad_folds() {
 fn a_floor_faces_up_and_a_ceiling_faces_down() {
     for (solid_below, up) in [(true, 1.0), (false, -1.0)] {
         let surface = Surface::of(&flat(1.1, solid_below));
-        assert_eq!(surface.seen().len(), 16 * 16, "one quad per own column");
+        assert_eq!(surface.entries().len(), 16 * 16, "one quad per own column");
         for normal in surface.normals() {
             let [x, y, z] = normal.components();
             assert!(x.abs() < 1e-6 && y.abs() < 1e-6, "{normal:?}");
@@ -350,8 +350,8 @@ fn palettes_are_read_per_region() {
     let (west_surface, east_surface) = (Surface::of(&west), Surface::of(&east));
 
     assert_ne!(
-        west_surface.seen().first(),
-        east_surface.seen().first(),
+        west_surface.entries().first(),
+        east_surface.entries().first(),
         "stone is a different entry in each region"
     );
     let stone = PerceivedColour::from_srgb(STONE);

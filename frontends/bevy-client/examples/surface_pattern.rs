@@ -7,7 +7,7 @@
 //! `cargo run -p bevy-client --example surface_pattern`
 
 use bevy::prelude::*;
-use bevy_client::{TerrainMaterial, TerrainPattern, TerrainPatternPlugin, terrain_material};
+use bevy_client::{SurfaceMaterial, SurfacePattern, SurfacePatternPlugin, surface_material};
 
 /// Hardness from soft to hard, a row each, and roughness from smooth to rough, a column each.
 const HARDNESS: [f32; 3] = [0.125, 0.5, 0.875];
@@ -21,7 +21,7 @@ struct Circling;
 
 fn main() {
     App::new()
-        .add_plugins((DefaultPlugins, TerrainPatternPlugin))
+        .add_plugins((DefaultPlugins, SurfacePatternPlugin))
         .add_systems(Startup, setup)
         .add_systems(Update, circle)
         .run();
@@ -46,10 +46,10 @@ fn slab([roughness, coarseness, slipperiness, hardness]: [f32; 4]) -> Mesh {
 fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<TerrainMaterial>>,
+    mut materials: ResMut<Assets<SurfaceMaterial>>,
     mut images: ResMut<Assets<Image>>,
 ) {
-    let mut material = terrain_material(TerrainPattern::default());
+    let mut material = surface_material(SurfacePattern::default());
     material.base.base_color = Color::srgb_u8(0xc7, 0xc7, 0xbd);
     let material = materials.add(material);
     for (row, &hardness) in HARDNESS.iter().enumerate() {

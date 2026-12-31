@@ -1,11 +1,11 @@
-use crate::{Feature, SeenIndex};
+use crate::{EntryIndex, Feature};
 
 /// The distinct sets of features a sense made out in one volume (Decision 0110-1). Entry 0
 /// is always nothing made out; equal sets share one entry, so lookalikes share an index by
 /// construction. Each sample names an entry rather than carrying features of its own.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Palette {
-    /// Each entry's features, indexed by `SeenIndex`; entry 0 is empty.
+    /// Each entry's features, indexed by `EntryIndex`; entry 0 is empty.
     entries: Vec<Vec<Feature>>,
 }
 
@@ -31,7 +31,7 @@ impl Palette {
     ///
     /// # Errors
     /// - [`PaletteError::Full`] if the entry is new and the palette has no index left.
-    pub fn entry_for(&mut self, features: &[Feature]) -> Result<SeenIndex, PaletteError> {
+    pub fn entry_for(&mut self, features: &[Feature]) -> Result<EntryIndex, PaletteError> {
         // Numbered as they are searched: a palette never holds more than 65,536 entries, so
         // every entry it has comes with its index.
         let numbered = self.entries.iter().zip(0..=u16::MAX);
@@ -39,11 +39,11 @@ impl Palette {
             .into_iter()
             .find(|(entry, _)| entry.as_slice() == features)
         {
-            return Ok(SeenIndex(index));
+            return Ok(EntryIndex(index));
         }
         let index = u16::try_from(self.entries.len()).map_err(|_| PaletteError::Full)?;
         self.entries.push(features.to_vec());
-        Ok(SeenIndex(index))
+        Ok(EntryIndex(index))
     }
 
     /// Every entry's features, in index order, nothing made out first.
@@ -52,7 +52,7 @@ impl Palette {
     }
 
     /// The features of entry `seen`, or `None` if this palette has no such entry.
-    pub fn features(&self, seen: SeenIndex) -> Option<&[Feature]> {
+    pub fn features(&self, seen: EntryIndex) -> Option<&[Feature]> {
         self.entries.get(usize::from(seen.0)).map(Vec::as_slice)
     }
 }

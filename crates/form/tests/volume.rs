@@ -13,7 +13,7 @@
 )]
 
 use form::{
-    Feature, Palette, PerceivedColour, RegionIndex, SampledVolume, SeenIndex, VolumeError,
+    EntryIndex, Feature, Palette, PerceivedColour, RegionIndex, SampledVolume, VolumeError,
     VolumeSample,
 };
 use quantities::spatial::{SurfaceDistance, WorldCoordinate, WorldPosition};
@@ -59,7 +59,7 @@ fn sample_points(region: RegionIndex) -> Vec<(f64, f64, f64)> {
 }
 
 /// A palette of one entry beside nothing made out, grey stone, and that entry's index.
-fn stone_palette() -> (Palette, SeenIndex) {
+fn stone_palette() -> (Palette, EntryIndex) {
     let mut palette = Palette::new();
     let grey = Feature::Colour(PerceivedColour::from_srgb([0xc7, 0xc7, 0xbd]));
     let stone = palette.entry_for(&[grey]).expect("room left");
@@ -70,12 +70,12 @@ fn stone_palette() -> (Palette, SeenIndex) {
 fn sample(distance: f64) -> VolumeSample {
     let distance = SurfaceDistance::from_metres(distance).expect("test distance is finite");
     let (_, stone) = stone_palette();
-    let seen = if distance.is_solid() {
+    let entry = if distance.is_solid() {
         stone
     } else {
-        SeenIndex::NOTHING
+        EntryIndex::NOTHING
     };
-    VolumeSample { distance, seen }
+    VolumeSample { distance, entry }
 }
 
 /// The volume of `region` whose sample at each point is `sample_of` there, with the stone
@@ -190,13 +190,13 @@ fn a_sample_must_name_a_palette_entry() {
     let (_, stone) = stone_palette();
     let solid = VolumeSample {
         distance: SurfaceDistance::from_metres(-1.0).expect("finite"),
-        seen: stone,
+        entry: stone,
     };
     let count = SIDE * SIDE * SIDE;
 
     assert_eq!(
         SampledVolume::new(region(0, 0, 0), vec![solid; count], Palette::new()).err(),
-        Some(VolumeError::UnknownSeen)
+        Some(VolumeError::UnknownEntry)
     );
 }
 
@@ -207,7 +207,7 @@ fn a_volume_gives_what_each_sample_was_seen_as() {
         let sample = volume.sample_at(at(1.0, 1.0, z)).expect("a sample point");
         volume
             .palette()
-            .features(sample.seen)
+            .features(sample.entry)
             .map(<[Feature]>::to_vec)
     };
     let grey = Feature::Colour(PerceivedColour::from_srgb([0xc7, 0xc7, 0xbd]));
@@ -229,7 +229,7 @@ fn solidity_comes_from_the_distance_alone() {
     // A region sensed without features (echolocation, or in the dark) keeps its shape.
     let unseen = volume(region(0, 0, 0), |(_, _, z)| VolumeSample {
         distance: SurfaceDistance::from_metres(z - 0.1).expect("finite"),
-        seen: SeenIndex::NOTHING,
+        entry: EntryIndex::NOTHING,
     });
     let below = unseen
         .sample_at(at(1.0, 1.0, -0.5))
@@ -239,5 +239,5 @@ fn solidity_comes_from_the_distance_alone() {
         below.distance.is_solid(),
         "solid, though nothing was made out"
     );
-    assert_eq!(below.seen, SeenIndex::NOTHING);
+    assert_eq!(below.entry, EntryIndex::NOTHING);
 }

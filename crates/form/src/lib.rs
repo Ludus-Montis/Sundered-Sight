@@ -9,6 +9,7 @@
 //! here.
 
 mod bands;
+mod entry_index;
 mod feature;
 mod palette;
 mod perceived_colour;
@@ -16,13 +17,13 @@ mod place_form;
 mod property;
 mod region_index;
 mod sampled_volume;
-mod seen_index;
 mod sense_kind;
 mod spacing;
 mod volume_error;
 mod volume_sample;
 
 pub use bands::Bands;
+pub use entry_index::EntryIndex;
 pub use feature::Feature;
 pub use palette::{Palette, PaletteError};
 pub use perceived_colour::PerceivedColour;
@@ -30,7 +31,6 @@ pub use place_form::PlaceForm;
 pub use property::Property;
 pub use region_index::RegionIndex;
 pub use sampled_volume::SampledVolume;
-pub use seen_index::SeenIndex;
 pub use sense_kind::SenseKind;
 pub use spacing::{APRON, SAMPLES_PER_SIDE, sample_spacing};
 pub use volume_error::VolumeError;

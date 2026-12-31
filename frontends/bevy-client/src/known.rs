@@ -104,7 +104,7 @@ impl Known {
                 }
                 Some(Held::Look { .. }) | None => None,
             });
-        let seen = || {
+        let by_look = || {
             self.looks.iter().find_map(|id| match self.held.get(id) {
                 Some(Held::Look { features, reading }) if !look.is_empty() && features == look => {
                     Some(reading)
@@ -115,7 +115,7 @@ impl Known {
         patch
             .fold(None, nearer)
             .map(|(_, reading)| reading)
-            .or_else(seen)
+            .or_else(by_look)
     }
 
     /// Indexes `held` as belief `id`: a patch under each region it reaches, a look among the

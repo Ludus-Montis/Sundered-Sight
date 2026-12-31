@@ -14,8 +14,8 @@ use crate::{
     cue::{self, CueMesh},
     known::{Known, Pinged},
     play::Game,
+    surface_pattern::{SurfaceMaterial, SurfacePattern, surface_material},
     terrain_mesh::drawn,
-    terrain_pattern::{TerrainMaterial, TerrainPattern, terrain_material},
 };
 
 /// The camera, the light, what everything is drawn with, and what has been drawn; `draw`
@@ -46,7 +46,7 @@ pub(crate) struct Character;
 /// What the terrain and the marker are drawn with, made once.
 #[derive(Resource)]
 pub(crate) struct DrawAssets {
-    terrain: Handle<TerrainMaterial>,
+    terrain: Handle<SurfaceMaterial>,
     marker: Handle<Mesh>,
     marker_material: Handle<StandardMaterial>,
 }
@@ -88,10 +88,10 @@ fn setup_assets(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut terrain: ResMut<Assets<TerrainMaterial>>,
+    mut terrain: ResMut<Assets<SurfaceMaterial>>,
 ) {
     commands.insert_resource(DrawAssets {
-        terrain: terrain.add(terrain_material(TerrainPattern::default())),
+        terrain: terrain.add(surface_material(SurfacePattern::default())),
         marker: meshes.add(Capsule3d::new(MARKER_RADIUS, MARKER_LENGTH)),
         marker_material: materials.add(Color::srgb(0.76, 0.07, 0.12)),
     });

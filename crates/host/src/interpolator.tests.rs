@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use form::{Palette, PlaceForm, RegionIndex, SampledVolume, SeenIndex, VolumeSample};
+use form::{EntryIndex, Palette, PlaceForm, RegionIndex, SampledVolume, VolumeSample};
 use quantities::{
     progress::Progress,
     spatial::{SurfaceDistance, WorldCoordinate, WorldDistance, WorldPosition},
@@ -36,7 +36,7 @@ fn place(id: u64, volume: &Arc<SampledVolume>) -> Belief {
 fn open_air() -> Arc<SampledVolume> {
     let air = VolumeSample {
         distance: SurfaceDistance::from_metres(0.25).expect("test value is finite"),
-        seen: SeenIndex::NOTHING,
+        entry: EntryIndex::NOTHING,
     };
     let region = RegionIndex { x: 0, y: 0, z: 0 };
     let samples = vec![air; 20 * 20 * 20];

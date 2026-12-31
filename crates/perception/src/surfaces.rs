@@ -33,7 +33,7 @@ impl<'a> Surfaces<'a> {
         let region = RegionIndex::containing(at);
         let (_, volume) = self.volumes.iter().find(|(held, _)| *held == region)?;
         let sample = volume.sample_at(at)?;
-        Some((sample, volume.palette().features(sample.seen)?))
+        Some((sample, volume.palette().features(sample.entry)?))
     }
 
     /// The solid sample nearest `at`, within one spacing, and what was made out there: the

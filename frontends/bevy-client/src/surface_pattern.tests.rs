@@ -3,18 +3,18 @@
 
 use bevy::reflect::structs::Struct;
 
-use super::TerrainPattern;
+use super::SurfacePattern;
 
 /// The shader, as the binary embeds it.
-const SHADER: &str = include_str!("shaders/terrain_pattern.wesl");
+const SHADER: &str = include_str!("shaders/surface_pattern.wesl");
 
-/// The field names of the shader's `TerrainPattern`, in order.
+/// The field names of the shader's `SurfacePattern`, in order.
 fn shader_fields() -> Vec<&'static str> {
     let body = SHADER
-        .split("struct TerrainPattern {")
+        .split("struct SurfacePattern {")
         .nth(1)
         .and_then(|rest| rest.split('}').next())
-        .expect("the shader declares TerrainPattern");
+        .expect("the shader declares SurfacePattern");
     body.lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with("//"))
@@ -25,7 +25,7 @@ fn shader_fields() -> Vec<&'static str> {
 
 #[test]
 fn the_shader_and_the_material_name_the_same_fields_in_order() {
-    let tuning = TerrainPattern::default();
+    let tuning = SurfacePattern::default();
     let fields = (0..tuning.field_len())
         .filter_map(|at| tuning.name_at(at))
         .collect::<Vec<_>>();
@@ -35,7 +35,7 @@ fn the_shader_and_the_material_name_the_same_fields_in_order() {
 
 #[test]
 fn the_defaults_draw_as_the_spike_was_tuned() {
-    let tuning = TerrainPattern::default();
+    let tuning = SurfacePattern::default();
 
     assert_eq!((tuning.bump_frequency, tuning.grain_contrast), (7.0, 0.2));
     assert_eq!((tuning.fine_grain, tuning.coarse_grain), (0.02, 0.16));

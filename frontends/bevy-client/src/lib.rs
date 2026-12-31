@@ -15,8 +15,8 @@ mod looks;
 mod pattern;
 mod play;
 mod probe;
+mod surface_pattern;
 mod terrain_mesh;
-mod terrain_pattern;
 mod wording;
 
 use api::{Frontend, FrontendError, Session};
@@ -26,10 +26,10 @@ use quantities::time::TICKS_PER_SECOND;
 use capture::CapturePlugin;
 pub use known::{Known, Pinged, reading};
 pub use looks::Looks;
-pub use terrain_mesh::terrain_mesh;
-pub use terrain_pattern::{
-    TerrainMaterial, TerrainPattern, TerrainPatternPlugin, terrain_material,
+pub use surface_pattern::{
+    SurfaceMaterial, SurfacePattern, SurfacePatternPlugin, surface_material,
 };
+pub use terrain_mesh::terrain_mesh;
 pub use wording::worded;
 
 /// The Bevy client, ready to run a session.
@@ -60,7 +60,7 @@ impl Frontend for BevyClient {
             .init_resource::<camera::OrbitCamera>()
             .init_resource::<Known>()
             .add_plugins((
-                TerrainPatternPlugin,
+                SurfacePatternPlugin,
                 draw::DrawPlugin,
                 cue::CuePlugin,
                 probe::ProbePlugin,

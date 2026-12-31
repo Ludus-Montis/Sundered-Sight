@@ -165,7 +165,7 @@ fn seen_at(volumes: &[Arc<SampledVolume>], point: WorldPosition) -> (bool, Vec<F
             // Its colour: what these tests check (3b.3a adds apparent values after it).
             let features = volume
                 .palette()
-                .features(sample.seen)?
+                .features(sample.entry)?
                 .iter()
                 .filter(|feature| matches!(feature, Feature::Colour(_)))
                 .copied()
