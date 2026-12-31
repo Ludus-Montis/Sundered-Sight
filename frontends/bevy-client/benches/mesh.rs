@@ -14,8 +14,9 @@ fn terrain_mesh(c: &mut Criterion) {
         ));
         group.bench_function(case.name(), |b| {
             b.iter(|| {
+                let mut looks = bevy_client::LookValues::default();
                 for volume in &regions {
-                    black_box(bevy_client::terrain_mesh(black_box(volume)));
+                    black_box(bevy_client::terrain_mesh(black_box(volume), &mut looks));
                 }
             });
         });

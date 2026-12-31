@@ -8,6 +8,7 @@ use form::{
 use quantities::spatial::SurfaceDistance;
 
 use super::*;
+use crate::pattern::LookValues;
 
 /// Earth, as the content's soil looks: sRGB.
 const EARTH: [u8; 3] = [0x9e, 0x6b, 0x3d];
@@ -42,7 +43,7 @@ fn floor_seen_as(solid: EntryIndex, palette: Palette) -> SampledVolume {
 
 #[test]
 fn a_floors_normals_point_up_bevys_y() {
-    let mesh = terrain_mesh(&floor());
+    let mesh = terrain_mesh(&floor(), &mut LookValues::default());
     let Some(VertexAttributeValues::Float32x3(normals)) = mesh.attribute(Mesh::ATTRIBUTE_NORMAL)
     else {
         panic!("a mesh has normals");
@@ -75,7 +76,7 @@ fn near(found: [f32; 4], expected: [f32; 4]) -> bool {
 #[test]
 fn a_face_takes_its_palettes_colour() {
     let [red, green, blue] = PerceivedColour::from_srgb(EARTH).linear_rgb();
-    let found = colours(&terrain_mesh(&floor()));
+    let found = colours(&terrain_mesh(&floor(), &mut LookValues::default()));
 
     assert_eq!(found.len(), 4 * 16 * 16);
     assert!(
@@ -87,10 +88,10 @@ fn a_face_takes_its_palettes_colour() {
 #[test]
 fn a_face_seen_as_nothing_takes_the_magenta_fallback() {
     // A solid floor seen, but with nothing made out: loud, so it can't pass for content.
-    let found = colours(&terrain_mesh(&floor_seen_as(
-        EntryIndex::NOTHING,
-        Palette::new(),
-    )));
+    let found = colours(&terrain_mesh(
+        &floor_seen_as(EntryIndex::NOTHING, Palette::new()),
+        &mut LookValues::default(),
+    ));
 
     assert_eq!(found.len(), 4 * 16 * 16);
     assert!(

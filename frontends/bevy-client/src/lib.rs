@@ -26,8 +26,9 @@ use quantities::time::TICKS_PER_SECOND;
 use capture::CapturePlugin;
 pub use known::{Known, Pinged, reading};
 pub use looks::Looks;
+pub use pattern::{LookValues, Values};
 pub use surface_pattern::{
-    SurfaceMaterial, SurfacePattern, SurfacePatternPlugin, surface_material,
+    PatternTuning, SurfaceMaterial, SurfacePattern, SurfacePatternPlugin, surface_material,
 };
 pub use terrain_mesh::terrain_mesh;
 pub use wording::worded;
@@ -71,6 +72,9 @@ impl Frontend for BevyClient {
                     camera::steer,
                     play::play,
                     draw::draw,
+                    // In the same frame as `draw`, after it (the tuple is chained), so a look
+                    // drawn for the first time has its values before it is rendered.
+                    draw::upload_looks,
                     camera::follow,
                     cue::fade,
                     probe::probe,

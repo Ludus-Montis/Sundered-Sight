@@ -6,8 +6,10 @@
 //!
 //! `cargo run -p bevy-client --example surface_pattern`
 
-use bevy::prelude::*;
-use bevy_client::{SurfaceMaterial, SurfacePattern, SurfacePatternPlugin, surface_material};
+use bevy::{prelude::*, render::storage::ShaderBuffer};
+use bevy_client::{
+    LookValues, PatternTuning, SurfaceMaterial, SurfacePatternPlugin, surface_material,
+};
 
 /// Hardness from soft to hard, a row each, and roughness from smooth to rough, a column each.
 const HARDNESS: [f32; 3] = [0.125, 0.5, 0.875];
@@ -27,19 +29,12 @@ fn main() {
         .run();
 }
 
-/// A slab 1.6 m by 1.6 m, 0.4 m deep, each vertex carrying `values` as the terrain's do:
-/// roughness, coarseness, slipperiness, hardness.
-fn slab([roughness, coarseness, slipperiness, hardness]: [f32; 4]) -> Mesh {
+/// A slab 1.6 m by 1.6 m, 0.4 m deep, each vertex carrying the index of its look's values, as
+/// the terrain's do (Decision 0169-7).
+fn slab(index: u32) -> Mesh {
     let mut mesh = Mesh::from(Cuboid::new(1.6, 1.6, 0.4));
     let vertices = mesh.count_vertices();
-    mesh.insert_attribute(
-        Mesh::ATTRIBUTE_UV_0,
-        vec![[roughness, coarseness]; vertices],
-    );
-    mesh.insert_attribute(
-        Mesh::ATTRIBUTE_UV_1,
-        vec![[slipperiness, hardness]; vertices],
-    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, vec![[index as f32, 0.0]; vertices]);
     mesh
 }
 
@@ -48,20 +43,27 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<SurfaceMaterial>>,
     mut images: ResMut<Assets<Image>>,
+    mut buffers: ResMut<Assets<ShaderBuffer>>,
 ) {
-    let mut material = surface_material(SurfacePattern::default());
-    material.base.base_color = Color::srgb_u8(0xc7, 0xc7, 0xbd);
-    let material = materials.add(material);
+    // Each slab's values, as roughness, coarseness, slipperiness, hardness, held by index.
+    let mut looks = LookValues::default();
+    let mut slabs = Vec::new();
     for (row, &hardness) in HARDNESS.iter().enumerate() {
         for (column, &roughness) in ROUGHNESS.iter().enumerate() {
-            let values = [roughness, COARSENESS, SLIPPERINESS, hardness];
-            let (x, y) = (column as f32 * 2.0 - 1.0, row as f32 * 2.0 - 2.0);
-            commands.spawn((
-                Mesh3d(meshes.add(slab(values))),
-                MeshMaterial3d(material.clone()),
-                Transform::from_xyz(x, y, 0.0),
-            ));
+            let index = looks.index_for([roughness, COARSENESS, SLIPPERINESS, hardness]);
+            slabs.push((column as f32 * 2.0 - 1.0, row as f32 * 2.0 - 2.0, index));
         }
+    }
+    let values = buffers.add(ShaderBuffer::from(looks.values().to_vec()));
+    let mut material = surface_material(PatternTuning::default(), values);
+    material.base.base_color = Color::srgb_u8(0xc7, 0xc7, 0xbd);
+    let material = materials.add(material);
+    for (x, y, index) in slabs {
+        commands.spawn((
+            Mesh3d(meshes.add(slab(index))),
+            MeshMaterial3d(material.clone()),
+            Transform::from_xyz(x, y, 0.0),
+        ));
     }
     commands.spawn((
         DirectionalLight {
