@@ -14,6 +14,9 @@ fn each_sense_takes_finer_as_better_and_a_tie_as_not() {
         let (fine, coarse) = (finest(0.125), finest(0.25));
         assert!(sense.better(fine, coarse), "{sense:?}: finer beats coarser");
         assert!(!sense.better(coarse, fine), "{sense:?}: coarser doesn't");
-        assert!(!sense.better(fine, fine), "{sense:?}: a tie keeps what is held");
+        assert!(
+            !sense.better(fine, fine),
+            "{sense:?}: a tie keeps what is held"
+        );
     }
 }
