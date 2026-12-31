@@ -69,7 +69,9 @@ impl Known {
     /// Follows one update: a patch or look added or changed is held as it now is, one removed
     /// is dropped; other beliefs are ignored.
     ///
-    /// Cost: O(r log n) for the r regions a patch reaches, a handful, to index it.
+    /// Cost: O(r log n) for the r regions a patch reaches, a handful, to index it; a
+    /// presence's update clones its f features into `presences`, O(f + log n), each time it is
+    /// sent.
     pub fn apply(&mut self, update: &Update) {
         self.follow_presence(update);
         let (id, now) = match update {
