@@ -27,8 +27,9 @@
 7. **Crawling, mantling and climbing wait until after the MVP,** on the same body. So do a
    building tool (#156: box fills will do), drawn attacks (#91) and dismemberment.
 8. **Slice 6 is "something in the dark"** as Decisions 0023-1 and 0023-2 settle it. Where an
-   earlier Decision, a spec or a code marker says "slice 4" of light, acuity, recognition or
-   making out more, it means slice 6. The code's markers say so from this PR.
+   earlier Decision or spec says "slice 4" of light, acuity, recognition or making out more,
+   it means slice 6, unless slice 5's spec takes a piece of it for the guard. Code comments
+   that name slice 4 stay until the spec that settles what they cover renumbers them.
 9. **Slice 3b finishes as settled** (spec 0130, ending with 3b.3c) before slice 4 starts: the
    dungeon relies on it.
 
@@ -65,4 +66,5 @@ Six months on, this has failed. Why?
 - `docs/roadmap.md` lists slices 4 to 7 as above, with the steps and the dungeon's outline.
 - Slice 4 gets its own spec when it starts. The dungeon's spaces are a proposal until a spec
   settles them.
-- Code markers of the dark say slice 6; the marker for a second creature says slice 5.
+- Code comments that name slice 4 for what is now a later slice are renumbered with that
+  slice's spec, `THROWAWAY until 4` markers included; slice 4's own search finds them too.
