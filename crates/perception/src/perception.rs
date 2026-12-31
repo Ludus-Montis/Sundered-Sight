@@ -91,8 +91,24 @@ impl Perception {
             }
             None => self.form(evidence, observation),
         }
-        if let Noticed::Place(PlaceForm::Region(volume)) = &observation.noticed {
-            self.match_looks(volume, observation.sense, observation.when);
+        match &observation.noticed {
+            Noticed::Place(PlaceForm::Region(volume)) => {
+                for features in volume.palette().entries() {
+                    let made = MadeOut {
+                        by: observation.sense,
+                        features,
+                    };
+                    self.match_look(made, observation.when);
+                }
+            }
+            Noticed::Presence { features, .. } => {
+                let made = MadeOut {
+                    by: observation.sense,
+                    features,
+                };
+                self.match_look(made, observation.when);
+            }
+            Noticed::Contact { .. } => {}
         }
     }
 
@@ -117,25 +133,24 @@ impl Perception {
         self.records.insert(id, record);
     }
 
-    /// Forms a `Look` belief for each look in `volume` not seen before, nothing made out
-    /// aside, made out `by` the sense its observation came by and matched against what the
-    /// character knows.
+    /// Forms a `Look` belief for what `made` made out, unless it is nothing or a look already
+    /// held, matched against what the character knows: the one matcher for whatever a sense
+    /// makes out, a place's palette entry or a presence (Decision 0169-3), and later an
+    /// occurrence.
     ///
-    /// Cost: O(e · l) over e palette entries and l looks held, both a handful.
-    fn match_looks(&mut self, volume: &SampledVolume, by: SenseKind, when: SimTime) {
-        for features in volume.palette().entries() {
-            if features.is_empty() || self.looks.get(features).is_some() {
-                continue;
-            }
-            let id = self.next_id();
-            let look = Look::matched(MadeOut { by, features }, id, &self.knowledge);
-            let content = BeliefContent::Look {
-                features: look.features.clone(),
-                reading: readings::of_look(&self.knowledge, &look),
-            };
-            self.records.insert(id, BeliefRecord::new(content, when));
-            self.looks.hold(look);
+    /// Cost: O(l) over l looks held, a handful, to find it held; a match on a new look.
+    fn match_look(&mut self, made: MadeOut<'_>, when: SimTime) {
+        if made.features.is_empty() || self.looks.get(made.features).is_some() {
+            return;
         }
+        let id = self.next_id();
+        let look = Look::matched(made, id, &self.knowledge);
+        let content = BeliefContent::Look {
+            features: look.features.clone(),
+            reading: readings::of_look(&self.knowledge, &look),
+        };
+        self.records.insert(id, BeliefRecord::new(content, when));
+        self.looks.hold(look);
     }
 
     /// The believed volume of `region`, if it is seen.

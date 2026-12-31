@@ -38,6 +38,11 @@ pub(crate) struct Drawn(BTreeMap<BeliefId, Vec<Entity>>);
 #[derive(Component)]
 pub(crate) struct Pingable(pub(crate) Pinged);
 
+/// Marks a creature's mesh with its presence's belief, so a ping can read what was made out of
+/// it from what is known (Decision 0169-3).
+#[derive(Component)]
+pub(crate) struct PresenceOf(pub(crate) BeliefId);
+
 /// Marks the character's marker, which the camera follows. Its transform is at the feet.
 // THROWAWAY until slice 4: the only presence is the character's own (spec 0006, 3a.6).
 #[derive(Component)]
@@ -135,7 +140,7 @@ pub(crate) fn draw(
                 drawn.0.insert(belief.id, entities);
             }
             Update::Change(belief) => match &belief.content {
-                BeliefContent::Presence { location } => {
+                BeliefContent::Presence { location, .. } => {
                     let marker = drawn.0.get(&belief.id).and_then(|e| e.first().copied());
                     if let Some(mut transform) = marker.and_then(|e| markers.get_mut(e).ok()) {
                         transform.translation = feet(*location);
@@ -167,7 +172,7 @@ fn spawn_for(
     belief: &Belief,
 ) -> Vec<Entity> {
     match &belief.content {
-        BeliefContent::Presence { location } => {
+        BeliefContent::Presence { location, .. } => {
             let marker = commands
                 .spawn((
                     Character,
@@ -177,6 +182,7 @@ fn spawn_for(
                 .with_children(|parent| {
                     parent.spawn((
                         Pingable(Pinged::Creature),
+                        PresenceOf(belief.id),
                         Mesh3d(assets.marker.clone()),
                         MeshMaterial3d(assets.marker_material.clone()),
                         Transform::from_xyz(0.0, MARKER_CENTRE, 0.0),

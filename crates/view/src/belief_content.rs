@@ -11,6 +11,9 @@ pub enum BeliefContent {
     Presence {
         /// Where the character believes it is, as precisely as it knows.
         location: BeliefLocation,
+        /// What was made out of it: its look, read through the `Look` belief with these
+        /// features, as a place's look is (Decision 0169-3). Empty while nothing is made out.
+        features: Vec<Feature>,
     },
     /// A part of space, in the form it was seen: a terrain region's volume, shared rather
     /// than copied.

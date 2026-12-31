@@ -8,7 +8,7 @@ use bevy::{prelude::*, window::PrimaryWindow};
 
 use crate::{
     axes::world_position,
-    draw::Pingable,
+    draw::{Pingable, PresenceOf},
     known::{Known, reading},
     looks::Looks,
 };
@@ -54,7 +54,15 @@ fn setup(mut commands: Commands) {
 type Aim<'w, 's> = (
     Query<'w, 's, &'static Window, With<PrimaryWindow>>,
     Query<'w, 's, (&'static Camera, &'static GlobalTransform), With<Camera3d>>,
-    Query<'w, 's, (&'static Pingable, Option<&'static Looks>)>,
+    Query<
+        'w,
+        's,
+        (
+            &'static Pingable,
+            Option<&'static Looks>,
+            Option<&'static PresenceOf>,
+        ),
+    >,
     MeshRayCast<'w, 's>,
 );
 
@@ -95,11 +103,14 @@ pub(crate) fn probe(
             let drawn = |entity| pingable.contains(entity);
             let settings = MeshRayCastSettings::default().with_filter(&drawn);
             let (entity, hit) = ray_cast.cast_ray(ray, &settings).first()?;
-            let (pinged, looks) = pingable.get(*entity).ok()?;
-            // What was made out where it struck: the hit triangle's entry, for a surface.
-            let look = looks
-                .zip(hit.triangle_index)
-                .map_or(&[][..], |(looks, triangle)| looks.at(triangle));
+            let (pinged, looks, presence) = pingable.get(*entity).ok()?;
+            // What was made out where it struck: the hit triangle's entry, for a surface; what
+            // was made out of it, for a creature.
+            let look = match (looks.zip(hit.triangle_index), presence) {
+                (Some((looks, triangle)), _) => looks.at(triangle),
+                (None, Some(presence)) => known.presence_look(presence.0),
+                (None, None) => &[][..],
+            };
             Some((pinged.0, hit.point, look))
         });
         if let Some((pinged, point, look)) = hit {
