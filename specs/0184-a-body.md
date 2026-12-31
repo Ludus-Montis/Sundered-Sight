@@ -47,6 +47,12 @@ criteria when it starts.
    them onto body parts behind that one read (#141); "ability" means a capacity and how good
    it is.
 
+5. **The capsule is the seam between 4.1 and 4.2** (owner, 2026-12-31; Decision 0184-1).
+   4.1 owns the capsule (height, radius, step height, mass) and its motion (position,
+   velocity, on the ground, facing); 4.2 reads the motion to make an intended pose and never
+   moves the capsule; the client is told the pose from 4.2 only. *Risks:* in Decision
+   0184-1's premortem.
+
 ## The owner's wants
 From Decision 0157-2, to become acceptance criteria in the step that delivers each. They hold
 for the player and for creatures alike.
@@ -65,8 +71,7 @@ The roadmap and Decision 0157-2's Consequences leave these for this spec, before
 start. Each is settled with the owner one at a time, with its options, a recommendation and a
 premortem (Decision 0103).
 
-1. **Where 4.1 and 4.2 meet:** what the capsule, the pose, the contacts and the client's
-   updates look like, so the two steps don't wait on each other.
+1. ~~Where 4.1 and 4.2 meet~~: settled, point 5 above.
 2. **The physics engine's boundary** (#51): which crate owns it, what crosses it, and how its
    determinism is tested on every platform released.
 3. **Terrain as collision shapes** (#88): what shape the terrain takes for the engine, and
