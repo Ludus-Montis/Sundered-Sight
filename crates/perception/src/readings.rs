@@ -39,13 +39,14 @@ pub(crate) fn of_patch(
 /// `made`'s sense as a look is by its own (Decision 0130-11).
 fn of_unseen(knowledge: &Knowledge, made: MadeOut<'_>) -> (Reading, Option<usize>) {
     let (guess, others) = knowledge.guessed(made.by, made.features);
-    let candidates = guess
-        .into_iter()
-        .chain(others.iter().copied())
-        .collect::<Vec<_>>();
+    // Its candidates without a new list: the guess alone, or with none, its others.
+    let candidates = match &guess {
+        Some(only) => std::slice::from_ref(only),
+        None => others.as_slice(),
+    };
     let reading = Reading {
         broader: knowledge
-            .broader_of_all(&candidates)
+            .broader_of_all(candidates)
             .and_then(|kind| knowledge.known(kind)),
         guess: sensed(knowledge, guess, made.by),
         found: None,
