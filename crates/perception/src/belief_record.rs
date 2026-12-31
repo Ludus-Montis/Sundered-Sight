@@ -68,8 +68,11 @@ impl BeliefRecord {
     /// what the sense reported. `None` for a contact.
     fn content_of(noticed: &Noticed) -> Option<BeliefContent> {
         match noticed {
-            Noticed::Presence { position, .. } => Some(BeliefContent::Presence {
+            Noticed::Presence {
+                position, features, ..
+            } => Some(BeliefContent::Presence {
                 location: Self::location_of(*position),
+                features: features.clone(),
             }),
             Noticed::Place(form) => Some(BeliefContent::Place(form.clone())),
             Noticed::Contact { .. } => None,

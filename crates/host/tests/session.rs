@@ -208,7 +208,7 @@ fn presences(updates: &[Update]) -> Vec<Belief> {
 
 /// Where a belief places its thing, and how precisely.
 fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
-    let BeliefContent::Presence { location } = belief.content else {
+    let BeliefContent::Presence { location, .. } = belief.content else {
         panic!("only presences are placed: {belief:?}");
     };
     let BeliefLocation::At { at, precision } = location;

@@ -91,6 +91,7 @@ fn character(updates: &[Update]) -> WorldPosition {
     let mut presences = beliefs(updates).filter_map(|belief| match belief.content {
         BeliefContent::Presence {
             location: BeliefLocation::At { at, .. },
+            ..
         } => Some(at),
         BeliefContent::Place(_) | BeliefContent::Patch { .. } | BeliefContent::Look { .. } => None,
     });

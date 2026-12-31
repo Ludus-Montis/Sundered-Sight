@@ -24,15 +24,18 @@ pub enum Pinged {
     Creature,
 }
 
-/// What a ping that hit `pinged` at `at` says: a surface by the reading `known` holds there,
-/// `look` being the features of the palette entry drawn where it struck; a creature as one,
-/// until slice 4 makes out more of it.
+/// What a ping that hit `pinged` at `at` says, `look` being what was made out where it struck:
+/// a surface by the reading `known` holds there, `look` its palette entry; a creature by its
+/// look's reading, never a patch near it (Decision 0169-3), or as "a creature" while nothing
+/// is made out of it.
 pub fn reading(pinged: Pinged, at: WorldPosition, known: &Known, look: &[Feature]) -> String {
     match pinged {
         Pinged::Surface => known
             .at(at, look)
             .map_or_else(|| "nothing made out".to_owned(), worded),
-        Pinged::Creature => "a creature".to_owned(),
+        Pinged::Creature => known
+            .of_look(look)
+            .map_or_else(|| "a creature".to_owned(), worded),
     }
 }
 
@@ -44,6 +47,9 @@ pub struct Known {
     held: BTreeMap<BeliefId, Held>,
     patches_in: BTreeMap<RegionIndex, BTreeSet<BeliefId>>,
     looks: BTreeSet<BeliefId>,
+    /// What was made out of each presence, by belief id: what a ping on one reads through its
+    /// look (Decision 0169-3).
+    presences: BTreeMap<BeliefId, Vec<Feature>>,
 }
 
 /// One belief's reading, and what a ping finds it by.
@@ -63,8 +69,11 @@ impl Known {
     /// Follows one update: a patch or look added or changed is held as it now is, one removed
     /// is dropped; other beliefs are ignored.
     ///
-    /// Cost: O(r log n) for the r regions a patch reaches, a handful, to index it.
+    /// Cost: O(r log n) for the r regions a patch reaches, a handful, to index it; a
+    /// presence's update clones its f features into `presences`, O(f + log n), each time it is
+    /// sent.
     pub fn apply(&mut self, update: &Update) {
+        self.follow_presence(update);
         let (id, now) = match update {
             Update::Add(belief) | Update::Change(belief) => (belief.id, Held::of(&belief.content)),
             Update::Remove(id) => (*id, None),
@@ -104,18 +113,47 @@ impl Known {
                 }
                 Some(Held::Look { .. }) | None => None,
             });
-        let by_look = || {
-            self.looks.iter().find_map(|id| match self.held.get(id) {
-                Some(Held::Look { features, reading }) if !look.is_empty() && features == look => {
-                    Some(reading)
-                }
-                Some(Held::Patch { .. } | Held::Look { .. }) | None => None,
-            })
-        };
         patch
             .fold(None, nearer)
             .map(|(_, reading)| reading)
-            .or_else(by_look)
+            .or_else(|| self.of_look(look))
+    }
+
+    /// The reading of the look made out as `look`, if one is held; `None` for nothing made out.
+    ///
+    /// Cost: O(l log n) over the l looks held, a few.
+    pub fn of_look(&self, look: &[Feature]) -> Option<&Reading> {
+        self.looks.iter().find_map(|id| match self.held.get(id) {
+            Some(Held::Look { features, reading }) if !look.is_empty() && features == look => {
+                Some(reading)
+            }
+            Some(Held::Patch { .. } | Held::Look { .. }) | None => None,
+        })
+    }
+
+    /// What was made out of presence `id`: nothing for one not held, or made out as nothing.
+    pub fn presence_look(&self, id: BeliefId) -> &[Feature] {
+        self.presences.get(&id).map_or(&[], Vec::as_slice)
+    }
+
+    /// Follows `update` for presences: one added or changed holds what was made out of it; one
+    /// removed, or a belief that isn't a presence, holds nothing.
+    fn follow_presence(&mut self, update: &Update) {
+        match update {
+            Update::Add(belief) | Update::Change(belief) => match &belief.content {
+                BeliefContent::Presence { features, .. } => {
+                    self.presences.insert(belief.id, features.clone());
+                }
+                BeliefContent::Place(_)
+                | BeliefContent::Patch { .. }
+                | BeliefContent::Look { .. } => {
+                    self.presences.remove(&belief.id);
+                }
+            },
+            Update::Remove(id) => {
+                self.presences.remove(id);
+            }
+        }
     }
 
     /// Indexes `held` as belief `id`: a patch under each region it reaches, a look among the
