@@ -1220,8 +1220,9 @@ when it differs. `Reading` becomes `{ broader, guess, found, others, features }`
 
 - **R22 to R26:** what the last note calls `felt` is `found`, by touch; each guess carries its
   sense, sight for a look and the patches on it.
-- **R23** adds: a patch on a surface not seen is guessed by touch, as the one known kind whose
-  ranges for touch fit what was felt. [`a_patch_unseen_is_guessed_by_touch`]
+- **R23** adds: a patch with no look to read it against is guessed by its own sense, as the one
+  known kind whose ranges for that sense fit what it made out; in the room, touch where nothing
+  was seen. [`a_patch_with_no_look_is_guessed_by_its_own_sense`]
 - **R27:** the ping's first line is the guess, by its sense ("looks like stone", "feels like
   stone"); a second line, in the past, only for a `found` of another kind ("felt soft and
   smooth", "looked like stone"); nothing for one that agrees.
