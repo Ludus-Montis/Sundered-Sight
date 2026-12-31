@@ -26,7 +26,7 @@ impl SampledVolume {
     ///
     /// # Errors
     /// - [`VolumeError::WrongCount`] unless there are exactly 20³ samples.
-    /// - [`VolumeError::UnknownSeen`] if a sample names an entry the palette lacks.
+    /// - [`VolumeError::UnknownEntry`] if a sample names an entry the palette lacks.
     pub fn new(
         region: RegionIndex,
         samples: Vec<VolumeSample>,
@@ -35,8 +35,8 @@ impl SampledVolume {
         if samples.len() != SIDE * SIDE * SIDE {
             return Err(VolumeError::WrongCount);
         }
-        if samples.iter().any(|s| palette.features(s.seen).is_none()) {
-            return Err(VolumeError::UnknownSeen);
+        if samples.iter().any(|s| palette.features(s.entry).is_none()) {
+            return Err(VolumeError::UnknownEntry);
         }
         Ok(Self {
             region,

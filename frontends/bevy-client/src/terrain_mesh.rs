@@ -34,16 +34,16 @@ pub(crate) fn drawn(volume: &SampledVolume) -> (Mesh, Looks) {
     let SurfaceParts {
         points,
         normals,
-        seen,
+        entries,
         indices,
     } = Surface::of(volume).into_parts();
     let mut faces = FaceColours::of(volume.palette());
     let mut colours = Vec::with_capacity(points.len());
-    for &entry in &seen {
+    for &entry in &entries {
         colours.extend([faces.colour(entry); 4]);
     }
-    let Pattern { uv_0, uv_1 } = pattern(volume.palette(), &seen);
-    let looks = Looks::from_quads(volume, seen);
+    let Pattern { uv_0, uv_1 } = pattern(volume.palette(), &entries);
+    let looks = Looks::from_quads(volume, entries);
     let positions: Vec<[f32; 3]> = points.into_iter().map(|p| bevy_axes(p.metres())).collect();
     let normals: Vec<[f32; 3]> = normals
         .into_iter()

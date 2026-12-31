@@ -3,7 +3,7 @@
 //! place belief the session sent, never the world.
 
 use bevy::prelude::Component;
-use form::{Feature, Palette, SampledVolume, SeenIndex};
+use form::{EntryIndex, Feature, Palette, SampledVolume};
 use surface::Surface;
 
 /// A region's palette, and the entry of each quad of its mesh, in the mesh's order: two
@@ -11,7 +11,7 @@ use surface::Surface;
 #[derive(Component, Debug, Clone)]
 pub struct Looks {
     palette: Palette,
-    quads: Vec<SeenIndex>,
+    quads: Vec<EntryIndex>,
 }
 
 impl Looks {
@@ -20,11 +20,11 @@ impl Looks {
     /// Cost: meshes the region, as [`crate::terrain_mesh`] does; the client takes both from one
     /// surface when it draws, so this is for whoever has only a volume.
     pub fn of(volume: &SampledVolume) -> Looks {
-        Looks::from_quads(volume, Surface::of(volume).into_parts().seen)
+        Looks::from_quads(volume, Surface::of(volume).into_parts().entries)
     }
 
     /// The looks of `volume`'s quads drawn from `quads`' entries of its palette, in order.
-    pub(crate) fn from_quads(volume: &SampledVolume, quads: Vec<SeenIndex>) -> Looks {
+    pub(crate) fn from_quads(volume: &SampledVolume, quads: Vec<EntryIndex>) -> Looks {
         Looks {
             palette: volume.palette().clone(),
             quads,
@@ -36,7 +36,7 @@ impl Looks {
     pub fn at(&self, triangle: usize) -> &[Feature] {
         self.quads
             .get(triangle / 2)
-            .and_then(|&seen| self.palette.features(seen))
+            .and_then(|&entry| self.palette.features(entry))
             .unwrap_or(&[])
     }
 }

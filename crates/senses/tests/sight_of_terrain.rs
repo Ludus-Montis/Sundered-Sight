@@ -21,7 +21,7 @@ use game_sim::materials::{
 use std::num::NonZeroU16;
 use std::sync::Arc;
 
-use form::{Bands, Feature, PerceivedColour, PlaceForm, RegionIndex, SampledVolume, SeenIndex};
+use form::{Bands, EntryIndex, Feature, PerceivedColour, PlaceForm, RegionIndex, SampledVolume};
 use game_sim::{
     terrain::{Terrain, TerrainSample},
     world::{Acuity, EntityId, Physique, SenseAbility, World},
@@ -289,14 +289,14 @@ fn seen_at(volume: &SampledVolume, point: WorldPosition) -> Vec<Feature> {
         .expect("a sample point of its region");
     volume
         .palette()
-        .features(sample.seen)
+        .features(sample.entry)
         .expect("a sample names an entry of its palette")
         .to_vec()
 }
 
 /// The palette entry `volume` gives the sample at `point`.
-fn entry_at(volume: &SampledVolume, point: WorldPosition) -> SeenIndex {
-    volume.sample_at(point).expect("a sample point").seen
+fn entry_at(volume: &SampledVolume, point: WorldPosition) -> EntryIndex {
+    volume.sample_at(point).expect("a sample point").entry
 }
 
 #[test]
@@ -343,7 +343,7 @@ fn air_is_nothing_made_out() {
     let seen = places(&look(&mut Sight::new(creature), &world));
     let air = at(1.0, 1.0, 1.0);
 
-    assert_eq!(entry_at(&seen_region(&seen, air), air), SeenIndex::NOTHING);
+    assert_eq!(entry_at(&seen_region(&seen, air), air), EntryIndex::NOTHING);
 }
 
 #[test]

@@ -4,7 +4,7 @@
 //! `terrain_pattern.wesl` reads them back in that order. A UV channel, not an attribute of its
 //! own, so Bevy's own vertex shader carries them (#163).
 
-use form::{Feature, Palette, SeenIndex};
+use form::{EntryIndex, Feature, Palette};
 
 /// The middle of a scale: what a property a look doesn't show is drawn at.
 const UNKNOWN: f32 = 0.5;
@@ -22,13 +22,13 @@ pub(crate) struct Pattern {
 /// the mesh's order; the middle of each scale for nothing made out.
 ///
 /// Cost: one look read a quad; two buffers of 8 bytes a vertex, only when a region is meshed.
-pub(crate) fn pattern(palette: &Palette, quads: &[SeenIndex]) -> Pattern {
+pub(crate) fn pattern(palette: &Palette, quads: &[EntryIndex]) -> Pattern {
     let mut drawn = Pattern {
         uv_0: Vec::with_capacity(quads.len() * 4),
         uv_1: Vec::with_capacity(quads.len() * 4),
     };
-    for &seen in quads {
-        let look = palette.features(seen).unwrap_or(&[]);
+    for &entry in quads {
+        let look = palette.features(entry).unwrap_or(&[]);
         let [roughness, coarseness, slipperiness, hardness] = values(look);
         drawn.uv_0.extend([[roughness, coarseness]; 4]);
         drawn.uv_1.extend([[slipperiness, hardness]; 4]);

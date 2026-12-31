@@ -772,9 +772,9 @@ fn seen_solid(hardness: f64, texture: [f64; 3]) -> observation::Observation {
         Feature::Slipperiness(band(slipperiness)),
     ];
     let mut palette = Palette::new();
-    let seen = palette.entry_for(&look).expect("room in the palette");
+    let entry = palette.entry_for(&look).expect("room in the palette");
     let distance = SurfaceDistance::from_metres(-1.0).expect("finite");
-    let samples = vec![VolumeSample { distance, seen }; 20 * 20 * 20];
+    let samples = vec![VolumeSample { distance, entry }; 20 * 20 * 20];
     let region = RegionIndex { x: 0, y: 0, z: 0 };
     let volume = SampledVolume::new(region, samples, palette).expect("whole");
     Observation {

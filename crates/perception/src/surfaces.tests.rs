@@ -2,7 +2,7 @@
 //! nearest it, within one spacing; on a tie, the first in x, then y, then z.
 use std::num::NonZeroU16;
 
-use form::{Bands, Feature, Palette, RegionIndex, SampledVolume, SeenIndex, VolumeSample};
+use form::{Bands, EntryIndex, Feature, Palette, RegionIndex, SampledVolume, VolumeSample};
 use quantities::spatial::{SurfaceDistance, WorldCoordinate, WorldPosition};
 
 use super::*;
@@ -25,7 +25,7 @@ fn volume(solid: impl Fn(f64, f64, f64) -> Option<u16>) -> SampledVolume {
     let mut palette = Palette::new();
     let entries = (0..4)
         .map(|index| palette.entry_for(&look(index)).expect("room"))
-        .collect::<Vec<SeenIndex>>();
+        .collect::<Vec<EntryIndex>>();
     let distance = |metres| SurfaceDistance::from_metres(metres).expect("finite");
     let mut samples = Vec::new();
     let origin = |index: u32| -0.5 + 0.25 * f64::from(index);
@@ -35,11 +35,11 @@ fn volume(solid: impl Fn(f64, f64, f64) -> Option<u16>) -> SampledVolume {
                 let sample = match solid(origin(i), origin(j), origin(k)) {
                     Some(index) => VolumeSample {
                         distance: distance(-0.125),
-                        seen: entries[usize::from(index)],
+                        entry: entries[usize::from(index)],
                     },
                     None => VolumeSample {
                         distance: distance(0.125),
-                        seen: entries[0],
+                        entry: entries[0],
                     },
                 };
                 samples.push(sample);

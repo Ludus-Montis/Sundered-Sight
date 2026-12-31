@@ -1,4 +1,4 @@
-use form::{Palette, RegionIndex, SampledVolume, SeenIndex, VolumeSample};
+use form::{EntryIndex, Palette, RegionIndex, SampledVolume, VolumeSample};
 use quantities::spatial::SurfaceDistance;
 
 use super::CellVertices;
@@ -12,8 +12,8 @@ fn floor(top: f64) -> SampledVolume {
             for k in 0..20_u32 {
                 let z = -0.5 + f64::from(k) * 0.25;
                 let distance = SurfaceDistance::from_metres(z - top).expect("finite");
-                let seen = SeenIndex::NOTHING;
-                samples.push(VolumeSample { distance, seen });
+                let entry = EntryIndex::NOTHING;
+                samples.push(VolumeSample { distance, entry });
             }
         }
     }

@@ -173,15 +173,15 @@ pub fn wall(x: i64, made: impl Fn(f64, f64, f64) -> Made) -> Arc<SampledVolume> 
                 let sample = match (solid, made(px, py, pz)) {
                     (false, _) | (true, Made::Air) => VolumeSample {
                         distance: distance(0.125),
-                        seen: nothing,
+                        entry: nothing,
                     },
                     (true, Made::Grey) => VolumeSample {
                         distance: distance(-0.125),
-                        seen: grey_entry,
+                        entry: grey_entry,
                     },
                     (true, Made::Brown) => VolumeSample {
                         distance: distance(-0.125),
-                        seen: brown_entry,
+                        entry: brown_entry,
                     },
                 };
                 samples.push(sample);

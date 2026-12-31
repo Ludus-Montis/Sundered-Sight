@@ -12,7 +12,7 @@ fn a_full_palette_takes_no_new_entry_but_still_finds_its_own() {
     assert_eq!(palette.entry_for(&[grey]), Err(PaletteError::Full));
     assert_eq!(
         palette.entry_for(&[]),
-        Ok(SeenIndex::NOTHING),
+        Ok(EntryIndex::NOTHING),
         "an entry it has"
     );
 }
@@ -24,5 +24,5 @@ fn the_last_index_is_still_issued() {
     };
     let grey = Feature::Colour(PerceivedColour::from_srgb([128, 128, 128]));
 
-    assert_eq!(palette.entry_for(&[grey]), Ok(SeenIndex(u16::MAX)));
+    assert_eq!(palette.entry_for(&[grey]), Ok(EntryIndex(u16::MAX)));
 }

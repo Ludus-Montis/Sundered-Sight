@@ -1,4 +1,4 @@
-use form::{APRON, SAMPLES_PER_SIDE, SampledVolume, SeenIndex};
+use form::{APRON, EntryIndex, SAMPLES_PER_SIDE, SampledVolume};
 
 use crate::vector::Vec3;
 
@@ -66,8 +66,8 @@ impl<'a> Field<'a> {
     }
 
     /// What was made out at the sample at `at`: an entry of the volume's palette.
-    pub(crate) fn seen(&self, [i, j, k]: Index) -> Option<SeenIndex> {
-        Some(self.volume.get(i, j, k)?.seen)
+    pub(crate) fn entry(&self, [i, j, k]: Index) -> Option<EntryIndex> {
+        Some(self.volume.get(i, j, k)?.entry)
     }
 
     /// The field's gradient at `at`, by central differences, in metres a sample. Only for a
