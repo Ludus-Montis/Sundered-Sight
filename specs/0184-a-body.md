@@ -187,6 +187,157 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    and strength tuned in play, F7 to compare); numbers drifting from human (guard: start from
    80 kg and about 500 N, and a test that walking reaches speed within a set time).
 
+### PRs
+Stacked, each one step reviewable in a sitting, red tests first on each `feature/` branch:
+1. **Quantities:** mass, force, impulse, velocity and turn rate (R1).
+2. **Motion:** velocity, gravity, falls and landing, handling from mass and strength, pushes,
+   facing, spawning into free space (R2 to R8).
+3. **Jump and the trial:** the jump, its styles and steering in the air, and the development
+   commands through the session (R9, R10).
+4. **The dungeon:** its fills and starting points, and `--start` (R11).
+5. **The client's keys:** Space, I, J, K, M, F5, F6, F7 (R12).
+
+### Public API the tests assume
+
+##### `quantities`
+| Item | Shape |
+|---|---|
+| `motion::Mass` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`. `from_kilograms(f64) -> Result<Mass, MassError>`: finite and above zero; `kilograms(self) -> f64` |
+| `motion::Force` | As `Mass`, in newtons, finite and not negative: `from_newtons`, `newtons` |
+| `motion::Impulse` | `Copy`, `Debug`, `PartialEq`: a vector in newton-seconds. `from_newton_seconds(x, y, z) -> Result<Impulse, ImpulseError>`: finite; `along(Direction, f64 newton-seconds)`; `x`, `y`, `z` in N·s |
+| `motion::Velocity` | `Copy`, `Debug`, `PartialEq`: a vector in metres per second. `from_metres_per_second(x, y, z)`: finite; `ZERO`; `x`, `y`, `z`; `speed(self) -> Speed`; `horizontal(self) -> Velocity`; `displacement_in(self, SimDuration) -> WorldDisplacement`; `plus(self, Velocity) -> Velocity`; `Impulse::over(self, Mass) -> Velocity`, the change of velocity a push gives a mass |
+| `motion::TurnRate` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`: turns per second, finite and above zero. `from_turns_per_second`, `turns_per_second` |
+
+##### `game_sim`
+| Item | Shape |
+|---|---|
+| `world::Capsule` | `Copy`, `Debug`, `PartialEq`; public fields `height`, `radius`, `step_height: WorldDistance`, `mass: Mass` (Decision 0184-1). Its size moves here from `Physique` |
+| `Physique` | Public fields `capsule: Capsule`, `walking_speed: Speed`, `strength: Force` (the legs' push), `turn_rate: TurnRate`, `senses` |
+| `world::Motion` | `Copy`, `Debug`, `PartialEq`; public fields `position: WorldPosition`, `velocity: Velocity`, `on_ground: bool`, `facing: Direction` (horizontal) |
+| `World::motion_of(&self, EntityId) -> Option<Motion>` | Where the creature's capsule is and how it moves; `None` for an unknown id. `position_of` stays, as `motion_of`'s position |
+| `World::push(&mut self, EntityId, Impulse) -> Result<(), WorldError>` | A push on the creature: its velocity changes by the impulse over its mass at once; `UnknownEntity` for an unknown id |
+| `World::begin_jump(&mut self, EntityId)`, `World::jump(&mut self, EntityId)` | Each `-> Result<(), WorldError>`: the press and the release of a jump (point 2). A release with no press, or off the ground past the grace ticks, does nothing |
+| `World::spawn_creature` | Now needs only free space at `at` for the capsule; the creature falls from there. `SpawnError::NoRoom` if the capsule overlaps solid; `NoGround` goes |
+| `world::Trial`, `World::set_trial(&mut self, EntityId, Trial)` | **THROWAWAY until the owner chooses (point 3):** `Trial { jump: JumpStyle, air_steering: f64, weighted: bool }`, `JumpStyle::{SetBeforeTakeOff, ReleaseCutsRise, Fixed}`; the default is `SetBeforeTakeOff`, no steering, weighted |
+| `world::GRAVITY` | 9.81 m/s² downward, the one place it is named |
+
+##### `api` and `host`
+| Item | Shape |
+|---|---|
+| `Command::BeginJump`, `Command::Jump` | The jump's press and release |
+| `Command::Develop(Develop)` | **THROWAWAY until 4.3's hits and the owner's choices:** `Develop::Push(From)`, `From::{Front, Left, Right, Behind}`, a push on the character from that side of its facing at the strength content gives; `Develop::CycleJumpStyle`, `ToggleAirSteering`, `ToggleWeighted` |
+| `PlaySession::command` | Maps each to the world's calls for the character |
+
+##### `game` and the content
+`room.json5` becomes the dungeon: its fills (point 5) and `spaces: { entry: [x, y, z], … }`,
+a starting point per space. The `character` loses `spawn` and gains `start` (a space, default
+`entry`), `mass` (kg), `strength` (N), `turn_rate` (turns a second), `air_steering` (a share of
+the walking speed, for the trial) and `push` (N·s, the development keys' strength); its
+`height`, `radius` and `step_height` make its capsule. Each is checked
+(`each_invalid_value_is_refused_with_its_file` gains them). `--start <space>` overrides
+`start`; an unknown space is refused at launch, naming it.
+
+### Requirements and acceptance criteria
+Test names in brackets. Unless a test says otherwise, the body is the character's: 80 kg,
+500 N, 1.5 m/s, a turn a second.
+
+##### R1: Quantities (`quantities/tests/motion.rs`)
+- Mass, force, impulse, velocity and turn rate refuse values that aren't finite, and mass and
+  turn rate those not above zero, force those below it. [`each_motion_quantity_refuses_what_it_cannot_be`]
+- An impulse over a mass is the change of velocity, in each axis: 40 N·s over 80 kg is
+  0.5 m/s. [`an_impulse_over_a_mass_is_a_change_of_velocity`]
+- A velocity over a duration is a displacement; its speed is its length; its horizontal part
+  drops `z`. [`a_velocity_moves_by_its_speed_over_time`]
+
+##### R2: At rest a body stays put (`game-sim/tests/motion.rs`)
+- Spawned in free space above ground, a body falls, lands, and then neither moves nor turns
+  over 10 s: on the ground, zero velocity. [`a_body_at_rest_stays_put`]
+- Spawning overlapping solid is refused. [`spawning_inside_solid_is_refused`]
+
+##### R3: Handling comes from mass and strength (`game-sim/tests/motion.rs`)
+- Walking from standing reaches the walking speed in the time mass × speed / strength gives
+  (within a tick), not at once; stopping slows to standing the same way.
+  [`walking_speeds_up_by_its_strength_over_its_mass`, `stopping_slows_by_the_same_push`]
+- A body twice as heavy, as strong, takes twice as long. [`a_heavier_body_is_slower_to_start`]
+- Steps are still climbed and descended within the step height, walls still slid along.
+  (Slice 2's and 3b's walking tests, with time to reach speed.)
+
+##### R4: Falls (`game-sim/tests/motion.rs`)
+- Walking off a drop deeper than the step height falls, no longer refused; it lands on the
+  surface below, its feet on it, on the ground. [`walking_off_a_ledge_falls_and_lands`]
+- A fall's speed grows by gravity: dropped from rest, after 0.5 s it has fallen
+  ½ g t² within a centimetre. [`a_fall_speeds_up_by_gravity`]
+- A fall from 10 m onto a floor one terrain spacing thick lands on it, never through.
+  [`a_long_fall_never_passes_through_a_thin_floor`]
+- Its contacts are as on the ground once landed: the solid underfoot.
+  [`a_landed_body_feels_the_ground_underfoot`]
+
+##### R5: Pushes (`game-sim/tests/motion.rs`)
+- A push changes the velocity by the impulse over the mass at once, and the legs slow it back
+  to what the creature intends by their strength. [`a_push_moves_a_body_and_its_legs_stop_it`]
+- A heavier body is moved less by the same push. [`a_heavier_body_is_pushed_less`]
+- A push into a wall slides along it or stops against it, its position never trembling.
+  [`a_body_pushed_into_a_wall_stops_still`]
+- A push off the ground carries on through the air. [`a_push_in_the_air_carries_on`]
+- An unknown id is refused. [`pushing_an_unknown_creature_is_refused`]
+
+##### R6: Facing (`game-sim/tests/motion.rs`)
+- Facing turns towards an intended move at the turn rate, not at once: reversing takes half a
+  second at a turn a second. [`facing_turns_towards_the_move_at_its_rate`]
+- Stopping, or a push, leaves facing as it was. [`facing_stays_when_stopped_or_pushed`]
+
+##### R7: The jump (`game-sim/tests/jump.rs`)
+- A full hold from the ground rises the height push² / (2 g m²) gives, within a centimetre,
+  and lands again. [`a_full_jump_rises_by_its_push_over_its_mass`]
+- A tap rises less; a longer hold, up to the full time, more.
+  [`a_longer_hold_jumps_higher_up_to_the_full_push`]
+- A heavier body jumps lower with the same strength. [`a_heavier_body_jumps_lower`]
+- A walking jump carries its horizontal speed and clears a 0.9 m gap; the weakest hop doesn't.
+  [`a_walking_jump_clears_the_trench_and_a_hop_does_not`]
+- In the air, a jump does nothing; just past an edge, within two ticks, it still counts.
+  [`a_jump_needs_the_ground_or_a_moment_after`]
+- A ceiling stops the rise. [`a_ceiling_stops_a_jump`]
+- With no steering, the intended move in the air changes nothing.
+  [`a_jump_is_committed_in_the_air`]
+
+##### R8: Spawning and touch keep working (`game-sim/tests/touch.rs`, `world.rs`)
+- 3b's touch tests pass with spawning into free space.
+
+##### R9: The trial's styles (`game-sim/tests/jump.rs`) (THROWAWAY until the owner chooses)
+- Release cuts the rise: the full speed at the press; a release while rising cuts the upward
+  speed, so the jump is lower. [`the_release_style_cuts_the_rise`]
+- Fixed: the press launches the full jump. [`the_fixed_style_jumps_at_the_press`]
+- Steering in the air moves by the intended move at its share of the walking speed.
+  [`steering_in_the_air_follows_the_move_at_its_share`]
+- Unweighted, walking starts and stops at once, as before. [`unweighted_walking_is_instant`]
+
+##### R10: Commands (`host/tests/session.rs`)
+- Jump commands reach the world: a press and release launch the character.
+  [`jump_commands_make_the_character_jump`]
+- A development push from the front moves the character backwards from its facing; each side
+  pushes its way. [`development_pushes_come_from_each_side_of_the_facing`]
+- The development toggles change the character's trial. [`development_toggles_change_the_trial`]
+
+##### R11: The dungeon (`game/tests/content.rs`, `walk.rs`)
+- The repository's dungeon loads, with its five spaces and their starting points.
+  [`the_dungeon_loads_with_its_spaces`]
+- The character starts at its `start` space, or the one `--start` names; an unknown space is
+  refused, naming it. [`the_character_starts_in_its_space`, `an_unknown_start_is_refused`]
+- In the dungeon, a full walking jump clears the trench and the weakest hop falls in, and the
+  steps lead out. [`the_trench_is_cleared_by_a_full_jump`]
+- New content values are checked. (`each_invalid_value_is_refused_with_its_file`)
+
+##### R12: The keys (`bevy-client/src/keys.tests.rs`)
+- Space down is `BeginJump`, Space up `Jump`; I, J, K and M are development pushes from the
+  front, left, right and behind; F5, F6 and F7 the trial's toggles.
+  [`the_jump_and_development_keys_map_to_commands`]
+
+### Done when
+The headless crates' and the client's tests pass, clippy is clean, and in
+`cargo run -p sundered-sight` the character walks from the entry, jumps the trench (or falls in
+and climbs out by the steps), is knocked back by I, J, K and M, and F5 to F7 change how it
+feels.
+
 ## Open, settled at the start of each step
 - **4.1:** settled above.
 - **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
