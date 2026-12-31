@@ -8,11 +8,6 @@ use super::KeyframePair;
 /// to blend between, or what doesn't move: a place's latest form, a patch or a look (Decision
 /// 0108-2).
 #[derive(Debug)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "one a belief, rebuilt by `shift` every tick: boxing a patch's or look's content \
-              would add an allocation per belief per tick to save some 200 bytes each"
-)]
 pub(crate) enum Keyframes {
     /// A presence's location at the last two ticks.
     Presence(KeyframePair),

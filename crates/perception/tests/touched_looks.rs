@@ -152,6 +152,11 @@ fn a_finding_stands_until_bettered() {
         (Some(Some("stone")), Some(Some("stone"))),
         "felt more finely, the rock replaces it"
     );
+    assert_eq!(
+        others(&reading),
+        [None],
+        "the kind the chalk taught, still a candidate"
+    );
 }
 
 #[test]

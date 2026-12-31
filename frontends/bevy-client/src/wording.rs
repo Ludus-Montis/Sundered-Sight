@@ -29,12 +29,14 @@ use crate::colour_name::colour_name;
 ///
 /// Cost: a few small allocations, only when a ping reads.
 pub fn worded(reading: &Reading) -> String {
+    // One line for each later sense that found another kind, in sense order (Decision 0169-2).
     let later = reading
         .found
-        .as_ref()
-        .filter(|found| differs(reading.guess.as_ref(), found))
-        .map(|found| with_verb(found.by.past(), phrase(&found.kind, None, None)))
-        .filter(|worded| !worded.is_empty());
+        .iter()
+        .filter(|&(_, kind)| differs(reading.guess.as_ref(), kind))
+        .map(|(&sense, kind)| with_verb(sense.past(), phrase(kind, None, None)))
+        .filter(|worded| !worded.is_empty())
+        .collect::<Vec<_>>();
     // A guess with nothing to word it by is described as a reading with none is.
     let first = reading
         .guess
@@ -42,25 +44,30 @@ pub fn worded(reading: &Reading) -> String {
         .map(|guess| {
             let colour = colour_of(reading, guess.by);
             let phrase = phrase(&guess.kind, reading.broader.as_ref(), colour);
-            if later.is_some() {
-                with_verb(guess.by.present(), phrase)
-            } else {
+            if later.is_empty() {
                 phrase.text
+            } else {
+                with_verb(guess.by.present(), phrase)
             }
         })
         .filter(|worded| !worded.is_empty())
         .unwrap_or_else(|| features_worded(&reading.features));
-    match (first.is_empty(), later) {
-        (true, None) => "nothing made out".to_owned(),
-        (true, Some(later)) => later,
-        (false, None) => first,
-        (false, Some(later)) => format!("{first}\n{later}"),
+    let lines = [first]
+        .into_iter()
+        .chain(later)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>();
+    if lines.is_empty() {
+        "nothing made out".to_owned()
+    } else {
+        lines.join("\n")
     }
 }
 
-/// Whether `found` is news against `guess` (Decision 0130-11): another kind, or no guess.
-fn differs(guess: Option<&Guess>, found: &Guess) -> bool {
-    guess.is_none_or(|guess| guess.kind.id != found.kind.id)
+/// Whether a later sense's finding, `found`, is news against `guess` (Decision 0130-11):
+/// another kind, or no guess.
+fn differs(guess: Option<&Guess>, found: &KnownKind) -> bool {
+    guess.is_none_or(|guess| guess.kind.id != found.id)
 }
 
 /// A kind as the ping words it, and whether that is a noun ("stone", "soft, smooth rock") or

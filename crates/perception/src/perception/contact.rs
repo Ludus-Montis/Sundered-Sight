@@ -2,7 +2,7 @@
 //! surprise teaches (Decision 0130-5 points 6 and 7), and what its look is then found to be
 //! (Decisions 0130-9 to 0130-11). Every sense is the one the contact came by.
 
-use form::{Feature, SenseKind};
+use form::Feature;
 use observation::{ContactPart, Noticed, Observation, PerceivedPosition};
 use quantities::{spatial::WorldPosition, time::SimTime};
 use view::{BeliefContent, BeliefLocation};
@@ -32,7 +32,7 @@ impl Perception {
         let look = self.look_at(*at);
         let surprised = look.as_deref().and_then(|look| self.surprise(look, made));
         let stood_out = match look.as_deref().and_then(|look| self.looks.get(look)) {
-            Some(held) if held.taken_as().is_some() => surprised.is_some(),
+            Some(held) if held.taken_as(made.by).is_some() => surprised.is_some(),
             _ => unlike_nearest,
         };
         if let (Some(look), Some(expected)) = (look.as_deref(), surprised) {
@@ -44,7 +44,7 @@ impl Perception {
             (stood_out, observation.when),
         );
         if let (Some(look), Some(kind)) = (look.as_deref(), taken) {
-            self.find_look_as(look, (kind, made.by), observation.when);
+            self.find_look_as(look, (kind, made), observation.when);
         }
     }
 
@@ -59,7 +59,7 @@ impl Perception {
     /// The kind `look` led the character to expect, as it is taken to be now, if what `made`
     /// made out doesn't fit it: a surprise.
     fn surprise(&self, look: &[Feature], made: MadeOut<'_>) -> Option<usize> {
-        let expected = self.looks.get(look)?.taken_as()?;
+        let expected = self.looks.get(look)?.taken_as(made.by)?;
         let kind = self.knowledge.kind(expected)?;
         (!kind.fits(made.by, made.features)).then_some(expected)
     }
@@ -139,16 +139,25 @@ impl Perception {
         taken
     }
 
-    /// Holds that `look` was found to be `kind` by a sense, on a patch of it, everywhere it is
-    /// seen (Decisions 0130-9 to 0130-11), and reads it again; a reading that comes out the same
-    /// isn't sent again, since the session compares by value.
+    /// Holds that `look` was found to be `kind` by the sense of `made`, everywhere it is seen,
+    /// unless that sense already found it under conditions as good (Decisions 0130-9 to
+    /// 0130-11, 0169-2), and if so reads it again; a reading that comes out the same isn't sent
+    /// again, since the session compares by value.
     ///
-    /// Cost: one reading rebuilt, a few small allocations, once per new patch.
-    fn find_look_as(&mut self, look: &[Feature], found: (usize, SenseKind), when: SimTime) {
+    /// Cost: one reading rebuilt, a few small allocations, once per new patch that betters a
+    /// finding.
+    fn find_look_as(
+        &mut self,
+        look: &[Feature],
+        (kind, made): (usize, MadeOut<'_>),
+        when: SimTime,
+    ) {
         let Some(held) = self.looks.get_mut(look) else {
             return;
         };
-        held.found = Some(found);
+        if !held.find(kind, made) {
+            return;
+        }
         let reading = readings::of_look(&self.knowledge, held);
         if let Some(record) = self.records.get_mut(&held.belief) {
             record.reread(reading, when);

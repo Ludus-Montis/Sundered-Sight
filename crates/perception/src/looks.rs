@@ -1,7 +1,13 @@
+use std::collections::BTreeMap;
+
 use form::{Feature, SenseKind};
 use view::BeliefId;
 
-use crate::{Knowledge, made_out::MadeOut};
+use crate::{
+    Knowledge,
+    conditions::{CompareConditions, Conditions},
+    made_out::MadeOut,
+};
 
 /// The looks the character has seen, each matched once against what it knows (Decision
 /// 0130-5 point 5). Few: a look is a distinct set of features, not a place.
@@ -23,9 +29,17 @@ pub(crate) struct Look {
     pub(crate) guess: Option<usize>,
     /// What else it may be: its other candidates, then the kinds surprises on it taught.
     pub(crate) others: Vec<usize>,
-    /// What a later sense last found it to be, once found (Decisions 0130-9 to 0130-11): the
-    /// kind the last patch on it was taken to be, and that patch's sense.
-    pub(crate) found: Option<(usize, SenseKind)>,
+    /// What each later sense found it to be (Decisions 0130-9 to 0130-11, 0169-2): the kind a
+    /// patch of it was taken to be, made out under that sense's best conditions so far.
+    pub(crate) found: BTreeMap<SenseKind, Finding>,
+}
+
+/// One sense's finding on a look: the kind a patch was taken to be, and the conditions it
+/// was made out under.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Finding {
+    pub(crate) kind: usize,
+    pub(crate) conditions: Conditions,
 }
 
 impl Looks {
@@ -63,14 +77,39 @@ impl Look {
             belief,
             guess,
             others,
-            found: None,
+            found: BTreeMap::new(),
         }
     }
 
-    /// What it is expected to be: what a later sense last found it to be, else what its own
-    /// sense took it to be.
-    pub(crate) fn taken_as(&self) -> Option<usize> {
-        self.found.map(|(kind, _)| kind).or(self.guess)
+    /// What `sense` expects it to be: what that sense found it to be, else what the look's own
+    /// sense took it to be (Decision 0169-2), so senses don't judge each other's findings.
+    pub(crate) fn taken_as(&self, sense: SenseKind) -> Option<usize> {
+        self.found
+            .get(&sense)
+            .map(|finding| finding.kind)
+            .or(self.guess)
+    }
+
+    /// Holds that `made` found it to be `kind`, unless that sense's finding already held was
+    /// made out under conditions as good; whether the finding changed.
+    pub(crate) fn find(&mut self, kind: usize, made: MadeOut<'_>) -> bool {
+        let conditions = Conditions::of(made);
+        let better = self
+            .found
+            .get(&made.by)
+            .is_none_or(|held| made.by.better(conditions, held.conditions));
+        if better {
+            self.found.insert(made.by, Finding { kind, conditions });
+        }
+        better
+    }
+
+    /// Each later sense's found kind.
+    pub(crate) fn found_kinds(&self) -> BTreeMap<SenseKind, usize> {
+        self.found
+            .iter()
+            .map(|(&sense, finding)| (sense, finding.kind))
+            .collect()
     }
 
     /// What its sense made out.
