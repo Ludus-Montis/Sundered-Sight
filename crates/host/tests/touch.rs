@@ -253,9 +253,9 @@ fn a_look(belief: &Belief) -> bool {
     matches!(belief.content, BeliefContent::Look { .. })
 }
 
-/// The readings of the looks `updates` change.
-fn looks_changed(updates: &[Update]) -> Vec<&view::Reading> {
-    sent(updates, false, a_look)
+/// The readings of the looks `updates` add, or change.
+fn look_readings(updates: &[Update], adds: bool) -> Vec<&view::Reading> {
+    sent(updates, adds, a_look)
         .into_iter()
         .filter_map(|belief| match &belief.content {
             BeliefContent::Look { reading, .. } => Some(reading),
@@ -264,28 +264,32 @@ fn looks_changed(updates: &[Update]) -> Vec<&view::Reading> {
         .collect()
 }
 
+/// The names of the kinds `readings` guess by what was felt elsewhere on their look, `None`
+/// for an unnamed kind.
+fn felt_elsewhere(readings: &[&view::Reading]) -> Vec<Option<String>> {
+    readings
+        .iter()
+        .filter_map(|reading| reading.guess.as_ref())
+        .filter(|guess| (guess.by, guess.elsewhere) == (SenseKind::Touch, true))
+        .map(|guess| guess.kind.name.clone())
+        .collect()
+}
+
 #[test]
 fn the_session_sends_looks_and_their_changes() {
     let mut session = session_knowing(knowing_ground());
 
     let first = session.updates();
-    let looks = sent(&first, true, a_look);
+    let looks = look_readings(&first, true);
     assert_eq!(looks.len(), 2, "earth and grey stone");
     assert_eq!(
         patches_added(&first),
         vec![(band(0, 1, 4), false)],
         "as expected"
     );
-    let felt_elsewhere = looks
-        .iter()
-        .filter_map(|belief| match &belief.content {
-            BeliefContent::Look { reading, .. } => reading.guess.as_ref(),
-            _ => None,
-        })
-        .filter(|guess| (guess.by, guess.elsewhere) == (SenseKind::Touch, true))
-        .count();
     assert_eq!(
-        felt_elsewhere, 1,
+        felt_elsewhere(&looks),
+        [Some("ground".to_owned())],
         "the floor's look, as the ground underfoot felt (Decision 0130-9)"
     );
 
@@ -296,28 +300,20 @@ fn the_session_sends_looks_and_their_changes() {
     // Ground had no broader kind, so the surprise formed one over it and the kind it taught:
     // both looks change, and only the rock's is taken for the kind it taught, and could be
     // ground, what it was taken for before.
-    let readings = looks_changed(&walked);
+    let readings = look_readings(&walked, false);
     assert_eq!(readings.len(), 2, "earth's look and the rock's");
     assert!(
         readings.iter().all(|reading| reading.broader.is_some()),
         "each now under the kind formed over ground"
     );
-    let others = readings
-        .iter()
-        .map(|reading| reading.others.len())
-        .collect::<Vec<_>>();
+    let others = readings.iter().map(|reading| reading.others.len());
     assert_eq!(
-        others.iter().sum::<usize>(),
+        others.sum::<usize>(),
         1,
         "one look could be what it was taken for"
     );
     assert!(
-        readings
-            .iter()
-            .any(|reading| reading
-                .guess
-                .as_ref()
-                .is_some_and(|guess| guess.kind.name.is_none() && guess.elsewhere)),
+        felt_elsewhere(&readings).contains(&None),
         "the rock's look, as the wall felt"
     );
     assert!(

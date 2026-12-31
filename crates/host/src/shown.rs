@@ -58,8 +58,7 @@ impl Shown {
 
 /// Whether the frontend already shows `now`, having been shown `before`. Presences, patches
 /// and looks compare by value; a place's volume by identity, never by its samples (about 5,800
-/// a region); a stretch by its samples' identity and its reading's value, since perception
-/// makes new samples whenever a stretch changes.
+/// a region).
 fn unchanged(before: &Belief, now: &Belief) -> bool {
     match (&before.content, &now.content) {
         (BeliefContent::Presence { location: was }, BeliefContent::Presence { location: is }) => {
@@ -71,16 +70,6 @@ fn unchanged(before: &Belief, now: &Belief) -> bool {
         ) => Arc::ptr_eq(was, is),
         (was @ BeliefContent::Patch { .. }, is @ BeliefContent::Patch { .. })
         | (was @ BeliefContent::Look { .. }, is @ BeliefContent::Look { .. }) => was == is,
-        (
-            BeliefContent::Stretch {
-                samples: was_at,
-                reading: was,
-            },
-            BeliefContent::Stretch {
-                samples: is_at,
-                reading: is,
-            },
-        ) => Arc::ptr_eq(was_at, is_at) && was == is,
         _ => false,
     }
 }

@@ -1,5 +1,6 @@
-//! A contact: a new patch, judged against what its look leads the character to expect, and
-//! what a surprise teaches (Decision 0130-5 points 6 and 7).
+//! A contact: a new patch, judged against what its look leads the character to expect, what a
+//! surprise teaches (Decision 0130-5 points 6 and 7), and what its look is then taken to be
+//! (Decision 0130-9).
 
 use form::{Feature, SenseKind};
 use observation::{ContactPart, Noticed, Observation, PerceivedPosition};
@@ -7,7 +8,7 @@ use quantities::{spatial::WorldPosition, time::SimTime};
 use view::{BeliefContent, BeliefLocation};
 
 use super::{Felt, Perception};
-use crate::{BeliefRecord, contiguity, patches::PATCH, readings, stretches, surfaces::Surfaces};
+use crate::{BeliefRecord, patches::PATCH, readings, surfaces::Surfaces};
 
 impl Perception {
     /// Holds a contact as a new patch, if it is new (Decision 0130-3): judged against what its
@@ -29,7 +30,7 @@ impl Perception {
             .as_deref()
             .and_then(|look| self.surprise(look, features));
         let stood_out = match look.as_deref().and_then(|look| self.looks.get(look)) {
-            Some(held) if held.guess.is_some() => surprised.is_some(),
+            Some(held) if held.taken_as().is_some() => surprised.is_some(),
             _ => unlike_nearest,
         };
         if let (Some(look), Some(expected)) = (look.as_deref(), surprised) {
@@ -38,7 +39,7 @@ impl Perception {
         let held = (*part, *at, features.as_slice());
         let taken = self.form_patch(held, look.as_deref(), (stood_out, observation.when));
         if let (Some(look), Some(kind)) = (look.as_deref(), taken) {
-            self.guess_nearby(*at, (look, kind, features), observation.when);
+            self.take_look_as(look, (kind, features), observation.when);
         }
     }
 
@@ -50,9 +51,10 @@ impl Perception {
         (!features.is_empty()).then(|| features.to_vec())
     }
 
-    /// The kind `look` led the character to expect, if `felt` doesn't fit it: a surprise.
+    /// The kind `look` led the character to expect, as it is taken to be now, if `felt`
+    /// doesn't fit it: a surprise.
     fn surprise(&self, look: &[Feature], felt: &[Feature]) -> Option<usize> {
-        let expected = self.looks.get(look)?.guess?;
+        let expected = self.looks.get(look)?.taken_as()?;
         let kind = self.knowledge.kind(expected)?;
         (!kind.fits(SenseKind::Touch, felt)).then_some(expected)
     }
@@ -68,7 +70,7 @@ impl Perception {
                 .kind(kind)
                 .is_some_and(|kind| kind.fits(SenseKind::Touch, felt))
         };
-        if held.others.iter().any(|&kind| fits(kind)) {
+        if held.candidates().any(fits) {
             return;
         }
         let learned = self.knowledge.learn(look, felt, expected);
@@ -76,13 +78,12 @@ impl Perception {
         self.reread(when);
     }
 
-    /// Reads every look, patch and stretch again from what it rests on, after a kind is
-    /// learned (spec 0130, 3b.3b settled point 10). Whether a patch stood out stays as it was;
-    /// a reading that comes out the same isn't sent again, since the session compares by
-    /// value.
+    /// Reads every look and patch again from what it rests on, after a kind is learned (spec
+    /// 0130, 3b.3b settled point 10). Whether a patch stood out stays as it was; a reading that
+    /// comes out the same isn't sent again, since the session compares by value.
     ///
-    /// Cost: O(l + p + s) readings rebuilt over l looks, p patches and s stretches, each a
-    /// few small allocations; once per kind learned, which is rare.
+    /// Cost: O(l + p) readings rebuilt over l looks and p patches, each a few small
+    /// allocations; once per kind learned, which is rare.
     fn reread(&mut self, when: SimTime) {
         let knowledge = &self.knowledge;
         let looks = &self.looks;
@@ -94,11 +95,6 @@ impl Perception {
             let look = patch.look.as_deref().and_then(|look| looks.get(look));
             let (reading, _) = readings::of_patch(knowledge, look, &patch.features);
             readings.push((patch.belief, reading));
-        }
-        for (belief, look, kind, felt) in self.stretches.each() {
-            if let Some(look) = looks.get(look) {
-                readings.push((belief, readings::of_stretch(knowledge, look, (kind, felt))));
-            }
         }
         for (belief, reading) in readings {
             if let Some(record) = self.records.get_mut(&belief) {
@@ -137,34 +133,19 @@ impl Perception {
         taken
     }
 
-    /// Forms the stretch of `look` joined to a patch felt at `at` as `kind` (spec 0130, 3b.3b
-    /// settled points 2 and 8; Decision 0130-8), taking its samples from earlier stretches,
-    /// which change, or are dropped when left with none.
-    fn guess_nearby(
-        &mut self,
-        at: WorldPosition,
-        (look, kind, felt): (&[Feature], usize, &[Feature]),
-        when: SimTime,
-    ) {
-        let Some(held) = self.looks.get(look) else {
+    /// Takes `look` to be `kind`, as felt `felt` on a patch of it, everywhere it is seen
+    /// (Decision 0130-9), and reads it again; a reading that comes out the same isn't sent
+    /// again, since the session compares by value.
+    ///
+    /// Cost: one reading rebuilt, a few small allocations, once per new patch.
+    fn take_look_as(&mut self, look: &[Feature], (kind, felt): (usize, &[Feature]), when: SimTime) {
+        let Some(held) = self.looks.get_mut(look) else {
             return;
         };
-        let reading = readings::of_stretch(&self.knowledge, held, (kind, felt));
-        let surfaces = Surfaces::around(at, |region| self.volume(region));
-        let Some((start, _)) = surfaces.solid_nearest(at) else {
-            return;
-        };
-        let steps = contiguity::trace(&surfaces, start, look);
-        let samples = stretches::positions(&steps);
-        let id = self.next_id();
-        for (earlier, left) in self.stretches.take(id, steps, (look, kind, felt)) {
-            if left.is_empty() {
-                self.records.remove(&earlier);
-            } else if let Some(record) = self.records.get_mut(&earlier) {
-                record.resample(left, when);
-            }
+        held.felt = Some((kind, felt.to_vec()));
+        let reading = readings::of_look(&self.knowledge, held);
+        if let Some(record) = self.records.get_mut(&held.belief) {
+            record.reread(reading, when);
         }
-        let content = BeliefContent::Stretch { samples, reading };
-        self.records.insert(id, BeliefRecord::new(content, when));
     }
 }

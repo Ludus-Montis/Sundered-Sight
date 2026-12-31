@@ -1,22 +1,26 @@
 //! The readings perception sends (Decision 0130-5 point 9; spec 0130, 3b.3b settled point 9):
-//! of a look, a patch and a stretch.
+//! of a look and of a patch.
 
 use form::{Feature, SenseKind};
 use view::{Guess, KnownFeature, Reading};
 
 use crate::{Knowledge, fold::fold, knowledge::kind::banded, looks::Look};
 
-/// A look's reading: its guess by sight, its others, and its features as sight made them out.
+/// A look's reading: its features as sight made them out; once felt, its guess is what it was
+/// last felt as, by touch, felt elsewhere, among the look's candidates, and it is taken to be
+/// like what was felt (Decision 0130-9); until then, its guess is sight's, and it is taken to
+/// be as it looks.
 pub(crate) fn of_look(knowledge: &Knowledge, look: &Look) -> Reading {
-    let guess = look.guess.map(|kind| (kind, SenseKind::Sight, false));
     let features = fold(&look.features, &[]);
-    let substance = banded_only(&look.features);
-    reading(
-        knowledge,
-        guess,
-        look.candidates().collect(),
-        (features, substance),
-    )
+    let Some((kind, felt)) = &look.felt else {
+        let guess = look.guess.map(|kind| (kind, SenseKind::Sight, false));
+        let made_out = (features, banded_only(&look.features));
+        return reading(knowledge, guess, look.candidates().collect(), made_out);
+    };
+    let mut candidates = vec![*kind];
+    candidates.extend(look.candidates().filter(|other| other != kind));
+    let guess = Some((*kind, SenseKind::Touch, true));
+    reading(knowledge, guess, candidates, (features, banded_only(felt)))
 }
 
 /// A patch's reading, felt as `felt` on `look`, and the kind it is taken to be: the first of
@@ -42,22 +46,8 @@ pub(crate) fn of_patch(
     (reading(knowledge, guess, candidates, made_out), taken)
 }
 
-/// A stretch's reading, on `look`, guessed as `kind` by what was felt nearby, `felt`, which it
-/// is taken to be like; the look's candidates are its others.
-pub(crate) fn of_stretch(
-    knowledge: &Knowledge,
-    look: &Look,
-    (kind, felt): (usize, &[Feature]),
-) -> Reading {
-    let mut candidates = vec![kind];
-    candidates.extend(look.candidates().filter(|&other| other != kind));
-    let made_out = (fold(&look.features, &[]), banded_only(felt));
-    let guess = Some((kind, SenseKind::Touch, true));
-    reading(knowledge, guess, candidates, made_out)
-}
-
 /// A reading of `features`, taken to be like `substance`, guessed as `guess` (its kind, by
-/// which sense, whether nearby) among `candidates`, the guess's kind among them; the rest are
+/// which sense, whether felt elsewhere) among `candidates`, the guess's kind among them; the rest are
 /// its others.
 fn reading(
     knowledge: &Knowledge,
@@ -70,11 +60,11 @@ fn reading(
         broader: knowledge
             .broader_of_all(&candidates)
             .and_then(|kind| knowledge.known(kind)),
-        guess: guess.and_then(|(kind, by, nearby)| {
+        guess: guess.and_then(|(kind, by, elsewhere)| {
             Some(Guess {
                 kind: knowledge.known(kind)?,
                 by,
-                nearby,
+                elsewhere,
             })
         }),
         others: candidates

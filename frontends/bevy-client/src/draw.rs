@@ -155,11 +155,8 @@ pub(crate) fn draw(
                         spawn_for(&mut commands, (&assets, &known), &mut meshes, &belief);
                     drawn.0.insert(belief.id, entities);
                 }
-                // Patches, looks and stretches are drawn through the terrain's pattern, by
-                // `repattern`.
-                BeliefContent::Patch { .. }
-                | BeliefContent::Look { .. }
-                | BeliefContent::Stretch { .. } => {}
+                // Patches and looks are drawn through the terrain's pattern, by `repattern`.
+                BeliefContent::Patch { .. } | BeliefContent::Look { .. } => {}
             },
             Update::Remove(id) => despawn_all(&mut commands, drawn.0.remove(&id)),
         }
@@ -168,7 +165,7 @@ pub(crate) fn draw(
 
 /// Draws `belief`: a presence as its marker, standing at its feet, and a place as its
 /// region's mesh, patterned by what is `known`, or nothing for a region with no surface. A
-/// patch, look or stretch draws nothing of its own.
+/// patch or look draws nothing of its own.
 ///
 /// Cost: a place meshes its region (Decision 0117-2) and adds one mesh asset; only when it
 /// is added or changed, never on a quiet frame.
@@ -212,9 +209,7 @@ fn spawn_for(
                 .id();
             vec![terrain]
         }
-        BeliefContent::Patch { .. }
-        | BeliefContent::Look { .. }
-        | BeliefContent::Stretch { .. } => Vec::new(),
+        BeliefContent::Patch { .. } | BeliefContent::Look { .. } => Vec::new(),
     }
 }
 
@@ -222,7 +217,7 @@ fn spawn_for(
 /// point 3): rewrites its mesh's two UV buffers in place, never meshing it again.
 ///
 /// Cost: per region touched, one reading found a quad, as [`pattern`] costs, and its two UV
-/// buffers replaced; only on a frame whose updates change a patch, look or stretch.
+/// buffers replaced; only on a frame whose updates change a patch or look.
 fn repattern(
     terrain: &Query<(&Looks, &Mesh3d)>,
     meshes: &mut Assets<Mesh>,

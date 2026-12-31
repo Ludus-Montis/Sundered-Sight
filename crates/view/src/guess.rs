@@ -9,6 +9,6 @@ pub struct Guess {
     pub kind: KnownKind,
     /// The sense that says so: by the look of it, or by the feel of it.
     pub by: SenseKind,
-    /// Whether by what was felt nearby, rather than here (3b.3b settled point 2).
-    pub nearby: bool,
+    /// Whether by what was felt elsewhere on its look, rather than here (Decision 0130-9).
+    pub elsewhere: bool,
 }

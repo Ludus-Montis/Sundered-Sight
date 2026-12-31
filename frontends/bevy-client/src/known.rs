@@ -5,14 +5,11 @@
 //! Watched (#153): it picks which reading a point shows, and words it; which kind leads and
 //! what is confirmed stay perception's.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::Arc,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use api::Update;
 use bevy::prelude::Resource;
-use form::{Feature, RegionIndex, sample_spacing};
+use form::{Feature, RegionIndex};
 use quantities::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 use view::{BeliefContent, BeliefId, BeliefLocation, Reading};
 
@@ -40,12 +37,13 @@ pub fn reading(pinged: Pinged, at: WorldPosition, known: &Known, look: &[Feature
 }
 
 /// The readings the client has been sent, by belief id: each patch's, with where it is and
-/// how far it reaches; each look's, with its features; each stretch's, with its samples, and
-/// the stretches with samples in each region, so a face finds those near it.
+/// how far it reaches; each look's, with its features. Patches are indexed by the regions they
+/// reach and looks kept apart, so a face finds what is near it without walking every patch.
 #[derive(Resource, Default)]
 pub struct Known {
     held: BTreeMap<BeliefId, Held>,
-    stretches_in: BTreeMap<RegionIndex, BTreeSet<BeliefId>>,
+    patches_in: BTreeMap<RegionIndex, BTreeSet<BeliefId>>,
+    looks: BTreeSet<BeliefId>,
 }
 
 /// What a change to what is known touches, for the faces drawn by it (spec 0130, 3b.3c
@@ -54,8 +52,8 @@ pub struct Known {
 pub enum Touched {
     /// No face is drawn by it: a presence, a place, or a belief not held.
     Nothing,
-    /// The faces of these regions: a patch's region and those within its reach, or the
-    /// regions of a stretch's samples, before the change and after.
+    /// The faces of these regions: a patch's region and those within its reach, before the
+    /// change and after.
     Regions(BTreeSet<RegionIndex>),
     /// The faces of every region holding this look: one new, gone, or now taken to be
     /// something else.
@@ -73,34 +71,24 @@ enum Held {
         features: Vec<Feature>,
         reading: Reading,
     },
-    Stretch {
-        samples: Arc<[WorldPosition]>,
-        reading: Reading,
-    },
 }
 
 impl Known {
-    /// Follows one update: a patch, look or stretch added or changed is held as it now is, one
-    /// removed is dropped; other beliefs are ignored. What the change touches, before and after.
+    /// Follows one update: a patch or look added or changed is held as it now is, one removed
+    /// is dropped; other beliefs are ignored. What the change touches, before and after.
     ///
-    /// Cost: a stretch's samples are walked once each way, to index them by region.
+    /// Cost: O(r log n) for the r regions a patch reaches, a handful, to index it.
     pub fn apply(&mut self, update: &Update) -> Touched {
         let (id, now) = match update {
             Update::Add(belief) | Update::Change(belief) => (belief.id, Held::of(&belief.content)),
             Update::Remove(id) => (*id, None),
         };
         let was = self.held.remove(&id);
-        if let Some(Held::Stretch { samples, .. }) = &was {
-            for region in regions_of(samples) {
-                if let Some(ids) = self.stretches_in.get_mut(&region) {
-                    ids.remove(&id);
-                }
-            }
+        if let Some(was) = &was {
+            self.unindex(id, was);
         }
-        if let Some(Held::Stretch { samples, .. }) = &now {
-            for region in regions_of(samples) {
-                self.stretches_in.entry(region).or_default().insert(id);
-            }
+        if let Some(now) = &now {
+            self.index(id, now);
         }
         let touched = touched_by(was.as_ref(), now.as_ref());
         if let Some(now) = now {
@@ -111,33 +99,37 @@ impl Known {
 
     /// The reading for a surface struck at `at`, drawn as `look` there (spec 0130, 3b.3b
     /// settled point 5): the nearest patch that reaches it, as far as its own size; else the
-    /// stretch with the sample nearest it, within a sample's spacing; else the look.
+    /// look (Decision 0130-9).
     ///
-    /// Cost: O(p + s + l) over p patches and l looks held, and s samples of the stretches in
-    /// the regions within a spacing of `at`.
+    /// Cost: O((k + l) log n) over the k patches reaching `at`'s region and the l looks held,
+    /// a few each; once per quad drawn.
     pub fn at(&self, at: WorldPosition, look: &[Feature]) -> Option<&Reading> {
-        let patch = self.held.values().filter_map(|held| match held {
-            Held::Patch {
-                at: held,
-                reach,
-                reading,
-            } => {
-                let distance = held.distance_to(at);
-                (distance <= *reach).then_some((distance.metres(), reading))
-            }
-            Held::Look { .. } | Held::Stretch { .. } => None,
-        });
+        let patch = self
+            .patches_in
+            .get(&RegionIndex::containing(at))
+            .into_iter()
+            .flatten()
+            .filter_map(|id| match self.held.get(id) {
+                Some(Held::Patch {
+                    at: held,
+                    reach,
+                    reading,
+                }) => {
+                    let distance = held.distance_to(at);
+                    (distance <= *reach).then_some((distance.metres(), reading))
+                }
+                Some(Held::Look { .. }) | None => None,
+            });
         let seen = || {
-            self.held.values().find_map(|held| match held {
-                Held::Look { features, reading } if !look.is_empty() && features == look => {
+            self.looks.iter().find_map(|id| match self.held.get(id) {
+                Some(Held::Look { features, reading }) if !look.is_empty() && features == look => {
                     Some(reading)
                 }
-                Held::Patch { .. } | Held::Look { .. } | Held::Stretch { .. } => None,
+                Some(Held::Patch { .. } | Held::Look { .. }) | None => None,
             })
         };
         patch
             .fold(None, nearer)
-            .or_else(|| self.stretch_at(at))
             .map(|(_, reading)| reading)
             .or_else(seen)
     }
@@ -149,26 +141,35 @@ impl Known {
             .map_or(look, |reading| reading.substance.as_slice())
     }
 
-    /// The stretch with the sample nearest `at`, within a sample's spacing, and how far.
-    fn stretch_at(&self, at: WorldPosition) -> Option<(f64, &Reading)> {
-        let spacing = sample_spacing().metres();
-        let ids = regions_within(at, sample_spacing())
-            .into_iter()
-            .filter_map(|region| self.stretches_in.get(&region))
-            .flatten()
-            .collect::<BTreeSet<_>>();
-        ids.into_iter()
-            .filter_map(|id| match self.held.get(id) {
-                Some(Held::Stretch { samples, reading }) => Some((samples, reading)),
-                _ => None,
-            })
-            .flat_map(|(samples, reading)| {
-                samples
-                    .iter()
-                    .map(move |sample| (sample.distance_to(at).metres(), reading))
-            })
-            .filter(|(distance, _)| *distance <= spacing)
-            .fold(None, nearer)
+    /// Indexes `held` as belief `id`: a patch under each region it reaches, a look among the
+    /// looks.
+    fn index(&mut self, id: BeliefId, held: &Held) {
+        match held {
+            Held::Patch { at, reach, .. } => {
+                for region in regions_within(*at, *reach) {
+                    self.patches_in.entry(region).or_default().insert(id);
+                }
+            }
+            Held::Look { .. } => {
+                self.looks.insert(id);
+            }
+        }
+    }
+
+    /// Takes belief `id`, held as `held`, out of the indexes.
+    fn unindex(&mut self, id: BeliefId, held: &Held) {
+        match held {
+            Held::Patch { at, reach, .. } => {
+                for region in regions_within(*at, *reach) {
+                    if let Some(ids) = self.patches_in.get_mut(&region) {
+                        ids.remove(&id);
+                    }
+                }
+            }
+            Held::Look { .. } => {
+                self.looks.remove(&id);
+            }
+        }
     }
 }
 
@@ -189,22 +190,16 @@ impl Held {
                 features: features.clone(),
                 reading: reading.clone(),
             }),
-            BeliefContent::Stretch { samples, reading } => Some(Held::Stretch {
-                samples: Arc::clone(samples),
-                reading: reading.clone(),
-            }),
             BeliefContent::Presence { .. } | BeliefContent::Place(_) => None,
         }
     }
 
-    /// The faces it draws: a patch's regions within its reach, a stretch's samples' regions,
-    /// or a look's.
+    /// The faces it draws: a patch's regions within its reach, or a look's.
     fn touches(&self) -> Touched {
         match self {
             Held::Patch { at, reach, .. } => {
                 Touched::Regions(regions_within(*at, *reach).into_iter().collect())
             }
-            Held::Stretch { samples, .. } => Touched::Regions(regions_of(samples)),
             Held::Look { features, .. } => Touched::Look(features.clone()),
         }
     }
@@ -234,14 +229,6 @@ fn touched_by(was: Option<&Held>, now: Option<&Held>) -> Touched {
         (_, Some(touched)) | (Some(touched), None) => touched,
         (None, None) => Touched::Nothing,
     }
-}
-
-/// The regions `samples` lie in.
-fn regions_of(samples: &[WorldPosition]) -> BTreeSet<RegionIndex> {
-    samples
-        .iter()
-        .map(|&sample| RegionIndex::containing(sample))
-        .collect()
 }
 
 /// The regions holding any point within `distance` of `at`, along each axis.

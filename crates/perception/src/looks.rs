@@ -16,11 +16,14 @@ pub(crate) struct Look {
     pub(crate) features: Vec<Feature>,
     /// Its belief.
     pub(crate) belief: BeliefId,
-    /// What it was taken to be when first matched, fixed from then on (Decision 0130-5 point
-    /// 8): its one candidate, or none.
+    /// What sight took it to be when first matched (Decision 0130-5 point 8): its one
+    /// candidate, or none.
     pub(crate) guess: Option<usize>,
     /// What else it may be: its other candidates, then the kinds surprises on it taught.
     pub(crate) others: Vec<usize>,
+    /// What it was last felt as, once felt (Decision 0130-9): the kind the last patch on it was
+    /// taken to be, and what was felt there.
+    pub(crate) felt: Option<(usize, Vec<Feature>)>,
 }
 
 impl Looks {
@@ -61,10 +64,16 @@ impl Look {
             belief,
             guess,
             others,
+            felt: None,
         }
     }
 
-    /// Everything it may be: its guess, then its others.
+    /// What it is taken to be: what it was last felt as, else what sight took it to be.
+    pub(crate) fn taken_as(&self) -> Option<usize> {
+        self.felt.as_ref().map(|(kind, _)| *kind).or(self.guess)
+    }
+
+    /// Everything it may be: sight's guess, then its others.
     pub(crate) fn candidates(&self) -> impl Iterator<Item = usize> + '_ {
         self.guess.into_iter().chain(self.others.iter().copied())
     }

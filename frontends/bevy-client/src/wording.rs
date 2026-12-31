@@ -41,7 +41,7 @@ pub fn worded(reading: &Reading) -> String {
 /// empty when nothing set it apart either. A look's `light`ness leads where it is "looks"
 /// (Decision 0130-8): touch doesn't make out colour.
 fn guess_worded(guess: &Guess, broader: Option<&KnownKind>, light: Option<&str>) -> String {
-    let (verb, light) = match (guess.by, guess.nearby) {
+    let (verb, light) = match (guess.by, guess.elsewhere) {
         (SenseKind::Touch, false) => ("feels", None),
         (SenseKind::Sight, _) | (SenseKind::Touch, true) => ("looks", light),
     };

@@ -1,14 +1,10 @@
 use form::{Feature, PlaceForm};
 
-use std::sync::Arc;
-
-use quantities::spatial::WorldPosition;
-
 use crate::{BeliefLocation, Reading};
 
 /// What a belief holds, by kind (Decision 0108-2): something present and where it is, a
-/// place and its form, a patch of a surface, a look, or a stretch of surface guessed from a
-/// patch beside it, each of the last three with what it is taken to be.
+/// place and its form, a patch of a surface, or a look, each of the last two with what it is
+/// taken to be.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BeliefContent {
     /// Something present, followed over time: a creature, an object.
@@ -33,19 +29,11 @@ pub enum BeliefContent {
         stood_out: bool,
     },
     /// A look: one set of features sight made out, wherever it is seen, and what the
-    /// character takes what looks so to be (Decision 0130-5 point 5).
+    /// character takes what looks so to be (Decision 0130-5 point 5): what it was last felt
+    /// as, once felt (Decision 0130-9).
     Look {
         /// The look, as sight made it out: a palette entry's features.
         features: Vec<Feature>,
-        /// What it is taken to be.
-        reading: Reading,
-    },
-    /// A stretch of surface joined to a felt patch, guessed by what was felt there (spec
-    /// 0130, 3b.3b settled points 2 and 8).
-    Stretch {
-        /// Its surface samples, shared rather than copied: a couple of hundred, sent on
-        /// every frame a belief is.
-        samples: Arc<[WorldPosition]>,
         /// What it is taken to be.
         reading: Reading,
     },

@@ -9,7 +9,6 @@ use super::{
     BeliefRecord, Evidence, Knowledge, Patches,
     looks::{Look, Looks},
     readings,
-    stretches::Stretches,
 };
 
 mod contact;
@@ -37,8 +36,6 @@ pub struct Perception {
     knowledge: Knowledge,
     /// The looks it has seen and what each may be; their beliefs are among `records`.
     looks: Looks,
-    /// The stretches guessed from patches; their beliefs are among `records`.
-    stretches: Stretches,
     /// Each patch's belief, the look it met and what was felt, to read it again when a kind
     /// is learned (spec 0130, 3b.3b settled point 10).
     felt: Vec<Felt>,
@@ -67,7 +64,7 @@ impl Perception {
     /// patch, and may surprise.
     ///
     /// Cost: O(log n) in n beliefs, for two map lookups; a place also matches each look new
-    /// to it, and a contact costs as [`Patches::judge`] and contiguity's tracing say.
+    /// to it, and a contact costs as [`Patches::judge`] says, and a reading of its look.
     pub fn believe(&mut self, observation: &Observation) {
         let Some(evidence) = Evidence::of(observation) else {
             self.hold_contact(observation);
@@ -89,8 +86,8 @@ impl Perception {
     /// Every belief the character holds, in `BeliefId` order, which is the order they were
     /// formed.
     ///
-    /// Cost: O(n) in n beliefs, as they are walked. Each is cloned: a place's volume and a
-    /// stretch's samples by their `Arc`, never their samples.
+    /// Cost: O(n) in n beliefs, as they are walked. Each is cloned: a place's volume by its
+    /// `Arc`, never its samples.
     pub fn beliefs(&self) -> impl Iterator<Item = Belief> + '_ {
         self.records
             .iter()
