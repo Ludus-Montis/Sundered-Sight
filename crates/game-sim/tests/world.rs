@@ -29,6 +29,7 @@ use quantities::{
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
     time::{SimDuration, SimTime},
 };
+use sense_kind::SenseKind;
 use std::num::NonZeroU16;
 
 /// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2).
@@ -105,12 +106,16 @@ fn physique() -> Physique {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(RADIUS),
-        touch: SenseAbility {
-            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-        },
-        sight: SenseAbility {
-            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-        },
+        senses: [SenseKind::Touch, SenseKind::Sight]
+            .into_iter()
+            .map(|sense| (sense, acuity_of_four()))
+            .collect(),
+    }
+}
+
+fn acuity_of_four() -> SenseAbility {
+    SenseAbility {
+        acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
     }
 }
 
@@ -600,13 +605,36 @@ fn a_gap_narrower_than_the_body_blocks() {
 #[test]
 fn a_creature_sees_with_its_acuity() {
     let (world, creature) = world_with_creature(floor());
-    let four = SenseAbility {
-        acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-    };
-    assert_eq!(world.sight_of(creature), Some(four));
+    assert_eq!(
+        world.ability(creature, SenseKind::Sight),
+        Some(acuity_of_four())
+    );
 
     let (unknown, world) = unknown_id_and_world();
-    assert_eq!(world.sight_of(unknown), None);
+    assert_eq!(world.ability(unknown, SenseKind::Sight), None);
+}
+
+// #169 fix 7 (Decision 0169-6): a creature has the senses its physique gives it, each by
+// kind, and lacks any other.
+
+#[test]
+fn a_creature_lacks_a_sense_its_physique_does_not_give() {
+    let (world, creature) = world_with_creature(floor());
+    assert_eq!(world.ability(creature, SenseKind::Echolocation), None);
+
+    let mut world = World::new(floor(), materials());
+    let blind = Physique {
+        senses: [(SenseKind::Touch, acuity_of_four())].into_iter().collect(),
+        ..physique()
+    };
+    let creature = world
+        .spawn_creature(at(0.0, 0.0, 0.0), blind)
+        .expect("the origin has ground");
+    assert_eq!(world.ability(creature, SenseKind::Sight), None);
+    assert_eq!(
+        world.ability(creature, SenseKind::Touch),
+        Some(acuity_of_four())
+    );
 }
 
 // Spec 0130, 3b.3a R12: the body slides along what it meets (Decision 0130-4 point 5).
