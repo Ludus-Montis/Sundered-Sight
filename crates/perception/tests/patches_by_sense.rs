@@ -7,10 +7,6 @@
 //! 0.5 m made out the same, and a new patch stands out if it differs from the nearest the same
 //! part met, or, while that part has met nothing, from the nearest of any part. A sense's very
 //! first patch stands out.
-#![expect(
-    clippy::expect_used,
-    reason = "test helpers fail the test on invalid fixtures"
-)]
 
 mod fixtures;
 

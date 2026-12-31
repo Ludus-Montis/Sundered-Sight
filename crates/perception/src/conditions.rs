@@ -49,6 +49,8 @@ impl CompareConditions for SenseKind {
             SenseKind::Sight => new.finest < held.finest,
             // The touching part folds in here with #141: the hand beats the body.
             SenseKind::Touch => new.finest < held.finest,
+            // Distance and noise fold in here once a sense reports it (#179).
+            SenseKind::Echolocation => new.finest < held.finest,
         }
     }
 }

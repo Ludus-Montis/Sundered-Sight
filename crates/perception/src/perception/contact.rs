@@ -8,7 +8,13 @@ use quantities::{spatial::WorldPosition, time::SimTime};
 use view::{BeliefContent, BeliefLocation};
 
 use super::{HeldPatch, Perception};
-use crate::{BeliefRecord, made_out::MadeOut, patches::PATCH, readings, surfaces::Surfaces};
+use crate::{
+    BeliefRecord,
+    made_out::MadeOut,
+    patches::{Contact, PATCH},
+    readings,
+    surfaces::Surfaces,
+};
 
 impl Perception {
     /// Holds a contact as a new patch, if it is new (Decision 0130-3): judged against what its
@@ -22,7 +28,12 @@ impl Perception {
         else {
             return;
         };
-        let Some(unlike_nearest) = self.patches.judge(*part, *at, features) else {
+        let contact = Contact {
+            sense: observation.sense,
+            part: *part,
+            at: *at,
+        };
+        let Some(unlike_nearest) = self.patches.judge(contact, features) else {
             return;
         };
         let made = MadeOut {
@@ -130,7 +141,12 @@ impl Perception {
         };
         let id = self.next_id();
         self.records.insert(id, BeliefRecord::new(content, when));
-        self.patches.hold(part, at, made.features.to_vec());
+        let contact = Contact {
+            sense: made.by,
+            part,
+            at,
+        };
+        self.patches.hold(contact, made.features.to_vec());
         self.held_patches.push(HeldPatch {
             belief: id,
             look: look.map(<[Feature]>::to_vec),
