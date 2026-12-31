@@ -1182,8 +1182,10 @@ felt, others, features }`, `guess` and `felt` each an `Option<KnownKind>`; `Gues
 `Reading.substance` go. 3b.3c's step is now *the pattern draws the look*. The requirements
 change so:
 
-- **R22:** after a surprise, the look still reads stone by sight, and felt the learned kind.
-  [`a_surprise_teaches_an_unnamed_kind`, `a_surprise_without_a_broader_kind_forms_one`]
+- **R22:** after a surprise, the look still reads stone by sight, and felt the learned kind;
+  a second touch of the same stuff learns nothing new and doesn't stand out.
+  [`a_surprise_teaches_an_unnamed_kind`, `a_surprise_without_a_broader_kind_forms_one`,
+  `a_kind_already_learned_is_not_learned_again`]
 - **R23:** a patch reads its look's guess, and felt the kind what was felt fits.
   [`a_patch_reads_what_was_felt_and_seen`, `a_patch_felt_as_expected_is_confirmed`]
 - **R24** becomes *A touch tells the whole look* (`perception/tests/touched_looks.rs`): a patch
@@ -1200,12 +1202,14 @@ change so:
 - **R27:** the ping words what is seen, then on a new line what was felt: a named kind "felt
   like stone", an unnamed one by what set it apart, "felt soft and smooth".
   [`a_reading_is_worded_in_parts`, `a_ping_reads_what_it_hit`]
+- **R19:** a look's guess is the kind itself. [`the_background_teaches_kinds`]
 - **R28** goes: nothing reads a substance.
 - **R29:** the mesh carries each face's look in its UVs, as before; quads' centres go
   [`looks_give_each_quads_centre` is dropped].
-- **R30** becomes *Faces are drawn by their look* (`bevy-client/tests/pattern.rs`): each quad's
-  values are the middles of its look's bands, 0.5 where it has none.
-  [`each_face_is_drawn_by_its_look`]; `Touched` and its tests go.
+- **R30** becomes *Faces are drawn by their look*: each quad's values are the middles of its
+  look's bands, 0.5 where it has none, which R29's test already checks
+  [`a_mesh_carries_each_faces_look`]; `bevy-client/tests/pattern.rs`, `Touched` and the
+  pattern's public API go.
 - **R31:** in the room, the chalk is drawn smoother and paler than the rock by its look alone,
   and nothing is redrawn when it is touched.
 
