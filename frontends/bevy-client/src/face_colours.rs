@@ -5,7 +5,7 @@ use form::{EntryIndex, Feature, Palette};
 
 /// What a face made out as nothing is drawn in: magenta, as in a missing texture, so it
 /// can't pass for content. Linear light, opaque.
-const NOTHING_MADE_OUT: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
+const NOTHING_DISCERNED: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 
 /// One region's face colours: each palette entry's colour as a vertex colour, worked out
 /// once per entry rather than once per face.
@@ -48,7 +48,7 @@ fn colour_in(palette: &Palette, entry: EntryIndex) -> [f32; 4] {
             | Feature::Slipperiness(_) => None,
         })
     });
-    colour.map_or(NOTHING_MADE_OUT, |colour| {
+    colour.map_or(NOTHING_DISCERNED, |colour| {
         let [red, green, blue] = colour.linear_rgb();
         [red, green, blue, 1.0]
     })
