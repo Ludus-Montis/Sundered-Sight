@@ -136,6 +136,23 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    edge still counts for a tick or two. The legs' strength sets the full push once anatomy has
    it. *Risks:* jumps feeling late (guard: a tap hops within a tick or two; the full hold stays
    short); fiddly to judge (guard: a full hold always clears the trench, with a margin).
+3. **The jump's elements can be toggled while playing, to judge the feel** (owner,
+   2026-12-31). Development keys, sent through the session as a development command so the
+   simulation still decides: F5 cycles the style (push set before take-off, point 2; release
+   cuts the rise; a fixed jump), F6 toggles steering in the air (off, or a share of the walking
+   speed, from content). The default is point 2 without steering. All but the style the owner
+   chooses go once chosen, so this is marked throwaway until that choice. *Risks:* the trial
+   never ends (warning sign: three styles still in the code at 4.3; guard: 4.3's start asks
+   for the choice); styles leak into creatures (guard: the toggle is the session's, for the
+   character only).
+4. **Knock-back is a push in the simulation's API, and four development keys** (owner,
+   2026-12-31). `World::push(id, impulse)` takes an impulse in N·s (new `Mass` and `Impulse`
+   types in `quantities`), the call 4.3's hits and 4.4's blows will make (Decision 0157-2's one
+   balance); in 4.1 it changes the capsule's velocity by impulse over mass. In the client, I,
+   J, K and M hit the character from the front, its left, its right and behind, at a strength
+   from content, marked throwaway until 4.3's hits. A hazard in the dungeon waits for a spec
+   that settles one. *Risks:* the keys linger (guard: the throwaway marker, removed by 4.3);
+   pushes need a part in 4.3 (guard: the call gains a part; it still names the creature).
 
 ## Open, settled at the start of each step
 - **4.1:** what velocity, gravity, the ground and a knock-back are; the jump; the dungeon's
