@@ -7,6 +7,9 @@
 
 > Superseded in part by Decision 0130-10: point 1, the ping says what is seen, then on a line
 > of its own what was felt.
+>
+> Superseded in part by Decision 0130-12: points 1 and 2, a guess no later sense disputes is
+> named without "looks like".
 
 ## Decision
 1. **The ping says what the character takes a surface to be, and only that** (owner,
