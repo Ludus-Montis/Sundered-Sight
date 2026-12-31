@@ -1,5 +1,6 @@
 //! Spec 0006, 3a.5 R7: the binary picks its frontend at launch (`specs/0006-the-split.md`).
 //! Spec 0130, 3b.1 R5: it takes the folder to read content from (Decision 0109-1).
+//! Spec 0184, 4.1 R11: it takes the space in the dungeon to start in.
 //!
 //! Written before the implementation. The arguments come as `std::env::args()` gives them,
 //! program name first.
@@ -125,6 +126,35 @@ fn a_missing_or_repeated_content_folder_is_an_error() {
         };
         assert!(
             error.to_string().contains("--content"),
+            "{error} names the flag"
+        );
+    }
+}
+
+#[test]
+fn a_starting_space_is_read_from_the_command_line() {
+    let rest = ["--still", "30:room.png"];
+    for words in [
+        &["--start", "trench", "--still", "30:room.png"][..],
+        &["--still", "30:room.png", "--start", "trench"],
+    ] {
+        let launch = Launch::from_args(args(words)).expect("a starting space is read");
+        assert_eq!(launch.start.as_deref(), Some("trench"), "for {words:?}");
+        assert_eq!(launch.args, rest, "not passed on, for {words:?}");
+    }
+    let launch = Launch::from_args(args(&rest)).expect("no space is fine");
+    assert_eq!(launch.start, None, "none given: the content's own start");
+}
+
+#[test]
+fn a_missing_or_repeated_starting_space_is_an_error() {
+    for words in [&["--start"][..], &["--start", "entry", "--start", "exit"]] {
+        let read = Launch::from_args(args(words));
+        let Err(error) = read else {
+            panic!("{words:?} was read as a launch");
+        };
+        assert!(
+            error.to_string().contains("--start"),
             "{error} names the flag"
         );
     }
