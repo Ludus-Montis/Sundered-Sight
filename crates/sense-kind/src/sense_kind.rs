@@ -16,11 +16,7 @@ pub enum SenseKind {
 
 impl SenseKind {
     /// Every sense, in order.
-    pub const ALL: [SenseKind; 3] = [
-        SenseKind::Sight,
-        SenseKind::Touch,
-        SenseKind::Echolocation,
-    ];
+    pub const ALL: [SenseKind; 3] = [SenseKind::Sight, SenseKind::Touch, SenseKind::Echolocation];
 }
 
 #[cfg(test)]

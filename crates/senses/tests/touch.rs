@@ -99,12 +99,19 @@ fn physique(bands: u16) -> Physique {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
-        touch: SenseAbility {
-            acuity: Acuity::new(NonZeroU16::new(bands).expect("test count is not zero")),
-        },
-        sight: SenseAbility {
-            acuity: Acuity::new(NonZeroU16::new(bands).expect("test count is not zero")),
-        },
+        senses: [observation::SenseKind::Touch, observation::SenseKind::Sight]
+            .into_iter()
+            .map(|sense| {
+                (
+                    sense,
+                    SenseAbility {
+                        acuity: Acuity::new(
+                            NonZeroU16::new(bands).expect("test count is not zero"),
+                        ),
+                    },
+                )
+            })
+            .collect(),
     }
 }
 

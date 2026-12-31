@@ -44,6 +44,14 @@ class OwnFiles(unittest.TestCase):
              "host", "game", "client", "app"},
         )
 
+    def test_a_sense_kind_change_needs_everything_that_names_a_sense(self):
+        # The simulation and every crate that carries a form (Decision 0169-6).
+        self.assertEqual(
+            areas("crates/sense-kind/src/lib.rs"),
+            {"sense-kind", "sim", "form", "cases", "surface", "observation", "senses", "view",
+             "perception", "api", "host", "game", "client", "app"},
+        )
+
     def test_a_view_change_needs_everything_that_shows_the_view(self):
         self.assertEqual(
             areas("crates/view/src/lib.rs"),
@@ -72,7 +80,7 @@ class SharedInputs(unittest.TestCase):
         for path in ["Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml",
                      ".cargo/config.toml", ".github/workflows/ci.yml"]:
             with self.subTest(path=path):
-                self.assertEqual(areas(path), {"sim", "quantities", "form", "cases", "surface", "observation", "senses",
+                self.assertEqual(areas(path), {"sim", "quantities", "sense-kind", "form", "cases", "surface", "observation", "senses",
                                                "view", "perception", "api", "host", "game",
                                                "client", "app"})
 

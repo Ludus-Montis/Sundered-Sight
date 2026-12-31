@@ -15,6 +15,8 @@ mod world_footing;
 
 use std::collections::BTreeMap;
 
+use sense_kind::SenseKind;
+
 pub use acuity::Acuity;
 pub use contact::{Contact, Contacts};
 pub use entity_id::EntityId;
@@ -125,21 +127,13 @@ impl World {
         self.creatures.get(&id).map(|creature| creature.contacts)
     }
 
-    /// The effective touch of the creature with `id`: the one place every rule asks how it
-    /// feels (Decision 0018-2), so modifiers and growth can arrive behind it. `None` if no
-    /// creature has `id`.
-    pub fn touch_of(&self, id: EntityId) -> Option<SenseAbility> {
+    /// The effective ability of the creature with `id` in `sense`: the one place every rule
+    /// asks how it senses (Decisions 0018-2, 0169-6), so modifiers and growth can arrive behind
+    /// it. `None` if no creature has `id`, or it lacks `sense`.
+    pub fn ability(&self, id: EntityId, sense: SenseKind) -> Option<SenseAbility> {
         self.creatures
             .get(&id)
-            .map(|creature| creature.physique.touch)
-    }
-
-    /// The effective sight of the creature with `id`, as `touch_of` is for touch. `None` if
-    /// no creature has `id`.
-    pub fn sight_of(&self, id: EntityId) -> Option<SenseAbility> {
-        self.creatures
-            .get(&id)
-            .map(|creature| creature.physique.sight)
+            .and_then(|creature| creature.physique.senses.get(&sense).copied())
     }
 
     /// Every creature, with where it stands, in id order: read-only state for the senses

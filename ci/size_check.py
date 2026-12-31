@@ -22,6 +22,7 @@ CRATES = (
     "crates/observation",
     "crates/perception",
     "crates/quantities",
+    "crates/sense-kind",
     "crates/senses",
     "crates/form",
     "crates/mesh-cases",
