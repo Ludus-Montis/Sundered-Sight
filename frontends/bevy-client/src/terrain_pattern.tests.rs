@@ -1,7 +1,7 @@
 //! The pattern's tuning: named, the same in the shader as in Rust, and drawing as the spike was
 //! tuned until someone tunes it (spec 0130, 3b.3c; the owner, 2026-12-31).
 
-use bevy::reflect::Struct;
+use bevy::reflect::structs::Struct;
 
 use super::TerrainPattern;
 
