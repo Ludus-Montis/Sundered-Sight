@@ -88,13 +88,26 @@ fn relief(p: vec3<f32>, hardness: f32) -> vec3<f32> {
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
+    // A mesh without a UV channel gets a pipeline variant without that input; it draws at
+    // the middle of each scale rather than failing to compile (pattern.rs's UNKNOWN).
+#ifdef VERTEX_UVS_A
     let roughness = in.uv.x;
     let coarseness = in.uv.y;
+#else
+    let roughness = 0.5;
+    let coarseness = 0.5;
+#endif
+#ifdef VERTEX_UVS_B
     let slipperiness = in.uv_b.x;
+    let hardness_drawn = in.uv_b.y;
+#else
+    let slipperiness = 0.5;
+    let hardness_drawn = 0.5;
+#endif
     // Creases finer than a pixel shimmer, so the hard profile fades to the soft one there.
     let bump_p = in.world_position.xyz * tuning.bump_frequency;
     let crease_fade = 1.0 - smoothstep(0.5, 1.2, length(fwidth(bump_p)));
-    let hardness = in.uv_b.y * crease_fade;
+    let hardness = hardness_drawn * crease_fade;
 
     // World space: the terrain's meshes are where the world is, so the pattern runs on
     // across region edges.
