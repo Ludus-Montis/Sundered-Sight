@@ -153,6 +153,16 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    from content, marked throwaway until 4.3's hits. A hazard in the dungeon waits for a spec
    that settles one. *Risks:* the keys linger (guard: the throwaway marker, removed by 4.3);
    pushes need a part in 4.3 (guard: the call gains a part; it still names the creature).
+5. **The dungeon is a linear chain of box-filled rooms, a bespoke test area** (owner,
+   2026-12-31, choice A; its design is for later). Entry (today's room, its chalk stretch
+   kept), trench (0.9 m wide, 1.2 m deep, across the room, steps out at one end), store (two
+   plinths for 4.4's weapons), guard room (open floor for slice 5), exit (blocked by a chalk
+   wall, #105), joined by corridors 2 m wide and 2.5 m high: about 50 m by 10 m. Each space
+   names a starting point in content, and `--start <space>` starts the character there, so
+   any space can be tested without walking the rest (owner: a hub's one advantage). *Risks:*
+   the trench wrong for the jump (guard: a test that a full jump at walking speed clears it
+   and the weakest hop doesn't); sight's cost over some 30 regions (guard: measured in 4.1,
+   #107 if needed).
 
 ## Open, settled at the start of each step
 - **4.1:** what velocity, gravity, the ground and a knock-back are; the jump; the dungeon's
