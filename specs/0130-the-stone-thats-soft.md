@@ -906,7 +906,7 @@ their reading changes.
   | Kind | Name | Kind of | Ranges |
   |---|---|---|---|
   | `rock` | rock | | hardness 2.5 to 10 |
-  | `stone` | stone | `rock` | hardness 5 to 10, roughness 0.5 to 1 |
+  | `stone` | stone | `rock` | hardness 5 to 10, roughness 0.25 to 1 (0.5 to 1 until Decision 0130-8) |
   | `earth` | earth | | hardness 0 to 2.5, coarseness 0.5 to 1 |
 
   Rock describes hardness, or it would fit every look and leave earth's with two candidates.
@@ -1132,7 +1132,9 @@ its shader is on main.
 Decision 0130-8 gives chalk its own look, `white_stone` (`#ecebe4`, apparent texture as chalk
 is, apparent hardness 6), and takes the reach out of contiguity: a stretch is all of its look
 joined to its patch within the patch's region and its neighbours, and one left with no
-samples is removed. The ping words a look's lightness ("looks like white stone"). These
+samples is removed. The ping words a look's lightness ("looks like white stone"). Stone's
+roughness widens to 0.25 to 1, so the chalk, smooth as it looks, fits stone at first sight;
+touched, only its hardness sets it apart: "feels like soft rock". These
 change 3b.3a settled point 1's values for chalk's appearance, 3b.3b settled points 2 and 8,
 R14's `rock_and_chalk_are_seen_alike` for the room (the senses' own fixtures keep testing
 that a shared appearance is seen alike), R24's reach and R26's expectations: the soft guess
