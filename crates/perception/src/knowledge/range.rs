@@ -22,9 +22,7 @@ impl Range {
     pub fn to(self) -> f64 {
         self.to
     }
-}
 
-impl Range {
     /// The least range holding both it and `other`: what a category spans of the two.
     pub(crate) fn hull(self, other: Range) -> Range {
         Range {

@@ -65,7 +65,8 @@ impl Perception {
     }
 
     /// Learns from a surprise on `look`, made out as `made` where `expected` was expected,
-    /// unless nothing `made` made out contradicts a kind it already may be; the look's reading then changes.
+    /// unless nothing `made` made out contradicts a kind it already may be; the look's reading
+    /// then changes.
     fn learn(&mut self, look: &[Feature], made: MadeOut<'_>, expected: usize, when: SimTime) {
         let Some(held) = self.looks.get_mut(look) else {
             return;
