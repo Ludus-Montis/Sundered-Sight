@@ -27,10 +27,10 @@ use game::{Content, ContentError, ContentParts, content_dir};
 use game_sim::{
     materials::{Hardness, MaterialId, Materials, Substance},
     terrain::{Terrain, TerrainSample},
-    world::{Acuity, Physique, SenseAbility},
+    world::{Acuity, Capsule, Physique, SenseAbility},
 };
 use quantities::{
-    motion::Speed,
+    motion::{Force, Mass, Speed, TurnRate},
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 
@@ -204,10 +204,15 @@ fn the_content_is_spec_0006s_room() {
     assert_eq!(
         physique,
         Physique {
-            height: distance(1.8),
-            step_height: distance(0.6),
+            capsule: Capsule {
+                height: distance(1.8),
+                radius: distance(0.25),
+                step_height: distance(0.6),
+                mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
+            },
             walking_speed: Speed::from_metres_per_second(1.5).expect("a speed"),
-            radius: distance(0.25),
+            strength: Force::from_newtons(500.0).expect("test value is a force"),
+            turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
             senses: [SenseKind::Touch, SenseKind::Sight]
                 .into_iter()
                 .map(|sense| (sense, of_acuity(4)))

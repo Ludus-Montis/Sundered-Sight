@@ -28,12 +28,12 @@ use std::{
 use api::{Command, Session, Update};
 use game_sim::{
     terrain::Terrain,
-    world::{Acuity, EntityId, Physique, SenseAbility, World, WorldError},
+    world::{Acuity, Capsule, EntityId, Physique, SenseAbility, World, WorldError},
 };
 use host::{MAX_ADVANCE, PlaySession};
 use perception::Knowledge;
 use quantities::{
-    motion::Speed,
+    motion::{Force, Mass, Speed, TurnRate},
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
@@ -98,10 +98,16 @@ fn distance(metres: f64) -> WorldDistance {
 
 fn physique() -> Physique {
     Physique {
-        height: distance(1.8),
-        step_height: distance(0.5),
+        capsule: Capsule {
+            height: distance(1.8),
+            radius: distance(0.25),
+            step_height: distance(0.5),
+            mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
+        },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
-        radius: distance(0.25),
+        // Strong enough to reach walking speed within a tick: walking as before (spec 0184, 4.1).
+        strength: Force::from_newtons(1e9).expect("test value is a force"),
+        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
         senses: [form::SenseKind::Touch, form::SenseKind::Sight]
             .into_iter()
             .map(|sense| {

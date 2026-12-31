@@ -1,0 +1,443 @@
+//! Spec 0184, 4.1 R2–R6: the capsule's motion (`specs/0184-a-body.md`): at rest it stays put,
+//! handling comes from mass and strength, it falls and lands, it is pushed, and facing turns
+//! towards the move at a rate.
+//!
+//! Written before the implementation. Every terrain here has a soil floor with its top at 0 m,
+//! spanning x and y from -10 m to 10 m, a grid spacing of 0.25 m. The body is the character's:
+//! 1.8 m tall, 0.25 m round, stepping 0.5 m, 80 kg, pushing with 500 N, walking at 1.5 m/s and
+//! turning a whole turn a second. Values that pass through a division or a square root are
+//! compared within `TOLERANCE`.
+#![expect(
+    clippy::expect_used,
+    reason = "test helpers fail the test on invalid fixtures"
+)]
+
+use game_sim::materials::{
+    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
+};
+use game_sim::{
+    intent::Intent,
+    terrain::Terrain,
+    world::{
+        Acuity, Capsule, EntityId, GRAVITY, Motion, Physique, SenseAbility, SpawnError, World,
+        WorldError,
+    },
+};
+use quantities::{
+    motion::{Force, Impulse, Mass, Speed, TurnRate},
+    spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
+};
+use sense_kind::SenseKind;
+use std::num::NonZeroU16;
+
+const TOLERANCE: f64 = 1e-9;
+const TICK: f64 = 1.0 / 30.0;
+const SPACING: f64 = 0.25;
+const MASS: f64 = 80.0;
+const STRENGTH: f64 = 500.0;
+const WALK: f64 = 1.5;
+
+fn materials() -> Materials {
+    let substance = |hardness| Substance {
+        hardness: Hardness::from_scale(hardness).expect("test hardness is on the scale"),
+        roughness: Fraction::new(0.5).expect("test fraction lies from 0 to 1"),
+        coarseness: Fraction::new(0.5).expect("test fraction lies from 0 to 1"),
+        slipperiness: Fraction::new(0.2).expect("test fraction lies from 0 to 1"),
+    };
+    Materials::new(
+        vec![(
+            "earth".to_owned(),
+            Appearance {
+                colour: SrgbColour {
+                    red: 0x9e,
+                    green: 0x6b,
+                    blue: 0x3d,
+                },
+                substance: substance(1.0),
+            },
+        )],
+        vec![(
+            "soil".to_owned(),
+            MaterialEntry {
+                substance: substance(1.0),
+                appearance: "earth".to_owned(),
+            },
+        )],
+    )
+    .expect("the test materials are valid")
+}
+
+fn soil() -> MaterialId {
+    materials()
+        .material_named("soil")
+        .expect("the test materials have soil")
+}
+
+fn at(x: f64, y: f64, z: f64) -> WorldPosition {
+    let c = |m| WorldCoordinate::from_metres(m).expect("test value is a coordinate");
+    WorldPosition::new(c(x), c(y), c(z))
+}
+
+fn distance(metres: f64) -> WorldDistance {
+    WorldDistance::from_metres(metres).expect("test value is a distance")
+}
+
+fn direction(x: f64, y: f64, z: f64) -> Direction {
+    Direction::from_components(x, y, z).expect("test value is a direction")
+}
+
+fn east() -> Direction {
+    direction(1.0, 0.0, 0.0)
+}
+
+fn body(mass: f64) -> Physique {
+    let acuity = SenseAbility {
+        acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+    };
+    Physique {
+        capsule: Capsule {
+            height: distance(1.8),
+            radius: distance(0.25),
+            step_height: distance(0.5),
+            mass: Mass::from_kilograms(mass).expect("test value is a mass"),
+        },
+        walking_speed: Speed::from_metres_per_second(WALK).expect("test value is a speed"),
+        strength: Force::from_newtons(STRENGTH).expect("test value is a force"),
+        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
+        senses: [(SenseKind::Touch, acuity)].into_iter().collect(),
+    }
+}
+
+fn fill(terrain: &mut Terrain, min: (f64, f64, f64), max: (f64, f64, f64)) {
+    let region = WorldBounds::new(at(min.0, min.1, min.2), at(max.0, max.1, max.2))
+        .expect("test bounds are ordered");
+    terrain
+        .fill(region, soil())
+        .expect("test fills have volume");
+}
+
+/// The floor every test stands on, its top at 0 m, `depth` thick.
+fn floor(depth: f64) -> Terrain {
+    let mut terrain = Terrain::new(distance(SPACING)).expect("test spacing is valid");
+    fill(&mut terrain, (-10.0, -10.0, -depth), (10.0, 10.0, 0.0));
+    terrain
+}
+
+fn spawned(terrain: Terrain, at_: WorldPosition, mass: f64) -> (World, EntityId) {
+    let mut world = World::new(terrain, materials());
+    let creature = world
+        .spawn_creature(at_, body(mass))
+        .expect("the test spawns in free space");
+    (world, creature)
+}
+
+fn standing(terrain: Terrain) -> (World, EntityId) {
+    spawned(terrain, at(0.0, 0.0, 0.0), MASS)
+}
+
+fn run(world: &mut World, ticks: u32) {
+    for _ in 0..ticks {
+        world.step();
+    }
+}
+
+fn intend(world: &mut World, creature: EntityId, intent: Intent) {
+    world
+        .set_intent(creature, intent)
+        .expect("the creature exists");
+}
+
+fn motion(world: &World, creature: EntityId) -> Motion {
+    world.motion_of(creature).expect("the creature exists")
+}
+
+fn speed(world: &World, creature: EntityId) -> f64 {
+    motion(world, creature).velocity.speed().metres_per_second()
+}
+
+fn push(world: &mut World, creature: EntityId, x: f64, y: f64, z: f64) {
+    let impulse = Impulse::from_newton_seconds(x, y, z).expect("test value is an impulse");
+    world.push(creature, impulse).expect("the creature exists");
+}
+
+fn near(actual: f64, expected: f64, within: f64) -> bool {
+    (actual - expected).abs() <= within
+}
+
+// R2: At rest a body stays put.
+
+#[test]
+fn a_body_at_rest_stays_put() {
+    let (mut world, creature) = spawned(floor(1.0), at(0.0, 0.0, 1.0), MASS);
+    run(&mut world, 90);
+    let landed = motion(&world, creature);
+
+    run(&mut world, 300);
+
+    assert!(landed.on_ground, "it lands");
+    assert_eq!(
+        motion(&world, creature),
+        landed,
+        "it neither moves nor turns"
+    );
+    assert_eq!(landed.velocity.speed().metres_per_second(), 0.0);
+    assert!(near(landed.position.z.metres(), 0.0, TOLERANCE));
+}
+
+#[test]
+fn spawning_inside_solid_is_refused() {
+    let mut terrain = floor(1.0);
+    fill(&mut terrain, (2.0, -1.0, 0.0), (3.0, 1.0, 2.0));
+    let mut world = World::new(terrain, materials());
+
+    let in_the_floor = world.spawn_creature(at(0.0, 0.0, -0.5), body(MASS));
+    let in_a_wall = world.spawn_creature(at(2.5, 0.0, 0.0), body(MASS));
+
+    assert_eq!(in_the_floor, Err(SpawnError::NoRoom));
+    assert_eq!(in_a_wall, Err(SpawnError::NoRoom));
+}
+
+#[test]
+fn a_body_spawned_on_the_floor_stands_at_once() {
+    let (world, creature) = standing(floor(1.0));
+
+    assert!(motion(&world, creature).on_ground);
+}
+
+// R3: Handling comes from mass and strength.
+
+#[test]
+fn walking_speeds_up_by_its_strength_over_its_mass() {
+    let (mut world, creature) = standing(floor(1.0));
+    intend(&mut world, creature, Intent::Move(east()));
+    let each_tick = STRENGTH / MASS * TICK;
+
+    run(&mut world, 1);
+    let after_one = speed(&world, creature);
+    run(&mut world, 6);
+    let after_seven = speed(&world, creature);
+    run(&mut world, 1);
+
+    assert!(near(after_one, each_tick, TOLERANCE), "{after_one} m/s");
+    assert!(after_seven < WALK, "not yet at speed after 7 ticks");
+    assert!(
+        near(speed(&world, creature), WALK, TOLERANCE),
+        "at speed after 8"
+    );
+}
+
+#[test]
+fn stopping_slows_by_the_same_push() {
+    let (mut world, creature) = standing(floor(1.0));
+    intend(&mut world, creature, Intent::Move(east()));
+    run(&mut world, 30);
+    intend(&mut world, creature, Intent::Stop);
+
+    run(&mut world, 1);
+    let after_one = speed(&world, creature);
+    run(&mut world, 7);
+
+    assert!(near(after_one, WALK - STRENGTH / MASS * TICK, TOLERANCE));
+    assert!(near(speed(&world, creature), 0.0, TOLERANCE));
+}
+
+#[test]
+fn a_heavier_body_is_slower_to_start() {
+    let (mut world, creature) = spawned(floor(1.0), at(0.0, 0.0, 0.0), 2.0 * MASS);
+    intend(&mut world, creature, Intent::Move(east()));
+
+    run(&mut world, 1);
+
+    assert!(near(
+        speed(&world, creature),
+        STRENGTH / (2.0 * MASS) * TICK,
+        TOLERANCE
+    ));
+}
+
+// R4: Falls.
+
+#[test]
+fn walking_off_a_ledge_falls_and_lands() {
+    let mut terrain = Terrain::new(distance(SPACING)).expect("test spacing is valid");
+    fill(&mut terrain, (-10.0, -10.0, -1.0), (2.0, 10.0, 0.0));
+    fill(&mut terrain, (2.0, -10.0, -3.0), (10.0, 10.0, -2.0));
+    let (mut world, creature) = standing(terrain);
+    intend(&mut world, creature, Intent::Move(east()));
+
+    run(&mut world, 90);
+    let landed = motion(&world, creature);
+
+    assert!(landed.position.x.metres() > 2.0, "it walked off");
+    assert!(
+        near(landed.position.z.metres(), -2.0, TOLERANCE),
+        "on the floor below"
+    );
+    assert!(landed.on_ground);
+}
+
+#[test]
+fn a_fall_speeds_up_by_gravity() {
+    let (mut world, creature) = spawned(floor(1.0), at(0.0, 0.0, 5.0), MASS);
+
+    run(&mut world, 15);
+    let fallen = 5.0 - motion(&world, creature).position.z.metres();
+
+    let expected = 0.5 * GRAVITY * 0.5 * 0.5;
+    assert!(
+        near(fallen, expected, 0.01),
+        "fell {fallen} m, expected {expected} m"
+    );
+    assert!(!motion(&world, creature).on_ground);
+}
+
+#[test]
+fn a_long_fall_never_passes_through_a_thin_floor() {
+    let (mut world, creature) = spawned(floor(SPACING), at(0.0, 0.0, 10.0), MASS);
+
+    run(&mut world, 120);
+
+    let landed = motion(&world, creature);
+    assert!(
+        near(landed.position.z.metres(), 0.0, TOLERANCE),
+        "on the floor"
+    );
+    assert!(landed.on_ground);
+}
+
+#[test]
+fn a_landed_body_feels_the_ground_underfoot() {
+    let (mut world, creature) = spawned(floor(1.0), at(0.0, 0.0, 2.0), MASS);
+
+    run(&mut world, 60);
+
+    let contacts = world.contacts_of(creature).expect("the creature exists");
+    assert!(contacts.underfoot.is_some(), "the floor is underfoot");
+}
+
+// R5: Pushes.
+
+#[test]
+fn a_push_moves_a_body_and_its_legs_stop_it() {
+    let (mut world, creature) = standing(floor(1.0));
+
+    push(&mut world, creature, 40.0, 0.0, 0.0);
+    let pushed = motion(&world, creature).velocity;
+    run(&mut world, 5);
+
+    assert!(near(pushed.x(), 0.5, TOLERANCE), "40 N·s over 80 kg");
+    assert!(
+        near(speed(&world, creature), 0.0, TOLERANCE),
+        "its legs stop it"
+    );
+    assert!(
+        motion(&world, creature).position.x.metres() > 0.0,
+        "it moved"
+    );
+}
+
+#[test]
+fn a_heavier_body_is_pushed_less() {
+    let (mut world, creature) = spawned(floor(1.0), at(0.0, 0.0, 0.0), 2.0 * MASS);
+
+    push(&mut world, creature, 40.0, 0.0, 0.0);
+
+    assert!(near(motion(&world, creature).velocity.x(), 0.25, TOLERANCE));
+}
+
+#[test]
+fn a_body_pushed_into_a_wall_stops_still() {
+    let mut terrain = floor(1.0);
+    fill(&mut terrain, (2.0, -3.0, -1.0), (3.0, 3.0, 2.0));
+    let (mut world, creature) = spawned(terrain, at(1.7, 0.0, 0.0), MASS);
+
+    push(&mut world, creature, 120.0, 0.0, 0.0);
+    run(&mut world, 20);
+    let settled = motion(&world, creature).position;
+    run(&mut world, 10);
+
+    assert_eq!(
+        motion(&world, creature).position,
+        settled,
+        "it doesn't tremble"
+    );
+    assert!(
+        settled.x.metres() <= 2.0 - 0.25 + TOLERANCE,
+        "outside the wall"
+    );
+}
+
+#[test]
+fn a_push_in_the_air_carries_on() {
+    let (mut world, creature) = spawned(floor(1.0), at(0.0, 0.0, 5.0), MASS);
+
+    push(&mut world, creature, 80.0, 0.0, 0.0);
+    run(&mut world, 15);
+
+    assert!(near(
+        motion(&world, creature).position.x.metres(),
+        0.5,
+        1e-6
+    ));
+}
+
+#[test]
+fn pushing_an_unknown_creature_is_refused() {
+    let (mut world, creature) = standing(floor(1.0));
+    let mut other = World::new(floor(1.0), materials());
+    let impulse = Impulse::from_newton_seconds(1.0, 0.0, 0.0).expect("test value is an impulse");
+
+    assert_eq!(
+        other.push(creature, impulse),
+        Err(WorldError::UnknownEntity)
+    );
+    assert_eq!(world.push(creature, impulse), Ok(()));
+}
+
+// R6: Facing.
+
+fn facing(world: &World, creature: EntityId) -> (f64, f64) {
+    let f = motion(world, creature).facing;
+    (f.x(), f.y())
+}
+
+#[test]
+fn facing_turns_towards_the_move_at_its_rate() {
+    let (mut world, creature) = standing(floor(1.0));
+    let start = facing(&world, creature);
+    intend(
+        &mut world,
+        creature,
+        Intent::Move(direction(0.0, -1.0, 0.0)),
+    );
+
+    run(&mut world, 7);
+    let partway = facing(&world, creature);
+    run(&mut world, 8);
+
+    assert!(near(start.1, 1.0, TOLERANCE), "it starts facing north");
+    assert!(
+        partway.1 > -1.0 + 1e-6,
+        "not yet turned round after 7 ticks"
+    );
+    let (x, y) = facing(&world, creature);
+    assert!(
+        near(x, 0.0, 1e-9) && near(y, -1.0, 1e-9),
+        "turned in half a second"
+    );
+}
+
+#[test]
+fn facing_stays_when_stopped_or_pushed() {
+    let (mut world, creature) = standing(floor(1.0));
+    intend(&mut world, creature, Intent::Move(east()));
+    run(&mut world, 30);
+    let turned = facing(&world, creature);
+    intend(&mut world, creature, Intent::Stop);
+
+    push(&mut world, creature, 0.0, 60.0, 0.0);
+    run(&mut world, 30);
+
+    assert!(near(turned.0, 1.0, 1e-9), "it faced east");
+    assert_eq!(facing(&world, creature), turned);
+}

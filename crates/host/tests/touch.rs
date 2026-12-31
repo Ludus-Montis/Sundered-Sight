@@ -23,13 +23,13 @@ use game_sim::materials::{
 };
 use game_sim::{
     terrain::Terrain,
-    world::{Acuity, Physique, SenseAbility, World},
+    world::{Acuity, Capsule, Physique, SenseAbility, World},
 };
 use host::PlaySession;
 use observation::SenseKind;
 use perception::{Knowledge, Range, TaughtKind};
 use quantities::{
-    motion::Speed,
+    motion::{Force, Mass, Speed, TurnRate},
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use view::{Belief, BeliefContent};
@@ -111,10 +111,16 @@ fn session_knowing(knowledge: Knowledge) -> PlaySession {
     fill(&mut terrain, (2.0, -3.0, 0.0), (3.0, 3.0, 2.0), "rock");
     let mut world = World::new(terrain, materials());
     let physique = Physique {
-        height: distance(1.8),
-        step_height: distance(0.5),
+        capsule: Capsule {
+            height: distance(1.8),
+            radius: distance(0.25),
+            step_height: distance(0.5),
+            mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
+        },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
-        radius: distance(0.25),
+        // Strong enough to reach walking speed within a tick: walking as before (spec 0184, 4.1).
+        strength: Force::from_newtons(1e9).expect("test value is a force"),
+        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
         senses: [form::SenseKind::Touch, form::SenseKind::Sight]
             .into_iter()
             .map(|sense| {
