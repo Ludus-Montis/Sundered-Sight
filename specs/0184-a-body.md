@@ -127,6 +127,15 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    wall that shudders (guard: the part into the wall removed by the slide rule); slopes or
    overhangs needed after all (guard: box fills only until #156; a swept capsule against the
    distance field (#88) is the alternative then).
+2. **A jump's push is set before take-off, and committed in the air** (owner, 2026-12-31,
+   choice C2). A new `Command::Jump` (Space), carried out once, only from the ground. Holding
+   it sets the push, from a hop to the full jump height (content: 0.5 m, so 3.1 m/s) over
+   about 0.25 s; releasing launches. No steering in the air; the horizontal speed carries on.
+   Standing, the hold shows as a crouch (4.2's pose); moving, there is no separate crouch: the
+   walk carries on, the last stride lowers, and release launches at once. A jump just after an
+   edge still counts for a tick or two. The legs' strength sets the full push once anatomy has
+   it. *Risks:* jumps feeling late (guard: a tap hops within a tick or two; the full hold stays
+   short); fiddly to judge (guard: a full hold always clears the trench, with a margin).
 
 ## Open, settled at the start of each step
 - **4.1:** what velocity, gravity, the ground and a knock-back are; the jump; the dungeon's
