@@ -111,9 +111,10 @@ pub fn taught(label: &str, kind_of: Option<&str>, ranges: Vec<(Property, Range)>
     }
 }
 
-/// Rock: hardness 2.5 to 10, as the content gives it.
+/// Rock: a category, so it states no range; it spans stone and whatever is learned under it
+/// (Decision 0169-4).
 pub fn rock() -> TaughtKind {
-    taught("rock", None, vec![(Property::Hardness, range(0.25, 1.0))])
+    taught("rock", None, Vec::new())
 }
 
 /// Stone, a kind of rock: hardness 5 to 10, rough. As the content gives it, in fractions.
