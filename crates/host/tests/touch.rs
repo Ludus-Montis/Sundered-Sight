@@ -150,8 +150,7 @@ fn patches_added(updates: &[Update]) -> Vec<(Vec<Feature>, bool)> {
                 )),
                 BeliefContent::Presence { .. }
                 | BeliefContent::Place(_)
-                | BeliefContent::Look { .. }
-                | BeliefContent::Stretch { .. } => None,
+                | BeliefContent::Look { .. } => None,
             },
             Update::Change(_) | Update::Remove(_) => None,
         })
@@ -254,13 +253,9 @@ fn a_look(belief: &Belief) -> bool {
     matches!(belief.content, BeliefContent::Look { .. })
 }
 
-fn a_stretch(belief: &Belief) -> bool {
-    matches!(belief.content, BeliefContent::Stretch { .. })
-}
-
-/// The readings of the looks `updates` change.
-fn looks_changed(updates: &[Update]) -> Vec<&view::Reading> {
-    sent(updates, false, a_look)
+/// The readings of the looks `updates` add, or change.
+fn look_readings(updates: &[Update], adds: bool) -> Vec<&view::Reading> {
+    sent(updates, adds, a_look)
         .into_iter()
         .filter_map(|belief| match &belief.content {
             BeliefContent::Look { reading, .. } => Some(reading),
@@ -269,21 +264,40 @@ fn looks_changed(updates: &[Update]) -> Vec<&view::Reading> {
         .collect()
 }
 
+/// The names of the kinds touch found `readings` to be, after sight, `None` for an unnamed
+/// kind.
+fn felt(readings: &[&view::Reading]) -> Vec<Option<String>> {
+    readings
+        .iter()
+        .filter_map(|reading| reading.found.as_ref())
+        .filter(|found| found.by == SenseKind::Touch)
+        .map(|found| found.kind.name.clone())
+        .collect()
+}
+
+/// Whether sight takes `reading` to be the kind named `name`.
+fn seen_as(reading: &view::Reading, name: &str) -> bool {
+    reading.guess.as_ref().is_some_and(|guess| {
+        guess.by == SenseKind::Sight && guess.kind.name.as_deref() == Some(name)
+    })
+}
+
 #[test]
-fn the_session_sends_looks_and_stretches() {
+fn the_session_sends_looks_and_their_changes() {
     let mut session = session_knowing(knowing_ground());
 
     let first = session.updates();
-    assert_eq!(sent(&first, true, a_look).len(), 2, "earth and grey stone");
-    assert_eq!(
-        sent(&first, true, a_stretch).len(),
-        1,
-        "the floor around the ground underfoot"
-    );
+    let looks = look_readings(&first, true);
+    assert_eq!(looks.len(), 2, "earth and grey stone");
     assert_eq!(
         patches_added(&first),
         vec![(band(0, 1, 4), false)],
         "as expected"
+    );
+    assert_eq!(
+        felt(&looks),
+        [Some("ground".to_owned())],
+        "the floor's look, as the ground underfoot felt (Decision 0130-10)"
     );
 
     let east = Direction::from_components(1.0, 0.0, 0.0).expect("test value is a direction");
@@ -291,25 +305,21 @@ fn the_session_sends_looks_and_stretches() {
     let walked = run(&mut session, 3);
 
     // Ground had no broader kind, so the surprise formed one over it and the kind it taught:
-    // both looks change, and only the rock's gains what else it could be.
-    let readings = looks_changed(&walked);
+    // both looks change, and the rock's, still ground by sight, is felt as the kind it taught.
+    let readings = look_readings(&walked, false);
     assert_eq!(readings.len(), 2, "earth's look and the rock's");
     assert!(
         readings.iter().all(|reading| reading.broader.is_some()),
         "each now under the kind formed over ground"
     );
-    let others = readings
-        .iter()
-        .map(|reading| reading.others.len())
-        .collect::<Vec<_>>();
     assert_eq!(
-        others.iter().sum::<usize>(),
-        1,
-        "one look could be the kind the wall taught"
+        felt(&readings),
+        [Some("ground".to_owned()), None],
+        "the floor's look as before; the rock's as the wall felt"
     );
     assert!(
-        !sent(&walked, true, a_stretch).is_empty(),
-        "the wall around the patch felt"
+        readings.iter().all(|reading| seen_as(reading, "ground")),
+        "both still ground by sight"
     );
     assert!(
         patches_added(&walked).contains(&(band(2, 3, 4), true)),

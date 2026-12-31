@@ -233,7 +233,7 @@ fn chalk_is_in_the_north_wall() {
 }
 
 #[test]
-fn chalk_is_softer_and_looks_like_rock() {
+fn chalk_is_softer_and_looks_like_paler_stone() {
     let world = parts().world;
     let materials = world.materials();
     let material = |label| {
@@ -251,7 +251,23 @@ fn chalk_is_softer_and_looks_like_rock() {
         chalk.substance.hardness <= Hardness::from_scale(3.0).expect("on the scale"),
         "soft to any touch (Decision 0094-3)"
     );
-    assert_eq!(chalk.appearance, rock.appearance, "one shared appearance");
+    // Decision 0130-8: a look of its own, paler, and as hard to the eye as rock.
+    assert_ne!(chalk.appearance, rock.appearance, "a look of its own");
+    let appearance = |material: game_sim::materials::Material| {
+        materials
+            .appearance(material.appearance)
+            .expect("its appearance")
+    };
+    let (looks_chalk, looks_rock) = (appearance(chalk), appearance(rock));
+    let lightness = |colour: game_sim::materials::SrgbColour| {
+        form::PerceivedColour::from_srgb([colour.red, colour.green, colour.blue]).oklab()[0]
+    };
+    assert!(lightness(looks_chalk.colour) >= 0.9, "white to the eye");
+    assert!(lightness(looks_rock.colour) < 0.9, "rock isn't");
+    assert_eq!(
+        looks_chalk.substance.hardness, looks_rock.substance.hardness,
+        "looks as hard"
+    );
 }
 
 // 3b.3a R16: the repository's content gives texture and apparent values (settled point 1).
@@ -294,14 +310,21 @@ fn the_content_gives_texture() {
     assert_texture(material("rock").substance, [0.6, 0.35, 0.15], "rock");
     assert_texture(material("soil").substance, [0.6, 0.65, 0.15], "soil");
 
-    let grey_stone = appearance_of("chalk");
     let on_the_scale = |scale| Hardness::from_scale(scale).expect("on the scale");
+    let grey_stone = appearance_of("rock");
+    assert_eq!(grey_stone.substance.hardness, on_the_scale(6.0));
+    assert_texture(grey_stone.substance, [0.6, 0.35, 0.15], "grey stone");
+    let white_stone = appearance_of("chalk");
     assert_eq!(
-        grey_stone.substance.hardness,
+        white_stone.substance.hardness,
         on_the_scale(6.0),
         "chalk looks as hard as rock"
     );
-    assert_texture(grey_stone.substance, [0.6, 0.35, 0.15], "grey stone");
+    assert_texture(
+        white_stone.substance,
+        [0.4, 0.1, 0.35],
+        "white stone: chalk's texture, as it is (Decision 0130-8)",
+    );
     let earth = appearance_of("soil");
     assert_eq!(
         earth.substance.hardness,

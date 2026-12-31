@@ -150,8 +150,7 @@ fn regions_sent(updates: &[Update]) -> Vec<Arc<SampledVolume>> {
             BeliefContent::Place(PlaceForm::Region(volume)) => Some(Arc::clone(volume)),
             BeliefContent::Presence { .. }
             | BeliefContent::Patch { .. }
-            | BeliefContent::Look { .. }
-            | BeliefContent::Stretch { .. } => None,
+            | BeliefContent::Look { .. } => None,
         })
         .collect()
 }

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use form::{Feature, Property, SenseKind};
 use view::{KindId, KnownKind};
 
-use crate::{KnowledgeError, Range, TaughtKind, knowledge::kind::banded};
+use crate::{KnowledgeError, Range, TaughtKind, knowledge::kind::banded, made_out::MadeOut};
 
 pub(crate) mod kind;
 pub(crate) mod knowledge_error;
@@ -72,17 +72,31 @@ impl Knowledge {
         })
     }
 
-    /// The kinds `look` fits for sight, in the order known, less any broader than another
+    /// What `features`, as `sense` made them out, are taken to be (Decision 0130-5 point 5;
+    /// Decision 0130-11): the one kind they fit, as the guess, and no others; with several or
+    /// none, no guess, and all of them as others.
+    ///
+    /// Cost: as [`Knowledge::candidates`] says.
+    pub(crate) fn guessed(
+        &self,
+        sense: SenseKind,
+        features: &[Feature],
+    ) -> (Option<usize>, Vec<usize>) {
+        let candidates = self.candidates(sense, features);
+        match candidates.as_slice() {
+            [only] => (Some(*only), Vec::new()),
+            _ => (None, candidates),
+        }
+    }
+
+    /// The kinds `features` fit for `sense`, in the order known, less any broader than another
     /// of them (spec 0130, 3b.3b settled point 9).
     ///
     /// Cost: O(n · f) to fit n kinds to f features, then O(c² · d) to drop broader ones among
-    /// c candidates d kinds deep; once per look.
-    pub(crate) fn candidates(&self, look: &[Feature]) -> Vec<usize> {
+    /// c candidates d kinds deep; once per look, or per patch on no look.
+    fn candidates(&self, sense: SenseKind, features: &[Feature]) -> Vec<usize> {
         let fitting = (0..self.kinds.len())
-            .filter(|&at| {
-                self.kind(at)
-                    .is_some_and(|kind| kind.fits(SenseKind::Sight, look))
-            })
+            .filter(|&at| self.kind(at).is_some_and(|kind| kind.fits(sense, features)))
             .collect::<Vec<_>>();
         fitting
             .iter()
@@ -100,26 +114,32 @@ impl Knowledge {
             .find(|&broader| rest.iter().all(|&kind| self.is_broader(broader, kind)))
     }
 
-    /// Learns a kind from a surprise (Decision 0130-5 point 7): it is allowed `look` by sight
-    /// and `felt` by touch, set apart by what `expected` didn't allow of `felt`, and goes under
-    /// `expected`'s broader kind, or, where it has none, under a new unnamed kind over both.
-    /// Its index.
-    pub(crate) fn learn(&mut self, look: &[Feature], felt: &[Feature], expected: usize) -> usize {
+    /// Learns a kind from a surprise (Decision 0130-5 point 7): it is allowed what `look` and
+    /// `found` made out, each by its own sense, set apart by what `expected` didn't allow of
+    /// `found`, and goes under `expected`'s broader kind, or, where it has none, under a new
+    /// unnamed kind over both. Its index.
+    pub(crate) fn learn(
+        &mut self,
+        look: MadeOut<'_>,
+        found: MadeOut<'_>,
+        expected: usize,
+    ) -> usize {
         let Some(was) = self.kind(expected) else {
             return self.push(Kind::new(None, None, Vec::new(), Vec::new()));
         };
-        let apart = felt
+        let apart = found
+            .features
             .iter()
             .copied()
-            .filter(|&feature| !was.fits_one(SenseKind::Touch, feature))
+            .filter(|&feature| !was.fits_one(found.by, feature))
             .collect();
         let broader = if let Some(broader) = was.broader {
             broader
         } else {
             self.form_broader_over(expected)
         };
-        let mut ranges = allowed(SenseKind::Sight, look);
-        ranges.extend(allowed(SenseKind::Touch, felt));
+        let mut ranges = allowed(look.by, look.features);
+        ranges.extend(allowed(found.by, found.features));
         let mut learned = Kind::new(None, Some(broader), Vec::new(), ranges);
         learned.apart = apart;
         self.push(learned)

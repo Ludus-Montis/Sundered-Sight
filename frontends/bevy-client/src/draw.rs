@@ -15,6 +15,7 @@ use crate::{
     known::{Known, Pinged},
     play::Game,
     terrain_mesh::drawn,
+    terrain_pattern::{TerrainMaterial, TerrainPattern, terrain_material},
 };
 
 /// The camera, the light, what everything is drawn with, and what has been drawn; `draw`
@@ -45,7 +46,7 @@ pub(crate) struct Character;
 /// What the terrain and the marker are drawn with, made once.
 #[derive(Resource)]
 pub(crate) struct DrawAssets {
-    terrain: Handle<StandardMaterial>,
+    terrain: Handle<TerrainMaterial>,
     marker: Handle<Mesh>,
     marker_material: Handle<StandardMaterial>,
 }
@@ -87,14 +88,10 @@ fn setup_assets(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut terrain: ResMut<Assets<TerrainMaterial>>,
 ) {
     commands.insert_resource(DrawAssets {
-        // White, so each vertex's look colour shows as it is.
-        terrain: materials.add(StandardMaterial {
-            base_color: Color::WHITE,
-            perceptual_roughness: 0.95,
-            ..default()
-        }),
+        terrain: terrain.add(terrain_material(TerrainPattern::default())),
         marker: meshes.add(Capsule3d::new(MARKER_RADIUS, MARKER_LENGTH)),
         marker_material: materials.add(Color::srgb(0.76, 0.07, 0.12)),
     });
@@ -102,7 +99,7 @@ fn setup_assets(
 
 /// What `draw` keeps up to date besides what it draws: the readings the probe reads, and what
 /// a cue is drawn with.
-type Patching<'w> = (
+type Cueing<'w> = (
     ResMut<'w, Known>,
     Res<'w, CueMesh>,
     ResMut<'w, Assets<StandardMaterial>>,
@@ -110,8 +107,9 @@ type Patching<'w> = (
 
 // Every frame: does what the session's updates say, by belief id: draws a belief, moves a
 // presence's marker, redraws a place's mesh, or removes what was drawn; holds each reading for
-// the probe, and cues a patch that stood out. What is drawn comes only from the updates, never
-// from the world.
+// the probe, and cues a patch that stood out. A surface is drawn as it looks, so no reading
+// redraws it (Decision 0130-10). What is drawn comes only from the updates, never from the
+// world.
 pub(crate) fn draw(
     mut commands: Commands,
     mut game: ResMut<Game>,
@@ -119,7 +117,7 @@ pub(crate) fn draw(
     assets: Res<DrawAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut markers: Query<&mut Transform, With<Character>>,
-    (mut known, cue_mesh, mut materials): Patching,
+    (mut known, cue_mesh, mut materials): Cueing,
 ) {
     for update in game.0.updates() {
         known.apply(&update);
@@ -148,11 +146,8 @@ pub(crate) fn draw(
                     let entities = spawn_for(&mut commands, &assets, &mut meshes, &belief);
                     drawn.0.insert(belief.id, entities);
                 }
-                // Patches, looks and stretches aren't drawn on the surface yet: the pattern
-                // draws the guess in 3b.3c.
-                BeliefContent::Patch { .. }
-                | BeliefContent::Look { .. }
-                | BeliefContent::Stretch { .. } => {}
+                // Patches and looks are held for the probe; a surface is drawn as it looks.
+                BeliefContent::Patch { .. } | BeliefContent::Look { .. } => {}
             },
             Update::Remove(id) => despawn_all(&mut commands, drawn.0.remove(&id)),
         }
@@ -160,8 +155,8 @@ pub(crate) fn draw(
 }
 
 /// Draws `belief`: a presence as its marker, standing at its feet, and a place as its
-/// region's mesh, or nothing for a region with no surface. A patch, look or stretch draws
-/// nothing here.
+/// region's mesh, patterned by each face's look, or nothing for a region with no surface. A
+/// patch or look draws nothing of its own.
 ///
 /// Cost: a place meshes its region (Decision 0117-2) and adds one mesh asset; only when it
 /// is added or changed, never on a quiet frame.
@@ -205,9 +200,7 @@ fn spawn_for(
                 .id();
             vec![terrain]
         }
-        BeliefContent::Patch { .. }
-        | BeliefContent::Look { .. }
-        | BeliefContent::Stretch { .. } => Vec::new(),
+        BeliefContent::Patch { .. } | BeliefContent::Look { .. } => Vec::new(),
     }
 }
 

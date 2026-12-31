@@ -1,7 +1,7 @@
-use form::Feature;
+use form::{Feature, SenseKind};
 use view::BeliefId;
 
-use crate::Knowledge;
+use crate::{Knowledge, made_out::MadeOut};
 
 /// The looks the character has seen, each matched once against what it knows (Decision
 /// 0130-5 point 5). Few: a look is a distinct set of features, not a place.
@@ -12,15 +12,20 @@ pub(crate) struct Looks {
 
 /// One look, and what it may be.
 pub(crate) struct Look {
-    /// The look, as sight made it out.
+    /// The look, as its sense made it out.
     pub(crate) features: Vec<Feature>,
+    /// The sense that made it out: the sense of the place observation it came in.
+    pub(crate) by: SenseKind,
     /// Its belief.
     pub(crate) belief: BeliefId,
-    /// What it was taken to be when first matched, fixed from then on (Decision 0130-5 point
-    /// 8): its one candidate, or none.
+    /// What its sense took it to be when first matched (Decision 0130-5 point 8): its one
+    /// candidate, or none.
     pub(crate) guess: Option<usize>,
     /// What else it may be: its other candidates, then the kinds surprises on it taught.
     pub(crate) others: Vec<usize>,
+    /// What a later sense last found it to be, once found (Decisions 0130-9 to 0130-11): the
+    /// kind the last patch on it was taken to be, and that patch's sense.
+    pub(crate) found: Option<(usize, SenseKind)>,
 }
 
 impl Looks {
@@ -48,19 +53,31 @@ impl Looks {
 }
 
 impl Look {
-    /// `features` matched against `knowledge`, as belief `belief`: its guess is its one
+    /// What `made` made out, matched against `knowledge`, as belief `belief`: its guess is its one
     /// candidate; with several or none it has no guess, and they are its others.
-    pub(crate) fn matched(features: &[Feature], belief: BeliefId, knowledge: &Knowledge) -> Look {
-        let candidates = knowledge.candidates(features);
-        let (guess, others) = match candidates.as_slice() {
-            [only] => (Some(*only), Vec::new()),
-            _ => (None, candidates),
-        };
+    pub(crate) fn matched(made: MadeOut<'_>, belief: BeliefId, knowledge: &Knowledge) -> Look {
+        let (guess, others) = knowledge.guessed(made.by, made.features);
         Look {
-            features: features.to_vec(),
+            features: made.features.to_vec(),
+            by: made.by,
             belief,
             guess,
             others,
+            found: None,
+        }
+    }
+
+    /// What it is expected to be: what a later sense last found it to be, else what its own
+    /// sense took it to be.
+    pub(crate) fn taken_as(&self) -> Option<usize> {
+        self.found.map(|(kind, _)| kind).or(self.guess)
+    }
+
+    /// What its sense made out.
+    pub(crate) fn made_out(&self) -> MadeOut<'_> {
+        MadeOut {
+            by: self.by,
+            features: &self.features,
         }
     }
 

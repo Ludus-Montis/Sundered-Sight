@@ -1,16 +1,16 @@
-//! What the client holds of what the character knows, for the probe, and what a ping reads
-//! (spec 0130, 3b.3b; Decisions 0130-1, 0130-5). Read from the beliefs the session sends,
+//! What the client holds of what the character knows, for the probe: what a ping reads (spec
+//! 0130, 3b.3b; Decisions 0130-1, 0130-5, 0130-10). Read from the beliefs the session sends,
 //! never the world.
 //!
 //! Watched (#153): it picks which reading a point shows, and words it; which kind leads and
 //! what is confirmed stay perception's.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::collections::{BTreeMap, BTreeSet};
 
 use api::Update;
 use bevy::prelude::Resource;
-use form::{Feature, sample_spacing};
-use quantities::spatial::{WorldDistance, WorldPosition};
+use form::{Feature, RegionIndex};
+use quantities::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 use view::{BeliefContent, BeliefId, BeliefLocation, Reading};
 
 use crate::wording::worded;
@@ -37,10 +37,13 @@ pub fn reading(pinged: Pinged, at: WorldPosition, known: &Known, look: &[Feature
 }
 
 /// The readings the client has been sent, by belief id: each patch's, with where it is and
-/// how far it reaches; each look's, with its features; each stretch's, with its samples.
+/// how far it reaches; each look's, with its features. Patches are indexed by the regions they
+/// reach and looks kept apart, so a ping finds what is near it without walking every patch.
 #[derive(Resource, Default)]
 pub struct Known {
     held: BTreeMap<BeliefId, Held>,
+    patches_in: BTreeMap<RegionIndex, BTreeSet<BeliefId>>,
+    looks: BTreeSet<BeliefId>,
 }
 
 /// One belief's reading, and what a ping finds it by.
@@ -54,75 +57,96 @@ enum Held {
         features: Vec<Feature>,
         reading: Reading,
     },
-    Stretch {
-        samples: Arc<[WorldPosition]>,
-        reading: Reading,
-    },
 }
 
 impl Known {
-    /// Follows one update: a patch, look or stretch added or changed is held as it now is, one
-    /// removed is dropped. Other beliefs are ignored.
+    /// Follows one update: a patch or look added or changed is held as it now is, one removed
+    /// is dropped; other beliefs are ignored.
+    ///
+    /// Cost: O(r log n) for the r regions a patch reaches, a handful, to index it.
     pub fn apply(&mut self, update: &Update) {
-        match update {
-            Update::Add(belief) | Update::Change(belief) => {
-                if let Some(held) = Held::of(&belief.content) {
-                    self.held.insert(belief.id, held);
-                }
-            }
-            Update::Remove(id) => {
-                self.held.remove(id);
-            }
+        let (id, now) = match update {
+            Update::Add(belief) | Update::Change(belief) => (belief.id, Held::of(&belief.content)),
+            Update::Remove(id) => (*id, None),
+        };
+        let was = self.held.remove(&id);
+        if let Some(was) = &was {
+            self.unindex(id, was);
+        }
+        if let Some(now) = &now {
+            self.index(id, now);
+        }
+        if let Some(now) = now {
+            self.held.insert(id, now);
         }
     }
 
     /// The reading for a surface struck at `at`, drawn as `look` there (spec 0130, 3b.3b
     /// settled point 5): the nearest patch that reaches it, as far as its own size; else the
-    /// stretch with the sample nearest it, within a sample's spacing; else the look.
+    /// look (Decision 0130-9).
     ///
-    /// Cost: O(n + s) over n beliefs held and s stretch samples, walked at most three times;
-    /// asked only when a ping strikes.
+    /// Cost: O((k + l) log n) over the k patches reaching `at`'s region and the l looks held,
+    /// a few each; once per ping.
     pub fn at(&self, at: WorldPosition, look: &[Feature]) -> Option<&Reading> {
-        let spacing = sample_spacing().metres();
-        let patch = self.held.values().filter_map(|held| match held {
-            Held::Patch {
-                at: held,
-                reach,
-                reading,
-            } => {
-                let distance = held.distance_to(at);
-                (distance <= *reach).then_some((distance.metres(), reading))
-            }
-            Held::Look { .. } | Held::Stretch { .. } => None,
-        });
-        let stretch = || {
-            self.held
-                .values()
-                .filter_map(|held| match held {
-                    Held::Stretch { samples, reading } => Some((samples, reading)),
-                    Held::Patch { .. } | Held::Look { .. } => None,
-                })
-                .flat_map(|(samples, reading)| {
-                    samples
-                        .iter()
-                        .map(move |sample| (sample.distance_to(at).metres(), reading))
-                })
-                .filter(|(distance, _)| *distance <= spacing)
-                .fold(None, nearer)
-        };
+        let patch = self
+            .patches_in
+            .get(&RegionIndex::containing(at))
+            .into_iter()
+            .flatten()
+            .filter_map(|id| match self.held.get(id) {
+                Some(Held::Patch {
+                    at: held,
+                    reach,
+                    reading,
+                }) => {
+                    let distance = held.distance_to(at);
+                    (distance <= *reach).then_some((distance.metres(), reading))
+                }
+                Some(Held::Look { .. }) | None => None,
+            });
         let seen = || {
-            self.held.values().find_map(|held| match held {
-                Held::Look { features, reading } if !look.is_empty() && features == look => {
+            self.looks.iter().find_map(|id| match self.held.get(id) {
+                Some(Held::Look { features, reading }) if !look.is_empty() && features == look => {
                     Some(reading)
                 }
-                Held::Patch { .. } | Held::Look { .. } | Held::Stretch { .. } => None,
+                Some(Held::Patch { .. } | Held::Look { .. }) | None => None,
             })
         };
         patch
             .fold(None, nearer)
-            .or_else(stretch)
             .map(|(_, reading)| reading)
             .or_else(seen)
+    }
+
+    /// Indexes `held` as belief `id`: a patch under each region it reaches, a look among the
+    /// looks.
+    fn index(&mut self, id: BeliefId, held: &Held) {
+        match held {
+            Held::Patch { at, reach, .. } => {
+                for region in regions_within(*at, *reach) {
+                    self.patches_in.entry(region).or_default().insert(id);
+                }
+            }
+            Held::Look { .. } => {
+                self.looks.insert(id);
+            }
+        }
+    }
+
+    /// Takes belief `id`, held as `held`, out of the indexes.
+    fn unindex(&mut self, id: BeliefId, held: &Held) {
+        match held {
+            Held::Patch { at, reach, .. } => {
+                for region in regions_within(*at, *reach) {
+                    if let Some(ids) = self.patches_in.get_mut(&region) {
+                        ids.remove(&id);
+                    }
+                }
+            }
+            Held::Look { .. } => {
+                self.looks.remove(&id);
+            }
+        }
     }
 }
 
@@ -143,13 +167,20 @@ impl Held {
                 features: features.clone(),
                 reading: reading.clone(),
             }),
-            BeliefContent::Stretch { samples, reading } => Some(Held::Stretch {
-                samples: Arc::clone(samples),
-                reading: reading.clone(),
-            }),
             BeliefContent::Presence { .. } | BeliefContent::Place(_) => None,
         }
     }
+}
+
+/// The regions holding any point within `distance` of `at`, along each axis.
+fn regions_within(at: WorldPosition, distance: WorldDistance) -> Vec<RegionIndex> {
+    let shifted = |by: f64| {
+        let axis = |c: WorldCoordinate| WorldCoordinate::from_metres(c.metres() + by).unwrap_or(c);
+        WorldPosition::new(axis(at.x), axis(at.y), axis(at.z))
+    };
+    let reach = distance.metres();
+    WorldBounds::new(shifted(-reach), shifted(reach))
+        .map_or_else(|_| vec![RegionIndex::containing(at)], RegionIndex::covering)
 }
 
 /// The nearer of what was `found` so far and `next`, each a distance in metres and a

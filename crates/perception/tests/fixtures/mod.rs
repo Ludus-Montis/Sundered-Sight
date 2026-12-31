@@ -1,4 +1,4 @@
-//! What the kinds and contiguity tests share: the character's starting kinds, looks and feels
+//! What the kinds and touched looks tests share: the character's starting kinds, looks and feels
 //! at acuity 4, a wall seen by sight, and touches on it (spec 0130, 3b.3b).
 //!
 //! The wall fills y above 1.875 m, so no sample lies on its face: the samples at y = 2 m are
@@ -273,15 +273,23 @@ pub fn patches(perception: &Perception) -> Vec<(WorldPosition, Reading, bool)> {
         .collect()
 }
 
-/// Every stretch held, in the order formed: its samples and its reading.
-pub fn stretches(perception: &Perception) -> Vec<(Vec<WorldPosition>, Reading)> {
-    perception
-        .beliefs()
-        .filter_map(|belief| match belief.content {
-            BeliefContent::Stretch { samples, reading } => Some((samples.to_vec(), reading)),
-            _ => None,
-        })
-        .collect()
+/// Hardness and roughness: what chalk was felt as that stone doesn't allow, which sets the kind
+/// it teaches apart.
+pub fn soft_and_smooth() -> Vec<Feature> {
+    vec![
+        Feature::Hardness(of_four(0, 1)),
+        Feature::Roughness(of_four(1, 2)),
+    ]
+}
+
+/// The kind `reading` is guessed as, by its first sense.
+pub fn guessed(reading: &Reading) -> Option<&KnownKind> {
+    reading.guess.as_ref().map(|guess| &guess.kind)
+}
+
+/// The kind a later sense found `reading` to be.
+pub fn found(reading: &Reading) -> Option<&KnownKind> {
+    reading.found.as_ref().map(|found| &found.kind)
 }
 
 /// `features`, each known by `by` alone.
