@@ -4,14 +4,15 @@
 //!
 //! Written before the implementation. The client holds the patches and looks it is sent, by
 //! belief id. A ping on a surface reads the patch that reaches it, as far as its own size, else
-//! the look whose features equal what was drawn there (Decision 0130-9: no stretches). The ping
-//! says the first sense's guess, "looks like" or "feels like" by its sense; then, on a line of
-//! its own and only where a later sense found another kind, "felt" or "looked" (Decisions
-//! 0130-7, 0130-10, 0130-11). A named kind is worded by its name; an unnamed guess by what set
-//! it apart and the named kind it is grouped under ("soft, smooth rock"), else described
-//! ("looks soft and smooth"); an unnamed kind found later by what set it apart ("felt soft and
-//! smooth"). With no guess, the first line is what was made out ("looks hard, rough, fine and
-//! grippy"). Words are joined by commas and a last "and". Each axis is
+//! the look whose features equal what was drawn there (Decision 0130-9: no stretches). Where no
+//! later sense disputes the first sense's guess, the ping is the kind alone: "stone", and by
+//! sight its lightness, "white stone". Where a later sense found another kind, both are told
+//! with their verbs, on lines of their own: "looks like stone", then "felt soft and smooth"
+//! (Decisions 0130-7, 0130-10 to 0130-12). A named kind is worded by its name; an unnamed one
+//! by what set it apart and the named kind it is grouped under ("soft, smooth rock"), else by
+//! what set it apart ("soft and smooth"). With no guess, the first line is what was made out,
+//! under each sense's verb ("looks hard, rough, fine and grippy"). Words are joined by commas
+//! and a last "and". Each axis is
 //! worded by the middle of its bands: hardness soft, firm or hard (below 0.3, below 0.55,
 //! else); roughness smooth or rough, coarseness fine or coarse, slipperiness grippy or slick,
 //! by whether the middle is below or above 0.5, and left out at exactly 0.5.
@@ -182,7 +183,7 @@ fn holding(updates: &[Update]) -> Known {
     known
 }
 
-const LOOK: &str = "looks like stone";
+const LOOK: &str = "stone";
 const FELT: &str = "looks like stone\nfelt soft and smooth";
 
 #[test]
@@ -254,7 +255,7 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(
         worded(&ungrouped),
-        "looks soft and smooth",
+        "soft and smooth",
         "an unnamed kind under no named kind is described"
     );
 
@@ -279,7 +280,7 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(
         worded(&under_unnamed),
-        "looks soft and smooth",
+        "soft and smooth",
         "nor under an unnamed one"
     );
 
@@ -419,19 +420,13 @@ fn a_looks_lightness_is_worded() {
     let stone = || seen(named(2, "stone"));
     assert_eq!(
         worded(&coloured([0xec, 0xeb, 0xe4], stone())),
-        "looks like white stone"
+        "white stone"
     );
-    assert_eq!(
-        worded(&coloured([0xc7, 0xc7, 0xbd], stone())),
-        "looks like stone"
-    );
-    assert_eq!(
-        worded(&coloured([0x30, 0x2e, 0x2a], stone())),
-        "looks like dark stone"
-    );
+    assert_eq!(worded(&coloured([0xc7, 0xc7, 0xbd], stone())), "stone");
+    assert_eq!(worded(&coloured([0x30, 0x2e, 0x2a], stone())), "dark stone");
     assert_eq!(
         worded(&coloured([0xec, 0xeb, 0xe4], seen(soft_stuff()))),
-        "looks like white, soft, smooth rock",
+        "white, soft, smooth rock",
         "an unnamed kind, as it looks"
     );
     let felt = Reading {
@@ -458,17 +453,13 @@ fn a_later_sense_is_told_only_when_it_differs() {
         found: None,
         ..look_reading()
     };
-    assert_eq!(
-        worded(&touched_first),
-        "feels like stone",
-        "first felt, in the dark"
-    );
+    assert_eq!(worded(&touched_first), "stone", "first felt, in the dark");
 
     let seen_alike = Reading {
         found: seen(named(2, "stone")),
         ..touched_first.clone()
     };
-    assert_eq!(worded(&seen_alike), "feels like stone", "seen as it felt");
+    assert_eq!(worded(&seen_alike), "stone", "seen as it felt");
 
     let seen_otherwise = Reading {
         found: seen(soft_stuff()),
