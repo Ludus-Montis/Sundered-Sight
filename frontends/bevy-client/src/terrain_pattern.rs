@@ -30,11 +30,12 @@ pub struct TerrainPattern {
 }
 
 impl Default for TerrainPattern {
-    /// As the spike tuned them (#147).
+    /// The spike's bump frequency (#147), and its grain contrast lowered from 0.5 by eye
+    /// (owner, 2026-12-31), so the relief leads.
     fn default() -> Self {
         Self {
             bump_frequency: 7.0,
-            grain_contrast: 0.5,
+            grain_contrast: 0.2,
         }
     }
 }
