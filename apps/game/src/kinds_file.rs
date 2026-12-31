@@ -93,34 +93,32 @@ fn by_sense(
 /// The ranges `given` in content's scales, under each property's name, as fractions of each
 /// scale, in [`Property`]'s order; a name that isn't a property's is refused as a parse error.
 ///
-/// Cost: O(n · p) over n names given and p properties, both a handful.
+/// Cost: O(n · p) over n names given and p properties, both a handful, each name looked up
+/// once; then a sort of the n ranges.
 fn ranges_of(
     label: &str,
     given: &BTreeMap<String, [f64; 2]>,
 ) -> Result<Vec<(Property, Range)>, FileError> {
-    if let Some(unknown) = given.keys().find(|name| {
-        !Property::ALL
-            .iter()
-            .any(|&property| content_name(property).0 == *name)
-    }) {
-        // An unknown key, as serde refuses one in a struct: a parse error, as it was.
-        return Err(FileError::Parse(format!(
-            "{label}: unknown field {unknown:?}, not a property"
-        )));
-    }
-    let mut ranges = Vec::new();
-    for property in Property::ALL {
-        let (name, scale) = content_name(property);
-        let Some(&[from, to]) = given.get(name) else {
-            continue;
-        };
-        let range = Range::new(from / scale, to / scale).ok_or_else(|| {
-            FileError::Invalid(format!(
-                "{label}: {name} [{from}, {to}] isn't a rising range from 0 to {scale}"
-            ))
-        })?;
-        ranges.push((property, range));
-    }
+    let mut ranges = given
+        .iter()
+        .map(|(name, &[from, to])| {
+            let property = Property::ALL
+                .into_iter()
+                .find(|&property| content_name(property).0 == name)
+                // An unknown key, as serde refuses one in a struct: a parse error, as it was.
+                .ok_or_else(|| {
+                    FileError::Parse(format!("{label}: unknown field {name:?}, not a property"))
+                })?;
+            let (_, scale) = content_name(property);
+            let range = Range::new(from / scale, to / scale).ok_or_else(|| {
+                FileError::Invalid(format!(
+                    "{label}: {name} [{from}, {to}] isn't a rising range from 0 to {scale}"
+                ))
+            })?;
+            Ok((property, range))
+        })
+        .collect::<Result<Vec<_>, FileError>>()?;
+    ranges.sort_by_key(|&(property, _)| property);
     Ok(ranges)
 }
 
