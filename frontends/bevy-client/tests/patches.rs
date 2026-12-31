@@ -6,7 +6,7 @@
 //! belief id. A ping on a surface reads the patch that reaches it, as far as its own size, else
 //! the look whose features equal what was drawn there (Decision 0130-9: no stretches). Where no
 //! later sense disputes the first sense's guess, the ping is the kind alone: "stone", and by
-//! sight its lightness, "white stone". Where a later sense found another kind, both are told
+//! sight its colour named from OKLab, "light grey stone" (Decision 0130-13). Where a later sense found another kind, both are told
 //! with their verbs, on lines of their own: "looks like stone", then "felt soft and smooth"
 //! (Decisions 0130-7, 0130-10 to 0130-12). A named kind is worded by its name; an unnamed one
 //! by what set it apart and the named kind it is grouped under ("soft, smooth rock"), else by
@@ -183,8 +183,8 @@ fn holding(updates: &[Update]) -> Known {
     known
 }
 
-const LOOK: &str = "stone";
-const FELT: &str = "looks like stone\nfelt soft and smooth";
+const LOOK: &str = "light grey stone";
+const FELT: &str = "looks like light grey stone\nfelt soft and smooth";
 
 #[test]
 fn a_reading_is_worded_in_parts() {
@@ -222,7 +222,7 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(
         worded(&unknown),
-        "looks hard, rough, fine and grippy",
+        "looks light grey, hard, rough, fine and grippy",
         "with no guess, what was made out"
     );
 
@@ -255,7 +255,7 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(
         worded(&ungrouped),
-        "soft and smooth",
+        "soft, smooth and light grey",
         "an unnamed kind under no named kind is described"
     );
 
@@ -265,7 +265,7 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(
         worded(&felt_unguessed),
-        "looks hard, rough, fine and grippy\nfelt soft and smooth",
+        "looks light grey, hard, rough, fine and grippy\nfelt soft and smooth",
         "with no guess, what was made out, then what was felt"
     );
 
@@ -280,7 +280,7 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(
         worded(&under_unnamed),
-        "soft and smooth",
+        "soft, smooth and light grey",
         "nor under an unnamed one"
     );
 
@@ -293,8 +293,8 @@ fn a_reading_is_worded_in_parts() {
     };
     assert_eq!(
         worded(&mixed),
-        "looks hard, feels soft, looks rough, feels smooth, looks fine, feels fine, looks \
-         grippy, feels grippy",
+        "looks light grey, hard, feels soft, looks rough, feels smooth, looks fine, feels fine, \
+         looks grippy, feels grippy",
         "each run of one sense's features under its own verb"
     );
 }
@@ -399,8 +399,8 @@ fn what_is_known_follows_updates() {
     assert_eq!(ping(&known), FELT, "the look, felt since");
 }
 
-// Decision 0130-8: a look's lightness is worded when well off the middle: "white" at an OKLab
-// lightness of 0.9 or more, "dark" at 0.4 or less.
+// Decision 0130-13: a look's colour is named from OKLab, and words come in English order:
+// physical qualities, then colour, then the kind.
 
 /// A reading of a look in `srgb`, hard and rough to sight, guessed `guess`.
 fn coloured(srgb: [u8; 3], guess: Option<Guess>) -> Reading {
@@ -416,18 +416,30 @@ fn coloured(srgb: [u8; 3], guess: Option<Guess>) -> Reading {
 }
 
 #[test]
-fn a_looks_lightness_is_worded() {
+fn a_looks_colour_is_worded() {
     let stone = || seen(named(2, "stone"));
+    let named_in = |srgb| worded(&coloured(srgb, stone()));
+    assert_eq!(named_in([0xec, 0xeb, 0xe4]), "white stone", "chalk");
     assert_eq!(
-        worded(&coloured([0xec, 0xeb, 0xe4], stone())),
-        "white stone"
+        named_in([0xc7, 0xc7, 0xbd]),
+        "light grey stone",
+        "grey stone"
     );
-    assert_eq!(worded(&coloured([0xc7, 0xc7, 0xbd], stone())), "stone");
-    assert_eq!(worded(&coloured([0x30, 0x2e, 0x2a], stone())), "dark stone");
+    assert_eq!(named_in([0x30, 0x2e, 0x2a]), "dark grey stone");
+    assert_eq!(named_in([0x10, 0x10, 0x10]), "black stone");
+    assert_eq!(
+        named_in([0x9e, 0x6b, 0x3d]),
+        "brown stone",
+        "earth's colour"
+    );
+    assert_eq!(named_in([0xd0, 0x80, 0x30]), "orange stone");
+    assert_eq!(named_in([0x6a, 0x99, 0x55]), "green stone");
+    assert_eq!(named_in([0x30, 0x50, 0xb0]), "blue stone");
+    assert_eq!(named_in([0xb0, 0x30, 0x30]), "red stone");
     assert_eq!(
         worded(&coloured([0xec, 0xeb, 0xe4], seen(soft_stuff()))),
-        "white, soft, smooth rock",
-        "an unnamed kind, as it looks"
+        "soft, smooth white rock",
+        "qualities, then colour, then the kind"
     );
     let felt = Reading {
         found: felt(soft_stuff()),
