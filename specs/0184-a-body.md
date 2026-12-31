@@ -80,6 +80,10 @@ criteria when it starts.
 12. **Walking is a procedural gait, computed from the body's data** (owner, 2026-12-31;
    Decision 0184-7): the ladder's stepping run as a cycle, every placement planned, bodies that
    differ walking differently. *Risks:* in Decision 0184-7's premortem.
+13. **Terrain collides as meshes from the mesher, behind an API that takes volumes** (owner,
+   2026-12-31; Decision 0184-8): Rapier triangle meshes from `surface` now, contacts from the
+   distance field (#88) possible later behind the same calls. *Risks:* in Decision 0184-8's
+   premortem.
 
 ## The owner's wants
 From Decision 0157-2, to become acceptance criteria in the step that delivers each. They hold
@@ -104,14 +108,14 @@ premortem (Decision 0103).
 2a. ~~Which physics engine~~: settled, point 7 above.
 2b. ~~How deterministic physics must be~~: settled, point 8 above.
 2c. ~~How the hips hold the body up~~: settled, point 10 above.
-3. **Terrain as collision shapes** (#88): what shape the terrain takes for the engine, and
-   when it is measured against the dungeon (Decision 0157-2's premortem: before anything is
-   built on it).
+3. ~~Terrain as collision shapes~~: settled, point 13 above.
 
 ## Open, settled at the start of each step
 - **4.1:** what velocity, gravity, the ground and a knock-back are; the jump; the dungeon's
   spaces in fills; reseeding (#158).
 - **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
   extent (#57).
-- **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141).
+- **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141);
+  hands put out before walking into a wall, by sight or first contact (owner, 2026-12-31;
+  #140, #141).
 - **4.4:** objects, the grip, the swing, and what hardness decides.
