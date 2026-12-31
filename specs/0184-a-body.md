@@ -74,6 +74,9 @@ criteria when it starts.
    2026-12-31; Decision 0184-5): real steps along a lifting foot path, joints with ranges of
    motion, no anchored feet, authored get-up poses. Mocks of options A to E are on the spike
    branch. *Risks:* in Decision 0184-5's premortem; its physical phase is 4.3's to make stable.
+11. **Recovery climbs a ladder: ankle, hip, step, hop, brace** (owner, 2026-12-31; Decision
+   0184-6), one balance rule choosing the rung, the first two while carried; seams kept for a
+   learned controller later (#188). *Risks:* in Decision 0184-6's premortem.
 
 ## The owner's wants
 From Decision 0157-2, to become acceptance criteria in the step that delivers each. They hold
