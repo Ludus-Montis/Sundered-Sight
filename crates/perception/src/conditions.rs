@@ -52,3 +52,7 @@ impl CompareConditions for SenseKind {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "conditions.tests.rs"]
+mod tests;
