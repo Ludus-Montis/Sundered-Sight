@@ -9,8 +9,8 @@
 mod fixtures;
 
 use fixtures::{
-    Made, after, background, brown, described, felt_chalk, felt_rock, grey, grey_wall, known_by,
-    look_reading, name, on_face, patches, seen, soft_and_smooth, touched, wall,
+    Made, after, background, brown, described, felt_chalk, felt_rock, found, grey, grey_wall,
+    guessed, known_by, look_reading, name, on_face, patches, seen, soft_and_smooth, touched, wall,
 };
 use observation::SenseKind::Sight;
 use view::Reading;
@@ -18,9 +18,9 @@ use view::Reading;
 /// A kind's name, `None` for an unnamed kind; the outer `None` where there is no kind.
 type Named<'a> = Option<Option<&'a str>>;
 
-/// What a reading is guessed as by sight, and what it was felt as.
+/// What a reading is guessed as by its first sense, and what a later one found it to be.
 fn guessed_and_felt(reading: &Reading) -> (Named<'_>, Named<'_>) {
-    (named(reading.guess.as_ref()), named(reading.felt.as_ref()))
+    (named(guessed(reading)), named(found(reading)))
 }
 
 /// `kind`'s name, as [`Named`] gives it.
@@ -61,7 +61,7 @@ fn a_touch_tells_the_whole_look() {
         (Some(Some("stone")), Some(None)),
         "stone by sight, felt as the kind the chalk taught"
     );
-    let felt = reading.felt.as_ref().expect("felt as a kind");
+    let felt = found(&reading).expect("found by touch");
     assert_eq!(described(felt), (None, soft_and_smooth().as_slice()));
     assert_eq!(reading.broader.as_ref().map(name), Some("rock"));
     assert!(reading.others.is_empty());

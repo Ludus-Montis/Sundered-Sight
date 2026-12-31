@@ -418,10 +418,18 @@ fn held_after(seen: &Seen) -> Vec<Belief> {
 /// A kind's name, `None` for an unnamed kind; the outer `None` where there is no kind.
 type Named = Option<Option<String>>;
 
-/// What a reading is guessed as by sight, and what it was felt as.
+/// What a reading is guessed as by sight, and what touch found it to be (Decision 0130-11).
 fn guessed_and_felt(reading: &view::Reading) -> (Named, Named) {
-    let named = |kind: &Option<view::KnownKind>| kind.as_ref().map(|kind| kind.name.clone());
-    (named(&reading.guess), named(&reading.felt))
+    let named = |guess: &Option<view::Guess>, by| {
+        guess.as_ref().map(|guess| {
+            assert_eq!(guess.by, by, "{guess:?}");
+            guess.kind.name.clone()
+        })
+    };
+    (
+        named(&reading.guess, form::SenseKind::Sight),
+        named(&reading.found, form::SenseKind::Touch),
+    )
 }
 
 /// Every belief held after walking from the spawn point north into the chalk for 6 s.

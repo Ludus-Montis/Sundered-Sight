@@ -264,12 +264,14 @@ fn look_readings(updates: &[Update], adds: bool) -> Vec<&view::Reading> {
         .collect()
 }
 
-/// The names of the kinds `readings` were felt as, `None` for an unnamed kind.
+/// The names of the kinds touch found `readings` to be, after sight, `None` for an unnamed
+/// kind.
 fn felt(readings: &[&view::Reading]) -> Vec<Option<String>> {
     readings
         .iter()
-        .filter_map(|reading| reading.felt.as_ref())
-        .map(|kind| kind.name.clone())
+        .filter_map(|reading| reading.found.as_ref())
+        .filter(|found| found.by == SenseKind::Touch)
+        .map(|found| found.kind.name.clone())
         .collect()
 }
 
@@ -309,10 +311,13 @@ fn the_session_sends_looks_and_their_changes() {
         "the floor's look as before; the rock's as the wall felt"
     );
     assert!(
-        readings.iter().all(|reading| reading
-            .guess
-            .as_ref()
-            .is_some_and(|kind| kind.name.as_deref() == Some("ground"))),
+        readings
+            .iter()
+            .all(|reading| reading
+                .guess
+                .as_ref()
+                .is_some_and(|guess| guess.kind.name.as_deref() == Some("ground")
+                    && guess.by == SenseKind::Sight)),
         "both still ground by sight"
     );
     assert!(

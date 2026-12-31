@@ -282,6 +282,16 @@ pub fn soft_and_smooth() -> Vec<Feature> {
     ]
 }
 
+/// The kind `reading` is guessed as, by its first sense.
+pub fn guessed(reading: &Reading) -> Option<&KnownKind> {
+    reading.guess.as_ref().map(|guess| &guess.kind)
+}
+
+/// The kind a later sense found `reading` to be.
+pub fn found(reading: &Reading) -> Option<&KnownKind> {
+    reading.found.as_ref().map(|found| &found.kind)
+}
+
 /// `features`, each known by `by` alone.
 pub fn known_by(features: &[Feature], by: SenseKind) -> Vec<KnownFeature> {
     features
