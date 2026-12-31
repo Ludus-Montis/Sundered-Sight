@@ -515,3 +515,23 @@ fn terrain_reports_its_spacing() {
     let spacing = WorldDistance::from_metres(0.25).expect("test spacing is a distance");
     assert_eq!(terrain(0.25).spacing(), spacing);
 }
+
+// Spec 0184, 4.1: a jump asks about headroom a few centimetres at a time.
+
+#[test]
+fn a_column_answers_for_a_stretch_within_one_grid_cell() {
+    let mut world = terrain(0.25);
+    world
+        .fill(slab(2.0, 2.5), soil())
+        .expect("the slab has volume");
+    let column = world.column(metres(0.0), metres(0.0));
+
+    assert!(
+        column.is_clear(metres(1.05), metres(1.15)),
+        "open air, inside one cell"
+    );
+    assert!(
+        !column.is_clear(metres(2.05), metres(2.15)),
+        "solid, inside one cell"
+    );
+}

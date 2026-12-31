@@ -57,22 +57,50 @@ pub(super) fn turned(facing: Direction, towards: Direction, physique: &Physique)
     .unwrap_or(towards)
 }
 
-/// `velocity` after one tick of the legs, on the ground: its horizontal part brought towards
-/// walking along `towards` (or standing, with none), by at most strength over mass for a
-/// tick; its vertical part kept. Off the ground the legs do nothing.
+/// `velocity` after one tick of the legs on the ground: its horizontal part brought towards
+/// walking along `towards` (or standing, with none), by at most strength over mass for a tick,
+/// or at once unweighted (the trial, point 3); its vertical part kept.
 pub(super) fn walked(
     velocity: Velocity,
     towards: Option<Direction>,
     physique: &Physique,
-    on_ground: bool,
+    weighted: bool,
 ) -> Velocity {
-    if !on_ground {
+    let pace = physique.walking_speed.metres_per_second();
+    let aim = towards.map_or((0.0, 0.0), |d| (d.x() * pace, d.y() * pace));
+    let reach = if weighted {
+        physique.strength.newtons() / physique.capsule.mass.kilograms() * tick_seconds()
+    } else {
+        f64::INFINITY
+    };
+    approached(velocity, aim, reach)
+}
+
+// THROWAWAY until the owner chooses (spec 0184, 4.1 point 3): steering in the air.
+/// `velocity` after one tick of steering in the air at `share` of the walking speed: its
+/// horizontal part brought towards what it left the ground with plus that share along
+/// `towards`, by `share` of its legs' strength over its mass. With no share, unchanged:
+/// committed.
+pub(super) fn steered(
+    velocity: Velocity,
+    towards: Option<Direction>,
+    physique: &Physique,
+    (takeoff, share): (Velocity, f64),
+) -> Velocity {
+    if share <= 0.0 {
         return velocity;
     }
-    let pace = physique.walking_speed.metres_per_second();
-    let (aim_x, aim_y) = towards.map_or((0.0, 0.0), |d| (d.x() * pace, d.y() * pace));
+    let pace = physique.walking_speed.metres_per_second() * share;
+    let (dx, dy) = towards.map_or((0.0, 0.0), |d| (d.x() * pace, d.y() * pace));
+    let reach =
+        share * physique.strength.newtons() / physique.capsule.mass.kilograms() * tick_seconds();
+    approached(velocity, (takeoff.x() + dx, takeoff.y() + dy), reach)
+}
+
+/// `velocity` with its horizontal part moved towards `aim` by at most `reach`, its vertical
+/// part kept.
+fn approached(velocity: Velocity, (aim_x, aim_y): (f64, f64), reach: f64) -> Velocity {
     let (dx, dy) = (aim_x - velocity.x(), aim_y - velocity.y());
-    let reach = physique.strength.newtons() / physique.capsule.mass.kilograms() * tick_seconds();
     let gap = dx.hypot(dy);
     let share = if gap <= reach { 1.0 } else { reach / gap };
     Velocity::from_metres_per_second(

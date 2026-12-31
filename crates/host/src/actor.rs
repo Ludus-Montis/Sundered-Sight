@@ -30,6 +30,11 @@ impl Actor {
         }
     }
 
+    /// The creature it acts through.
+    pub(crate) fn body(&self) -> EntityId {
+        self.body
+    }
+
     /// Sets what its body tries to do, from the next tick.
     ///
     /// # Errors

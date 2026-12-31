@@ -25,6 +25,7 @@ fn heading_facing(keys: &[KeyCode], towards: Direction) -> Option<(f64, f64)> {
     match command_from(&held(keys), towards) {
         Command::Stop => None,
         Command::Move(direction) => Some((direction.x(), direction.y())),
+        other => panic!("the walking keys give only moves and stops, not {other:?}"),
     }
 }
 

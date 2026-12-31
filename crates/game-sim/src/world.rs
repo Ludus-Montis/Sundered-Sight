@@ -9,12 +9,14 @@ mod capsule;
 mod contact;
 mod creature;
 mod entity_id;
+mod jumping;
 mod legs;
 mod motion;
 mod movement;
 mod physique;
 mod sense_ability;
 mod spawn_error;
+mod trial;
 mod world_error;
 mod world_footing;
 
@@ -31,6 +33,7 @@ pub use motion::Motion;
 pub use physique::Physique;
 pub use sense_ability::SenseAbility;
 pub use spawn_error::SpawnError;
+pub use trial::{JumpStyle, Trial};
 pub use world_error::WorldError;
 
 use super::{
@@ -118,6 +121,51 @@ impl World {
         Ok(())
     }
 
+    /// The press of a jump for the creature with `id` (spec 0184, 4.1 point 2): holding it
+    /// sets the push, from a hop to its legs' full push.
+    ///
+    /// # Errors
+    ///
+    /// - [`WorldError::UnknownEntity`] if no creature has `id`.
+    pub fn begin_jump(&mut self, id: EntityId) -> Result<(), WorldError> {
+        jumping::press(self.creature_mut(id)?);
+        Ok(())
+    }
+
+    /// The release of a jump for the creature with `id`: it launches with the push its hold
+    /// set, if it is on the ground or left it within two ticks. A release with no press, or
+    /// later in the air, does nothing.
+    ///
+    /// # Errors
+    ///
+    /// - [`WorldError::UnknownEntity`] if no creature has `id`.
+    pub fn jump(&mut self, id: EntityId) -> Result<(), WorldError> {
+        jumping::release(self.creature_mut(id)?);
+        Ok(())
+    }
+
+    // THROWAWAY until the owner chooses (spec 0184, 4.1 point 3).
+    /// How the creature with `id`'s jump and walking are being tried; `None` for an unknown id.
+    pub fn trial_of(&self, id: EntityId) -> Option<Trial> {
+        self.creatures.get(&id).map(|creature| creature.trial)
+    }
+
+    // THROWAWAY until the owner chooses (spec 0184, 4.1 point 3).
+    /// Tries the creature with `id`'s jump and walking as `trial` says.
+    ///
+    /// # Errors
+    ///
+    /// - [`WorldError::UnknownEntity`] if no creature has `id`.
+    pub fn set_trial(&mut self, id: EntityId, trial: Trial) -> Result<(), WorldError> {
+        self.creature_mut(id)?.trial = trial;
+        Ok(())
+    }
+
+    /// The creature with `id`, to change.
+    fn creature_mut(&mut self, id: EntityId) -> Result<&mut Creature, WorldError> {
+        self.creatures.get_mut(&id).ok_or(WorldError::UnknownEntity)
+    }
+
     /// Spawns a creature with its feet at `at`, facing north (+y), if its body fits there. It
     /// stands if `at` is on a surface, and otherwise falls from there (spec 0184, 4.1 point 1;
     /// #57).
@@ -153,6 +201,8 @@ impl World {
                     underfoot: body_contact::underfoot(&self.terrain, at),
                     pressed: None,
                 },
+                jump: jumping::Jump::default(),
+                trial: Trial::default(),
             },
         );
 
