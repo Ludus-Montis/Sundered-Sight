@@ -409,3 +409,32 @@ fn a_patch_unseen_is_guessed_by_touch() {
     let (_, reading, _) = held.first().expect("a patch");
     assert_eq!(reading.guess, None, "no known kind feels so");
 }
+
+#[test]
+fn each_reading_keeps_the_sense_that_made_it_out() {
+    // A place made out by touch and a contact by sight: perception names neither sense itself.
+    let mut place = seen(&grey_wall(0), 1);
+    place.sense = Touch;
+    let mut contact = touched(on_face(2.0, 1.0), felt_rock(), 2);
+    contact.sense = Sight;
+    let perception = after(background(), &[place, contact]);
+
+    let look = look_reading(&perception, &grey());
+    assert_eq!(
+        look.guess.as_ref().map(|guess| guess.by),
+        Some(Touch),
+        "the place's sense"
+    );
+    assert!(
+        look.features.iter().all(|known| known.by == [Touch]),
+        "{:?}",
+        look.features
+    );
+    let held = patches(&perception);
+    let (_, patch, _) = held.first().expect("a patch");
+    assert_eq!(
+        patch.found.as_ref().map(|found| found.by),
+        Some(Sight),
+        "the contact's sense"
+    );
+}
