@@ -1,8 +1,9 @@
 // The dungeon, a bespoke test area (spec 0184, 4.1 point 5), and the character who starts in
 // it (Decision 0109-1). Its spaces run east along x, in the order the run goes: the entry
 // (spec 0003's room), the trench, the store, the guard room and the exit, each sharing a
-// wall 1 m thick with the next, joined by doors 2 m wide. Positions and sizes are in metres;
-// z is up. Every edge lies on the 0.25 m sample grid: a fill off it loses its shape.
+// wall 1 m thick with the next, joined by doors 2 m wide but the entry's. Positions and sizes
+// are in metres; z is up. Every edge lies on the 0.25 m sample grid: a fill off it loses its
+// shape.
 {
   // How far apart the terrain's samples are: sight's own spacing, so sight sees it.
   spacing: 0.25,
@@ -11,13 +12,14 @@
   fills: [
     // The entry, 10 m by 8 m: a soil floor with its top at 0 m, rock walls 1 m thick rising
     // to 2 m, two rock steps (0.5 m and 1 m) in the corner at high x and low y, and a raised
-    // soil bed. A door in the east wall leads on.
+    // soil bed. A door in the east wall leads on, 1.75 m wide between the lower step and
+    // where the room's walk meets that wall (scenarios/the-room.json), so the walk still does.
     { min: [0.0, 0.0, -0.5], max: [10.0, 8.0, 0.0], material: "soil" },
     { min: [0.0, 0.0, 0.0], max: [10.0, 1.0, 2.0], material: "rock" }, // south wall
     { min: [0.0, 7.0, 0.0], max: [10.0, 8.0, 2.0], material: "rock" }, // north wall
     { min: [0.0, 1.0, 0.0], max: [1.0, 7.0, 2.0], material: "rock" }, // west wall
-    { min: [9.0, 1.0, 0.0], max: [10.0, 4.5, 2.0], material: "rock" }, // east wall, south of the door
-    { min: [9.0, 6.5, 0.0], max: [10.0, 7.0, 2.0], material: "rock" }, // east wall, north of the door
+    { min: [9.0, 1.0, 0.0], max: [10.0, 4.0, 2.0], material: "rock" }, // east wall, south of the door
+    { min: [9.0, 5.75, 0.0], max: [10.0, 7.0, 2.0], material: "rock" }, // east wall, north of the door
     { min: [6.0, 1.0, 0.0], max: [9.0, 4.0, 0.5], material: "rock" }, // lower step
     { min: [7.0, 1.0, 0.0], max: [9.0, 2.0, 1.0], material: "rock" }, // upper step
     { min: [2.0, 5.0, 0.0], max: [4.0, 6.0, 0.25], material: "soil" }, // raised bed
