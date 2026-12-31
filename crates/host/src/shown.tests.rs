@@ -18,6 +18,7 @@ fn moved(id: u64, x: f64) -> Belief {
                 at: WorldPosition::new(coordinate(x), origin, origin),
                 precision: WorldDistance::ZERO,
             },
+            features: Vec::new(),
         },
     }
 }

@@ -132,7 +132,7 @@ impl Seen {
             let (Update::Add(belief) | Update::Change(belief)) = update else {
                 continue;
             };
-            let BeliefContent::Presence { location } = belief.content else {
+            let BeliefContent::Presence { location, .. } = belief.content else {
                 continue;
             };
             if self.id.is_none_or(|id| id == belief.id) {

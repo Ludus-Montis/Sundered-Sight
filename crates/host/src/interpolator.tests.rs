@@ -20,6 +20,7 @@ fn belief(id: u64, x: f64) -> Belief {
                 at: WorldPosition::new(coordinate(x), coordinate(0.0), coordinate(0.0)),
                 precision: WorldDistance::ZERO,
             },
+            features: Vec::new(),
         },
     }
 }
@@ -71,6 +72,24 @@ fn a_belief_recorded_again_is_blended_from_where_it_was() {
     assert_eq!(between(&interpolator, Progress::NONE), [belief(1, 0.0)]);
     assert_eq!(between(&interpolator, halfway()), [belief(1, 1.0)]);
     assert_eq!(between(&interpolator, Progress::COMPLETE), [belief(1, 2.0)]);
+}
+
+#[test]
+fn a_presence_keeps_what_was_made_out_of_it() {
+    let made_out = |x| {
+        let mut held = belief(1, x);
+        if let BeliefContent::Presence { features, .. } = &mut held.content {
+            features.push(form::Feature::Colour(form::PerceivedColour::from_srgb([
+                1, 2, 3,
+            ])));
+        }
+        held
+    };
+    let mut interpolator = Interpolator::default();
+    interpolator.record([made_out(0.0)].into_iter());
+    interpolator.record([made_out(2.0)].into_iter());
+
+    assert_eq!(between(&interpolator, halfway()), [made_out(1.0)]);
 }
 
 #[test]

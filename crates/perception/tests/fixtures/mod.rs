@@ -212,6 +212,39 @@ pub fn seen(volume: &Arc<SampledVolume>, tick: u64) -> Observation {
 }
 
 /// Touch's report, on `tick`, of the body meeting `place`, felt as `features`.
+/// Presence `number` seen at `place`, made out as `features`.
+pub fn seen_presence(
+    number: u64,
+    place: WorldPosition,
+    features: Vec<Feature>,
+    tick: u64,
+) -> Observation {
+    Observation {
+        observer: ObserverId::new(0),
+        sense: SenseKind::Sight,
+        when: when(tick),
+        noticed: Noticed::Presence {
+            number: observation::PresenceNumber::new(number),
+            position: PerceivedPosition::At {
+                at: place,
+                precision: WorldDistance::ZERO,
+            },
+            features,
+        },
+    }
+}
+
+/// What every presence held was made out as, in the order formed.
+pub fn presences(perception: &Perception) -> Vec<Vec<Feature>> {
+    perception
+        .beliefs()
+        .filter_map(|belief| match belief.content {
+            BeliefContent::Presence { features, .. } => Some(features),
+            _ => None,
+        })
+        .collect()
+}
+
 pub fn touched(place: WorldPosition, features: Vec<Feature>, tick: u64) -> Observation {
     Observation {
         observer: ObserverId::new(0),

@@ -77,7 +77,7 @@ fn believed_volume(belief: &Belief) -> Arc<SampledVolume> {
 
 /// Where a belief places its thing, and how precisely.
 fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
-    let BeliefContent::Presence { location } = belief.content else {
+    let BeliefContent::Presence { location, .. } = belief.content else {
         panic!("expected a belief of a presence, got {belief:?}");
     };
     let BeliefLocation::At { at, precision } = location;

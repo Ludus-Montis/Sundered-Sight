@@ -351,9 +351,14 @@ fn a_ping_reads_what_it_hit() {
     assert_eq!(ping(-3.0, &grey_stone()), LOOK, "else its look");
     assert_eq!(ping(-3.0, &[]), "nothing made out", "nor a look");
     assert_eq!(
-        reading(Pinged::Creature, at(0.0, 2.0, 1.0), &known, &grey_stone()),
+        reading(Pinged::Creature, at(0.0, 2.0, 1.0), &known, &[]),
         "a creature",
-        "a creature reads as one, whatever patch is near"
+        "a creature made out as nothing reads as one, whatever patch is near"
+    );
+    assert_eq!(
+        reading(Pinged::Creature, at(0.0, 2.0, 1.0), &known, &grey_stone()),
+        LOOK,
+        "one made out reads as its look, never as a patch near it (Decision 0169-3)"
     );
 }
 
@@ -379,6 +384,7 @@ fn what_is_known_follows_updates() {
                 at: at(0.0, 0.0, 0.0),
                 precision: WorldDistance::ZERO,
             },
+            features: Vec::new(),
         },
     };
     let mut known = holding(&[
