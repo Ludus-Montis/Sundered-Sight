@@ -163,10 +163,13 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    the trench wrong for the jump (guard: a test that a full jump at walking speed clears it
    and the weakest hop doesn't); sight's cost over some 30 regions (guard: measured in 4.1,
    #107 if needed).
+6. **Reseeding on reload is deferred to slice 5** (owner, 2026-12-31: not a concern for this
+   playtest). #158 stays captured; it is settled when the guard's mind or the hits first draw
+   randomness, so no stream is built before a rule reads it. The simulation stays
+   deterministic meanwhile (Decision 0184-4).
 
 ## Open, settled at the start of each step
-- **4.1:** what velocity, gravity, the ground and a knock-back are; the jump; the dungeon's
-  spaces in fills; reseeding (#158).
+- **4.1:** settled above, but for how facing turns.
 - **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
   extent (#57).
 - **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141);

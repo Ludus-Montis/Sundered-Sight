@@ -66,7 +66,7 @@ someone else can finish it, or die and start again, and can say what their chara
 
 | Step | What the player sees | New pieces |
 |---|---|---|
-| **4.1 Movement physics** | The capsule walks as before, and falls, jumps the trench and is knocked back; the dungeon's spaces roughed out in fills | Velocity and being on the ground, behind the movement seam (#50, #88); how a reload or return reseeds the world, so it doesn't play out the same (#158) |
+| **4.1 Movement physics** | The capsule walks as before, and falls, jumps the trench and is knocked back; the dungeon's spaces roughed out in fills | Velocity and being on the ground, behind the movement seam (#50, #88); reseeding on reload (#158) moves to slice 5 (spec 0184) |
 | **4.2 Anatomy** | A jointed figure that stands and walks in place of the capsule | Parts, joints, limits and masses in content; the intended pose; the body's extent from its parts (#57); the pose in what the client is told |
 | **4.3 Powered limbs** | It jumps with its own legs; a hit to the leg makes it stumble and catch itself, a harder one ragdolls it, and it gets up | The physics engine; the actual pose; terrain as collision shapes; balance; contacts and senses by part (#141) |
 | **4.4 Hands and equipment** | Picking up and equipping one of two weapons, and swinging it at a post, where it bites or skids; a hit to the arm drops it | Objects; a grip; a blade swept through its swing; hardness deciding what it does |
