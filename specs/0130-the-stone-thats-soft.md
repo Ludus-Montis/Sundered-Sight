@@ -1234,6 +1234,14 @@ verb: "looks like white stone", then "felt soft and smooth". R27 changes so
 [`a_reading_is_worded_in_parts`, `a_later_sense_is_told_only_when_it_differs`,
 `a_looks_lightness_is_worded`]. Naming, 3b.3d, is deferred to #149: slice 3b ends with 3b.3c.
 
+### After the owner's look at colour (2026-12-31)
+Decision 0130-13: the ping names a look's colour from OKLab ("light grey stone", "white stone",
+"brown earth"), its words in English adjective order ("soft, smooth white rock"). Perception
+takes each sense from its observation, naming none itself (owner, the same day): a guess and
+what was found carry the sense they came by. R27 changes so [`a_looks_colour_is_worded`, and the
+expected strings of `a_reading_is_worded_in_parts` and `a_later_sense_is_told_only_when_it_differs`];
+R23 adds [`each_reading_keeps_the_sense_that_made_it_out`].
+
 ### 3b.3d Naming
 Deferred to #149 (Decision 0130-12).
 
