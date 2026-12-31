@@ -1,33 +1,90 @@
-// Spec 0003's dungeon room, and the character who starts in it (Decision 0109-1).
-// Positions and sizes are in metres; z is up.
+// The dungeon, a bespoke test area (spec 0184, 4.1 point 5), and the character who starts in
+// it (Decision 0109-1). Its spaces run east along x, in the order the run goes: the entry
+// (spec 0003's room), the trench, the store, the guard room and the exit, each sharing a
+// wall 1 m thick with the next, joined by doors 2 m wide. Positions and sizes are in metres;
+// z is up. Every edge lies on the 0.25 m sample grid: a fill off it loses its shape.
 {
   // How far apart the terrain's samples are: sight's own spacing, so sight sees it.
   spacing: 0.25,
 
   // Filled in order: a later fill overwrites what it covers.
-  // 10 m by 8 m: a soil floor with its top at 0 m, rock walls 1 m thick rising to 2 m, two
-  // rock steps (0.5 m and 1 m) in the corner at high x and low y, and a raised soil bed.
   fills: [
+    // The entry, 10 m by 8 m: a soil floor with its top at 0 m, rock walls 1 m thick rising
+    // to 2 m, two rock steps (0.5 m and 1 m) in the corner at high x and low y, and a raised
+    // soil bed. A door in the east wall leads on.
     { min: [0.0, 0.0, -0.5], max: [10.0, 8.0, 0.0], material: "soil" },
     { min: [0.0, 0.0, 0.0], max: [10.0, 1.0, 2.0], material: "rock" }, // south wall
     { min: [0.0, 7.0, 0.0], max: [10.0, 8.0, 2.0], material: "rock" }, // north wall
     { min: [0.0, 1.0, 0.0], max: [1.0, 7.0, 2.0], material: "rock" }, // west wall
-    { min: [9.0, 1.0, 0.0], max: [10.0, 7.0, 2.0], material: "rock" }, // east wall
+    { min: [9.0, 1.0, 0.0], max: [10.0, 4.5, 2.0], material: "rock" }, // east wall, south of the door
+    { min: [9.0, 6.5, 0.0], max: [10.0, 7.0, 2.0], material: "rock" }, // east wall, north of the door
     { min: [6.0, 1.0, 0.0], max: [9.0, 4.0, 0.5], material: "rock" }, // lower step
     { min: [7.0, 1.0, 0.0], max: [9.0, 2.0, 1.0], material: "rock" }, // upper step
     { min: [2.0, 5.0, 0.0], max: [4.0, 6.0, 0.25], material: "soil" }, // raised bed
     // The soft stretch of the north wall, straight ahead of the start (spec 0130).
     { min: [2.0, 7.0, 0.0], max: [4.0, 8.0, 2.0], material: "chalk" },
+
+    // The trench room, 8 m by 6 m inside. A trench 0.75 m wide and 1.25 m deep runs across
+    // it from x 13.5 m: a full walking jump clears it, a hop falls in (spec 0184, 4.1 R11).
+    // Its floor is 1.75 m thick, so the trench's sides are solid. Two rock steps at its north
+    // end, each 0.5 m up, lead out of it.
+    { min: [10.0, 0.0, -1.75], max: [13.5, 8.0, 0.0], material: "soil" }, // floor, west of the trench
+    { min: [13.5, 0.0, -1.75], max: [14.25, 1.0, 0.0], material: "soil" }, // under the south wall
+    { min: [13.5, 7.0, -1.75], max: [14.25, 8.0, 0.0], material: "soil" }, // under the north wall
+    { min: [13.5, 1.0, -1.75], max: [14.25, 7.0, -1.25], material: "soil" }, // the trench's floor
+    { min: [14.25, 0.0, -1.75], max: [19.0, 8.0, 0.0], material: "soil" }, // floor, east of the trench
+    { min: [13.5, 5.0, -1.25], max: [14.25, 7.0, -0.75], material: "rock" }, // the lower step out
+    { min: [13.5, 6.0, -0.75], max: [14.25, 7.0, -0.25], material: "rock" }, // the upper step out
+    { min: [10.0, 0.0, 0.0], max: [19.0, 1.0, 2.0], material: "rock" }, // south wall
+    { min: [10.0, 7.0, 0.0], max: [19.0, 8.0, 2.0], material: "rock" }, // north wall
+    { min: [18.0, 1.0, 0.0], max: [19.0, 4.5, 2.0], material: "rock" }, // east wall, south of the door
+    { min: [18.0, 6.5, 0.0], max: [19.0, 7.0, 2.0], material: "rock" }, // east wall, north of the door
+
+    // The store, 6 m by 6 m inside, with two rock plinths for 4.4's weapons.
+    { min: [19.0, 0.0, -0.5], max: [26.0, 8.0, 0.0], material: "soil" },
+    { min: [19.0, 0.0, 0.0], max: [26.0, 1.0, 2.0], material: "rock" }, // south wall
+    { min: [19.0, 7.0, 0.0], max: [26.0, 8.0, 2.0], material: "rock" }, // north wall
+    { min: [20.5, 1.5, 0.0], max: [21.0, 2.0, 1.0], material: "rock" }, // a plinth
+    { min: [23.0, 1.5, 0.0], max: [23.5, 2.0, 1.0], material: "rock" }, // another
+
+    // The guard room, 10 m by 10 m inside, open floor for slice 5's fight. Its west wall is
+    // the store's east wall, with the door between them.
+    { min: [25.0, -2.0, -0.5], max: [37.0, 10.0, 0.0], material: "soil" },
+    { min: [25.0, -2.0, 0.0], max: [26.0, 4.5, 2.0], material: "rock" }, // west wall, south of the door
+    { min: [25.0, 6.5, 0.0], max: [26.0, 10.0, 2.0], material: "rock" }, // west wall, north of the door
+    { min: [26.0, -2.0, 0.0], max: [37.0, -1.0, 2.0], material: "rock" }, // south wall
+    { min: [26.0, 9.0, 0.0], max: [37.0, 10.0, 2.0], material: "rock" }, // north wall
+    { min: [36.0, -1.0, 0.0], max: [37.0, 4.5, 2.0], material: "rock" }, // east wall, south of the door
+    { min: [36.0, 6.5, 0.0], max: [37.0, 9.0, 2.0], material: "rock" }, // east wall, north of the door
+    // The way out, blocked by chalk that looks like the rock round it (#105 settles breaking it).
+    { min: [36.0, 4.5, 0.0], max: [37.0, 6.5, 2.0], material: "chalk" },
+
+    // The exit, 4 m by 4 m inside.
+    { min: [37.0, 2.5, -0.5], max: [42.0, 8.5, 0.0], material: "soil" },
+    { min: [37.0, 2.5, 0.0], max: [42.0, 3.5, 2.0], material: "rock" }, // south wall
+    { min: [37.0, 7.5, 0.0], max: [42.0, 8.5, 2.0], material: "rock" }, // north wall
+    { min: [41.0, 3.5, 0.0], max: [42.0, 7.5, 2.0], material: "rock" }, // east wall
   ],
 
-  // The player's character: where it starts on the floor, and its body. It climbs the
-  // 0.5 m steps with some margin and walks 1.5 m/s. It is 0.25 m round, as it is drawn, and
-  // its touch and its sight each tell 4 bands apart, of every property they read. Its
-  // background teaches it rock, stone and earth (backgrounds.json5). It weighs 80 kg and its
-  // legs push with 500 N, so it reaches its walking speed in about a quarter of a second, and
-  // it turns a whole turn a second (spec 0184, 4.1 points 7 and 8).
+  // Where the character can start in each space, on its floor: `--start <space>` picks one.
+  // The trench's is 2.5 m short of its edge, for a run-up east.
+  spaces: {
+    entry: [2.5, 2.5, 0.0],
+    trench: [11.0, 3.0, 0.0],
+    store: [20.0, 5.5, 0.0],
+    guard_room: [28.0, 5.5, 0.0],
+    exit: [39.0, 5.5, 0.0],
+  },
+
+  // The player's character: the space it starts in, and its body. It climbs the 0.5 m steps
+  // with some margin and walks 1.5 m/s. It is 0.25 m round, as it is drawn, and its touch and
+  // its sight each tell 4 bands apart, of every property they read. Its background teaches it
+  // rock, stone and earth (backgrounds.json5). It weighs 80 kg and its legs push with 500 N,
+  // so it reaches its walking speed in about a quarter of a second, and it turns a whole turn
+  // a second (spec 0184, 4.1 points 7 and 8). For trying things out (THROWAWAY, points 3 and
+  // 4): steering in the air at 0.3 of its walking speed when turned on, and pushes of 40 N·s.
   character: {
-    spawn: [2.5, 2.5, 0.0],
+    start: "entry",
     height: 1.8,
     step_height: 0.6,
     walking_speed: 1.5,
@@ -35,6 +92,8 @@
     mass: 80.0,
     strength: 500.0,
     turn_rate: 1.0,
+    air_steering: 0.3,
+    push: 40.0,
     senses: { touch: { acuity: 4 }, sight: { acuity: 4 } },
     background: { upbringing: "debug" },
   },

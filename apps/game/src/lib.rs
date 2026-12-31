@@ -4,6 +4,7 @@
 //! `sundered-sight`.
 
 mod backgrounds_file;
+mod body_file;
 mod categories;
 mod content;
 mod content_dir;
@@ -30,38 +31,76 @@ pub use game_error::GameError;
 use api::{Frontend, Session};
 use host::PlaySession;
 
-/// Plays the game from the content in `content`: builds the room, places the character, and
-/// runs `frontend` on its session until the player quits.
+/// Plays the game from the content in `content`, the character in its own start space:
+/// `play_starting` with no space named.
+///
+/// # Errors
+/// As [`play_starting`].
+pub fn play(frontend: Box<dyn Frontend>, content: &Path) -> Result<(), GameError> {
+    play_starting(frontend, content, None)
+}
+
+/// Plays the game from the content in `content`: builds the dungeon, places the character in
+/// the space `start` names (or its own start space with none), and runs `frontend` on its
+/// session until the player quits.
 ///
 /// # Errors
 /// - [`GameError::Content`] if the content can't be loaded; no frontend is run.
-/// - [`GameError::Spawn`] if the character can't be placed in the room.
+/// - [`GameError::UnknownStart`] if `start` names no space.
+/// - [`GameError::Spawn`] if the character can't be placed in the dungeon.
 /// - [`GameError::Session`] if its session can't be made.
 /// - [`GameError::Frontend`] if the frontend stops on a failure.
-pub fn play(frontend: Box<dyn Frontend>, content: &Path) -> Result<(), GameError> {
-    frontend.run(session(content)?).map_err(GameError::Frontend)
+pub fn play_starting(
+    frontend: Box<dyn Frontend>,
+    content: &Path,
+    start: Option<&str>,
+) -> Result<(), GameError> {
+    frontend
+        .run(session_starting(content, start)?)
+        .map_err(GameError::Frontend)
+}
+
+/// The player's session, the character in its own start space: `session_starting` with no
+/// space named.
+///
+/// # Errors
+/// As [`session_starting`].
+pub fn session(content: &Path) -> Result<Box<dyn Session>, GameError> {
+    session_starting(content, None)
 }
 
 /// The player's session, as `play` hands it to a frontend: the world of the content in
-/// `content`, with the character standing at its spawn point, knowing what its background
-/// teaches.
+/// `content`, with the character standing in the space `start` names, or its own start space
+/// with none (spec 0184, 4.1 point 5), knowing what its background teaches.
 ///
 /// # Errors
 /// - [`GameError::Content`] if the content can't be loaded.
-/// - [`GameError::Spawn`] if the character can't be placed in the room.
+/// - [`GameError::UnknownStart`] if `start` names no space.
+/// - [`GameError::Spawn`] if the character can't be placed in the dungeon.
 /// - [`GameError::Session`] if its session can't be made.
-pub fn session(content: &Path) -> Result<Box<dyn Session>, GameError> {
+pub fn session_starting(
+    content: &Path,
+    start: Option<&str>,
+) -> Result<Box<dyn Session>, GameError> {
     let ContentParts {
         mut world,
-        spawn_point,
+        spaces,
+        start: own,
         physique,
         knowledge,
+        development,
     } = Content::load(content)
         .map_err(GameError::Content)?
         .into_parts();
+    let name = start.unwrap_or(&own);
+    let at = *spaces
+        .get(name)
+        .ok_or_else(|| GameError::UnknownStart(name.to_owned()))?;
     let character = world
-        .spawn_creature(spawn_point, physique)
+        .spawn_creature(at, physique)
         .map_err(GameError::Spawn)?;
-    let session = PlaySession::new(world, character, knowledge).map_err(GameError::Session)?;
+    let session = PlaySession::new(world, character, knowledge)
+        .map_err(GameError::Session)?
+        .developing_with(development);
     Ok(Box::new(session))
 }

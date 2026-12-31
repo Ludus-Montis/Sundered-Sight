@@ -4,8 +4,10 @@ use game_sim::{
     materials::{Materials, MaterialsError},
     world::{Physique, World},
 };
+use host::Development;
 use perception::Knowledge;
 use quantities::spatial::WorldPosition;
+use std::collections::BTreeMap;
 
 use crate::{
     ContentError,
@@ -25,21 +27,27 @@ const ROOM: &str = "room.json5";
 /// where and as what the character starts, knowing what.
 pub struct Content {
     world: World,
-    spawn_point: WorldPosition,
+    spaces: BTreeMap<String, WorldPosition>,
+    start: String,
     physique: Physique,
     knowledge: Knowledge,
+    development: Development,
 }
 
 /// [`Content`]'s parts, moved out to build a session from.
 pub struct ContentParts {
     /// The room's terrain, made of the content's materials.
     pub world: World,
-    /// Where the character starts.
-    pub spawn_point: WorldPosition,
+    /// The dungeon's spaces by name, each with its starting point (spec 0184, 4.1 point 5).
+    pub spaces: BTreeMap<String, WorldPosition>,
+    /// The space the character starts in, unless the launch names another: one of `spaces`.
+    pub start: String,
     /// The character's body.
     pub physique: Physique,
     /// The kinds the character knows, from its background (Decision 0130-5).
     pub knowledge: Knowledge,
+    /// What the development commands use (THROWAWAY, spec 0184, 4.1 points 3 and 4).
+    pub development: Development,
 }
 
 impl Content {
@@ -58,9 +66,11 @@ impl Content {
         let knowledge = knowing::knowledge(&packs, dir, &room.background, &room_file)?;
         Ok(Content {
             world: World::new(room.terrain, materials),
-            spawn_point: room.spawn_point,
+            spaces: room.spaces,
+            start: room.start,
             physique: room.physique,
             knowledge,
+            development: room.development,
         })
     }
 
@@ -68,9 +78,11 @@ impl Content {
     pub fn into_parts(self) -> ContentParts {
         ContentParts {
             world: self.world,
-            spawn_point: self.spawn_point,
+            spaces: self.spaces,
+            start: self.start,
             physique: self.physique,
             knowledge: self.knowledge,
+            development: self.development,
         }
     }
 }

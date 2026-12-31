@@ -119,9 +119,11 @@ fn the_frontend_is_given_the_room_and_the_character() {
     let regions = kinds
         .filter(|content| matches!(content, BeliefContent::Place(_)))
         .count();
+    // The dungeon's 4 m regions, its low side grown by a sample (spec 0184, 4.1 point 5): x from
+    // -0.25 m to 42 m is 12 of them, y from -2.25 m to 10 m is 4, z from -2 m to 2 m is 2.
     assert_eq!(
-        regions, 32,
-        "every region of the room, its low side grown by a sample"
+        regions, 96,
+        "every region of the dungeon, its low side grown by a sample"
     );
 }
 

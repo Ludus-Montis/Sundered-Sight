@@ -198,7 +198,9 @@ fn the_entry_is_spec_0006s_room_with_a_door() {
     let expected = expected_room(world.materials());
 
     assert_eq!(terrain.spacing(), distance(0.25));
-    let entry = WorldBounds::new(at([0.0, 0.0, -0.5]), at([10.0, 8.0, 2.0])).expect("ordered");
+    // Short of x = 10 m by two samples: a sample holds the distance to the nearest surface, so
+    // the trench room's walls beyond it change the entry's last samples.
+    let entry = WorldBounds::new(at([0.0, 0.0, -0.5]), at([9.5, 8.0, 2.0])).expect("ordered");
     assert!(
         samples(terrain, entry) == samples(&expected, entry),
         "every sample in the entry is the room's"

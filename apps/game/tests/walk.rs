@@ -34,19 +34,20 @@ struct Walker {
 }
 
 impl Walker {
-    /// The room's world, with the character at its spawn point.
+    /// The dungeon's world, with the character at the entry's starting point.
     fn in_the_room() -> Self {
         let content = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
         let ContentParts {
             mut world,
-            spawn_point,
+            spaces,
             physique,
             ..
         } = Content::load(&content)
             .expect("the repository's content loads")
             .into_parts();
+        let entry = *spaces.get("entry").expect("the dungeon has an entry");
         let me = world
-            .spawn_creature(spawn_point, physique)
+            .spawn_creature(entry, physique)
             .expect("the character spawns on the floor");
         Self { world, me }
     }
