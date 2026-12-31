@@ -21,9 +21,9 @@ pub(crate) struct Look {
     pub(crate) guess: Option<usize>,
     /// What else it may be: its other candidates, then the kinds surprises on it taught.
     pub(crate) others: Vec<usize>,
-    /// What it was last felt as, once felt (Decision 0130-9): the kind the last patch on it was
-    /// taken to be, and what was felt there.
-    pub(crate) felt: Option<(usize, Vec<Feature>)>,
+    /// What it was last felt as, once felt (Decisions 0130-9, 0130-10): the kind the last
+    /// patch on it was taken to be.
+    pub(crate) felt: Option<usize>,
 }
 
 impl Looks {
@@ -68,9 +68,9 @@ impl Look {
         }
     }
 
-    /// What it is taken to be: what it was last felt as, else what sight took it to be.
+    /// What it is expected to be: what it was last felt as, else what sight took it to be.
     pub(crate) fn taken_as(&self) -> Option<usize> {
-        self.felt.as_ref().map(|(kind, _)| *kind).or(self.guess)
+        self.felt.or(self.guess)
     }
 
     /// Everything it may be: sight's guess, then its others.

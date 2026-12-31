@@ -798,7 +798,7 @@ fn taken_for(
         .beliefs()
         .find_map(|belief| match belief.content {
             view::BeliefContent::Look { reading, .. } => Some((
-                reading.guess.and_then(|guess| guess.kind.name),
+                reading.guess.and_then(|kind| kind.name),
                 reading.broader.and_then(|kind| kind.name),
             )),
             _ => None,

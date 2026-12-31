@@ -23,9 +23,8 @@ use bevy::prelude::*;
 use quantities::time::TICKS_PER_SECOND;
 
 use capture::CapturePlugin;
-pub use known::{Known, Pinged, Touched, reading};
+pub use known::{Known, Pinged, reading};
 pub use looks::Looks;
-pub use pattern::{Pattern, pattern};
 pub use terrain_mesh::terrain_mesh;
 pub use terrain_pattern::{
     TerrainMaterial, TerrainPattern, TerrainPatternPlugin, terrain_material,

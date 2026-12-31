@@ -29,8 +29,8 @@ pub enum BeliefContent {
         stood_out: bool,
     },
     /// A look: one set of features sight made out, wherever it is seen, and what the
-    /// character takes what looks so to be (Decision 0130-5 point 5): what it was last felt
-    /// as, once felt (Decision 0130-9).
+    /// character takes what looks so to be (Decision 0130-5 point 5), and what touch found
+    /// it to be, once felt (Decision 0130-10).
     Look {
         /// The look, as sight made it out: a palette entry's features.
         features: Vec<Feature>,

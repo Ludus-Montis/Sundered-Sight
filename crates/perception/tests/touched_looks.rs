@@ -5,10 +5,6 @@
 //! felt as, everywhere the look is seen; the look's guess stays what sight takes it to be.
 //! Sight sees the wall (`fixtures`); touch feels chalk or rock on its face. Here chalk and rock
 //! share grey stone's look, as two materials of one appearance would.
-#![expect(
-    clippy::expect_used,
-    reason = "test helpers fail the test on invalid fixtures"
-)]
 
 mod fixtures;
 
@@ -24,8 +20,12 @@ type Named<'a> = Option<Option<&'a str>>;
 
 /// What a reading is guessed as by sight, and what it was felt as.
 fn guessed_and_felt(reading: &Reading) -> (Named<'_>, Named<'_>) {
-    let named = |kind: &Option<view::KnownKind>| kind.as_ref().map(|kind| kind.name.as_deref());
-    (named(&reading.guess), named(&reading.felt))
+    (named(reading.guess.as_ref()), named(reading.felt.as_ref()))
+}
+
+/// `kind`'s name, as [`Named`] gives it.
+fn named(kind: Option<&view::KnownKind>) -> Named<'_> {
+    kind.map(|kind| kind.name.as_deref())
 }
 
 /// The names of what else `reading` could be, `None` for an unnamed kind.

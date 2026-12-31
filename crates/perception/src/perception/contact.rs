@@ -1,6 +1,6 @@
 //! A contact: a new patch, judged against what its look leads the character to expect, what a
-//! surprise teaches (Decision 0130-5 points 6 and 7), and what its look is then taken to be
-//! (Decision 0130-9).
+//! surprise teaches (Decision 0130-5 points 6 and 7), and what its look is then felt as
+//! (Decisions 0130-9, 0130-10).
 
 use form::{Feature, SenseKind};
 use observation::{ContactPart, Noticed, Observation, PerceivedPosition};
@@ -39,7 +39,7 @@ impl Perception {
         let held = (*part, *at, features.as_slice());
         let taken = self.form_patch(held, look.as_deref(), (stood_out, observation.when));
         if let (Some(look), Some(kind)) = (look.as_deref(), taken) {
-            self.take_look_as(look, (kind, features), observation.when);
+            self.feel_look_as(look, kind, observation.when);
         }
     }
 
@@ -133,16 +133,16 @@ impl Perception {
         taken
     }
 
-    /// Takes `look` to be `kind`, as felt `felt` on a patch of it, everywhere it is seen
-    /// (Decision 0130-9), and reads it again; a reading that comes out the same isn't sent
-    /// again, since the session compares by value.
+    /// Holds that `look` was felt as `kind`, on a patch of it, everywhere it is seen
+    /// (Decisions 0130-9, 0130-10), and reads it again; a reading that comes out the same isn't
+    /// sent again, since the session compares by value.
     ///
     /// Cost: one reading rebuilt, a few small allocations, once per new patch.
-    fn take_look_as(&mut self, look: &[Feature], (kind, felt): (usize, &[Feature]), when: SimTime) {
+    fn feel_look_as(&mut self, look: &[Feature], kind: usize, when: SimTime) {
         let Some(held) = self.looks.get_mut(look) else {
             return;
         };
-        held.felt = Some((kind, felt.to_vec()));
+        held.felt = Some(kind);
         let reading = readings::of_look(&self.knowledge, held);
         if let Some(record) = self.records.get_mut(&held.belief) {
             record.reread(reading, when);

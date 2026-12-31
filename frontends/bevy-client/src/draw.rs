@@ -12,9 +12,7 @@ use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 use crate::{
     axes::bevy_position,
     cue::{self, CueMesh},
-    known::{Known, Pinged, Touched},
-    looks::Looks,
-    pattern::{Pattern, pattern},
+    known::{Known, Pinged},
     play::Game,
     terrain_mesh::drawn,
     terrain_pattern::{TerrainMaterial, TerrainPattern, terrain_material},
@@ -99,20 +97,19 @@ fn setup_assets(
     });
 }
 
-/// What `draw` keeps up to date besides what it draws: the readings the probe and the pattern
-/// read, what a cue is drawn with, and the terrain already drawn, to pattern again.
-type Patching<'w, 's> = (
+/// What `draw` keeps up to date besides what it draws: the readings the probe reads, and what
+/// a cue is drawn with.
+type Cueing<'w> = (
     ResMut<'w, Known>,
     Res<'w, CueMesh>,
     ResMut<'w, Assets<StandardMaterial>>,
-    Query<'w, 's, (&'static Looks, &'static Mesh3d)>,
 );
 
 // Every frame: does what the session's updates say, by belief id: draws a belief, moves a
 // presence's marker, redraws a place's mesh, or removes what was drawn; holds each reading for
-// the probe, cues a patch that stood out, and patterns again the terrain already drawn that a
-// changed reading touches. Every reading is held first, so a place drawn this frame is
-// patterned by all of them. What is drawn comes only from the updates, never from the world.
+// the probe, and cues a patch that stood out. A surface is drawn as it looks, so no reading
+// redraws it (Decision 0130-10). What is drawn comes only from the updates, never from the
+// world.
 pub(crate) fn draw(
     mut commands: Commands,
     mut game: ResMut<Game>,
@@ -120,15 +117,10 @@ pub(crate) fn draw(
     assets: Res<DrawAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut markers: Query<&mut Transform, With<Character>>,
-    (mut known, cue_mesh, mut materials, terrain): Patching,
+    (mut known, cue_mesh, mut materials): Cueing,
 ) {
-    let updates = game.0.updates();
-    let touched = updates
-        .iter()
-        .map(|update| known.apply(update))
-        .collect::<Vec<_>>();
-    repattern(&terrain, &mut meshes, &known, &touched);
-    for update in updates {
+    for update in game.0.updates() {
+        known.apply(&update);
         match update {
             Update::Add(belief) => {
                 if let BeliefContent::Patch {
@@ -139,7 +131,7 @@ pub(crate) fn draw(
                 {
                     cue::show(&mut commands, &cue_mesh, &mut materials, *at);
                 }
-                let entities = spawn_for(&mut commands, (&assets, &known), &mut meshes, &belief);
+                let entities = spawn_for(&mut commands, &assets, &mut meshes, &belief);
                 drawn.0.insert(belief.id, entities);
             }
             Update::Change(belief) => match &belief.content {
@@ -151,11 +143,10 @@ pub(crate) fn draw(
                 }
                 BeliefContent::Place(_) => {
                     despawn_all(&mut commands, drawn.0.remove(&belief.id));
-                    let entities =
-                        spawn_for(&mut commands, (&assets, &known), &mut meshes, &belief);
+                    let entities = spawn_for(&mut commands, &assets, &mut meshes, &belief);
                     drawn.0.insert(belief.id, entities);
                 }
-                // Patches and looks are drawn through the terrain's pattern, by `repattern`.
+                // Patches and looks are held for the probe; a surface is drawn as it looks.
                 BeliefContent::Patch { .. } | BeliefContent::Look { .. } => {}
             },
             Update::Remove(id) => despawn_all(&mut commands, drawn.0.remove(&id)),
@@ -164,14 +155,14 @@ pub(crate) fn draw(
 }
 
 /// Draws `belief`: a presence as its marker, standing at its feet, and a place as its
-/// region's mesh, patterned by what is `known`, or nothing for a region with no surface. A
+/// region's mesh, patterned by each face's look, or nothing for a region with no surface. A
 /// patch or look draws nothing of its own.
 ///
 /// Cost: a place meshes its region (Decision 0117-2) and adds one mesh asset; only when it
 /// is added or changed, never on a quiet frame.
 fn spawn_for(
     commands: &mut Commands,
-    (assets, known): (&DrawAssets, &Known),
+    assets: &DrawAssets,
     meshes: &mut Assets<Mesh>,
     belief: &Belief,
 ) -> Vec<Entity> {
@@ -195,7 +186,7 @@ fn spawn_for(
             vec![marker]
         }
         BeliefContent::Place(PlaceForm::Region(volume)) => {
-            let (mesh, looks) = drawn(volume, known);
+            let (mesh, looks) = drawn(volume);
             if mesh.count_vertices() == 0 {
                 return Vec::new();
             }
@@ -210,34 +201,6 @@ fn spawn_for(
             vec![terrain]
         }
         BeliefContent::Patch { .. } | BeliefContent::Look { .. } => Vec::new(),
-    }
-}
-
-/// Patterns again each region already drawn that `touched` names (spec 0130, 3b.3c settled
-/// point 3): rewrites its mesh's two UV buffers in place, never meshing it again.
-///
-/// Cost: per region touched, one reading found a quad, as [`pattern`] costs, and its two UV
-/// buffers replaced; only on a frame whose updates change a patch or look.
-fn repattern(
-    terrain: &Query<(&Looks, &Mesh3d)>,
-    meshes: &mut Assets<Mesh>,
-    known: &Known,
-    touched: &[Touched],
-) {
-    let is_touched = |looks: &Looks| {
-        touched.iter().any(|touched| match touched {
-            Touched::Nothing => false,
-            Touched::Regions(regions) => regions.contains(&looks.region()),
-            Touched::Look(look) => looks.holds(look),
-        })
-    };
-    for (looks, mesh) in terrain.iter().filter(|(looks, _)| is_touched(looks)) {
-        let Pattern { uv_0, uv_1 } = pattern(looks, known);
-        // `mut` is needed where `get_mut` returns a guard, not a plain `&mut` (the spike's note).
-        if let Some(mut mesh) = meshes.get_mut(&mesh.0) {
-            mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv_0);
-            mesh.insert_attribute(Mesh::ATTRIBUTE_UV_1, uv_1);
-        }
     }
 }
 

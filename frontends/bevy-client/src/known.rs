@@ -1,6 +1,6 @@
-//! What the client holds of what the character knows, for the probe and the pattern: what a
-//! ping reads, and what each face is drawn by (spec 0130, 3b.3b and 3b.3c; Decisions 0130-1,
-//! 0130-5). Read from the beliefs the session sends, never the world.
+//! What the client holds of what the character knows, for the probe: what a ping reads (spec
+//! 0130, 3b.3b; Decisions 0130-1, 0130-5, 0130-10). Read from the beliefs the session sends,
+//! never the world.
 //!
 //! Watched (#153): it picks which reading a point shows, and words it; which kind leads and
 //! what is confirmed stay perception's.
@@ -38,26 +38,12 @@ pub fn reading(pinged: Pinged, at: WorldPosition, known: &Known, look: &[Feature
 
 /// The readings the client has been sent, by belief id: each patch's, with where it is and
 /// how far it reaches; each look's, with its features. Patches are indexed by the regions they
-/// reach and looks kept apart, so a face finds what is near it without walking every patch.
+/// reach and looks kept apart, so a ping finds what is near it without walking every patch.
 #[derive(Resource, Default)]
 pub struct Known {
     held: BTreeMap<BeliefId, Held>,
     patches_in: BTreeMap<RegionIndex, BTreeSet<BeliefId>>,
     looks: BTreeSet<BeliefId>,
-}
-
-/// What a change to what is known touches, for the faces drawn by it (spec 0130, 3b.3c
-/// settled point 3).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Touched {
-    /// No face is drawn by it: a presence, a place, or a belief not held.
-    Nothing,
-    /// The faces of these regions: a patch's region and those within its reach, before the
-    /// change and after.
-    Regions(BTreeSet<RegionIndex>),
-    /// The faces of every region holding this look: one new, gone, or now taken to be
-    /// something else.
-    Look(Vec<Feature>),
 }
 
 /// One belief's reading, and what a ping finds it by.
@@ -75,10 +61,10 @@ enum Held {
 
 impl Known {
     /// Follows one update: a patch or look added or changed is held as it now is, one removed
-    /// is dropped; other beliefs are ignored. What the change touches, before and after.
+    /// is dropped; other beliefs are ignored.
     ///
     /// Cost: O(r log n) for the r regions a patch reaches, a handful, to index it.
-    pub fn apply(&mut self, update: &Update) -> Touched {
+    pub fn apply(&mut self, update: &Update) {
         let (id, now) = match update {
             Update::Add(belief) | Update::Change(belief) => (belief.id, Held::of(&belief.content)),
             Update::Remove(id) => (*id, None),
@@ -90,11 +76,9 @@ impl Known {
         if let Some(now) = &now {
             self.index(id, now);
         }
-        let touched = touched_by(was.as_ref(), now.as_ref());
         if let Some(now) = now {
             self.held.insert(id, now);
         }
-        touched
     }
 
     /// The reading for a surface struck at `at`, drawn as `look` there (spec 0130, 3b.3b
@@ -102,7 +86,7 @@ impl Known {
     /// look (Decision 0130-9).
     ///
     /// Cost: O((k + l) log n) over the k patches reaching `at`'s region and the l looks held,
-    /// a few each; once per quad drawn.
+    /// a few each; once per ping.
     pub fn at(&self, at: WorldPosition, look: &[Feature]) -> Option<&Reading> {
         let patch = self
             .patches_in
@@ -132,13 +116,6 @@ impl Known {
             .fold(None, nearer)
             .map(|(_, reading)| reading)
             .or_else(seen)
-    }
-
-    /// What a face at `at`, drawn as `look`, is taken to be like: the substance of the reading
-    /// [`Known::at`] finds there, else `look` itself.
-    pub fn substance_at<'a>(&'a self, at: WorldPosition, look: &'a [Feature]) -> &'a [Feature] {
-        self.at(at, look)
-            .map_or(look, |reading| reading.substance.as_slice())
     }
 
     /// Indexes `held` as belief `id`: a patch under each region it reaches, a look among the
@@ -192,42 +169,6 @@ impl Held {
             }),
             BeliefContent::Presence { .. } | BeliefContent::Place(_) => None,
         }
-    }
-
-    /// The faces it draws: a patch's regions within its reach, or a look's.
-    fn touches(&self) -> Touched {
-        match self {
-            Held::Patch { at, reach, .. } => {
-                Touched::Regions(regions_within(*at, *reach).into_iter().collect())
-            }
-            Held::Look { features, .. } => Touched::Look(features.clone()),
-        }
-    }
-}
-
-/// What a belief that was `was` and is now `now` touches: both together. A look read again
-/// but taken to be the same touches nothing, since every face it draws is drawn as before; one
-/// whose substance changes, as magic may swap it one day, touches every face it draws.
-fn touched_by(was: Option<&Held>, now: Option<&Held>) -> Touched {
-    if let (
-        Some(Held::Look { features, reading }),
-        Some(Held::Look {
-            features: is,
-            reading: now,
-        }),
-    ) = (was, now)
-        && features == is
-        && reading.substance == now.substance
-    {
-        return Touched::Nothing;
-    }
-    match (was.map(Held::touches), now.map(Held::touches)) {
-        (Some(Touched::Regions(mut before)), Some(Touched::Regions(after))) => {
-            before.extend(after);
-            Touched::Regions(before)
-        }
-        (_, Some(touched)) | (Some(touched), None) => touched,
-        (None, None) => Touched::Nothing,
     }
 }
 

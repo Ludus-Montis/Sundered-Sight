@@ -1,87 +1,64 @@
 //! The readings perception sends (Decision 0130-5 point 9; spec 0130, 3b.3b settled point 9):
-//! of a look and of a patch.
+//! of a look and of a patch, each with what sight takes it to be and what touch found it to be
+//! (Decision 0130-10).
 
 use form::{Feature, SenseKind};
-use view::{Guess, KnownFeature, Reading};
+use view::{KnownFeature, Reading};
 
-use crate::{Knowledge, fold::fold, knowledge::kind::banded, looks::Look};
+use crate::{Knowledge, fold::fold, looks::Look};
 
-/// A look's reading: its features as sight made them out; once felt, its guess is what it was
-/// last felt as, by touch, felt elsewhere, among the look's candidates, and it is taken to be
-/// like what was felt (Decision 0130-9); until then, its guess is sight's, and it is taken to
-/// be as it looks.
+/// A look's reading: sight's guess, what it was last felt as, and its features as sight made
+/// them out.
 pub(crate) fn of_look(knowledge: &Knowledge, look: &Look) -> Reading {
-    let features = fold(&look.features, &[]);
-    let Some((kind, felt)) = &look.felt else {
-        let guess = look.guess.map(|kind| (kind, SenseKind::Sight, false));
-        let made_out = (features, banded_only(&look.features));
-        return reading(knowledge, guess, look.candidates().collect(), made_out);
-    };
-    let mut candidates = vec![*kind];
-    candidates.extend(look.candidates().filter(|other| other != kind));
-    let guess = Some((*kind, SenseKind::Touch, true));
-    reading(knowledge, guess, candidates, (features, banded_only(felt)))
+    reading(knowledge, look, look.felt, fold(&look.features, &[]))
 }
 
 /// A patch's reading, felt as `felt` on `look`, and the kind it is taken to be: the first of
-/// the look's candidates whose ranges for touch fit what was felt. With no look, only what was
-/// felt.
+/// the look's candidates whose ranges for touch fit what was felt. Its guess is its look's, by
+/// sight. With no look, only what was felt.
 pub(crate) fn of_patch(
     knowledge: &Knowledge,
     look: Option<&Look>,
     felt: &[Feature],
 ) -> (Reading, Option<usize>) {
     let Some(look) = look else {
-        let made_out = (fold(&[], felt), banded_only(felt));
-        return (reading(knowledge, None, Vec::new(), made_out), None);
+        let reading = Reading {
+            broader: None,
+            guess: None,
+            felt: None,
+            others: Vec::new(),
+            features: fold(&[], felt),
+        };
+        return (reading, None);
     };
-    let candidates = look.candidates().collect::<Vec<_>>();
-    let taken = candidates.iter().copied().find(|&kind| {
+    let taken = look.candidates().find(|&kind| {
         knowledge
             .kind(kind)
             .is_some_and(|kind| kind.fits(SenseKind::Touch, felt))
     });
-    let guess = taken.map(|kind| (kind, SenseKind::Touch, false));
-    let made_out = (fold(&look.features, felt), banded_only(felt));
-    (reading(knowledge, guess, candidates, made_out), taken)
+    let reading = reading(knowledge, look, taken, fold(&look.features, felt));
+    (reading, taken)
 }
 
-/// A reading of `features`, taken to be like `substance`, guessed as `guess` (its kind, by
-/// which sense, whether felt elsewhere) among `candidates`, the guess's kind among them; the rest are
-/// its others.
+/// A reading of what was made out, `features`, on `look`: guessed as sight guessed the look,
+/// felt as `felt`, and its others the look's candidates that are neither.
 fn reading(
     knowledge: &Knowledge,
-    guess: Option<(usize, SenseKind, bool)>,
-    candidates: Vec<usize>,
-    (features, substance): (Vec<KnownFeature>, Vec<Feature>),
+    look: &Look,
+    felt: Option<usize>,
+    features: Vec<KnownFeature>,
 ) -> Reading {
-    let guessed = guess.map(|(kind, _, _)| kind);
+    let candidates = look.candidates().collect::<Vec<_>>();
+    let known = |kind: Option<usize>| kind.and_then(|kind| knowledge.known(kind));
     Reading {
-        broader: knowledge
-            .broader_of_all(&candidates)
-            .and_then(|kind| knowledge.known(kind)),
-        guess: guess.and_then(|(kind, by, elsewhere)| {
-            Some(Guess {
-                kind: knowledge.known(kind)?,
-                by,
-                elsewhere,
-            })
-        }),
+        broader: known(knowledge.broader_of_all(&candidates)),
+        guess: known(look.guess),
+        felt: known(felt),
         others: candidates
             .into_iter()
-            .filter(|&kind| Some(kind) != guessed)
+            .filter(|&kind| Some(kind) != look.guess && Some(kind) != felt)
             .filter_map(|kind| knowledge.known(kind))
             .collect(),
         features,
-        substance,
     }
-}
-
-/// `features` less any not placed on a scale: what a substance holds, colour aside.
-fn banded_only(features: &[Feature]) -> Vec<Feature> {
-    features
-        .iter()
-        .copied()
-        .filter(|&feature| banded(feature).is_some())
-        .collect()
 }

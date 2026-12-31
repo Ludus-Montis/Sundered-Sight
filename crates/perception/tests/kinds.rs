@@ -6,10 +6,6 @@
 //! or as chalk (`fixtures`). The character knows rock, stone (a kind of rock) and earth. A
 //! reading's features are in property order (colour, hardness, roughness, coarseness,
 //! slipperiness), and within a property by sense, sight before touch.
-#![expect(
-    clippy::expect_used,
-    reason = "test helpers fail the test on invalid fixtures"
-)]
 
 mod fixtures;
 
@@ -230,10 +226,10 @@ fn a_kind_already_learned_is_not_learned_again() {
     );
 
     let reading = look_reading(&perception, &grey());
-    assert_eq!(
-        reading.others.len(),
-        1,
-        "one soft stuff: {:?}",
+    assert!(
+        reading.felt.is_some() && reading.others.is_empty(),
+        "one soft stuff, what the look was felt as: {:?}, {:?}",
+        reading.felt,
         reading.others
     );
     let stood_out = patches(&perception)
