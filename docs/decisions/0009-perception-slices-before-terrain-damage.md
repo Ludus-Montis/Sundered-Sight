@@ -4,6 +4,8 @@
 - **Date:** 2026-12-18
 - **Supersedes:** none (revises the order of handover §10 from Step E onward)
 
+> Superseded in part by Decision 0157-1: after 3b, a body that moves and combat come before the creature perceived from silhouette to identity, which becomes slice 6.
+
 ## Decision
 After the terrain interface (spec 0002) and the throwaway Bevy slice, the next slices
 build a small dungeon room in which the premise shows: **the player sees what their
