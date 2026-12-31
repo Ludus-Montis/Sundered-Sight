@@ -1,21 +1,21 @@
-use form::{Feature, SenseKind};
+use form::Feature;
 use view::KnownFeature;
 
-use crate::knowledge::kind::banded;
+use crate::{knowledge::kind::banded, made_out::MadeOut};
 
-/// What `seen` (by sight) and `felt` (by touch) made out of one surface, as a reading holds it
-/// (spec 0130, 3b.3b settled point 6): in property order, sight before touch within one. Where
-/// the senses agree, their bands fitting each other, one feature names both and keeps the
-/// narrower bands, sight's on a tie; where they disagree, each keeps its own.
+/// What each sense in `made_out` made out of one surface, in the order they made it out, as a
+/// reading holds it (spec 0130, 3b.3b settled point 6): in property order, the earlier sense
+/// first within one. Where senses agree, their bands fitting each other, one feature names
+/// both and keeps the narrower bands, the earlier sense's on a tie; where they disagree, each
+/// keeps its own.
 ///
 /// Cost: O(f log f) to order f features, a handful, and one allocation.
-pub(crate) fn fold(seen: &[Feature], felt: &[Feature]) -> Vec<KnownFeature> {
-    let mut each = seen
+pub(crate) fn fold(made_out: &[MadeOut<'_>]) -> Vec<KnownFeature> {
+    let mut each = made_out
         .iter()
-        .map(|&feature| (feature, SenseKind::Sight))
-        .chain(felt.iter().map(|&feature| (feature, SenseKind::Touch)))
+        .flat_map(|made| made.features.iter().map(|&feature| (feature, made.by)))
         .collect::<Vec<_>>();
-    each.sort_by_key(|(feature, _)| order(*feature)); // stable: sight stays first
+    each.sort_by_key(|(feature, _)| order(*feature)); // stable: the earlier sense stays first
     let mut folded: Vec<KnownFeature> = Vec::with_capacity(each.len());
     for (feature, by) in each {
         match folded.last_mut() {

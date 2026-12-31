@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use form::{Feature, Property, SenseKind};
 use view::{KindId, KnownKind};
 
-use crate::{KnowledgeError, Range, TaughtKind, knowledge::kind::banded};
+use crate::{KnowledgeError, Range, TaughtKind, knowledge::kind::banded, made_out::MadeOut};
 
 pub(crate) mod kind;
 pub(crate) mod knowledge_error;
@@ -114,26 +114,32 @@ impl Knowledge {
             .find(|&broader| rest.iter().all(|&kind| self.is_broader(broader, kind)))
     }
 
-    /// Learns a kind from a surprise (Decision 0130-5 point 7): it is allowed `look` by sight
-    /// and `felt` by touch, set apart by what `expected` didn't allow of `felt`, and goes under
-    /// `expected`'s broader kind, or, where it has none, under a new unnamed kind over both.
-    /// Its index.
-    pub(crate) fn learn(&mut self, look: &[Feature], felt: &[Feature], expected: usize) -> usize {
+    /// Learns a kind from a surprise (Decision 0130-5 point 7): it is allowed what `look` and
+    /// `found` made out, each by its own sense, set apart by what `expected` didn't allow of
+    /// `found`, and goes under `expected`'s broader kind, or, where it has none, under a new
+    /// unnamed kind over both. Its index.
+    pub(crate) fn learn(
+        &mut self,
+        look: MadeOut<'_>,
+        found: MadeOut<'_>,
+        expected: usize,
+    ) -> usize {
         let Some(was) = self.kind(expected) else {
             return self.push(Kind::new(None, None, Vec::new(), Vec::new()));
         };
-        let apart = felt
+        let apart = found
+            .features
             .iter()
             .copied()
-            .filter(|&feature| !was.fits_one(SenseKind::Touch, feature))
+            .filter(|&feature| !was.fits_one(found.by, feature))
             .collect();
         let broader = if let Some(broader) = was.broader {
             broader
         } else {
             self.form_broader_over(expected)
         };
-        let mut ranges = allowed(SenseKind::Sight, look);
-        ranges.extend(allowed(SenseKind::Touch, felt));
+        let mut ranges = allowed(look.by, look.features);
+        ranges.extend(allowed(found.by, found.features));
         let mut learned = Kind::new(None, Some(broader), Vec::new(), ranges);
         learned.apart = apart;
         self.push(learned)

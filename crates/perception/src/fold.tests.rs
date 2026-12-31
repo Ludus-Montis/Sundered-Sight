@@ -6,6 +6,21 @@ use form::{Bands, Feature, PerceivedColour, SenseKind};
 use view::KnownFeature;
 
 use super::fold;
+use crate::made_out::MadeOut;
+
+/// `seen` by sight, then `felt` by touch, folded.
+fn folded(seen: &[Feature], felt: &[Feature]) -> Vec<KnownFeature> {
+    fold(&[
+        MadeOut {
+            by: SenseKind::Sight,
+            features: seen,
+        },
+        MadeOut {
+            by: SenseKind::Touch,
+            features: felt,
+        },
+    ])
+}
 
 fn hardness(from: u16, to: u16, of: u16) -> Feature {
     let of = NonZeroU16::new(of).expect("not zero");
@@ -26,7 +41,7 @@ fn the_narrower_bands_are_kept_by_their_width() {
     let (seen, felt) = (hardness(5, 9, 10), hardness(3, 6, 10));
 
     assert_eq!(
-        fold(&[seen], &[felt]),
+        folded(&[seen], &[felt]),
         [by(felt, &[SenseKind::Sight, SenseKind::Touch])]
     );
 }
@@ -37,7 +52,7 @@ fn on_a_tie_the_first_senses_bands_are_kept() {
     let (seen, felt) = (hardness(2, 3, 4), hardness(5, 7, 8));
 
     assert_eq!(
-        fold(&[seen], &[felt]),
+        folded(&[seen], &[felt]),
         [by(seen, &[SenseKind::Sight, SenseKind::Touch])]
     );
 }
@@ -48,9 +63,9 @@ fn colours_agree_only_when_alike() {
     let brown = Feature::Colour(PerceivedColour::from_srgb([0x9e, 0x6b, 0x3d]));
     let both = [SenseKind::Sight, SenseKind::Touch];
 
-    assert_eq!(fold(&[grey], &[grey]), [by(grey, &both)]);
+    assert_eq!(folded(&[grey], &[grey]), [by(grey, &both)]);
     assert_eq!(
-        fold(&[grey], &[brown]),
+        folded(&[grey], &[brown]),
         [
             by(grey, &[SenseKind::Sight]),
             by(brown, &[SenseKind::Touch])

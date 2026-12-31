@@ -1,14 +1,14 @@
 //! A contact: a new patch, judged against what its look leads the character to expect, what a
-//! surprise teaches (Decision 0130-5 points 6 and 7), and what its look is then felt as
-//! (Decisions 0130-9, 0130-10).
+//! surprise teaches (Decision 0130-5 points 6 and 7), and what its look is then found to be
+//! (Decisions 0130-9 to 0130-11). Every sense is the one the contact came by.
 
 use form::{Feature, SenseKind};
 use observation::{ContactPart, Noticed, Observation, PerceivedPosition};
 use quantities::{spatial::WorldPosition, time::SimTime};
 use view::{BeliefContent, BeliefLocation};
 
-use super::{Felt, Perception};
-use crate::{BeliefRecord, patches::PATCH, readings, surfaces::Surfaces};
+use super::{HeldPatch, Perception};
+use crate::{BeliefRecord, made_out::MadeOut, patches::PATCH, readings, surfaces::Surfaces};
 
 impl Perception {
     /// Holds a contact as a new patch, if it is new (Decision 0130-3): judged against what its
@@ -25,21 +25,26 @@ impl Perception {
         let Some(unlike_nearest) = self.patches.judge(*part, *at, features) else {
             return;
         };
+        let made = MadeOut {
+            by: observation.sense,
+            features,
+        };
         let look = self.look_at(*at);
-        let surprised = look
-            .as_deref()
-            .and_then(|look| self.surprise(look, features));
+        let surprised = look.as_deref().and_then(|look| self.surprise(look, made));
         let stood_out = match look.as_deref().and_then(|look| self.looks.get(look)) {
             Some(held) if held.taken_as().is_some() => surprised.is_some(),
             _ => unlike_nearest,
         };
         if let (Some(look), Some(expected)) = (look.as_deref(), surprised) {
-            self.learn(look, features, expected, observation.when);
+            self.learn(look, made, expected, observation.when);
         }
-        let held = (*part, *at, features.as_slice());
-        let taken = self.form_patch(held, look.as_deref(), (stood_out, observation.when));
+        let taken = self.form_patch(
+            (*part, *at, made),
+            look.as_deref(),
+            (stood_out, observation.when),
+        );
         if let (Some(look), Some(kind)) = (look.as_deref(), taken) {
-            self.feel_look_as(look, kind, observation.when);
+            self.find_look_as(look, (kind, made.by), observation.when);
         }
     }
 
@@ -51,29 +56,29 @@ impl Perception {
         (!features.is_empty()).then(|| features.to_vec())
     }
 
-    /// The kind `look` led the character to expect, as it is taken to be now, if `felt`
-    /// doesn't fit it: a surprise.
-    fn surprise(&self, look: &[Feature], felt: &[Feature]) -> Option<usize> {
+    /// The kind `look` led the character to expect, as it is taken to be now, if what `made`
+    /// made out doesn't fit it: a surprise.
+    fn surprise(&self, look: &[Feature], made: MadeOut<'_>) -> Option<usize> {
         let expected = self.looks.get(look)?.taken_as()?;
         let kind = self.knowledge.kind(expected)?;
-        (!kind.fits(SenseKind::Touch, felt)).then_some(expected)
+        (!kind.fits(made.by, made.features)).then_some(expected)
     }
 
-    /// Learns from a surprise on `look`, felt as `felt` where `expected` was expected, unless
-    /// a kind it already may be fits what was felt; the look's reading then changes.
-    fn learn(&mut self, look: &[Feature], felt: &[Feature], expected: usize, when: SimTime) {
+    /// Learns from a surprise on `look`, made out as `made` where `expected` was expected,
+    /// unless a kind it already may be fits that; the look's reading then changes.
+    fn learn(&mut self, look: &[Feature], made: MadeOut<'_>, expected: usize, when: SimTime) {
         let Some(held) = self.looks.get_mut(look) else {
             return;
         };
         let fits = |kind: usize| {
             self.knowledge
                 .kind(kind)
-                .is_some_and(|kind| kind.fits(SenseKind::Touch, felt))
+                .is_some_and(|kind| kind.fits(made.by, made.features))
         };
         if held.candidates().any(fits) {
             return;
         }
-        let learned = self.knowledge.learn(look, felt, expected);
+        let learned = self.knowledge.learn(held.made_out(), made, expected);
         held.others.push(learned);
         self.reread(when);
     }
@@ -91,9 +96,9 @@ impl Perception {
         for look in looks.each() {
             readings.push((look.belief, readings::of_look(knowledge, look)));
         }
-        for patch in &self.felt {
+        for patch in &self.held_patches {
             let look = patch.look.as_deref().and_then(|look| looks.get(look));
-            let (reading, _) = readings::of_patch(knowledge, look, &patch.features);
+            let (reading, _) = readings::of_patch(knowledge, look, patch.made_out());
             readings.push((patch.belief, reading));
         }
         for (belief, reading) in readings {
@@ -103,16 +108,16 @@ impl Perception {
         }
     }
 
-    /// Forms a patch's belief, and holds the patch: `part` felt `felt` at `at`. The kind it
-    /// is taken to be, if any.
+    /// Forms a patch's belief, and holds the patch: `part` made out `made` at `at`. The kind
+    /// it is taken to be, if any.
     fn form_patch(
         &mut self,
-        (part, at, felt): (ContactPart, WorldPosition, &[Feature]),
+        (part, at, made): (ContactPart, WorldPosition, MadeOut<'_>),
         look: Option<&[Feature]>,
         (stood_out, when): (bool, SimTime),
     ) -> Option<usize> {
         let held = look.and_then(|look| self.looks.get(look));
-        let (reading, taken) = readings::of_patch(&self.knowledge, held, felt);
+        let (reading, taken) = readings::of_patch(&self.knowledge, held, made);
         let location = BeliefLocation::At {
             at,
             precision: PATCH,
@@ -124,25 +129,26 @@ impl Perception {
         };
         let id = self.next_id();
         self.records.insert(id, BeliefRecord::new(content, when));
-        self.patches.hold(part, at, felt.to_vec());
-        self.felt.push(Felt {
+        self.patches.hold(part, at, made.features.to_vec());
+        self.held_patches.push(HeldPatch {
             belief: id,
             look: look.map(<[Feature]>::to_vec),
-            features: felt.to_vec(),
+            by: made.by,
+            features: made.features.to_vec(),
         });
         taken
     }
 
-    /// Holds that `look` was felt as `kind`, on a patch of it, everywhere it is seen
-    /// (Decisions 0130-9, 0130-10), and reads it again; a reading that comes out the same isn't
-    /// sent again, since the session compares by value.
+    /// Holds that `look` was found to be `kind` by a sense, on a patch of it, everywhere it is
+    /// seen (Decisions 0130-9 to 0130-11), and reads it again; a reading that comes out the same
+    /// isn't sent again, since the session compares by value.
     ///
     /// Cost: one reading rebuilt, a few small allocations, once per new patch.
-    fn feel_look_as(&mut self, look: &[Feature], kind: usize, when: SimTime) {
+    fn find_look_as(&mut self, look: &[Feature], found: (usize, SenseKind), when: SimTime) {
         let Some(held) = self.looks.get_mut(look) else {
             return;
         };
-        held.felt = Some(kind);
+        held.found = Some(found);
         let reading = readings::of_look(&self.knowledge, held);
         if let Some(record) = self.records.get_mut(&held.belief) {
             record.reread(reading, when);

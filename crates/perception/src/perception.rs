@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use form::{Feature, PlaceForm, RegionIndex, SampledVolume};
+use form::{Feature, PlaceForm, RegionIndex, SampledVolume, SenseKind};
 use observation::{Noticed, Observation};
 use quantities::time::SimTime;
 use view::{Belief, BeliefContent, BeliefId};
@@ -8,16 +8,29 @@ use view::{Belief, BeliefContent, BeliefId};
 use super::{
     BeliefRecord, Evidence, Knowledge, Patches,
     looks::{Look, Looks},
+    made_out::MadeOut,
     readings,
 };
 
 mod contact;
 
-/// A patch, as perception reads it again: its belief, the look it met, and what was felt.
-struct Felt {
+/// A patch, as perception reads it again: its belief, the look it met, the sense that made it
+/// out, and what that sense made out.
+struct HeldPatch {
     belief: BeliefId,
     look: Option<Vec<Feature>>,
+    by: SenseKind,
     features: Vec<Feature>,
+}
+
+impl HeldPatch {
+    /// What its sense made out.
+    fn made_out(&self) -> MadeOut<'_> {
+        MadeOut {
+            by: self.by,
+            features: &self.features,
+        }
+    }
 }
 
 /// One character's knowledge and beliefs about what is around it, formed and revised only
@@ -36,9 +49,9 @@ pub struct Perception {
     knowledge: Knowledge,
     /// The looks it has seen and what each may be; their beliefs are among `records`.
     looks: Looks,
-    /// Each patch's belief, the look it met and what was felt, to read it again when a kind
-    /// is learned (spec 0130, 3b.3b settled point 10).
-    felt: Vec<Felt>,
+    /// Each patch's belief, the look it met and what was made out, to read it again when a
+    /// kind is learned (spec 0130, 3b.3b settled point 10).
+    held_patches: Vec<HeldPatch>,
     /// The number the next belief formed will get.
     next: u64,
 }
@@ -79,7 +92,7 @@ impl Perception {
             None => self.form(evidence, observation),
         }
         if let Noticed::Place(PlaceForm::Region(volume)) = &observation.noticed {
-            self.match_looks(volume, observation.when);
+            self.match_looks(volume, observation.sense, observation.when);
         }
     }
 
@@ -105,16 +118,17 @@ impl Perception {
     }
 
     /// Forms a `Look` belief for each look in `volume` not seen before, nothing made out
-    /// aside, matched against what the character knows.
+    /// aside, made out `by` the sense its observation came by and matched against what the
+    /// character knows.
     ///
     /// Cost: O(e · l) over e palette entries and l looks held, both a handful.
-    fn match_looks(&mut self, volume: &SampledVolume, when: SimTime) {
+    fn match_looks(&mut self, volume: &SampledVolume, by: SenseKind, when: SimTime) {
         for features in volume.palette().entries() {
             if features.is_empty() || self.looks.get(features).is_some() {
                 continue;
             }
             let id = self.next_id();
-            let look = Look::matched(features, id, &self.knowledge);
+            let look = Look::matched(MadeOut { by, features }, id, &self.knowledge);
             let content = BeliefContent::Look {
                 features: look.features.clone(),
                 reading: readings::of_look(&self.knowledge, &look),
