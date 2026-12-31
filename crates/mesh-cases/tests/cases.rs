@@ -46,10 +46,7 @@ fn colour_of(volume: &SampledVolume, sample: VolumeSample) -> Option<PerceivedCo
     let features = volume.palette().features(sample.entry)?;
     features.iter().find_map(|feature| match feature {
         Feature::Colour(colour) => Some(*colour),
-        Feature::Hardness(_)
-        | Feature::Roughness(_)
-        | Feature::Coarseness(_)
-        | Feature::Slipperiness(_) => None,
+        Feature::Banded(..) => None,
     })
 }
 

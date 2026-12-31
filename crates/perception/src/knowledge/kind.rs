@@ -69,9 +69,6 @@ impl Kind {
 pub(crate) fn banded(feature: Feature) -> Option<(Property, Bands)> {
     match feature {
         Feature::Colour(_) => None,
-        Feature::Hardness(bands) => Some((Property::Hardness, bands)),
-        Feature::Roughness(bands) => Some((Property::Roughness, bands)),
-        Feature::Coarseness(bands) => Some((Property::Coarseness, bands)),
-        Feature::Slipperiness(bands) => Some((Property::Slipperiness, bands)),
+        Feature::Banded(property, bands) => Some((property, bands)),
     }
 }

@@ -18,7 +18,7 @@
 //! slipperiness each one of two words, by whether the middle is below or above 0.5, and left
 //! out at exactly 0.5, where the bands were blurred across it.
 
-use form::{Bands, Feature, SenseKind};
+use form::{Bands, Feature, Property, SenseKind};
 use view::{Guess, KnownFeature, KnownKind, Reading};
 
 use crate::colour_name::colour_name;
@@ -202,10 +202,7 @@ fn colour_of(reading: &Reading, sense: SenseKind) -> Option<String> {
         .filter(|known| known.by.contains(&sense))
         .find_map(|known| match known.feature {
             Feature::Colour(colour) => Some(colour_name(colour)),
-            Feature::Hardness(_)
-            | Feature::Roughness(_)
-            | Feature::Coarseness(_)
-            | Feature::Slipperiness(_) => None,
+            Feature::Banded(..) => None,
         })
 }
 
@@ -223,10 +220,18 @@ fn word_for(feature: Feature) -> Option<String> {
 fn quality_word(feature: Feature) -> Option<&'static str> {
     match feature {
         Feature::Colour(_) => None,
-        Feature::Hardness(bands) => Some(hardness_word(bands.middle())),
-        Feature::Roughness(bands) => either(bands, "smooth", "rough"),
-        Feature::Coarseness(bands) => either(bands, "fine", "coarse"),
-        Feature::Slipperiness(bands) => either(bands, "grippy", "slick"),
+        Feature::Banded(property, bands) => property_word(property, bands),
+    }
+}
+
+/// The word for where `bands` place something on `property`'s scale: the one place each
+/// property is worded (Decision 0169-1).
+fn property_word(property: Property, bands: Bands) -> Option<&'static str> {
+    match property {
+        Property::Hardness => Some(hardness_word(bands.middle())),
+        Property::Roughness => either(bands, "smooth", "rough"),
+        Property::Coarseness => either(bands, "fine", "coarse"),
+        Property::Slipperiness => either(bands, "grippy", "slick"),
     }
 }
 

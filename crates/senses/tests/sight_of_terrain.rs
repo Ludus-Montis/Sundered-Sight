@@ -21,7 +21,9 @@ use game_sim::materials::{
 use std::num::NonZeroU16;
 use std::sync::Arc;
 
-use form::{Bands, EntryIndex, Feature, PerceivedColour, PlaceForm, RegionIndex, SampledVolume};
+use form::{
+    Bands, EntryIndex, Feature, PerceivedColour, PlaceForm, Property, RegionIndex, SampledVolume,
+};
 use game_sim::{
     terrain::{Terrain, TerrainSample},
     world::{Acuity, EntityId, Physique, SenseAbility, World},
@@ -267,10 +269,10 @@ fn expected(world: &World, material: Option<MaterialId>) -> Vec<Feature> {
                 colour.green,
                 colour.blue,
             ])),
-            Feature::Hardness(hardness),
-            Feature::Roughness(of_four(2, 3)),
-            Feature::Coarseness(coarseness),
-            Feature::Slipperiness(of_four(0, 1)),
+            Feature::Banded(Property::Hardness, hardness),
+            Feature::Banded(Property::Roughness, of_four(2, 3)),
+            Feature::Banded(Property::Coarseness, coarseness),
+            Feature::Banded(Property::Slipperiness, of_four(0, 1)),
         ]
     };
     if (colour.red, colour.green, colour.blue) == EARTH {
@@ -381,10 +383,10 @@ fn sight_reports_the_apparent_values() {
         seen_at(&seen_region(&seen, floor), floor),
         vec![
             Feature::Colour(PerceivedColour::from_srgb([0x9e, 0x6b, 0x3d])),
-            Feature::Hardness(of_four(0, 1)),
-            Feature::Roughness(of_four(2, 3)),
-            Feature::Coarseness(of_four(2, 3)),
-            Feature::Slipperiness(of_four(0, 1)),
+            Feature::Banded(Property::Hardness, of_four(0, 1)),
+            Feature::Banded(Property::Roughness, of_four(2, 3)),
+            Feature::Banded(Property::Coarseness, of_four(2, 3)),
+            Feature::Banded(Property::Slipperiness, of_four(0, 1)),
         ],
         "earth's colour, and how it looks, banded at sight's acuity"
     );
@@ -399,14 +401,14 @@ fn chalk_looks_hard() {
     let seen_there = seen_at(&seen_region(&seen, chalk_at), chalk_at);
 
     assert!(
-        seen_there.contains(&Feature::Hardness(of_four(2, 3))),
+        seen_there.contains(&Feature::Banded(Property::Hardness, of_four(2, 3))),
         "looks hard: {seen_there:?}"
     );
     for truth in [
-        Feature::Hardness(of_four(0, 1)),
-        Feature::Roughness(of_four(1, 2)),
-        Feature::Coarseness(of_four(0, 1)),
-        Feature::Slipperiness(of_four(1, 2)),
+        Feature::Banded(Property::Hardness, of_four(0, 1)),
+        Feature::Banded(Property::Roughness, of_four(1, 2)),
+        Feature::Banded(Property::Coarseness, of_four(0, 1)),
+        Feature::Banded(Property::Slipperiness, of_four(1, 2)),
     ] {
         assert!(
             !seen_there.contains(&truth),
@@ -435,14 +437,7 @@ fn sight_reports_only_what_appears() {
         for point in sample_points(volume.region()) {
             for feature in seen_at(&volume, point) {
                 assert!(
-                    matches!(
-                        feature,
-                        Feature::Colour(_)
-                            | Feature::Hardness(_)
-                            | Feature::Roughness(_)
-                            | Feature::Coarseness(_)
-                            | Feature::Slipperiness(_)
-                    ),
+                    matches!(feature, Feature::Colour(_) | Feature::Banded(..)),
                     "only what appears at {point:?}: {feature:?}"
                 );
             }

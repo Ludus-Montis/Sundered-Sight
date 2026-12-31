@@ -25,7 +25,7 @@ use std::num::NonZeroU16;
 
 use api::Update;
 use bevy_client::{Known, Pinged, reading, worded};
-use form::{Bands, Feature, SenseKind};
+use form::{Bands, Feature, Property, SenseKind};
 use quantities::spatial::{WorldCoordinate, WorldDistance, WorldPosition};
 use view::{
     Belief, BeliefContent, BeliefId, BeliefLocation, Guess, KindId, KnownFeature, KnownKind,
@@ -64,10 +64,10 @@ fn known(features: &[Feature], by: &[SenseKind]) -> Vec<KnownFeature> {
 fn grey_stone() -> Vec<Feature> {
     vec![
         Feature::Colour(form::PerceivedColour::from_srgb([0xc7, 0xc7, 0xbd])),
-        Feature::Hardness(of_four(2, 3)),
-        Feature::Roughness(of_four(2, 3)),
-        Feature::Coarseness(of_four(1, 2)),
-        Feature::Slipperiness(of_four(0, 1)),
+        Feature::Banded(Property::Hardness, of_four(2, 3)),
+        Feature::Banded(Property::Roughness, of_four(2, 3)),
+        Feature::Banded(Property::Coarseness, of_four(1, 2)),
+        Feature::Banded(Property::Slipperiness, of_four(0, 1)),
     ]
 }
 
@@ -75,10 +75,10 @@ fn grey_stone() -> Vec<Feature> {
 /// below the middle).
 fn chalk() -> Vec<Feature> {
     vec![
-        Feature::Hardness(of_four(0, 1)),
-        Feature::Roughness(of_four(1, 2)),
-        Feature::Coarseness(of_four(0, 1)),
-        Feature::Slipperiness(of_four(1, 2)),
+        Feature::Banded(Property::Hardness, of_four(0, 1)),
+        Feature::Banded(Property::Roughness, of_four(1, 2)),
+        Feature::Banded(Property::Coarseness, of_four(0, 1)),
+        Feature::Banded(Property::Slipperiness, of_four(1, 2)),
     ]
 }
 
@@ -310,24 +310,24 @@ fn each_axis_is_worded_by_its_middle() {
             found: None,
         })
     };
-    let hardness = |from, to, of| felt(&[Feature::Hardness(bands(from, to, of))]);
+    let hardness = |from, to, of| felt(&[Feature::Banded(Property::Hardness, bands(from, to, of))]);
     let tail = |words: &str| words.to_owned();
     assert_eq!(hardness(0, 2, 4), tail("feels soft"), "a middle of 0.25");
     assert_eq!(hardness(2, 4, 10), tail("feels firm"), "a middle of 0.3");
     assert_eq!(hardness(5, 6, 10), tail("feels hard"), "a middle of 0.55");
     assert_eq!(
         felt(&[
-            Feature::Hardness(of_four(3, 4)),
-            Feature::Roughness(of_four(2, 3)),
-            Feature::Coarseness(of_four(3, 4)),
-            Feature::Slipperiness(of_four(2, 4)),
+            Feature::Banded(Property::Hardness, of_four(3, 4)),
+            Feature::Banded(Property::Roughness, of_four(2, 3)),
+            Feature::Banded(Property::Coarseness, of_four(3, 4)),
+            Feature::Banded(Property::Slipperiness, of_four(2, 4)),
         ]),
         tail("feels hard, rough, coarse and slick")
     );
     assert_eq!(
         felt(&[
-            Feature::Hardness(of_four(0, 1)),
-            Feature::Roughness(of_four(1, 3)),
+            Feature::Banded(Property::Hardness, of_four(0, 1)),
+            Feature::Banded(Property::Roughness, of_four(1, 3)),
         ]),
         tail("feels soft"),
         "an axis blurred across its middle, 0.5, is left out"

@@ -1,4 +1,4 @@
-use crate::{Bands, PerceivedColour};
+use crate::{Bands, PerceivedColour, Property};
 
 /// A cue a sense reports of what it perceives, never an interpretation of it (Decisions
 /// 0021-1, 0094-1). Each sense reports only the kinds it can reach: one that makes out
@@ -10,12 +10,7 @@ use crate::{Bands, PerceivedColour};
 pub enum Feature {
     /// A colour, as the sense made it out.
     Colour(PerceivedColour),
-    /// How hard something is, as the bands of the hardness scale the sense placed it in.
-    Hardness(Bands),
-    /// How rough, as the bands from smooth (0) to rough (1) the sense placed it in.
-    Roughness(Bands),
-    /// How coarse its grain, as the bands from fine (0) to coarse (1).
-    Coarseness(Bands),
-    /// How slippery, as the bands from grippy (0) to slick (1).
-    Slipperiness(Bands),
+    /// Where on a property's scale the sense placed it, as bands (Decision 0169-1): every
+    /// banded property alike, so adding one adds no variant.
+    Banded(Property, Bands),
 }

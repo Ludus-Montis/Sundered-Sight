@@ -144,7 +144,7 @@ fn patches_added(updates: &[Update]) -> Vec<(Vec<Feature>, bool)> {
                         .iter()
                         .filter(|known| known.by.contains(&SenseKind::Touch))
                         .map(|known| known.feature)
-                        .filter(|feature| matches!(feature, Feature::Hardness(_)))
+                        .filter(|feature| matches!(feature, Feature::Banded(Property::Hardness, _)))
                         .collect(),
                     *stood_out,
                 )),
@@ -160,7 +160,8 @@ fn patches_added(updates: &[Update]) -> Vec<(Vec<Feature>, bool)> {
 /// Bands `from` up to `to` of `of`, as touch reports them.
 fn band(from: u16, to: u16, of: u16) -> Vec<Feature> {
     let of = NonZeroU16::new(of).expect("test count is not zero");
-    vec![Feature::Hardness(
+    vec![Feature::Banded(
+        Property::Hardness,
         Bands::new(from, to, of).expect("test bands are within their count"),
     )]
 }

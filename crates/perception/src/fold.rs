@@ -1,4 +1,4 @@
-use form::Feature;
+use form::{Feature, Property};
 use view::KnownFeature;
 
 use crate::{knowledge::kind::banded, made_out::MadeOut};
@@ -32,15 +32,12 @@ pub(crate) fn fold(made_out: &[MadeOut<'_>]) -> Vec<KnownFeature> {
     folded
 }
 
-/// Where a feature's property comes in a reading: colour, hardness, roughness, coarseness,
-/// slipperiness.
-fn order(feature: Feature) -> u8 {
+/// Where a feature comes in a reading: colour first, then each property in [`Property`]'s
+/// order (Decision 0169-1).
+fn order(feature: Feature) -> Option<Property> {
     match feature {
-        Feature::Colour(_) => 0,
-        Feature::Hardness(_) => 1,
-        Feature::Roughness(_) => 2,
-        Feature::Coarseness(_) => 3,
-        Feature::Slipperiness(_) => 4,
+        Feature::Colour(_) => None,
+        Feature::Banded(property, _) => Some(property),
     }
 }
 

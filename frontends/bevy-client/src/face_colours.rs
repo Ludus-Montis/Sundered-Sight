@@ -42,10 +42,7 @@ fn colour_in(palette: &Palette, entry: EntryIndex) -> [f32; 4] {
     let colour = palette.features(entry).and_then(|features| {
         features.iter().find_map(|feature| match feature {
             Feature::Colour(colour) => Some(*colour),
-            Feature::Hardness(_)
-            | Feature::Roughness(_)
-            | Feature::Coarseness(_)
-            | Feature::Slipperiness(_) => None,
+            Feature::Banded(..) => None,
         })
     });
     colour.map_or(NOTHING_DISCERNED, |colour| {

@@ -2,7 +2,7 @@
 //! narrower bands; the first sense's on a tie.
 use std::num::NonZeroU16;
 
-use form::{Bands, Feature, PerceivedColour, SenseKind};
+use form::{Bands, Feature, PerceivedColour, Property, SenseKind};
 use view::KnownFeature;
 
 use super::fold;
@@ -24,7 +24,10 @@ fn folded(seen: &[Feature], felt: &[Feature]) -> Vec<KnownFeature> {
 
 fn hardness(from: u16, to: u16, of: u16) -> Feature {
     let of = NonZeroU16::new(of).expect("not zero");
-    Feature::Hardness(Bands::new(from, to, of).expect("within the count"))
+    Feature::Banded(
+        Property::Hardness,
+        Bands::new(from, to, of).expect("within the count"),
+    )
 }
 
 fn by(feature: Feature, senses: &[SenseKind]) -> KnownFeature {

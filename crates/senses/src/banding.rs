@@ -1,6 +1,6 @@
 use std::num::NonZeroU16;
 
-use form::{Bands, Feature};
+use form::{Bands, Feature, Property};
 use game_sim::{
     materials::{Fraction, Substance},
     world::Acuity,
@@ -10,22 +10,27 @@ use game_sim::{
 /// (Decision 0130-3).
 const BLURRED: f64 = 0.25;
 
-/// The features a sense of `acuity` makes out of `substance`: its hardness, roughness,
-/// coarseness and slipperiness, each banded, in that order. The one place that lists them,
-/// for a material's own substance and an appearance's apparent one alike.
+/// The features a sense of `acuity` makes out of `substance`: each property, banded, in
+/// [`Property`]'s order. The one place that lists them, for a material's own substance and an
+/// appearance's apparent one alike.
 ///
-/// Cost: constant, four bandings; the caller collects them.
+/// Cost: constant, one banding a property; the caller collects them.
 pub(crate) fn features_of(substance: Substance, acuity: Acuity) -> impl Iterator<Item = Feature> {
-    let banding =
-        move |fraction, feature: fn(Bands) -> Feature| banded(fraction, acuity).map(feature);
-    [
-        banding(substance.hardness.fraction(), Feature::Hardness),
-        banding(substance.roughness, Feature::Roughness),
-        banding(substance.coarseness, Feature::Coarseness),
-        banding(substance.slipperiness, Feature::Slipperiness),
-    ]
-    .into_iter()
-    .flatten()
+    Property::ALL.into_iter().filter_map(move |property| {
+        banded(fraction_of(substance, property), acuity)
+            .map(|bands| Feature::Banded(property, bands))
+    })
+}
+
+/// Where `substance` lies on `property`'s scale: the one match from a property to the truth
+/// `game-sim` holds of it, which names each property itself (Decision 0169-1).
+fn fraction_of(substance: Substance, property: Property) -> Fraction {
+    match property {
+        Property::Hardness => substance.hardness.fraction(),
+        Property::Roughness => substance.roughness,
+        Property::Coarseness => substance.coarseness,
+        Property::Slipperiness => substance.slipperiness,
+    }
 }
 
 /// The bands a sense of `acuity` places `fraction` in, where a value lies along a property's
