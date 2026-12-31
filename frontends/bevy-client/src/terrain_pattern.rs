@@ -67,3 +67,7 @@ pub fn terrain_material(tuning: TerrainPattern) -> TerrainMaterial {
         extension: tuning,
     }
 }
+
+#[cfg(test)]
+#[path = "terrain_pattern.tests.rs"]
+mod tests;
