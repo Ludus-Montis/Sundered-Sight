@@ -6,6 +6,7 @@ use game_sim::{
     intent::Intent,
     world::{EntityId, World, WorldError},
 };
+use perception::Knowledge;
 
 /// One player's session: the world, the character the player drives, real time, and what
 /// the frontend has been shown (Decisions 0020-2, 0095-3, 0095-5).
@@ -19,15 +20,19 @@ pub struct PlaySession {
 }
 
 impl PlaySession {
-    /// The player's session, driving `character` in `world`. It senses once, so the first
-    /// updates show where things stand.
+    /// The player's session, driving `character` in `world`, who knows `knowledge`'s kinds.
+    /// It senses once, so the first updates show where things stand.
     ///
     /// # Errors
     /// - [`WorldError::UnknownEntity`] if `character` isn't a creature in `world` (R5).
-    pub fn new(world: World, character: EntityId) -> Result<Self, WorldError> {
+    pub fn new(
+        world: World,
+        character: EntityId,
+        knowledge: Knowledge,
+    ) -> Result<Self, WorldError> {
         let mut session = Self {
             world,
-            character: Actor::new(character),
+            character: Actor::new(character, knowledge),
             clock: Clock::default(),
             interpolator: Interpolator::default(),
             shown: Shown::default(),

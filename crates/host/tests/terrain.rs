@@ -24,6 +24,7 @@ use game_sim::{
     world::{Acuity, Physique, SenseAbility, World},
 };
 use host::PlaySession;
+use perception::Knowledge;
 use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
@@ -126,7 +127,7 @@ fn session() -> PlaySession {
     let character = world
         .spawn_creature(at(2.5, 2.5, 0.0), physique)
         .expect("the floor is within reach");
-    PlaySession::new(world, character).expect("the character is a creature")
+    PlaySession::new(world, character, Knowledge::default()).expect("the character is a creature")
 }
 
 fn east() -> Command {
@@ -147,7 +148,9 @@ fn regions_sent(updates: &[Update]) -> Vec<Arc<SampledVolume>> {
         .filter_map(belief)
         .filter_map(|belief| match &belief.content {
             BeliefContent::Place(PlaceForm::Region(volume)) => Some(Arc::clone(volume)),
-            BeliefContent::Presence { .. } | BeliefContent::Patch { .. } => None,
+            BeliefContent::Presence { .. }
+            | BeliefContent::Patch { .. }
+            | BeliefContent::Look { .. } => None,
         })
         .collect()
 }

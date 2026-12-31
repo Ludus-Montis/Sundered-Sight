@@ -2964,6 +2964,8 @@ dependencies = [
  "game-sim",
  "host",
  "json5",
+ "observation",
+ "perception",
  "quantities",
  "serde",
  "view",

@@ -1,6 +1,8 @@
 //! Spec 0006, 3a.5 R2: `game` builds the session and hands it over (`specs/0006-the-split.md`).
 //! Spec 0130, 3b.1 R4: it builds it from the repository's content (`content/`); 3b.2 R8:
-//! walking into its walls is felt; 3b.3a R16: with texture, and sliding along them.
+//! walking into its walls is felt; 3b.3a R16: with texture, and sliding along them; 3b.3b
+//! R26: the character expects stone and earth, and the chalk teaches its look and no more
+//! (Decision 0130-8).
 //!
 //! Written before the implementation. Fake frontends stand in for the client: each records
 //! what the session sends it, and can drive the session, then ends as the test asks. The
@@ -90,7 +92,7 @@ fn character(updates: &[Update]) -> WorldPosition {
         BeliefContent::Presence {
             location: BeliefLocation::At { at, .. },
         } => Some(at),
-        BeliefContent::Place(_) | BeliefContent::Patch { .. } => None,
+        BeliefContent::Place(_) | BeliefContent::Patch { .. } | BeliefContent::Look { .. } => None,
     });
     let at = presences.next().expect("the character is in the updates");
     assert!(
@@ -205,7 +207,7 @@ fn content_that_does_not_load_fails_play() {
 }
 
 /// Spec 0130, 3b.1 R11: the room is seen by its content's colours (`content/base/`): soil as
-/// earth, and rock and chalk alike as grey stone, through the whole game.
+/// earth, rock as grey stone, and chalk paler, as white stone (Decision 0130-8).
 #[test]
 fn the_room_is_seen_by_its_contents_colours() {
     let seen = Rc::new(RefCell::new(Seen::default()));
@@ -222,7 +224,9 @@ fn the_room_is_seen_by_its_contents_colours() {
                 // Colour is the first feature of an entry (3b.3a R14).
                 volume.palette().features(sample.seen)?.first().copied()
             }
-            BeliefContent::Presence { .. } | BeliefContent::Patch { .. } => None,
+            BeliefContent::Presence { .. }
+            | BeliefContent::Patch { .. }
+            | BeliefContent::Look { .. } => None,
         })
     };
     let colour = |srgb| {
@@ -243,12 +247,22 @@ fn the_room_is_seen_by_its_contents_colours() {
     );
     assert_eq!(
         seen_at(3.0, 7.5, 1.0),
-        colour([0xc7, 0xc7, 0xbd]),
-        "the chalk, alike"
+        colour([0xec, 0xeb, 0xe4]),
+        "the chalk, paler"
     );
 }
 
 // Spec 0130, 3b.2 R8: in the room, walking into the walls is felt.
+
+/// What a reading holds as felt: its features touch made out, alone or with sight.
+fn felt(reading: &view::Reading) -> Vec<form::Feature> {
+    reading
+        .features
+        .iter()
+        .filter(|known| known.by.contains(&form::SenseKind::Touch))
+        .map(|known| known.feature)
+        .collect()
+}
 
 /// The patches that `updates` add on a wall, at least 0.5 m above the floor: how each
 /// felt, and whether it stood out.
@@ -257,15 +271,13 @@ fn felt_on_walls(updates: &[Update]) -> Vec<(Vec<form::Feature>, bool)> {
         .filter_map(|belief| match &belief.content {
             BeliefContent::Patch {
                 location: BeliefLocation::At { at, .. },
-                features,
+                reading,
                 stood_out,
-            } if at.z.metres() >= 0.5 => Some((
-                features.iter().map(|known| known.feature).collect(),
-                *stood_out,
-            )),
+            } if at.z.metres() >= 0.5 => Some((felt(reading), *stood_out)),
             BeliefContent::Patch { .. }
             | BeliefContent::Presence { .. }
-            | BeliefContent::Place(_) => None,
+            | BeliefContent::Place(_)
+            | BeliefContent::Look { .. } => None,
         })
         .collect()
 }
@@ -314,10 +326,9 @@ fn rock() -> Vec<form::Feature> {
 }
 
 #[test]
-fn the_chalk_and_the_rock_both_stand_out_against_the_floor() {
-    // The soil underfoot feels soft, rough, coarse and grippy: the chalk is finer and
-    // smoother, the rock harder, so each body's first contact stands out (3b.3a settled
-    // point 5). 3b.3b's expectation makes the chalk stand out for the right reason.
+fn only_the_chalk_stands_out() {
+    // 3b.3b R26: grey stone is expected to feel like stone, and earth like earth. The rock
+    // and the floor feel as expected; the chalk is softer and smoother than stone.
     assert_eq!(
         walk_into_a_wall(0.0, 1.0),
         vec![(chalk(), true)],
@@ -325,7 +336,7 @@ fn the_chalk_and_the_rock_both_stand_out_against_the_floor() {
     );
     assert_eq!(
         walk_into_a_wall(-1.0, 0.0),
-        vec![(rock(), true)],
+        vec![(rock(), false)],
         "west, into the rock of the west wall"
     );
 }
@@ -347,15 +358,13 @@ fn patches_along_walls(x: f64, y: f64, seconds: u64) -> Vec<(f64, Vec<form::Feat
         .filter_map(|belief| match &belief.content {
             BeliefContent::Patch {
                 location: BeliefLocation::At { at, .. },
-                features,
+                reading,
                 ..
-            } if at.z.metres() >= 0.5 => Some((
-                at.x.metres(),
-                features.iter().map(|known| known.feature).collect(),
-            )),
+            } if at.z.metres() >= 0.5 => Some((at.x.metres(), felt(reading))),
             BeliefContent::Patch { .. }
             | BeliefContent::Presence { .. }
-            | BeliefContent::Place(_) => None,
+            | BeliefContent::Place(_)
+            | BeliefContent::Look { .. } => None,
         })
         .collect()
 }
@@ -386,4 +395,108 @@ fn sliding_along_the_north_wall_feels_it() {
             .any(|(x, features)| *x > 4.0 && *features == rock()),
         "then the rock felt hard: {patches:?}"
     );
+}
+
+// 3b.3b R26: touching the chalk leaves the stone in doubt.
+
+/// Every belief the session last sent, by id: the first updates, then those after driving.
+fn held_after(seen: &Seen) -> Vec<Belief> {
+    let mut held = std::collections::BTreeMap::new();
+    for update in seen.first.iter().chain(&seen.after_driving) {
+        match update {
+            Update::Add(belief) | Update::Change(belief) => {
+                held.insert(belief.id, belief.clone());
+            }
+            Update::Remove(id) => {
+                held.remove(id);
+            }
+        }
+    }
+    held.into_values().collect()
+}
+
+/// A kind's name, `None` for an unnamed kind; the outer `None` where there is no kind.
+type Named = Option<Option<String>>;
+
+/// What a reading is guessed as by sight, and what touch found it to be (Decision 0130-11).
+fn guessed_and_felt(reading: &view::Reading) -> (Named, Named) {
+    let named = |guess: &Option<view::Guess>, by| {
+        guess.as_ref().map(|guess| {
+            assert_eq!(guess.by, by, "{guess:?}");
+            guess.kind.name.clone()
+        })
+    };
+    (
+        named(&reading.guess, form::SenseKind::Sight),
+        named(&reading.found, form::SenseKind::Touch),
+    )
+}
+
+/// Every belief held after walking from the spawn point north into the chalk for 6 s.
+fn held_after_touching_the_chalk() -> Vec<Belief> {
+    let seen = Rc::new(RefCell::new(Seen::default()));
+    let north = Direction::from_components(0.0, 1.0, 0.0).expect("a direction");
+    let frontend = Box::new(Fake {
+        seen: Rc::clone(&seen),
+        drive: Some((Command::Move(north), Duration::from_secs(6))),
+        ending: Ok(()),
+    });
+    play(frontend, &content()).expect("the game plays and ends");
+    held_after(&seen.borrow())
+}
+
+/// The first reading of a belief `chosen` picks.
+fn read(held: &[Belief], chosen: impl Fn(&BeliefContent) -> bool) -> &view::Reading {
+    held.iter()
+        .filter(|belief| chosen(&belief.content))
+        .find_map(|belief| match &belief.content {
+            BeliefContent::Patch { reading, .. } | BeliefContent::Look { reading, .. } => {
+                Some(reading)
+            }
+            BeliefContent::Presence { .. } | BeliefContent::Place(_) => None,
+        })
+        .expect("a belief so chosen")
+}
+
+/// The reading of the look whose colour is `srgb`.
+fn look_of(held: &[Belief], srgb: [u8; 3]) -> &view::Reading {
+    let colour = form::Feature::Colour(form::PerceivedColour::from_srgb(srgb));
+    read(
+        held,
+        move |content| matches!(content, BeliefContent::Look { features, .. } if features.first() == Some(&colour)),
+    )
+}
+
+/// The names of what else `reading` could be, `None` for an unnamed kind.
+fn names(reading: &view::Reading) -> Vec<Option<String>> {
+    reading
+        .others
+        .iter()
+        .map(|kind| kind.name.clone())
+        .collect()
+}
+
+#[test]
+fn touching_the_chalk_teaches_its_look_and_no_more() {
+    let stone = || Some(Some("stone".to_owned()));
+    let held = held_after_touching_the_chalk();
+    let white = look_of(&held, [0xec, 0xeb, 0xe4]);
+    assert_eq!(
+        guessed_and_felt(white),
+        (stone(), Some(None)),
+        "white stone by sight, felt as the kind the chalk taught (Decision 0130-10)"
+    );
+    assert!(names(white).is_empty());
+    let grey = look_of(&held, [0xc7, 0xc7, 0xbd]);
+    assert_eq!(guessed_and_felt(grey), (stone(), None));
+    assert!(
+        names(grey).is_empty(),
+        "the rock's look learned nothing from the chalk's"
+    );
+
+    let chalk_patch = read(
+        &held,
+        |content| matches!(content, BeliefContent::Patch { reading, .. } if felt(reading) == chalk()),
+    );
+    assert_eq!(guessed_and_felt(chalk_patch), (stone(), Some(None)));
 }

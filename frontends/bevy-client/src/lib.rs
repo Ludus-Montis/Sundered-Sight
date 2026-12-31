@@ -5,15 +5,18 @@
 mod axes;
 mod camera;
 pub mod capture;
+mod colour_name;
 mod cue;
 mod draw;
 mod face_colours;
 pub mod keys;
+mod known;
 mod looks;
-mod patches;
+mod pattern;
 mod play;
 mod probe;
 mod terrain_mesh;
+mod terrain_pattern;
 mod wording;
 
 use api::{Frontend, FrontendError, Session};
@@ -21,9 +24,12 @@ use bevy::prelude::*;
 use quantities::time::TICKS_PER_SECOND;
 
 use capture::CapturePlugin;
+pub use known::{Known, Pinged, reading};
 pub use looks::Looks;
-pub use patches::{Patches, Pinged, reading};
 pub use terrain_mesh::terrain_mesh;
+pub use terrain_pattern::{
+    TerrainMaterial, TerrainPattern, TerrainPatternPlugin, terrain_material,
+};
 pub use wording::worded;
 
 /// The Bevy client, ready to run a session.
@@ -52,8 +58,13 @@ impl Frontend for BevyClient {
             .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND as f64))
             .insert_resource(play::Game(session))
             .init_resource::<camera::OrbitCamera>()
-            .init_resource::<Patches>()
-            .add_plugins((draw::DrawPlugin, cue::CuePlugin, probe::ProbePlugin))
+            .init_resource::<Known>()
+            .add_plugins((
+                TerrainPatternPlugin,
+                draw::DrawPlugin,
+                cue::CuePlugin,
+                probe::ProbePlugin,
+            ))
             .add_systems(
                 Update,
                 (

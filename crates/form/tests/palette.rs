@@ -52,3 +52,20 @@ fn an_entry_another_palette_made_is_not_this_ones() {
 
     assert_eq!(Palette::new().features(stone), None);
 }
+
+// Spec 0130, 3b.3b: perception matches each look a palette lists.
+
+#[test]
+fn entries_list_each_once_in_order() {
+    let mut palette = Palette::new();
+    for features in [[colour(GREY_STONE)], [colour(EARTH)], [colour(GREY_STONE)]] {
+        palette.entry_for(&features).expect("room left");
+    }
+
+    let entries = palette.entries().collect::<Vec<_>>();
+    assert_eq!(
+        entries,
+        [&[][..], &[colour(GREY_STONE)][..], &[colour(EARTH)][..]],
+        "nothing made out first, then each set once, as first given"
+    );
+}

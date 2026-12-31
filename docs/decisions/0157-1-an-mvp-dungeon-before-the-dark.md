@@ -29,7 +29,8 @@
 8. **Slice 6 is "something in the dark"** as Decisions 0023-1 and 0023-2 settle it. Where an
    earlier Decision, a spec or a code marker says "slice 4" of light, acuity, recognition or
    making out more, it means slice 6. The code's markers say so from this PR.
-9. **3b.3b finishes as settled** (spec 0130) before slice 4 starts: the dungeon relies on it.
+9. **Slice 3b finishes as settled** (spec 0130, ending with 3b.3c) before slice 4 starts: the
+   dungeon relies on it.
 
 ## Rationale
 "All that can be done is move a capsule around a small room" (owner). The slices so far each

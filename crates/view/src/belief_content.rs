@@ -1,10 +1,10 @@
-use form::PlaceForm;
+use form::{Feature, PlaceForm};
 
-use crate::{BeliefLocation, KnownFeature};
+use crate::{BeliefLocation, Reading};
 
 /// What a belief holds, by kind (Decision 0108-2): something present and where it is, a
-/// place and its form, or a patch of a surface and what it is taken to be. It mirrors what a
-/// sense notices.
+/// place and its form, a patch of a surface, or a look, each of the last two with what it is
+/// taken to be.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BeliefContent {
     /// Something present, followed over time: a creature, an object.
@@ -20,10 +20,21 @@ pub enum BeliefContent {
     Patch {
         /// Where the patch is, within its size.
         location: BeliefLocation,
-        /// What was made out there, each with the sense that made it out.
-        features: Vec<KnownFeature>,
-        /// Whether it stood out when it was made out, from the nearest patch before: the
+        /// What the character makes of it: what was made out there, each with the senses
+        /// that made it out, and what it is taken to be.
+        reading: Reading,
+        /// Whether it stood out when it was made out: against what its look led the character
+        /// to expect, or else from the nearest patch before (Decision 0130-5 point 6). The
         /// frontend cues it.
         stood_out: bool,
+    },
+    /// A look: one set of features sight made out, wherever it is seen, and what the
+    /// character takes what looks so to be (Decision 0130-5 point 5), and what touch found
+    /// it to be, once felt (Decisions 0130-10, 0130-11).
+    Look {
+        /// The look, as sight made it out: a palette entry's features.
+        features: Vec<Feature>,
+        /// What it is taken to be.
+        reading: Reading,
     },
 }

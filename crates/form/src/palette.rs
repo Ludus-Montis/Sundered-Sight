@@ -46,6 +46,11 @@ impl Palette {
         Ok(SeenIndex(index))
     }
 
+    /// Every entry's features, in index order, nothing made out first.
+    pub fn entries(&self) -> impl Iterator<Item = &[Feature]> {
+        self.entries.iter().map(Vec::as_slice)
+    }
+
     /// The features of entry `seen`, or `None` if this palette has no such entry.
     pub fn features(&self, seen: SeenIndex) -> Option<&[Feature]> {
         self.entries.get(usize::from(seen.0)).map(Vec::as_slice)

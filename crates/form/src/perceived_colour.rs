@@ -13,7 +13,7 @@ pub struct PerceivedColour {
 
 impl PerceivedColour {
     /// How finely each axis is banded in 3b.1: 1/1024 of OKLab's unit, so every 8-bit colour
-    /// comes back within one 8-bit step. Slice 4 coarsens it with acuity and light.
+    /// comes back within one 8-bit step. Slice 6 coarsens it with acuity and light.
     pub const STEP: f64 = 1.0 / 1024.0;
 
     /// The colour sight makes out of `srgb`, an 8-bit sRGB colour as content writes it.
