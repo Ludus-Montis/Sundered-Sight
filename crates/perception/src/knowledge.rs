@@ -5,6 +5,7 @@ use view::{KindId, KnownKind};
 
 use crate::{KnowledgeError, Range, TaughtKind, knowledge::kind::banded, made_out::MadeOut};
 
+pub(crate) mod fit;
 pub(crate) mod kind;
 pub(crate) mod knowledge_error;
 pub(crate) mod range;
@@ -30,6 +31,7 @@ impl Knowledge {
     /// - [`KnowledgeError::DuplicateLabel`] if two kinds share a label.
     /// - [`KnowledgeError::UnknownBroader`] if a `kind_of` names no kind.
     /// - [`KnowledgeError::Cycle`] if a kind is, through its broader kinds, a kind of itself.
+    /// - [`KnowledgeError::RangedCategory`] if a kind with kinds under it states a range.
     pub fn new(kinds: Vec<TaughtKind>) -> Result<Knowledge, KnowledgeError> {
         let index = labelled(&kinds)?;
         let broaders = kinds
@@ -47,13 +49,29 @@ impl Knowledge {
             labels.push(kind.label);
         }
         let knowledge = Knowledge { kinds: known };
-        match labels
-            .into_iter()
-            .zip(0..)
-            .find(|(_, at)| knowledge.in_a_cycle(*at))
-        {
-            Some((label, _)) => Err(KnowledgeError::Cycle(label)),
+        match knowledge.first_flaw(&labels) {
+            Some(flaw) => Err(flaw),
             None => Ok(knowledge),
+        }
+    }
+
+    /// The first thing wrong with the kinds as taught, labelled `labels` in order: a kind of
+    /// itself, or a category stating a range.
+    ///
+    /// Cost: O(n²) at worst in n kinds, walking each kind's broader kinds and seeking any
+    /// under it; once, at start.
+    fn first_flaw(&self, labels: &[String]) -> Option<KnowledgeError> {
+        let labelled = || labels.iter().zip(0..);
+        let cycle = labelled().find(|&(_, at)| self.in_a_cycle(at));
+        let ranged = || {
+            labelled().find(|&(_, at)| {
+                self.is_category(at) && self.kind(at).is_some_and(Kind::states_ranges)
+            })
+        };
+        match (cycle, ranged()) {
+            (Some((label, _)), _) => Some(KnowledgeError::Cycle(label.clone())),
+            (None, Some((label, _))) => Some(KnowledgeError::RangedCategory(label.clone())),
+            (None, None) => None,
         }
     }
 
@@ -92,11 +110,15 @@ impl Knowledge {
     /// The kinds `features` fit for `sense`, in the order known, less any broader than another
     /// of them (spec 0130, 3b.3b settled point 9).
     ///
-    /// Cost: O(n · f) to fit n kinds to f features, then O(c² · d) to drop broader ones among
-    /// c candidates d kinds deep; once per look, or per patch on no look.
+    /// Cost: n fits, each O(n²) to find what a category spans and O(f · s · r) to fit it, as
+    /// [`Knowledge::fit`] says: O(n³) at worst over n kinds. Then O(c² · d) to drop broader
+    /// ones among c candidates d kinds deep. Cubic, but n is the handful of kinds a character
+    /// knows, and this runs once per look as it is first matched, per patch on no look, and
+    /// once per look when a kind is learned; never per tick. Keeping each category's kinds as
+    /// learning adds them would make it O(n · f) again (Decision 0169-4's premortem).
     fn candidates(&self, sense: SenseKind, features: &[Feature]) -> Vec<usize> {
         let fitting = (0..self.kinds.len())
-            .filter(|&at| self.kind(at).is_some_and(|kind| kind.fits(sense, features)))
+            .filter(|&at| self.fit(at, sense, features).is_match())
             .collect::<Vec<_>>();
         fitting
             .iter()
@@ -131,7 +153,7 @@ impl Knowledge {
             .features
             .iter()
             .copied()
-            .filter(|&feature| !was.fits_one(found.by, feature))
+            .filter(|&feature| self.fit(expected, found.by, &[feature]).contradicts())
             .collect();
         let broader = if let Some(broader) = was.broader {
             broader

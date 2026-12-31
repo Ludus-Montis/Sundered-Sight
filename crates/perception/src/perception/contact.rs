@@ -57,23 +57,25 @@ impl Perception {
     }
 
     /// The kind `look` led the character to expect, as it is taken to be now, if what `made`
-    /// made out doesn't fit it: a surprise.
+    /// made out contradicts it: a surprise (Decision 0169-4).
     fn surprise(&self, look: &[Feature], made: MadeOut<'_>) -> Option<usize> {
         let expected = self.looks.get(look)?.taken_as(made.by)?;
-        let kind = self.knowledge.kind(expected)?;
-        (!kind.fits(made.by, made.features)).then_some(expected)
+        let fit = self.knowledge.fit(expected, made.by, made.features);
+        fit.contradicts().then_some(expected)
     }
 
     /// Learns from a surprise on `look`, made out as `made` where `expected` was expected,
-    /// unless a kind it already may be fits that; the look's reading then changes.
+    /// unless nothing `made` made out contradicts a kind it already may be; the look's reading
+    /// then changes.
     fn learn(&mut self, look: &[Feature], made: MadeOut<'_>, expected: usize, when: SimTime) {
         let Some(held) = self.looks.get_mut(look) else {
             return;
         };
         let fits = |kind: usize| {
-            self.knowledge
-                .kind(kind)
-                .is_some_and(|kind| kind.fits(made.by, made.features))
+            !self
+                .knowledge
+                .fit(kind, made.by, made.features)
+                .contradicts()
         };
         if held.candidates().any(fits) {
             return;
