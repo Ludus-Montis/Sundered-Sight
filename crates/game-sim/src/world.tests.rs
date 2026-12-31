@@ -3,10 +3,10 @@
     reason = "every surface here lies on a grid point, so elevations are exact"
 )]
 
-use super::{EntityId, Physique, SpawnError, Terrain, World};
+use super::{Capsule, EntityId, Physique, SpawnError, Terrain, World};
 use crate::{
     materials::test_table::soil,
-    motion::Speed,
+    motion::{Force, Mass, Speed, TurnRate},
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 
@@ -24,10 +24,15 @@ fn distance(metres: f64) -> WorldDistance {
 
 fn stepping(step_height: f64) -> Physique {
     Physique {
-        height: distance(1.8),
-        step_height: distance(step_height),
+        capsule: Capsule {
+            height: distance(1.8),
+            radius: distance(0.25),
+            step_height: distance(step_height),
+            mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
+        },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a valid speed"),
-        radius: distance(0.25),
+        strength: Force::from_newtons(500.0).expect("test value is a force"),
+        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
         senses: std::collections::BTreeMap::new(),
     }
 }
@@ -83,13 +88,13 @@ fn ids_are_handed_out_in_order_from_zero() {
 }
 
 #[test]
-fn a_spawn_with_no_ground_uses_up_no_id() {
+fn a_spawn_with_no_room_uses_up_no_id() {
     let mut world = floored_world();
 
-    let failed = world.spawn_creature(at(0.0, 0.0, 3.0), stepping(0.5));
+    let failed = world.spawn_creature(at(0.0, 0.0, -0.5), stepping(0.5));
     let next = world.spawn_creature(at(0.0, 0.0, 0.0), stepping(0.5));
 
-    assert_eq!(failed, Err(SpawnError::NoGround));
+    assert_eq!(failed, Err(SpawnError::NoRoom));
     assert_eq!(next, Ok(EntityId(0)));
 }
 
@@ -106,66 +111,37 @@ fn a_world_out_of_ids_spawns_nothing() {
 }
 
 #[test]
-fn no_ground_is_reported_before_running_out_of_ids() {
+fn no_room_is_reported_before_running_out_of_ids() {
     let mut world = floored_world();
     world.next_id = u64::MAX;
 
-    let spawned = world.spawn_creature(at(50.0, 50.0, 0.0), stepping(0.5));
+    let spawned = world.spawn_creature(at(0.0, 0.0, -0.5), stepping(0.5));
 
-    assert_eq!(spawned, Err(SpawnError::NoGround));
+    assert_eq!(spawned, Err(SpawnError::NoRoom));
 }
 
 #[test]
-fn a_creature_spawned_just_below_the_floor_rises_onto_it() {
-    let mut world = floored_world();
-
-    let id = world
-        .spawn_creature(at(0.0, 0.0, -0.3), stepping(0.5))
-        .expect("the floor is within reach");
-
-    assert_eq!(elevation_of(&world, id), 0.0);
-}
-
-#[test]
-fn ground_exactly_one_step_away_is_within_reach() {
-    let mut world = floored_world();
-
-    let above = world.spawn_creature(at(0.0, 0.0, 0.5), stepping(0.5));
-    let below = world.spawn_creature(at(1.0, 0.0, -0.5), stepping(0.5));
-
-    assert!(above.is_ok(), "0.5 m above the floor: {above:?}");
-    assert!(below.is_ok(), "0.5 m below the floor: {below:?}");
-}
-
-#[test]
-fn ground_just_past_one_step_is_out_of_reach() {
-    let mut world = floored_world();
-    let just_past = f64::from_bits(0.5_f64.to_bits() + 1);
-
-    let spawned = world.spawn_creature(at(0.0, 0.0, just_past), stepping(0.5));
-
-    assert_eq!(spawned, Err(SpawnError::NoGround));
-}
-
-#[test]
-fn of_two_surfaces_in_reach_the_creature_stands_on_the_higher() {
+fn a_creature_spawned_on_a_surface_stands_there() {
     let mut world = shelved_world();
 
-    // 0.8 m above the floor and 0.7 m below the shelf's top: both within 1 m.
     let id = world
-        .spawn_creature(at(0.0, 0.0, 0.8), stepping(1.0))
-        .expect("both surfaces are within reach");
+        .spawn_creature(at(0.0, 0.0, 1.5), stepping(0.5))
+        .expect("the shelf's top is free");
 
     assert_eq!(elevation_of(&world, id), 1.5);
+    assert!(world.creatures.get(&id).is_some_and(|c| c.motion.on_ground));
 }
 
 #[test]
-fn a_higher_surface_out_of_reach_is_passed_over_for_one_in_reach() {
+fn a_creature_spawned_in_the_air_falls_to_the_surface_below() {
     let mut world = high_shelved_world();
 
     let id = world
-        .spawn_creature(at(0.0, 0.0, 0.2), stepping(0.5))
-        .expect("the floor is within reach");
+        .spawn_creature(at(0.0, 0.0, 0.3), stepping(0.5))
+        .expect("the space under the shelf is free");
+    for _ in 0..30 {
+        world.step();
+    }
 
     assert_eq!(elevation_of(&world, id), 0.0);
 }
@@ -174,10 +150,10 @@ fn a_higher_surface_out_of_reach_is_passed_over_for_one_in_reach() {
 fn a_ceiling_lower_than_the_body_stops_a_spawn() {
     let mut world = shelved_world();
 
-    // The floor is within reach, but the shelf's underside at 1 m is below a 1.8 m head.
-    let result = world.spawn_creature(at(0.0, 0.0, 0.2), stepping(0.5));
+    // The shelf's underside at 1 m is below a 1.8 m head standing on the floor.
+    let result = world.spawn_creature(at(0.0, 0.0, 0.0), stepping(0.5));
 
-    assert_eq!(result, Err(SpawnError::NoGround));
+    assert_eq!(result, Err(SpawnError::NoRoom));
 }
 
 #[test]

@@ -5,10 +5,10 @@ use form::SenseKind;
 use game_sim::{
     materials::Materials,
     terrain::{Terrain, TerrainError},
-    world::{Acuity, Physique, SenseAbility},
+    world::{Acuity, Capsule, Physique, SenseAbility},
 };
 use quantities::{
-    motion::Speed,
+    motion::{Force, Mass, Speed, TurnRate},
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use serde::Deserialize;
@@ -47,6 +47,12 @@ struct CharacterFile {
     step_height: f64,
     walking_speed: f64,
     radius: f64,
+    /// Its mass in kilograms, above zero (spec 0184, 4.1 point 8).
+    mass: f64,
+    /// How hard its legs push, in newtons, not negative.
+    strength: f64,
+    /// How fast it turns, in turns a second, above zero (spec 0184, 4.1 point 7).
+    turn_rate: f64,
     /// Its senses by name, each with its ability; a sense left out is one it lacks (Decision
     /// 0169-6).
     senses: BTreeMap<String, SenseAbilityFile>,
@@ -98,14 +104,28 @@ pub(crate) fn read(text: &str, pack: &str, materials: &Materials) -> Result<Room
         terrain,
         background: background(pack, &character.background)?,
         spawn_point: position("the character's spawn", character.spawn)?,
-        physique: Physique {
+        physique: physique(character)?,
+    })
+}
+
+/// The character's body as `character` gives it: its capsule, how it walks and turns, and its
+/// senses, each value checked.
+fn physique(character: &CharacterFile) -> Result<Physique, FileError> {
+    Ok(Physique {
+        capsule: Capsule {
             height: distance("the character's height", character.height)?,
-            step_height: distance("the character's step height", character.step_height)?,
-            walking_speed: Speed::from_metres_per_second(character.walking_speed)
-                .map_err(|error| invalid("the character's walking speed", error))?,
             radius: distance("the character's radius", character.radius)?,
-            senses: abilities(by_sense("the character's senses", &character.senses)?)?,
+            step_height: distance("the character's step height", character.step_height)?,
+            mass: Mass::from_kilograms(character.mass)
+                .map_err(|error| invalid("the character's mass", error))?,
         },
+        walking_speed: Speed::from_metres_per_second(character.walking_speed)
+            .map_err(|error| invalid("the character's walking speed", error))?,
+        strength: Force::from_newtons(character.strength)
+            .map_err(|error| invalid("the character's strength", error))?,
+        turn_rate: TurnRate::from_turns_per_second(character.turn_rate)
+            .map_err(|error| invalid("the character's turn rate", error))?,
+        senses: abilities(by_sense("the character's senses", &character.senses)?)?,
     })
 }
 

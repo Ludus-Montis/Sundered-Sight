@@ -548,13 +548,16 @@ fn floor_with_gap(gap: f64) -> Terrain {
 fn world_with_body(terrain: Terrain, radius: f64) -> (World, EntityId) {
     let mut world = World::new(terrain, materials());
     let creature = world
-        .spawn_creature(
-            at(0.0, 0.0, 0.0),
+        .spawn_creature(at(0.0, 0.0, 0.0), {
+            let body = physique();
             Physique {
-                radius: distance(radius),
-                ..physique()
-            },
-        )
+                capsule: Capsule {
+                    radius: distance(radius),
+                    ..body.capsule
+                },
+                ..body
+            }
+        })
         .expect("the origin has ground");
     (world, creature)
 }

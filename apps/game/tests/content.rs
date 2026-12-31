@@ -402,7 +402,7 @@ fn a_file_that_does_not_parse_is_refused() {
 }
 
 /// Room files each with one invalid value: a name, the file, and what its error names.
-fn invalid_rooms() -> [(&'static str, String, &'static str); 9] {
+fn invalid_rooms() -> [(&'static str, String, &'static str); 6] {
     [
         (
             "unknown_material",
@@ -434,8 +434,17 @@ fn invalid_rooms() -> [(&'static str, String, &'static str); 9] {
             ROOM_FILE.replace("acuity: 3", "acuity: 0"),
             "sight acuity",
         ),
-        // Spec 0184, 4.1 point 8: the body's mass, strength and turn rate.
-        ("no_mass", ROOM_FILE.replace("mass: 80.0", "mass: 0.0"), "mass"),
+    ]
+}
+
+/// Spec 0184, 4.1 point 8: the body's mass, strength and turn rate.
+fn invalid_bodies() -> [(&'static str, String, &'static str); 3] {
+    [
+        (
+            "no_mass",
+            ROOM_FILE.replace("mass: 80.0", "mass: 0.0"),
+            "mass",
+        ),
         (
             "negative_strength",
             ROOM_FILE.replace("strength: 500.0", "strength: -1.0"),
@@ -486,7 +495,7 @@ fn each_invalid_value_is_refused_with_its_file() {
         let dir = folder(&format!("invalid_{name}"), &materials, ROOM_FILE);
         assert_invalid(&refusal(&dir), "materials.json5", what);
     }
-    for (name, room, what) in invalid_rooms() {
+    for (name, room, what) in invalid_rooms().into_iter().chain(invalid_bodies()) {
         let dir = folder(&format!("invalid_{name}"), MATERIALS, &room);
         assert_invalid(&refusal(&dir), "room.json5", what);
     }

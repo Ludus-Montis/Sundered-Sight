@@ -1,88 +1,111 @@
-//! The movement model: where an entity stands after one tick of its intent, and what its body
-//! pressed against if it couldn't go.
+//! Moving along the ground: where a body standing somewhere stands after one tick's travel,
+//! what its side pressed against if it couldn't go, and whether it walked off a drop.
 //!
-//! This is the swap point from spec 0004's movement seams: `World::step` calls only
-//! [`next_stride`], so a physics-backed model can replace what's inside this file.
+//! The ground half of spec 0004's movement seam: `World::step` reaches it through
+//! [`advance`](super::advance), so a physics-backed model can replace what's inside.
 
 use super::{
-    Contact, Creature, Intent, Terrain,
+    BodyExtent, Terrain,
     body_contact::{self, Pressing},
     world_footing,
 };
-use crate::{
-    spatial::{Direction, WorldDisplacement, WorldDistance, WorldPosition},
-    time::SimDuration,
-};
+use crate::spatial::{Direction, WorldDisplacement, WorldDistance, WorldPosition};
 
-/// The least share of the walking speed a slide keeps: below it, the heading was all but
-/// straight at the wall, and the body stops (Decision 0130-4 point 5).
+/// The least share of a move a slide keeps: below it, the heading was all but straight at the
+/// wall, and the body stops (Decision 0130-4 point 5).
 const LEAST_SLIDE: f64 = 1e-6;
 
-/// What one tick of its intent comes to for a creature.
+/// What one tick's travel along the ground comes to.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Stride {
-    /// Where it stands after the tick.
+pub(super) struct GroundStride {
+    /// Where it stands, or hangs at the edge it walked off, after the tick.
     pub(super) position: WorldPosition,
-    /// The solid that refused its move, if one did (Decision 0130-3).
-    pub(super) pressed: Option<Contact>,
+    /// What its side pressed against, if anything refused the move (Decision 0130-3).
+    pub(super) pressed: Option<Pressing>,
+    /// Whether it walked off a drop deeper than a step, into the air (spec 0184, 4.1 point 1).
+    pub(super) walked_off: bool,
 }
 
-/// One tick of `creature`'s intent: one tick's travel along the horizontal part of its
-/// heading, if its body fits there. If its side would overlap solid, it slides along it
-/// instead, pressed against it (Decision 0130-4 point 5); where the slide is refused too, or
-/// it walked straight at the solid, it stays, still pressed. If its feet find no footing, it
-/// stays, pressed against nothing.
-pub(super) fn next_stride(terrain: &Terrain, creature: &Creature) -> Stride {
-    let stays = |pressed| Stride {
-        position: creature.position,
+/// One tick's `travel` along the ground for a body with `extent` standing at `from`: it goes,
+/// following the ground within its step height, if its body fits there. If its side would
+/// overlap solid, it slides along it instead, pressed against it; where the slide is refused
+/// too, or it went straight at the solid, it stays, still pressed. Where its feet find no
+/// footing but its body fits, it walks off into the air; where it fits nowhere, it stays.
+pub(super) fn ground_stride(
+    terrain: &Terrain,
+    from: WorldPosition,
+    extent: BodyExtent,
+    travel: WorldDisplacement,
+) -> GroundStride {
+    let stays = |pressed| GroundStride {
+        position: from,
         pressed,
+        walked_off: false,
     };
-    let Intent::Move(direction) = creature.intent else {
+    let Some((heading, distance)) = heading_of(travel) else {
         return stays(None);
     };
-    let Some(heading) = horizontal(direction) else {
-        return stays(None);
+    let Some(standing) = target(terrain, from, extent, (heading, distance)) else {
+        return off_the_edge(terrain, from, extent, (heading, distance)).unwrap_or(stays(None));
     };
-    let Some(standing) = target(terrain, creature, heading, 1.0) else {
-        return stays(None);
-    };
-    let extent = creature.physique.extent();
     match body_contact::pressed_against(terrain, standing, extent, heading) {
-        Some(pressing) => Stride {
-            position: slid(terrain, creature, heading, pressing).unwrap_or(creature.position),
-            pressed: Some(pressing.contact),
+        Some(pressing) => GroundStride {
+            position: slid(terrain, from, extent, (heading, distance), pressing).unwrap_or(from),
+            pressed: Some(pressing),
+            walked_off: false,
         },
-        None => Stride {
+        None => GroundStride {
             position: standing,
             pressed: None,
+            walked_off: false,
         },
     }
 }
 
-/// Where `creature` stands after sliding along what `pressing` met: its heading with the part
-/// into the solid taken out, at the share of its speed that part leaves. `None` if nothing is
+/// Where a body with no footing ahead goes: off the edge at its own height, if its body fits
+/// there; `None` if it doesn't, as under a low ceiling.
+fn off_the_edge(
+    terrain: &Terrain,
+    from: WorldPosition,
+    extent: BodyExtent,
+    (heading, distance): (Direction, WorldDistance),
+) -> Option<GroundStride> {
+    let ahead = from
+        .displaced_by(WorldDisplacement::along(heading, distance))
+        .ok()?;
+    world_footing::fits_free(terrain, ahead, extent).then_some(GroundStride {
+        position: ahead,
+        pressed: None,
+        walked_off: true,
+    })
+}
+
+/// Where the body stands after sliding along what `pressing` met: its heading with the part
+/// into the solid taken out, at the share of its travel that part leaves. `None` if nothing is
 /// left of it, or the body can't stand clear there either.
 fn slid(
     terrain: &Terrain,
-    creature: &Creature,
-    heading: Direction,
+    from: WorldPosition,
+    extent: BodyExtent,
+    (heading, distance): (Direction, WorldDistance),
     pressing: Pressing,
 ) -> Option<WorldPosition> {
     let (along, share) = along_wall(heading, pressing.into?)?;
-    let standing = target(terrain, creature, along, share)?;
-    let extent = creature.physique.extent();
+    let travel = WorldDistance::from_metres(distance.metres() * share).ok()?;
+    let standing = target(terrain, from, extent, (along, travel))?;
     body_contact::pressed_against(terrain, standing, extent, along)
         .is_none()
         .then_some(standing)
 }
 
-/// The horizontal part of `direction`, rescaled to full length: only it moves a body that
-/// walks. `None` if it has none.
-fn horizontal(direction: Direction) -> Option<Direction> {
-    Direction::from_components(direction.x(), direction.y(), 0.0).ok()
+/// The way and length of the horizontal part of `travel`; `None` if it has none.
+fn heading_of(travel: WorldDisplacement) -> Option<(Direction, WorldDistance)> {
+    let heading = Direction::from_components(travel.x_metres(), travel.y_metres(), 0.0).ok()?;
+    let distance = WorldDistance::from_metres(travel.x_metres().hypot(travel.y_metres())).ok()?;
+    Some((heading, distance))
 }
 
-/// Which way, and at what share of the pace, `heading` slides along a wall lying `into`: the
+/// Which way, and at what share of the travel, `heading` slides along a wall lying `into`: the
 /// heading with its part into the wall taken out. `None` if all but nothing is left, as when
 /// it walked straight at the wall.
 fn along_wall(heading: Direction, into: Direction) -> Option<(Direction, f64)> {
@@ -98,25 +121,19 @@ fn along_wall(heading: Direction, into: Direction) -> Option<(Direction, f64)> {
     Some((Direction::from_components(x, y, 0.0).ok()?, share))
 }
 
-/// Where one tick's walk along `heading`, at `share` of the walking speed, would stand
-/// `creature`, or `None` if its feet find no footing there: the step would leave the world,
-/// there is no ground within a step, or no headroom above it.
+/// Where going `distance` along `heading` from `from` would stand a body with `extent`, or
+/// `None` if its feet find no footing there: the step would leave the world, there is no
+/// ground within a step, or no headroom above it.
 fn target(
     terrain: &Terrain,
-    creature: &Creature,
-    heading: Direction,
-    share: f64,
+    from: WorldPosition,
+    extent: BodyExtent,
+    (heading, distance): (Direction, WorldDistance),
 ) -> Option<WorldPosition> {
-    let full = creature
-        .physique
-        .walking_speed
-        .distance_in(SimDuration::from_ticks(1));
-    let travel = WorldDistance::from_metres(full.metres() * share).ok()?;
-    let target = creature
-        .position
-        .displaced_by(WorldDisplacement::along(heading, travel))
+    let ahead = from
+        .displaced_by(WorldDisplacement::along(heading, distance))
         .ok()?;
-    world_footing::fit_at(terrain, target, creature.physique.extent())
+    world_footing::fit_at(terrain, ahead, extent)
 }
 
 #[cfg(test)]

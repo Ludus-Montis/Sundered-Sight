@@ -1,15 +1,15 @@
-use super::{Creature, Intent, Terrain, along_wall, next_stride};
+use super::{BodyExtent, Terrain, along_wall, ground_stride};
 use crate::{
     materials::test_table::soil,
-    motion::Speed,
-    spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
-    world::{Contacts, Physique},
+    spatial::{
+        Direction, WorldBounds, WorldCoordinate, WorldDisplacement, WorldDistance, WorldPosition,
+    },
 };
 
 const LIMIT: f64 = WorldCoordinate::LIMIT_METRES;
 
 fn coordinate(metres: f64) -> WorldCoordinate {
-    WorldCoordinate::from_metres(metres).expect("test value is a valid coordinate")
+    WorldCoordinate::from_metres(metres).expect("test value is a coordinate")
 }
 
 fn at(x: f64, y: f64, z: f64) -> WorldPosition {
@@ -17,26 +17,23 @@ fn at(x: f64, y: f64, z: f64) -> WorldPosition {
 }
 
 fn distance(metres: f64) -> WorldDistance {
-    WorldDistance::from_metres(metres).expect("test value is a valid distance")
+    WorldDistance::from_metres(metres).expect("test value is a distance")
 }
 
 fn heading(x: f64, y: f64, z: f64) -> Direction {
     Direction::from_components(x, y, z).expect("test value is a direction")
 }
 
-/// A 1.8 m body that steps 0.5 m and walks at 1.5 m/s: 0.05 m a tick at 30 ticks a second.
-fn walker(position: WorldPosition, intent: Intent) -> Creature {
-    Creature {
-        position,
-        physique: Physique {
-            height: distance(1.8),
-            step_height: distance(0.5),
-            walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
-            radius: distance(0.25),
-            senses: std::collections::BTreeMap::new(),
-        },
-        intent,
-        contacts: Contacts::default(),
+fn travel(x: f64, y: f64, z: f64) -> WorldDisplacement {
+    WorldDisplacement::from_metres(x, y, z).expect("test value is a displacement")
+}
+
+/// A 1.8 m body, 0.25 m round, that steps 0.5 m.
+fn body() -> BodyExtent {
+    BodyExtent {
+        height: distance(1.8),
+        step_height: distance(0.5),
+        radius: distance(0.25),
     }
 }
 
@@ -52,36 +49,45 @@ fn floor() -> Terrain {
 }
 
 #[test]
-fn standing_stays_put() {
-    let creature = walker(at(1.0, 2.0, 0.0), Intent::Stop);
+fn no_travel_stays_put() {
+    let stride = ground_stride(&floor(), at(1.0, 2.0, 0.0), body(), travel(0.0, 0.0, 0.0));
 
-    assert_eq!(next_stride(&floor(), &creature).position, at(1.0, 2.0, 0.0));
+    assert_eq!(stride.position, at(1.0, 2.0, 0.0));
+    assert!(!stride.walked_off);
 }
 
 #[test]
-fn a_heading_straight_up_stays_put() {
-    let creature = walker(at(1.0, 2.0, 0.0), Intent::Move(heading(0.0, 0.0, 1.0)));
+fn travel_straight_up_stays_put() {
+    let stride = ground_stride(&floor(), at(1.0, 2.0, 0.0), body(), travel(0.0, 0.0, 0.3));
 
-    assert_eq!(next_stride(&floor(), &creature).position, at(1.0, 2.0, 0.0));
+    assert_eq!(stride.position, at(1.0, 2.0, 0.0));
 }
 
 #[test]
 fn a_move_past_the_edge_of_the_world_stays_put() {
     // No terrain is needed: the step fails before any ground is looked for.
     let edge = at(LIMIT, 0.0, 0.0);
-    let creature = walker(edge, Intent::Move(heading(1.0, 0.0, 0.0)));
 
-    assert_eq!(next_stride(&floor(), &creature).position, edge);
+    assert_eq!(
+        ground_stride(&floor(), edge, body(), travel(0.05, 0.0, 0.0)).position,
+        edge
+    );
 }
 
 #[test]
-fn one_tick_of_moving_east_goes_one_tick_of_travel() {
-    let creature = walker(at(0.0, 0.0, 0.0), Intent::Move(heading(1.0, 0.0, 0.0)));
-
-    let next = next_stride(&floor(), &creature).position;
+fn a_tick_of_travel_east_goes_that_far() {
+    let next = ground_stride(&floor(), at(0.0, 0.0, 0.0), body(), travel(0.05, 0.0, 0.0)).position;
 
     assert!((next.x.metres() - 0.05).abs() <= 1e-9, "moved to {next:?}");
     assert_eq!((next.y.metres(), next.z.metres()), (0.0, 0.0));
+}
+
+#[test]
+fn past_the_floor_s_edge_it_walks_off() {
+    let stride = ground_stride(&floor(), at(9.98, 0.0, 0.0), body(), travel(0.05, 0.0, 0.0));
+
+    assert!(stride.walked_off, "nothing underfoot past 10 m");
+    assert!((stride.position.x.metres() - 10.03).abs() <= 1e-9);
 }
 
 /// Asserts `found` slides along `x`, `y` at `share` of the pace.

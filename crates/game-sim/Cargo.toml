@@ -10,6 +10,8 @@ publish = false
 quantities = { path = "../quantities" }
 # Decision 0169-6: a creature's abilities are kept by sense.
 sense-kind = { path = "../sense-kind" }
+# Decision 0184-4: the simulation's trigonometry, the same on every platform.
+libm = "0.2"
 
 # The simulation must not panic (a panic loses a run) and must be deterministic.
 # Tests are exempt from the panic lints through clippy.toml.

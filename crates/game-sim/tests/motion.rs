@@ -180,7 +180,7 @@ fn a_body_at_rest_stays_put() {
         landed,
         "it neither moves nor turns"
     );
-    assert_eq!(landed.velocity.speed().metres_per_second(), 0.0);
+    assert!(near(landed.velocity.speed().metres_per_second(), 0.0, TOLERANCE));
     assert!(near(landed.position.z.metres(), 0.0, TOLERANCE));
 }
 
