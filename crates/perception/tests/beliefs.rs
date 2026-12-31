@@ -220,7 +220,6 @@ fn presences_and_places_share_one_id_sequence() {
             BeliefContent::Place(_) => "place",
             BeliefContent::Patch { .. } => "patch",
             BeliefContent::Look { .. } => "look",
-            BeliefContent::Stretch { .. } => "stretch",
         })
         .collect();
     assert_eq!(

@@ -2,12 +2,11 @@
 //! out the reading perception sent for it (`specs/0130-the-stone-thats-soft.md`, Decisions
 //! 0130-3, 0130-5).
 //!
-//! Written before the implementation. The client holds the patches, looks and stretches it
-//! is sent, by belief id. A ping on a surface reads the patch that reaches it, as far as its
-//! own size, else the stretch with a sample within a sample's spacing (0.25 m) of it, else the
-//! look whose features equal what was drawn there. The ping asserts the guess and nothing else
-//! (Decision 0130-7): "looks like" it by sight or by what was felt nearby, "feels like" it by
-//! touch; a named kind by its name, an unnamed one by what set it apart and the named kind it
+//! Written before the implementation. The client holds the patches and looks it is sent, by
+//! belief id. A ping on a surface reads the patch that reaches it, as far as its own size, else
+//! the look whose features equal what was drawn there (Decision 0130-9: no stretches). The ping
+//! asserts the guess and nothing else (Decision 0130-7): "looks like" it by sight or by what was
+//! felt elsewhere on its look, "feels like" it by touch here; a named kind by its name, an unnamed one by what set it apart and the named kind it
 //! is grouped under ("soft, smooth rock"), else described ("feels soft and smooth"); with no
 //! guess, what was made out ("looks hard, rough, fine and grippy"). Words are joined by commas
 //! and a last "and". Each axis
@@ -97,8 +96,12 @@ fn soft_stuff() -> KnownKind {
     }
 }
 
-fn guess(kind: KnownKind, by: SenseKind, nearby: bool) -> Option<Guess> {
-    Some(Guess { kind, by, nearby })
+fn guess(kind: KnownKind, by: SenseKind, elsewhere: bool) -> Option<Guess> {
+    Some(Guess {
+        kind,
+        by,
+        elsewhere,
+    })
 }
 
 /// Grey stone's look, after the chalk: stone by sight, could be the soft stuff.
@@ -128,8 +131,9 @@ fn chalk_reading() -> Reading {
     }
 }
 
-/// Rock beside the chalk: the soft stuff by what was felt nearby.
-fn nearby_reading() -> Reading {
+/// A look once the chalk was felt on it: the soft stuff by what was felt elsewhere on it
+/// (Decision 0130-9).
+fn elsewhere_reading() -> Reading {
     Reading {
         guess: guess(soft_stuff(), Touch, true),
         others: vec![named(2, "stone")],
@@ -159,16 +163,6 @@ fn look(id: u64, features: Vec<Feature>, reading: Reading) -> Belief {
     }
 }
 
-fn stretch(id: u64, samples: Vec<WorldPosition>, reading: Reading) -> Belief {
-    Belief {
-        id: BeliefId::new(id),
-        content: BeliefContent::Stretch {
-            samples: samples.into(),
-            reading,
-        },
-    }
-}
-
 fn holding(updates: &[Update]) -> Known {
     let mut known = Known::default();
     for update in updates {
@@ -179,13 +173,13 @@ fn holding(updates: &[Update]) -> Known {
 
 const LOOK: &str = "looks like stone";
 const CHALK: &str = "feels like soft, smooth rock";
-const NEARBY: &str = "looks like soft, smooth rock";
+const ELSEWHERE: &str = "looks like soft, smooth rock";
 
 #[test]
 fn a_reading_is_worded_in_parts() {
     assert_eq!(worded(&look_reading()), LOOK);
     assert_eq!(worded(&chalk_reading()), CHALK);
-    assert_eq!(worded(&nearby_reading()), NEARBY);
+    assert_eq!(worded(&elsewhere_reading()), ELSEWHERE);
 
     let confirmed = Reading {
         guess: None,
@@ -251,7 +245,7 @@ fn a_reading_is_worded_in_parts() {
             name: None,
             apart: Vec::new(),
         }),
-        ..nearby_reading()
+        ..elsewhere_reading()
     };
     assert_eq!(
         worded(&under_unnamed),
@@ -314,11 +308,6 @@ fn a_ping_reads_what_it_hit() {
     let known = holding(&[
         Update::Add(look(1, grey_stone(), look_reading())),
         Update::Add(patch(2, at(0.0, 2.0, 1.0), chalk_reading(), 0.5)),
-        Update::Add(stretch(
-            3,
-            vec![at(-1.0, 2.0, 1.0), at(-1.25, 2.0, 1.0)],
-            nearby_reading(),
-        )),
     ]);
     let ping = |x: f64, look: &[Feature]| reading(Pinged::Surface, at(x, 1.9, 1.0), &known, look);
 
@@ -327,7 +316,6 @@ fn a_ping_reads_what_it_hit() {
         CHALK,
         "the patch that reaches it"
     );
-    assert_eq!(ping(-1.0, &grey_stone()), NEARBY, "else its stretch");
     assert_eq!(ping(-3.0, &grey_stone()), LOOK, "else its look");
     assert_eq!(ping(-3.0, &[]), "nothing made out", "nor a look");
     assert_eq!(
@@ -372,10 +360,10 @@ fn what_is_known_follows_updates() {
     known.apply(&Update::Change(patch(
         2,
         at(0.0, 0.0, 0.0),
-        nearby_reading(),
+        elsewhere_reading(),
         0.5,
     )));
-    assert_eq!(ping(&known), NEARBY);
+    assert_eq!(ping(&known), ELSEWHERE);
 
     known.apply(&Update::Remove(BeliefId::new(2)));
     assert_eq!(ping(&known), LOOK);
@@ -423,7 +411,7 @@ fn a_looks_lightness_is_worded() {
             guess(soft_stuff(), Touch, true)
         )),
         "looks like white, soft, smooth rock",
-        "by what was felt nearby, still as it looks"
+        "by what was felt elsewhere, still as it looks"
     );
     assert_eq!(
         worded(&coloured(

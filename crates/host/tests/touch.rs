@@ -150,8 +150,7 @@ fn patches_added(updates: &[Update]) -> Vec<(Vec<Feature>, bool)> {
                 )),
                 BeliefContent::Presence { .. }
                 | BeliefContent::Place(_)
-                | BeliefContent::Look { .. }
-                | BeliefContent::Stretch { .. } => None,
+                | BeliefContent::Look { .. } => None,
             },
             Update::Change(_) | Update::Remove(_) => None,
         })
@@ -254,10 +253,6 @@ fn a_look(belief: &Belief) -> bool {
     matches!(belief.content, BeliefContent::Look { .. })
 }
 
-fn a_stretch(belief: &Belief) -> bool {
-    matches!(belief.content, BeliefContent::Stretch { .. })
-}
-
 /// The readings of the looks `updates` change.
 fn looks_changed(updates: &[Update]) -> Vec<&view::Reading> {
     sent(updates, false, a_look)
@@ -270,20 +265,28 @@ fn looks_changed(updates: &[Update]) -> Vec<&view::Reading> {
 }
 
 #[test]
-fn the_session_sends_looks_and_stretches() {
+fn the_session_sends_looks_and_their_changes() {
     let mut session = session_knowing(knowing_ground());
 
     let first = session.updates();
-    assert_eq!(sent(&first, true, a_look).len(), 2, "earth and grey stone");
-    assert_eq!(
-        sent(&first, true, a_stretch).len(),
-        1,
-        "the floor around the ground underfoot"
-    );
+    let looks = sent(&first, true, a_look);
+    assert_eq!(looks.len(), 2, "earth and grey stone");
     assert_eq!(
         patches_added(&first),
         vec![(band(0, 1, 4), false)],
         "as expected"
+    );
+    let felt_elsewhere = looks
+        .iter()
+        .filter_map(|belief| match &belief.content {
+            BeliefContent::Look { reading, .. } => reading.guess.as_ref(),
+            _ => None,
+        })
+        .filter(|guess| (guess.by, guess.elsewhere) == (SenseKind::Touch, true))
+        .count();
+    assert_eq!(
+        felt_elsewhere, 1,
+        "the floor's look, as the ground underfoot felt (Decision 0130-9)"
     );
 
     let east = Direction::from_components(1.0, 0.0, 0.0).expect("test value is a direction");
@@ -291,7 +294,8 @@ fn the_session_sends_looks_and_stretches() {
     let walked = run(&mut session, 3);
 
     // Ground had no broader kind, so the surprise formed one over it and the kind it taught:
-    // both looks change, and only the rock's gains what else it could be.
+    // both looks change, and only the rock's is taken for the kind it taught, and could be
+    // ground, what it was taken for before.
     let readings = looks_changed(&walked);
     assert_eq!(readings.len(), 2, "earth's look and the rock's");
     assert!(
@@ -305,11 +309,16 @@ fn the_session_sends_looks_and_stretches() {
     assert_eq!(
         others.iter().sum::<usize>(),
         1,
-        "one look could be the kind the wall taught"
+        "one look could be what it was taken for"
     );
     assert!(
-        !sent(&walked, true, a_stretch).is_empty(),
-        "the wall around the patch felt"
+        readings
+            .iter()
+            .any(|reading| reading
+                .guess
+                .as_ref()
+                .is_some_and(|guess| guess.kind.name.is_none() && guess.elsewhere)),
+        "the rock's look, as the wall felt"
     );
     assert!(
         patches_added(&walked).contains(&(band(2, 3, 4), true)),

@@ -2,8 +2,8 @@
 //! regions' faces it touches (`specs/0130-the-stone-thats-soft.md`, settled points 1 to 3).
 //!
 //! Written before the implementation. A face is drawn by the substance of the reading at its
-//! centre, in the ping's order: the patch that reaches it, else a stretch with a sample within
-//! a spacing (0.25 m), else its look. Its four values are the middles of the substance's
+//! centre, in the ping's order: the patch that reaches it, else its look (Decision 0130-9: no
+//! stretches). Its four values are the middles of the substance's
 //! bands: `uv_0` roughness and coarseness, `uv_1` slipperiness and hardness, four vertices a
 //! quad. The floor here is region (0, 0, 0), solid below z = 0.875 m, all grey stone's look.
 #![expect(
@@ -48,16 +48,6 @@ fn chalk() -> Vec<Feature> {
         Feature::Roughness(of_four(1, 2)),
         Feature::Coarseness(of_four(0, 1)),
         Feature::Slipperiness(of_four(1, 2)),
-    ]
-}
-
-/// Something rougher and coarser than either, for a stretch.
-fn gritty() -> Vec<Feature> {
-    vec![
-        Feature::Hardness(of_four(1, 2)),
-        Feature::Roughness(of_four(3, 4)),
-        Feature::Coarseness(of_four(3, 4)),
-        Feature::Slipperiness(of_four(0, 1)),
     ]
 }
 
@@ -116,27 +106,6 @@ fn patch(id: u64, place: WorldPosition) -> Belief {
     }
 }
 
-fn stretch(id: u64, samples: Vec<WorldPosition>) -> Belief {
-    Belief {
-        id: BeliefId::new(id),
-        content: BeliefContent::Stretch {
-            samples: Arc::from(samples),
-            reading: reading(gritty()),
-        },
-    }
-}
-
-/// Every solid sample point at z = 0.75 m from (`x0`, `y0`) to (`x1`, `y1`).
-fn samples_over(x0: f64, x1: f64, y0: f64, y1: f64) -> Vec<WorldPosition> {
-    let steps = |from: f64, to: f64| {
-        let count = ((to - from) / 0.25).round() as u32;
-        (0..=count).map(move |step| from + 0.25 * f64::from(step))
-    };
-    steps(x0, x1)
-        .flat_map(|x| steps(y0, y1).map(move |y| at(x, y, 0.75)))
-        .collect()
-}
-
 /// The values a quad is drawn with: roughness, coarseness, slipperiness, hardness.
 fn drawn(pattern: &Pattern, quad: usize) -> [f32; 4] {
     let vertex = quad * 4;
@@ -176,7 +145,6 @@ fn each_face_is_drawn_by_what_it_is_taken_to_be() {
     for update in [
         Update::Add(look(1)),
         Update::Add(patch(2, at(1.0, 1.0, 0.875))),
-        Update::Add(stretch(3, samples_over(2.5, 3.5, 2.5, 3.5))),
     ] {
         known.apply(&update);
     }
@@ -188,7 +156,6 @@ fn each_face_is_drawn_by_what_it_is_taken_to_be() {
         [0.375, 0.125, 0.375, 0.125],
         "the patch: chalk as felt"
     );
-    assert_eq!(quad(3.0, 3.0), [0.875, 0.875, 0.125, 0.375], "the stretch");
     assert_eq!(
         quad(0.5, 3.5),
         [0.625, 0.375, 0.125, 0.625],
@@ -226,18 +193,6 @@ fn a_change_says_what_it_touches() {
         known.apply(&Update::Add(patch(1, at(3.9, 1.0, 0.875)))),
         regions(&[0, 1]),
         "a patch: its region and those within its reach"
-    );
-    assert_eq!(
-        known.apply(&Update::Add(stretch(2, samples_over(1.0, 2.0, 1.0, 2.0)))),
-        regions(&[0])
-    );
-    assert_eq!(
-        known.apply(&Update::Change(stretch(
-            2,
-            samples_over(5.0, 6.0, 1.0, 2.0)
-        ))),
-        regions(&[0, 1]),
-        "a stretch: the regions of its samples before and after"
     );
     assert_eq!(
         known.apply(&Update::Remove(BeliefId::new(1))),

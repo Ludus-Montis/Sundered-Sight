@@ -92,10 +92,7 @@ fn character(updates: &[Update]) -> WorldPosition {
         BeliefContent::Presence {
             location: BeliefLocation::At { at, .. },
         } => Some(at),
-        BeliefContent::Place(_)
-        | BeliefContent::Patch { .. }
-        | BeliefContent::Look { .. }
-        | BeliefContent::Stretch { .. } => None,
+        BeliefContent::Place(_) | BeliefContent::Patch { .. } | BeliefContent::Look { .. } => None,
     });
     let at = presences.next().expect("the character is in the updates");
     assert!(
@@ -229,8 +226,7 @@ fn the_room_is_seen_by_its_contents_colours() {
             }
             BeliefContent::Presence { .. }
             | BeliefContent::Patch { .. }
-            | BeliefContent::Look { .. }
-            | BeliefContent::Stretch { .. } => None,
+            | BeliefContent::Look { .. } => None,
         })
     };
     let colour = |srgb| {
@@ -281,8 +277,7 @@ fn felt_on_walls(updates: &[Update]) -> Vec<(Vec<form::Feature>, bool)> {
             BeliefContent::Patch { .. }
             | BeliefContent::Presence { .. }
             | BeliefContent::Place(_)
-            | BeliefContent::Look { .. }
-            | BeliefContent::Stretch { .. } => None,
+            | BeliefContent::Look { .. } => None,
         })
         .collect()
 }
@@ -369,8 +364,7 @@ fn patches_along_walls(x: f64, y: f64, seconds: u64) -> Vec<(f64, Vec<form::Feat
             BeliefContent::Patch { .. }
             | BeliefContent::Presence { .. }
             | BeliefContent::Place(_)
-            | BeliefContent::Look { .. }
-            | BeliefContent::Stretch { .. } => None,
+            | BeliefContent::Look { .. } => None,
         })
         .collect()
 }
@@ -422,10 +416,10 @@ fn held_after(seen: &Seen) -> Vec<Belief> {
 }
 
 /// The name of the kind a reading guesses, or `None` for an unnamed one; how, and whether
-/// by what was felt nearby.
+/// by what was felt elsewhere on its look.
 fn guessed(reading: &view::Reading) -> (Option<String>, form::SenseKind, bool) {
     let guess = reading.guess.as_ref().expect("a guess");
-    (guess.kind.name.clone(), guess.by, guess.nearby)
+    (guess.kind.name.clone(), guess.by, guess.elsewhere)
 }
 
 /// Every belief held after walking from the spawn point north into the chalk for 6 s.
@@ -446,25 +440,12 @@ fn read(held: &[Belief], chosen: impl Fn(&BeliefContent) -> bool) -> &view::Read
     held.iter()
         .filter(|belief| chosen(&belief.content))
         .find_map(|belief| match &belief.content {
-            BeliefContent::Patch { reading, .. }
-            | BeliefContent::Look { reading, .. }
-            | BeliefContent::Stretch { reading, .. } => Some(reading),
+            BeliefContent::Patch { reading, .. } | BeliefContent::Look { reading, .. } => {
+                Some(reading)
+            }
             BeliefContent::Presence { .. } | BeliefContent::Place(_) => None,
         })
         .expect("a belief so chosen")
-}
-
-/// Where along x the stretches guessed as the kind the chalk taught reach.
-fn guessed_soft_along(held: &[Belief]) -> Vec<f64> {
-    held.iter()
-        .filter_map(|belief| match &belief.content {
-            BeliefContent::Stretch { samples, reading } if guessed(reading).0.is_none() => {
-                Some(samples)
-            }
-            _ => None,
-        })
-        .flat_map(|samples| samples.iter().map(|sample| sample.x.metres()))
-        .collect()
 }
 
 /// The reading of the look whose colour is `srgb`.
@@ -493,13 +474,13 @@ fn touching_the_chalk_teaches_its_look_and_no_more() {
     let white = look_of(&held, [0xec, 0xeb, 0xe4]);
     assert_eq!(
         guessed(white),
-        (Some("stone".to_owned()), Sight, false),
-        "white stone, seen"
+        (None, Touch, true),
+        "the white stone, as the chalk felt (Decision 0130-9)"
     );
     assert_eq!(
         names(white),
-        [None],
-        "it could be the kind the chalk taught"
+        [Some("stone".to_owned())],
+        "it could be what it was taken for by sight"
     );
     let grey = look_of(&held, [0xc7, 0xc7, 0xbd]);
     assert_eq!(guessed(grey), (Some("stone".to_owned()), Sight, false));
@@ -513,11 +494,4 @@ fn touching_the_chalk_teaches_its_look_and_no_more() {
         |content| matches!(content, BeliefContent::Patch { reading, .. } if felt(reading) == chalk()),
     );
     assert_eq!(guessed(chalk_patch), (None, Touch, false));
-
-    let xs = guessed_soft_along(&held);
-    assert!(!xs.is_empty(), "the chalk around the patch is guessed soft");
-    assert!(
-        xs.iter().all(|x| (2.0..=4.0).contains(x)),
-        "only the chalk, from x = 2 m to 4 m, never the rock past its seams: {xs:?}"
-    );
 }
