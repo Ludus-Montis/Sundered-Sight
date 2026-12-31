@@ -3,6 +3,8 @@
 //! and what a later sense found it to be (Decisions 0130-10, 0130-11). Each sense is the one
 //! its observation came by.
 
+use std::collections::BTreeMap;
+
 use form::SenseKind;
 use view::{Guess, KnownFeature, Reading};
 
@@ -11,7 +13,12 @@ use crate::{Knowledge, fold::fold, looks::Look, made_out::MadeOut};
 /// A look's reading: its sense's guess, what a later sense last found it to be anywhere on it,
 /// and its features as its sense made them out.
 pub(crate) fn of_look(knowledge: &Knowledge, look: &Look) -> Reading {
-    reading(knowledge, look, look.found, fold(&[look.made_out()]))
+    reading(
+        knowledge,
+        look,
+        &look.found_kinds(),
+        fold(&[look.made_out()]),
+    )
 }
 
 /// A patch's reading, made out as `made` on `look`, and the kind it is taken to be: the first
@@ -30,8 +37,8 @@ pub(crate) fn of_patch(
             .kind(kind)
             .is_some_and(|kind| kind.fits(made.by, made.features))
     });
-    let found = taken.map(|kind| (kind, made.by));
-    let reading = reading(knowledge, look, found, fold(&[look.made_out(), made]));
+    let found = taken.map(|kind| (made.by, kind)).into_iter().collect();
+    let reading = reading(knowledge, look, &found, fold(&[look.made_out(), made]));
     (reading, taken)
 }
 
@@ -50,7 +57,7 @@ fn of_patch_without_look(knowledge: &Knowledge, made: MadeOut<'_>) -> (Reading, 
             .broader_of_all(candidates)
             .and_then(|kind| knowledge.known(kind)),
         guess: sensed(knowledge, guess, made.by),
-        found: None,
+        found: BTreeMap::new(),
         others: others
             .into_iter()
             .filter_map(|kind| knowledge.known(kind))
@@ -61,24 +68,27 @@ fn of_patch_without_look(knowledge: &Knowledge, made: MadeOut<'_>) -> (Reading, 
 }
 
 /// A reading of what was made out, `features`, on `look`: guessed as the look's sense guessed
-/// it, `found` by a later sense, and its others the look's candidates that are neither.
+/// it, `found` by each later sense, and its others the look's candidates that are neither.
 fn reading(
     knowledge: &Knowledge,
     look: &Look,
-    found: Option<(usize, SenseKind)>,
+    found: &BTreeMap<SenseKind, usize>,
     features: Vec<KnownFeature>,
 ) -> Reading {
     let candidates = look.candidates().collect::<Vec<_>>();
-    let found_kind = found.map(|(kind, _)| kind);
+    let is_found = |kind: usize| found.values().any(|&held| held == kind);
     Reading {
         broader: knowledge
             .broader_of_all(&candidates)
             .and_then(|kind| knowledge.known(kind)),
         guess: sensed(knowledge, look.guess, look.by),
-        found: found.and_then(|(kind, by)| sensed(knowledge, Some(kind), by)),
+        found: found
+            .iter()
+            .filter_map(|(&sense, &kind)| Some((sense, knowledge.known(kind)?)))
+            .collect(),
         others: candidates
             .into_iter()
-            .filter(|&kind| Some(kind) != look.guess && Some(kind) != found_kind)
+            .filter(|&kind| Some(kind) != look.guess && !is_found(kind))
             .filter_map(|kind| knowledge.known(kind))
             .collect(),
         features,

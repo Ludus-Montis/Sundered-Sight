@@ -23,7 +23,7 @@ use view::{KnownFeature, Reading};
 fn assert_reads_stone_by_sight(reading: &Reading) {
     assert_eq!(guessed(reading).map(name), Some("stone"));
     assert_eq!(reading.guess.as_ref().map(|guess| guess.by), Some(Sight));
-    assert_eq!(reading.found, None, "nothing felt on it");
+    assert!(reading.found.is_empty(), "nothing felt on it");
     assert_eq!(reading.broader.as_ref().map(name), Some("rock"));
 }
 
@@ -171,7 +171,7 @@ fn a_surprise_teaches_an_unnamed_kind() {
     let reading = look_reading(&perception, &grey());
     assert_eq!(guessed(&reading).map(name), Some("stone"));
     let felt = found(&reading).expect("found by touch");
-    assert_eq!(reading.found.as_ref().map(|found| found.by), Some(Touch));
+    assert_eq!(reading.found.keys().collect::<Vec<_>>(), [&Touch]);
     assert_eq!(described(felt), (None, soft_and_smooth().as_slice()));
     assert_eq!(reading.broader.as_ref().map(name), Some("rock"));
     assert!(
@@ -265,7 +265,7 @@ fn a_patch_reads_what_was_felt_and_seen() {
         "its look's guess, by sight"
     );
     let felt = found(reading).expect("found by touch");
-    assert_eq!(reading.found.as_ref().map(|found| found.by), Some(Touch));
+    assert_eq!(reading.found.keys().collect::<Vec<_>>(), [&Touch]);
     assert_eq!(described(felt), (None, soft_and_smooth().as_slice()));
     assert_eq!(reading.broader.as_ref().map(name), Some("rock"));
     assert!(reading.others.is_empty());
@@ -403,7 +403,7 @@ fn a_patch_with_no_look_is_guessed_by_its_own_sense() {
     let (_, reading, _) = held.first().expect("a patch");
     let guess = reading.guess.as_ref().expect("guessed by touch");
     assert_eq!((name(&guess.kind), guess.by), ("stone", Touch));
-    assert_eq!(reading.found, None, "no later sense");
+    assert!(reading.found.is_empty(), "no later sense");
 
     let chalk = after(background(), &[touched(on_face(2.0, 1.0), felt_chalk(), 1)]);
     let held = patches(&chalk);
@@ -434,8 +434,8 @@ fn each_reading_keeps_the_sense_that_made_it_out() {
     let held = patches(&perception);
     let (_, patch, _) = held.first().expect("a patch");
     assert_eq!(
-        patch.found.as_ref().map(|found| found.by),
-        Some(Sight),
+        patch.found.keys().collect::<Vec<_>>(),
+        [&Sight],
         "the contact's sense"
     );
 }

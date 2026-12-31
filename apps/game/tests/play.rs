@@ -420,16 +420,23 @@ type Named = Option<Option<String>>;
 
 /// What a reading is guessed as by sight, and what touch found it to be (Decision 0130-11).
 fn guessed_and_felt(reading: &view::Reading) -> (Named, Named) {
-    let named = |guess: &Option<view::Guess>, by| {
-        guess.as_ref().map(|guess| {
-            assert_eq!(guess.by, by, "{guess:?}");
-            guess.kind.name.clone()
-        })
-    };
-    (
-        named(&reading.guess, form::SenseKind::Sight),
-        named(&reading.found, form::SenseKind::Touch),
-    )
+    let guess = reading.guess.as_ref().map(|guess| {
+        assert_eq!(guess.by, form::SenseKind::Sight, "{guess:?}");
+        guess.kind.name.clone()
+    });
+    assert!(
+        reading
+            .found
+            .keys()
+            .all(|&sense| sense == form::SenseKind::Touch),
+        "{:?}",
+        reading.found
+    );
+    let felt = reading
+        .found
+        .get(&form::SenseKind::Touch)
+        .map(|kind| kind.name.clone());
+    (guess, felt)
 }
 
 /// Every belief held after walking from the spawn point north into the chalk for 6 s.

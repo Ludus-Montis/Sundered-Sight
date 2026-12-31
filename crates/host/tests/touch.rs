@@ -270,9 +270,8 @@ fn look_readings(updates: &[Update], adds: bool) -> Vec<&view::Reading> {
 fn felt(readings: &[&view::Reading]) -> Vec<Option<String>> {
     readings
         .iter()
-        .filter_map(|reading| reading.found.as_ref())
-        .filter(|found| found.by == SenseKind::Touch)
-        .map(|found| found.kind.name.clone())
+        .filter_map(|reading| reading.found.get(&SenseKind::Touch))
+        .map(|kind| kind.name.clone())
         .collect()
 }
 
