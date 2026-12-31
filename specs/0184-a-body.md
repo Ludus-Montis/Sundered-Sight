@@ -341,7 +341,8 @@ feels.
 ## Open, settled at the start of each step
 - **4.1:** settled above.
 - **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
-  extent (#57).
+  extent (#57); leaning into turns and with speed, from facing's turn rate (owner,
+  2026-12-31).
 - **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141);
   hands put out before walking into a wall, by sight or first contact (owner, 2026-12-31;
   #140, #141).
