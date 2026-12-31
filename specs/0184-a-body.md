@@ -63,6 +63,13 @@ criteria when it starts.
    0184-4): `enhanced-determinism` on, a Linux and Windows hash job, chaos by reseeding
    (#158), and the simulation's trigonometry through `libm`. A spike put its cost at 0 to 6%.
    *Risks:* in Decision 0184-4's premortem.
+9. **The world ticks at 30 Hz; physics may take several steps a tick** (owner, 2026-12-31).
+   Decision 0016-1 stands; `physics` steps Rapier in equal substeps of each tick, two (60 Hz)
+   unless 4.3's tests show joints need more or fewer. Only physics' cost multiplies: by
+   Decision 0184-4's spike, 50 figures at 60 Hz would take some 3 to 5 ms of a 33 ms tick.
+   *Risks:* stiff motors still jitter at 60 Hz (warning sign: a standing figure trembles;
+   then more substeps or softer motors); substeps creep up until physics dominates the tick
+   (warning sign: past four; then revisit the motors, not the rate).
 
 ## The owner's wants
 From Decision 0157-2, to become acceptance criteria in the step that delivers each. They hold
