@@ -70,6 +70,10 @@ criteria when it starts.
    *Risks:* stiff motors still jitter at 60 Hz (warning sign: a standing figure trembles;
    then more substeps or softer motors); substeps creep up until physics dominates the tick
    (warning sign: past four; then revisit the motors, not the rate).
+10. **The hips are carried while steady, and held by balance state once disturbed** (owner,
+   2026-12-31; Decision 0184-5): real steps along a lifting foot path, joints with ranges of
+   motion, no anchored feet, authored get-up poses. Mocks of options A to E are on the spike
+   branch. *Risks:* in Decision 0184-5's premortem; its physical phase is 4.3's to make stable.
 
 ## The owner's wants
 From Decision 0157-2, to become acceptance criteria in the step that delivers each. They hold
@@ -93,8 +97,7 @@ premortem (Decision 0103).
 2. ~~The physics engine's boundary~~: settled, point 6 above.
 2a. ~~Which physics engine~~: settled, point 7 above.
 2b. ~~How deterministic physics must be~~: settled, point 8 above.
-2c. **How the hips hold the body up** (owner, 2026-12-31): beyond hips carried rigidly, a
-   body that keeps its pose under impulses until it can't, then falls.
+2c. ~~How the hips hold the body up~~: settled, point 10 above.
 3. **Terrain as collision shapes** (#88): what shape the terrain takes for the engine, and
    when it is measured against the dungeon (Decision 0157-2's premortem: before anything is
    built on it).
