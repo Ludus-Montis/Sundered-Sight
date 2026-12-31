@@ -287,9 +287,15 @@ pub fn guessed(reading: &Reading) -> Option<&KnownKind> {
     reading.guess.as_ref().map(|guess| &guess.kind)
 }
 
-/// The kind a later sense found `reading` to be.
+/// The kind the one later sense found `reading` to be, if any (Decision 0169-2: one finding
+/// per sense; these fixtures have one later sense).
 pub fn found(reading: &Reading) -> Option<&KnownKind> {
-    reading.found.as_ref().map(|found| &found.kind)
+    assert!(
+        reading.found.len() <= 1,
+        "one later sense: {:?}",
+        reading.found
+    );
+    reading.found.values().next()
 }
 
 /// `features`, each known by `by` alone.

@@ -10,8 +10,10 @@ mod fixtures;
 
 use fixtures::{
     Made, after, background, brown, described, felt_chalk, felt_rock, found, grey, grey_wall,
-    guessed, known_by, look_reading, name, on_face, patches, seen, soft_and_smooth, touched, wall,
+    guessed, known_by, look_reading, name, of_eight, on_face, patches, seen, soft_and_smooth,
+    touched, wall,
 };
+use form::{Feature, Property};
 use observation::SenseKind::Sight;
 use view::Reading;
 
@@ -106,9 +108,22 @@ fn other_looks_are_felt_as_nothing() {
     assert!(earth.others.is_empty());
 }
 
+/// Rock as felt at acuity 8, finer than the fixtures' 4: hard, rough, fine-ish and grippy.
+fn rock_felt_finely() -> Vec<Feature> {
+    vec![
+        Feature::Banded(Property::Hardness, of_eight(5, 6)),
+        Feature::Banded(Property::Roughness, of_eight(5, 6)),
+        Feature::Banded(Property::Coarseness, of_eight(3, 4)),
+        Feature::Banded(Property::Slipperiness, of_eight(1, 2)),
+    ]
+}
+
+// Decision 0169-2: a sense's finding stands until that sense makes it out under better
+// conditions; today, at a finer acuity.
+
 #[test]
-fn the_look_is_felt_as_last_felt() {
-    let perception = after(
+fn a_finding_stands_until_bettered() {
+    let alike = after(
         background(),
         &[
             seen(&grey_wall(0), 1),
@@ -116,13 +131,45 @@ fn the_look_is_felt_as_last_felt() {
             touched(on_face(3.0, 2.0), felt_rock(), 3),
         ],
     );
-
-    let reading = look_reading(&perception, &grey());
+    let reading = look_reading(&alike, &grey());
     assert_eq!(
         guessed_and_felt(&reading),
-        (Some(Some("stone")), Some(Some("stone")))
+        (Some(Some("stone")), Some(None)),
+        "the rock, felt as finely as the chalk, doesn't replace it"
     );
-    assert_eq!(others(&reading), [None], "the kind the chalk taught");
+
+    let finer = after(
+        background(),
+        &[
+            seen(&grey_wall(0), 1),
+            touched(on_face(1.0, 2.0), felt_chalk(), 2),
+            touched(on_face(3.0, 2.0), rock_felt_finely(), 3),
+        ],
+    );
+    let reading = look_reading(&finer, &grey());
+    assert_eq!(
+        guessed_and_felt(&reading),
+        (Some(Some("stone")), Some(Some("stone"))),
+        "felt more finely, the rock replaces it"
+    );
+}
+
+#[test]
+fn each_sense_expects_its_own_finding() {
+    // Touch found the grey look soft. A contact made out by sight expects what sight took the
+    // look to be, stone, so rock surprises nothing, though touch would have expected soft.
+    let mut by_sight = touched(on_face(3.5, 3.5), felt_rock(), 3);
+    by_sight.sense = observation::SenseKind::Sight;
+    let perception = after(
+        background(),
+        &[
+            seen(&grey_wall(0), 1),
+            touched(on_face(1.0, 1.0), felt_chalk(), 2),
+            by_sight,
+        ],
+    );
+
+    assert_eq!(stood_out(&perception), [true, false]);
 }
 
 #[test]

@@ -21,7 +21,7 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use std::num::NonZeroU16;
+use std::{collections::BTreeMap, num::NonZeroU16};
 
 use api::Update;
 use bevy_client::{Known, Pinged, reading, worded};
@@ -104,7 +104,7 @@ fn look_reading() -> Reading {
     Reading {
         broader: Some(named(1, "rock")),
         guess: seen(named(2, "stone")),
-        found: None,
+        found: BTreeMap::new(),
         others: Vec::new(),
         features: known(&grey_stone(), &[Sight]),
     }
@@ -121,7 +121,7 @@ fn chalk_reading() -> Reading {
     Reading {
         broader: Some(named(1, "rock")),
         guess: seen(named(2, "stone")),
-        found: felt(soft_stuff()),
+        found: found_by(Touch, soft_stuff()),
         others: Vec::new(),
         features,
     }
@@ -131,7 +131,7 @@ fn chalk_reading() -> Reading {
 /// 0130-10).
 fn felt_reading() -> Reading {
     Reading {
-        found: felt(soft_stuff()),
+        found: found_by(Touch, soft_stuff()),
         ..look_reading()
     }
 }
@@ -139,7 +139,7 @@ fn felt_reading() -> Reading {
 /// A look felt as it looked: stone by sight, and touch found stone.
 fn confirmed_reading() -> Reading {
     Reading {
-        found: felt(named(2, "stone")),
+        found: found_by(Touch, named(2, "stone")),
         ..look_reading()
     }
 }
@@ -165,12 +165,17 @@ fn look(id: u64, features: Vec<Feature>, reading: Reading) -> Belief {
     }
 }
 
-/// `kind`, guessed or found by sight.
+/// `kind`, guessed by sight.
 fn seen(kind: KnownKind) -> Option<Guess> {
     Some(Guess { kind, by: Sight })
 }
 
-/// `kind`, guessed or found by touch.
+/// `kind`, found by `sense` (Decision 0169-2: one finding per sense).
+fn found_by(sense: SenseKind, kind: KnownKind) -> BTreeMap<SenseKind, KnownKind> {
+    BTreeMap::from([(sense, kind)])
+}
+
+/// `kind`, guessed by touch.
 fn felt(kind: KnownKind) -> Option<Guess> {
     Some(Guess { kind, by: Touch })
 }
@@ -218,7 +223,7 @@ fn a_reading_is_worded_in_parts() {
         guess: None,
         others: Vec::new(),
         features: known(&grey_stone(), &[Sight]),
-        found: None,
+        found: BTreeMap::new(),
     };
     assert_eq!(
         worded(&unknown),
@@ -231,7 +236,7 @@ fn a_reading_is_worded_in_parts() {
         guess: None,
         others: vec![named(2, "stone"), named(3, "slate")],
         features: Vec::new(),
-        found: None,
+        found: BTreeMap::new(),
     };
     assert_eq!(
         worded(&two),
@@ -244,7 +249,7 @@ fn a_reading_is_worded_in_parts() {
         guess: None,
         others: Vec::new(),
         features: Vec::new(),
-        found: None,
+        found: BTreeMap::new(),
     };
     assert_eq!(worded(&nothing), "nothing made out");
 
@@ -289,7 +294,7 @@ fn a_reading_is_worded_in_parts() {
         guess: None,
         others: Vec::new(),
         features: chalk_reading().features,
-        found: None,
+        found: BTreeMap::new(),
     };
     assert_eq!(
         worded(&mixed),
@@ -307,7 +312,7 @@ fn each_axis_is_worded_by_its_middle() {
             guess: None,
             others: Vec::new(),
             features: known(features, &[Touch]),
-            found: None,
+            found: BTreeMap::new(),
         })
     };
     let hardness = |from, to, of| felt(&[Feature::Banded(Property::Hardness, bands(from, to, of))]);
@@ -411,7 +416,7 @@ fn coloured(srgb: [u8; 3], guess: Option<Guess>) -> Reading {
         guess,
         others: Vec::new(),
         features: known(&features, &[Sight]),
-        found: None,
+        found: BTreeMap::new(),
     }
 }
 
@@ -442,7 +447,7 @@ fn a_looks_colour_is_worded() {
         "qualities, then colour, then the kind"
     );
     let felt = Reading {
-        found: felt(soft_stuff()),
+        found: found_by(Touch, soft_stuff()),
         ..coloured([0xec, 0xeb, 0xe4], stone())
     };
     assert_eq!(
@@ -462,19 +467,19 @@ fn a_looks_colour_is_worded() {
 fn a_later_sense_is_told_only_when_it_differs() {
     let touched_first = Reading {
         guess: felt(named(2, "stone")),
-        found: None,
+        found: BTreeMap::new(),
         ..look_reading()
     };
     assert_eq!(worded(&touched_first), "stone", "first felt, in the dark");
 
     let seen_alike = Reading {
-        found: seen(named(2, "stone")),
+        found: found_by(Sight, named(2, "stone")),
         ..touched_first.clone()
     };
     assert_eq!(worded(&seen_alike), "stone", "seen as it felt");
 
     let seen_otherwise = Reading {
-        found: seen(soft_stuff()),
+        found: found_by(Sight, soft_stuff()),
         ..touched_first
     };
     assert_eq!(
