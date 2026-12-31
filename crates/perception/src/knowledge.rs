@@ -110,8 +110,12 @@ impl Knowledge {
     /// The kinds `features` fit for `sense`, in the order known, less any broader than another
     /// of them (spec 0130, 3b.3b settled point 9).
     ///
-    /// Cost: O(n · f) to fit n kinds to f features, then O(c² · d) to drop broader ones among
-    /// c candidates d kinds deep; once per look, or per patch on no look.
+    /// Cost: n fits, each O(n²) to find what a category spans and O(f · s · r) to fit it, as
+    /// [`Knowledge::fit`] says: O(n³) at worst over n kinds. Then O(c² · d) to drop broader
+    /// ones among c candidates d kinds deep. Cubic, but n is the handful of kinds a character
+    /// knows, and this runs once per look as it is first matched, per patch on no look, and
+    /// once per look when a kind is learned; never per tick. Keeping each category's kinds as
+    /// learning adds them would make it O(n · f) again (Decision 0169-4's premortem).
     fn candidates(&self, sense: SenseKind, features: &[Feature]) -> Vec<usize> {
         let fitting = (0..self.kinds.len())
             .filter(|&at| self.fit(at, sense, features).is_match())
