@@ -56,6 +56,9 @@ criteria when it starts.
    0184-2): `physics`, from 4.3, with plain data across, facts out and rules kept in
    `game-sim`, and a determinism job on Linux and Windows. *Risks:* in Decision 0184-2's
    premortem.
+7. **`physics` adapts Rapier** (owner, 2026-12-31; Decision 0184-3), pinned, swappable
+   behind the crate; its build and determinism feature follow later choices. *Risks:* in
+   Decision 0184-3's premortem.
 
 ## The owner's wants
 From Decision 0157-2, to become acceptance criteria in the step that delivers each. They hold
@@ -77,8 +80,11 @@ premortem (Decision 0103).
 
 1. ~~Where 4.1 and 4.2 meet~~: settled, point 5 above.
 2. ~~The physics engine's boundary~~: settled, point 6 above.
-2a. **Which physics engine** `physics` adapts (#28, #51): never chosen; Decision 0157-2's
-   trial used Rapier.
+2a. ~~Which physics engine~~: settled, point 7 above.
+2b. **How deterministic physics must be** (owner, 2026-12-31): world history and events
+   deterministic, close-up physics allowed a little chaos.
+2c. **How the hips hold the body up** (owner, 2026-12-31): beyond hips carried rigidly, a
+   body that keeps its pose under impulses until it can't, then falls.
 3. **Terrain as collision shapes** (#88): what shape the terrain takes for the engine, and
    when it is measured against the dungeon (Decision 0157-2's premortem: before anything is
    built on it).
