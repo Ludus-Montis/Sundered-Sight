@@ -89,21 +89,20 @@ fn relief(p: vec3<f32>, hardness: f32) -> vec3<f32> {
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
     // A mesh without a UV channel gets a pipeline variant without that input; it draws at
-    // the middle of each scale rather than failing to compile (pattern.rs's UNKNOWN).
-#ifdef VERTEX_UVS_A
-    let roughness = in.uv.x;
-    let coarseness = in.uv.y;
-#else
-    let roughness = 0.5;
-    let coarseness = 0.5;
-#endif
-#ifdef VERTEX_UVS_B
-    let slipperiness = in.uv_b.x;
-    let hardness_drawn = in.uv_b.y;
-#else
-    let slipperiness = 0.5;
-    let hardness_drawn = 0.5;
-#endif
+    // the middle of each scale rather than failing to compile (pattern.rs's UNKNOWN). WESL's
+    // conditional, @if, keeps or drops each block by Bevy's shader definitions.
+    var roughness = 0.5;
+    var coarseness = 0.5;
+    var slipperiness = 0.5;
+    var hardness_drawn = 0.5;
+    @if(VERTEX_UVS_A) {
+        roughness = in.uv.x;
+        coarseness = in.uv.y;
+    }
+    @if(VERTEX_UVS_B) {
+        slipperiness = in.uv_b.x;
+        hardness_drawn = in.uv_b.y;
+    }
     // Creases finer than a pixel shimmer, so the hard profile fades to the soft one there.
     let bump_p = in.world_position.xyz * tuning.bump_frequency;
     let crease_fade = 1.0 - smoothstep(0.5, 1.2, length(fwidth(bump_p)));
