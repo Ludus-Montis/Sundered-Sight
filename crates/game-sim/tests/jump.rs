@@ -281,9 +281,10 @@ fn a_jump_needs_the_ground_or_a_moment_after() {
         .set_intent(walker, Intent::Move(east()))
         .expect("the creature exists");
     at_the_edge.begin_jump(walker).expect("the creature exists");
-    for _ in 0..FULL_HOLD {
+    while at_the_edge.motion_of(walker).expect("exists").on_ground {
         at_the_edge.step();
     }
+    at_the_edge.step();
     at_the_edge.jump(walker).expect("the creature exists");
     let velocity = at_the_edge.motion_of(walker).expect("exists").velocity;
     assert!(velocity.z() > 0.0, "just past the edge it still jumps");
