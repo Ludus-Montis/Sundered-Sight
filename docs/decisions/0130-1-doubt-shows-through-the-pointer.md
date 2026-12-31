@@ -9,6 +9,9 @@
 >
 > Superseded in part by Decision 0130-7: point 5, the ping no longer says what else a surface
 > could be; that waits for a view of what is known (#154).
+>
+> Superseded in part by Decision 0130-10: points 1 and 3, every surface is drawn as it
+> looks; touch tells, never redraws.
 
 ## Decision
 1. **A surface is drawn in layers.** Its colour is what sight reports. Its surface pattern is
