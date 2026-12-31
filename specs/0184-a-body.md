@@ -110,6 +110,24 @@ premortem (Decision 0103).
 2c. ~~How the hips hold the body up~~: settled, point 10 above.
 3. ~~Terrain as collision shapes~~: settled, point 13 above.
 
+## 4.1 Movement physics
+The capsule walks as before, and falls, jumps the trench and is knocked back, in the
+dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's motion
+(Decision 0184-1): position, velocity, whether it is on the ground, and facing.
+
+### Settled at its start (owner, 2026-12-31)
+1. **Today's movement, extended** (choice A). On the ground, walking is as now, starting and
+   stopping at once, and a knock-back adds a velocity that the ground's friction slows. In the
+   air, gravity acts on the vertical speed, the horizontal one carries on, a wall still stops
+   and slides it, a ceiling stops a rise, and landing is checked along the tick's whole path
+   (#50). A drop deeper than a step is a fall, no longer refused (Decision 0016-2's one rule
+   that changes). Spawning needs only free space, and the body falls to the ground (#57).
+   Footing, sliding and touch's contacts stay. *Risks:* a fast fall passing through a thin
+   floor (guard: landing checked at every terrain spacing along the path); a knock-back into a
+   wall that shudders (guard: the part into the wall removed by the slide rule); slopes or
+   overhangs needed after all (guard: box fills only until #156; a swept capsule against the
+   distance field (#88) is the alternative then).
+
 ## Open, settled at the start of each step
 - **4.1:** what velocity, gravity, the ground and a knock-back are; the jump; the dungeon's
   spaces in fills; reseeding (#158).
