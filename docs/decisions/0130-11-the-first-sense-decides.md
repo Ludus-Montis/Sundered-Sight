@@ -5,6 +5,9 @@
 - **Supersedes:** in part, Decision 0130-10 points 3 and 4 (every touch told on its own line;
   `Reading.felt`)
 
+> Superseded in part by Decision 0130-12: a guess no later sense disputes is named alone, with
+> no verb.
+
 ## Decision
 1. **What a belief is first made out by decides what it is taken to be** (owner, 2026-12-31,
    choice C): sight for a look and the patches on it, touch for a patch on a surface not seen.

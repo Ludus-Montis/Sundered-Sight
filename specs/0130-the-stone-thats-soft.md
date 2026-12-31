@@ -28,7 +28,7 @@ when it starts.
 |---|---|---|
 | **3b.1 What things look like** | The room drawn by appearance: rock and the soft material look alike | Content as data (JSON5, Decision 0109-1); materials with a true hardness and a shared appearance (Decisions 0021-3, 0094-1, 0094-3); chalk in the north wall; colour as sRGB, seen as OKLab (0094-2); terrain sensing apart from sight, and samples as a distance and a palette entry (0110-1) |
 | **3b.2 Touch** | Walking into a wall feels it; what stands out is cued, and a probe says how a patch felt | Touch from collision, with a body radius, and acuity as a count of bands (0018-2, 0130-3); patches in `perception`, each feature known by its sense; the probe (0130-1) and the cue |
-| **3b.3 Touch teaches** | 3b.3a: surfaces look and feel rough, fine or slick; the body slides along walls; the ping reads an untouched surface's look. 3b.3b: the probe tells the character's doubt about stone-looking walls. 3b.3c: the touched patch shown as soft; other stone-looking patches still look like stone. 3b.3d: Shift+Q names a kind | 3b.3a: texture axes and apparent values (0130-4), sight's acuity, sliding, patches by region (#146). 3b.3b: kinds from a background, expectation, surprise, the working guess and readings in `perception` (0130-5); 3b.3c: hardness drawn in the bumps; 3b.3d: naming |
+| **3b.3 Touch teaches** | 3b.3a: surfaces look and feel rough, fine or slick; the body slides along walls; the ping reads an untouched surface's look. 3b.3b: the probe tells the character's doubt about stone-looking walls. 3b.3c: every surface drawn as it looks, the chalk paler and smoother; the ping names what the senses agree on ("stone") and tells where touch differs (Decisions 0130-10 to 0130-12). 3b.3d, Shift+Q naming a kind, is deferred to #149 | 3b.3a: texture axes and apparent values (0130-4), sight's acuity, sliding, patches by region (#146). 3b.3b: kinds from a background, expectation, surprise, the working guess and readings in `perception` (0130-5); 3b.3c: hardness drawn in the bumps |
 
 ## Settled
 1. **A new spec for slice 3b** (owner, 2026-12-28), numbered after #130. Spec 0006 covers
@@ -1227,7 +1227,16 @@ when it differs. `Reading` becomes `{ broader, guess, found, others, features }`
   smooth", "looked like stone"); nothing for one that agrees.
   [`a_reading_is_worded_in_parts`, `a_later_sense_is_told_only_when_it_differs`]
 
+### After the owner's third look at the ping (2026-12-31)
+Decision 0130-12: where no later sense disputes the guess, the ping is the kind's name alone:
+"stone", "earth", "white stone". Where one found another kind, both are told, each with its
+verb: "looks like white stone", then "felt soft and smooth". R27 changes so
+[`a_reading_is_worded_in_parts`, `a_later_sense_is_told_only_when_it_differs`,
+`a_looks_lightness_is_worded`]. Naming, 3b.3d, is deferred to #149: slice 3b ends with 3b.3c.
+
 ### 3b.3d Naming
+Deferred to #149 (Decision 0130-12).
+
 3b.3b's point 3 of 2026-12-29 (#149): Shift+Q names the kind a surface is believed to be. Its API and
 requirements are added at its start.
 
