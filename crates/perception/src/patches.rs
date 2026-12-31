@@ -10,10 +10,10 @@ pub(crate) const PATCH: WorldDistance = WorldDistance::from_centimetres(50);
 
 /// The patches of surfaces a character has made out, as perception judges what is new: where
 /// each is, the sense that made it out, which part of the body met it and what was made out
-/// there. A contact is judged only against its own sense's patches (#169 fix 5). Touch makes them in
-/// 3b.2. Kept by the terrain region each lies in, so a contact is judged against the patches
-/// near it only (#146). Private to perception; each patch's belief is kept beside its other
-/// beliefs.
+/// there. Any sense that makes out a surface at a point makes them, touch first (3b.2), and a
+/// contact is judged only against its own sense's patches (Decision 0169-5). Kept by the
+/// terrain region each lies in, so a contact is judged against the patches near it only
+/// (#146). Private to perception; each patch's belief is kept beside its other beliefs.
 #[derive(Default)]
 pub(crate) struct Patches {
     by_region: BTreeMap<RegionIndex, Vec<Held>>,
