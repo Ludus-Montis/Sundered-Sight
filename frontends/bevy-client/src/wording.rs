@@ -33,7 +33,7 @@ pub fn worded(reading: &Reading) -> String {
         .found
         .as_ref()
         .filter(|found| differs(reading.guess.as_ref(), found))
-        .map(|found| with_verb(past(found.by), phrase(&found.kind, None, None)))
+        .map(|found| with_verb(found.by.past(), phrase(&found.kind, None, None)))
         .filter(|worded| !worded.is_empty());
     // A guess with nothing to word it by is described as a reading with none is.
     let first = reading
@@ -43,7 +43,7 @@ pub fn worded(reading: &Reading) -> String {
             let colour = colour_of(reading, guess.by);
             let phrase = phrase(&guess.kind, reading.broader.as_ref(), colour);
             if later.is_some() {
-                with_verb(present(guess.by), phrase)
+                with_verb(guess.by.present(), phrase)
             } else {
                 phrase.text
             }
@@ -124,23 +124,29 @@ fn with_verb(verb: &str, phrase: Phrase) -> String {
     }
 }
 
-/// Each sense's verbs, the one place a sense is worded: for what it takes something to be,
-/// and for what it found ("looks", "looked").
-fn verbs(sense: SenseKind) -> (&'static str, &'static str) {
-    match sense {
-        SenseKind::Sight => ("looks", "looked"),
-        SenseKind::Touch => ("feels", "felt"),
+/// How the client words a sense: in English today, by language later (#148). The one place
+/// a sense is worded, kept in the client so `form`'s `SenseKind` carries no words.
+trait SenseWords {
+    /// The verb for what it takes something to be: "looks", "feels".
+    fn present(self) -> &'static str;
+    /// The verb for what it found: "looked", "felt".
+    fn past(self) -> &'static str;
+}
+
+impl SenseWords for SenseKind {
+    fn present(self) -> &'static str {
+        match self {
+            SenseKind::Sight => "looks",
+            SenseKind::Touch => "feels",
+        }
     }
-}
 
-/// The verb for a guess by `sense`.
-fn present(sense: SenseKind) -> &'static str {
-    verbs(sense).0
-}
-
-/// The verb for what a later `sense` found.
-fn past(sense: SenseKind) -> &'static str {
-    verbs(sense).1
+    fn past(self) -> &'static str {
+        match self {
+            SenseKind::Sight => "looked",
+            SenseKind::Touch => "felt",
+        }
+    }
 }
 
 /// The words for what set `kind` apart: banded properties, physical qualities.
@@ -183,7 +189,7 @@ fn listed<S: AsRef<str>>(words: &[S]) -> String {
 
 /// The verb for what `by` made out: "looks" by sight, "feels" by touch, joined by "and".
 fn verb_for(by: &[SenseKind]) -> String {
-    let verbs = by.iter().map(|&sense| present(sense)).collect::<Vec<_>>();
+    let verbs = by.iter().map(|&sense| sense.present()).collect::<Vec<_>>();
     verbs.join(" and ")
 }
 
