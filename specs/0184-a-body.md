@@ -77,6 +77,9 @@ criteria when it starts.
 11. **Recovery climbs a ladder: ankle, hip, step, hop, brace** (owner, 2026-12-31; Decision
    0184-6), one balance rule choosing the rung, the first two while carried; seams kept for a
    learned controller later (#188). *Risks:* in Decision 0184-6's premortem.
+12. **Walking is a procedural gait, computed from the body's data** (owner, 2026-12-31;
+   Decision 0184-7): the ladder's stepping run as a cycle, every placement planned, bodies that
+   differ walking differently. *Risks:* in Decision 0184-7's premortem.
 
 ## The owner's wants
 From Decision 0157-2, to become acceptance criteria in the step that delivers each. They hold
