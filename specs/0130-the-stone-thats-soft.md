@@ -1213,6 +1213,20 @@ change so:
 - **R31:** in the room, the chalk is drawn smoother and paler than the rock by its look alone,
   and nothing is redrawn when it is touched.
 
+### After choosing what the ping tells (2026-12-31)
+Decision 0130-11: what a belief is first made out by decides it, and a later sense is told only
+when it differs. `Reading` becomes `{ broader, guess, found, others, features }`, `guess` and
+`found` each an `Option<Guess>` (`Guess { kind, by }`). The requirements change so:
+
+- **R22 to R26:** what the last note calls `felt` is `found`, by touch; each guess carries its
+  sense, sight for a look and the patches on it.
+- **R23** adds: a patch on a surface not seen is guessed by touch, as the one known kind whose
+  ranges for touch fit what was felt. [`a_patch_unseen_is_guessed_by_touch`]
+- **R27:** the ping's first line is the guess, by its sense ("looks like stone", "feels like
+  stone"); a second line, in the past, only for a `found` of another kind ("felt soft and
+  smooth", "looked like stone"); nothing for one that agrees.
+  [`a_reading_is_worded_in_parts`, `a_later_sense_is_told_only_when_it_differs`]
+
 ### 3b.3d Naming
 3b.3b's point 3 of 2026-12-29 (#149): Shift+Q names the kind a surface is believed to be. Its API and
 requirements are added at its start.

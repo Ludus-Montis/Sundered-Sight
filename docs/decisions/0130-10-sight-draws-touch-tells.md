@@ -8,6 +8,9 @@
   what it was felt as, and is drawn so; `Guess::elsewhere`); spec 0130 3b.3c settled points 1
   and 3 (`Reading.substance`, refreshed in place)
 
+> Superseded in part by Decision 0130-11: points 3 and 4, a later sense is told only when it
+> differs; `Reading.found` replaces `felt`.
+
 ## Decision
 1. **Every surface is drawn as it looks** (owner, 2026-12-31, after playing 3b.3c): its colour
    and its pattern are what sight made out. A touch never redraws anything. The chalk is told
