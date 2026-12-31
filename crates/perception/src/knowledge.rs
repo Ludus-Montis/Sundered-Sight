@@ -72,17 +72,31 @@ impl Knowledge {
         })
     }
 
-    /// The kinds `look` fits for sight, in the order known, less any broader than another
+    /// What `features`, as `sense` made them out, are taken to be (Decision 0130-5 point 5;
+    /// Decision 0130-11): the one kind they fit, as the guess, and no others; with several or
+    /// none, no guess, and all of them as others.
+    ///
+    /// Cost: as [`Knowledge::candidates`] says.
+    pub(crate) fn guessed(
+        &self,
+        sense: SenseKind,
+        features: &[Feature],
+    ) -> (Option<usize>, Vec<usize>) {
+        let candidates = self.candidates(sense, features);
+        match candidates.as_slice() {
+            [only] => (Some(*only), Vec::new()),
+            _ => (None, candidates),
+        }
+    }
+
+    /// The kinds `features` fit for `sense`, in the order known, less any broader than another
     /// of them (spec 0130, 3b.3b settled point 9).
     ///
     /// Cost: O(n · f) to fit n kinds to f features, then O(c² · d) to drop broader ones among
-    /// c candidates d kinds deep; once per look.
-    pub(crate) fn candidates(&self, look: &[Feature]) -> Vec<usize> {
+    /// c candidates d kinds deep; once per look, or per patch on no look.
+    fn candidates(&self, sense: SenseKind, features: &[Feature]) -> Vec<usize> {
         let fitting = (0..self.kinds.len())
-            .filter(|&at| {
-                self.kind(at)
-                    .is_some_and(|kind| kind.fits(SenseKind::Sight, look))
-            })
+            .filter(|&at| self.kind(at).is_some_and(|kind| kind.fits(sense, features)))
             .collect::<Vec<_>>();
         fitting
             .iter()

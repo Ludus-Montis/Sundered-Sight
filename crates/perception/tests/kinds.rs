@@ -260,11 +260,11 @@ fn a_patch_reads_what_was_felt_and_seen() {
     let held = patches(&perception);
     let (_, reading, _) = held.first().expect("a patch");
     assert_eq!(
-        guessed(&reading).map(name),
+        guessed(reading).map(name),
         Some("stone"),
         "its look's guess, by sight"
     );
-    let felt = found(&reading).expect("found by touch");
+    let felt = found(reading).expect("found by touch");
     assert_eq!(reading.found.as_ref().map(|found| found.by), Some(Touch));
     assert_eq!(described(felt), (None, soft_and_smooth().as_slice()));
     assert_eq!(reading.broader.as_ref().map(name), Some("rock"));
@@ -302,8 +302,8 @@ fn a_patch_felt_as_expected_is_confirmed() {
 
     let held = patches(&perception);
     let (_, reading, _) = held.first().expect("a patch");
-    assert_eq!(guessed(&reading).map(name), Some("stone"));
-    assert_eq!(found(&reading).map(name), Some("stone"), "confirmed");
+    assert_eq!(guessed(reading).map(name), Some("stone"));
+    assert_eq!(found(reading).map(name), Some("stone"), "confirmed");
     assert!(reading.others.is_empty());
 
     let mut expected = known_by(&grey()[..1], Sight);

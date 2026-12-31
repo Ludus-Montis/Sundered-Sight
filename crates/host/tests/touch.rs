@@ -275,6 +275,13 @@ fn felt(readings: &[&view::Reading]) -> Vec<Option<String>> {
         .collect()
 }
 
+/// Whether sight takes `reading` to be the kind named `name`.
+fn seen_as(reading: &view::Reading, name: &str) -> bool {
+    reading.guess.as_ref().is_some_and(|guess| {
+        guess.by == SenseKind::Sight && guess.kind.name.as_deref() == Some(name)
+    })
+}
+
 #[test]
 fn the_session_sends_looks_and_their_changes() {
     let mut session = session_knowing(knowing_ground());
@@ -311,13 +318,7 @@ fn the_session_sends_looks_and_their_changes() {
         "the floor's look as before; the rock's as the wall felt"
     );
     assert!(
-        readings
-            .iter()
-            .all(|reading| reading
-                .guess
-                .as_ref()
-                .is_some_and(|guess| guess.kind.name.as_deref() == Some("ground")
-                    && guess.by == SenseKind::Sight)),
+        readings.iter().all(|reading| seen_as(reading, "ground")),
         "both still ground by sight"
     );
     assert!(

@@ -30,7 +30,7 @@ pub enum BeliefContent {
     },
     /// A look: one set of features sight made out, wherever it is seen, and what the
     /// character takes what looks so to be (Decision 0130-5 point 5), and what touch found
-    /// it to be, once felt (Decision 0130-10).
+    /// it to be, once felt (Decisions 0130-10, 0130-11).
     Look {
         /// The look, as sight made it out: a palette entry's features.
         features: Vec<Feature>,

@@ -1,4 +1,4 @@
-use form::Feature;
+use form::{Feature, SenseKind};
 use view::BeliefId;
 
 use crate::Knowledge;
@@ -54,11 +54,7 @@ impl Look {
     /// `features` matched against `knowledge`, as belief `belief`: its guess is its one
     /// candidate; with several or none it has no guess, and they are its others.
     pub(crate) fn matched(features: &[Feature], belief: BeliefId, knowledge: &Knowledge) -> Look {
-        let candidates = knowledge.candidates(features);
-        let (guess, others) = match candidates.as_slice() {
-            [only] => (Some(*only), Vec::new()),
-            _ => (None, candidates),
-        };
+        let (guess, others) = knowledge.guessed(SenseKind::Sight, features);
         Look {
             features: features.to_vec(),
             belief,

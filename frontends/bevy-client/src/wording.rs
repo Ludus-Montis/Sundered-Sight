@@ -1,11 +1,12 @@
 //! How the probe words a reading perception sent (spec 0130, 3b.3b; Decisions 0130-7,
-//! 0130-10): what sight takes a surface to be, then on a line of its own what touch found it to
-//! be, and nothing else. A guess by a named kind's name ("looks like stone"), an unnamed one by
+//! 0130-10, 0130-11): what the sense that first made a surface out takes it to be, then on a
+//! line of its own, only where a later sense found another kind, what that found; nothing else.
+//! A guess by a named kind's name ("looks like stone", "feels like stone"), an unnamed one by
 //! what set it apart and the named kind it is grouped under ("looks like soft, smooth rock"),
 //! else described ("looks soft and smooth"); with no guess, what was made out ("looks hard,
 //! rough, fine and grippy"); a look's lightness leads where it is well off the middle ("looks
-//! like white stone"). What was felt by a named kind's name ("felt like stone"), else by what
-//! set it apart ("felt soft and smooth"). What else it could be, and how each sense knows it,
+//! like white stone"). What a later sense found, in the past: "felt like stone", or by what
+//! set it apart, "felt soft and smooth". What else it could be, and how each sense knows it,
 //! wait for a view of what is known (#154). It words what perception decided, and decides
 //! nothing itself.
 //!
@@ -18,69 +19,81 @@
 //! out at exactly 0.5, where the bands were blurred across it.
 
 use form::{Bands, Feature, PerceivedColour, SenseKind};
-use view::{KnownFeature, KnownKind, Reading};
+use view::{Guess, KnownFeature, KnownKind, Reading};
 
-/// How `reading` is worded for the player: what is seen, then on a new line what was felt;
-/// "nothing made out" when it says nothing.
+/// How `reading` is worded for the player: its guess, then on a new line what a later sense
+/// found, if that is another kind; "nothing made out" when it says nothing.
 ///
 /// Cost: a few small allocations, only when a ping reads.
 pub fn worded(reading: &Reading) -> String {
     // A guess with nothing to word it by is described as a reading with none is.
-    let seen = reading
+    let first = reading
         .guess
         .as_ref()
-        .map(|kind| guess_worded(kind, reading.broader.as_ref(), lightness_of(reading)))
+        .map(|guess| guess_worded(guess, reading.broader.as_ref(), lightness_of(reading)))
         .filter(|worded| !worded.is_empty())
         .unwrap_or_else(|| features_worded(&reading.features));
-    let felt = reading
-        .felt
+    let later = reading
+        .found
         .as_ref()
-        .map(felt_worded)
+        .filter(|found| differs(reading.guess.as_ref(), found))
+        .map(found_worded)
         .filter(|worded| !worded.is_empty());
-    match (seen.is_empty(), felt) {
+    match (first.is_empty(), later) {
         (true, None) => "nothing made out".to_owned(),
-        (true, Some(felt)) => felt,
-        (false, None) => seen,
-        (false, Some(felt)) => format!("{seen}\n{felt}"),
+        (true, Some(later)) => later,
+        (false, None) => first,
+        (false, Some(later)) => format!("{first}\n{later}"),
     }
 }
 
-/// Sight's guess, `kind`, asserted: "looks like" a named kind, or an unnamed one under the
-/// named kind `broader`; else described by what set it apart; empty when nothing set it apart
-/// either. A look's `light`ness leads (Decision 0130-8).
-fn guess_worded(
-    kind: &KnownKind,
-    broader: Option<&KnownKind>,
-    light: Option<&'static str>,
-) -> String {
+/// Whether `found` is news against `guess` (Decision 0130-11): another kind, or no guess.
+fn differs(guess: Option<&Guess>, found: &Guess) -> bool {
+    guess.is_none_or(|guess| guess.kind.id != found.kind.id)
+}
+
+/// A guess, asserted: "looks" by sight, "feels" by touch; like a named kind or like an unnamed
+/// one under the named kind `broader`; else described by what set it apart; empty when nothing
+/// set it apart either. A look's `light`ness leads by sight (Decision 0130-8): touch doesn't
+/// make out colour.
+fn guess_worded(guess: &Guess, broader: Option<&KnownKind>, light: Option<&'static str>) -> String {
+    let (verb, light) = match guess.by {
+        SenseKind::Sight => ("looks", light),
+        SenseKind::Touch => ("feels", None),
+    };
+    let kind = &guess.kind;
     let apart = light
         .into_iter()
         .chain(apart_words(kind))
         .collect::<Vec<_>>();
     match (&kind.name, broader.and_then(|kind| kind.name.as_ref())) {
         (Some(name), _) => match light {
-            Some(light) => format!("looks like {light} {name}"),
-            None => format!("looks like {name}"),
+            Some(light) => format!("{verb} like {light} {name}"),
+            None => format!("{verb} like {name}"),
         },
         (None, Some(broader)) if !apart.is_empty() => {
-            format!("looks like {} {broader}", apart.join(", "))
+            format!("{verb} like {} {broader}", apart.join(", "))
         }
-        (None, _) if !apart.is_empty() => format!("looks {}", listed(&apart)),
+        (None, _) if !apart.is_empty() => format!("{verb} {}", listed(&apart)),
         (None, _) => String::new(),
     }
 }
 
-/// What touch found it to be, `kind`: "felt like" a named kind, else what set it apart ("felt
-/// soft and smooth"); empty when nothing set it apart.
-fn felt_worded(kind: &KnownKind) -> String {
-    if let Some(name) = &kind.name {
-        return format!("felt like {name}");
+/// What a later sense found, in the past: "felt" by touch, "looked" by sight; like a named kind,
+/// else what set it apart ("felt soft and smooth"); empty when nothing set it apart.
+fn found_worded(found: &Guess) -> String {
+    let verb = match found.by {
+        SenseKind::Sight => "looked",
+        SenseKind::Touch => "felt",
+    };
+    if let Some(name) = &found.kind.name {
+        return format!("{verb} like {name}");
     }
-    let apart = apart_words(kind).collect::<Vec<_>>();
+    let apart = apart_words(&found.kind).collect::<Vec<_>>();
     if apart.is_empty() {
         String::new()
     } else {
-        format!("felt {}", listed(&apart))
+        format!("{verb} {}", listed(&apart))
     }
 }
 
