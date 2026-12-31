@@ -1,7 +1,7 @@
 //! What each face of a region is drawn with (spec 0130, 3b.3c settled point 2; Decision
 //! 0130-10): the four values of its look, as sight made it out, carried to the terrain's shader
 //! in the mesh's two UV channels. `UV_0` holds roughness and coarseness, `UV_1` slipperiness and hardness;
-//! `terrain_pattern.wesl` reads them back in that order. A UV channel, not an attribute of its
+//! `surface_pattern.wesl` reads them back in that order. A UV channel, not an attribute of its
 //! own, so Bevy's own vertex shader carries them (#163).
 
 use form::{EntryIndex, Feature, Palette};

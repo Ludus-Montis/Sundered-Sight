@@ -1,4 +1,4 @@
-// The terrain's pattern (spec 0130, 3b.3c; Decision 0130-5 point 10), from the owner's
+// A surface's pattern, the terrain's today (spec 0130, 3b.3c; Decision 0130-5 point 10), from the owner's
 // surface-axes spike (#147). Each face is drawn as it looks (Decision 0130-10), its look's
 // four values in the mesh's UV channels (pattern.rs): uv = (roughness, coarseness),
 // uv_b = (slipperiness, hardness). Each writes its own PBR input, so all show at once:
@@ -16,9 +16,9 @@ import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
 };
 
-// Field order must match TerrainPattern in terrain_pattern.rs, which documents each field;
+// Field order must match SurfacePattern in surface_pattern.rs, which documents each field;
 // a test there checks it.
-struct TerrainPattern {
+struct SurfacePattern {
     bump_frequency: f32,
     grain_contrast: f32,
     fine_grain: f32,
@@ -42,7 +42,7 @@ const OCTAVE_OFFSET: f32 = 17.0;
 const UNKNOWN: f32 = 0.5;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100)
-var<uniform> tuning: TerrainPattern;
+var<uniform> tuning: SurfacePattern;
 
 // A lattice corner's value, from 0 to 1. Integer arithmetic (the pcg3d hash), so two
 // neighbouring cells always give the corner they share the same value (the spike's fix for
