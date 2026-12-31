@@ -10,6 +10,9 @@
 
 > Superseded in part by Decision 0130-11: points 3 and 4, a later sense is told only when it
 > differs; `Reading.found` replaces `felt`.
+>
+> Superseded in part by Decision 0169-2: point 2, a new patch is judged against its own
+> sense's finding, kept until bettered.
 
 ## Decision
 1. **Every surface is drawn as it looks** (owner, 2026-12-31, after playing 3b.3c): its colour

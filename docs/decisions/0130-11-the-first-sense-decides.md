@@ -7,6 +7,9 @@
 
 > Superseded in part by Decision 0130-12: a guess no later sense disputes is named alone, with
 > no verb.
+>
+> Superseded in part by Decision 0169-2: point 3, `Reading.found` holds one finding per
+> sense.
 
 ## Decision
 1. **What a belief is first made out by decides what it is taken to be** (owner, 2026-12-31,

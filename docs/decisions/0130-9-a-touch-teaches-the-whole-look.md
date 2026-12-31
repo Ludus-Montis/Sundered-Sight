@@ -9,6 +9,9 @@
 
 > Superseded in part by Decision 0130-10: points 1 and 4, a look's guess stays sight's and is
 > drawn as it looks; what was felt is told beside it.
+>
+> Superseded in part by Decision 0169-2: point 1, a look keeps one finding per sense, made
+> out under its best conditions, not its last patch's.
 
 ## Decision
 1. **A look is taken to be what it was last felt as** (owner, 2026-12-31, after the frame
