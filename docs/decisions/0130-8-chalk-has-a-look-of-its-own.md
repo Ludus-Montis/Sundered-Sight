@@ -8,6 +8,9 @@
 
 > Superseded in part by Decision 0130-9: points 3 and 4, a touch teaches the whole look; no
 > stretches.
+>
+> Superseded in part by Decision 0130-13: point 5, the ping names a look's colour from OKLab,
+> not only its lightness.
 
 ## Decision
 1. **What the slice teaches** (owner, 2026-12-31): not "surprise, it is another material", but
