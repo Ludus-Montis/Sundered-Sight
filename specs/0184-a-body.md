@@ -167,9 +167,15 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    playtest). #158 stays captured; it is settled when the guard's mind or the hits first draw
    randomness, so no stream is built before a rule reads it. The simulation stays
    deterministic meanwhile (Decision 0184-4).
+7. **Facing turns towards the intended move at a set rate** (owner, 2026-12-31: "the body
+   should be felt to have weight"). A turn rate from content (a full turn a second to start);
+   standing still or knocked back, facing stays (Decision 0184-1). 4.2's gait steps round to
+   follow it. Facing something while moving another way waits for slice 5's fight. *Risks:*
+   sluggish turns (guard: the rate is content, tuned in play); striding one way while moving
+   another after a sharp turn (guard: 4.2 steps round within the turn).
 
 ## Open, settled at the start of each step
-- **4.1:** settled above, but for how facing turns.
+- **4.1:** settled above.
 - **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
   extent (#57).
 - **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141);
