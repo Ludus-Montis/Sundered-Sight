@@ -1,0 +1,81 @@
+---
+status: draft
+---
+
+# Spec 0184: A body
+
+Roadmap slice 4. The capsule becomes a body: a jointed figure that falls, jumps, stumbles
+when its leg is hit, drops what it holds, ragdolls and gets up; it picks up a weapon and
+swings it. The body's shape is settled in Decision 0157-2: a capsule carries the hips, every
+other part is a physical body on a powered joint, and one balance decides stability. All of
+it is the simulation's truth, deterministic and headless; the client draws what is perceived
+of it (#53).
+
+**Unlocks:** slice 5, combat and the MVP dungeon (Decision 0157-1), whose guard uses the same
+anatomy and whose hits land by limb and joint (#89).
+
+## Who writes what
+The agent drafts this spec. Who writes each step's tests and code is the owner's call at
+the start of the slice, and of each step if it changes.
+
+## How this spec grows
+As specs 0006 and 0130 did: only choices that shape later steps are settled up front, and
+each step adds its own settled choices, the public API its tests assume and its acceptance
+criteria when it starts.
+
+## Steps
+| Step | What the player sees | New pieces |
+|---|---|---|
+| **4.1 Movement physics** | The capsule walks as before, and falls, jumps the trench and is knocked back; the dungeon's spaces roughed out in fills | Velocity and being on the ground, behind the movement seam (#50, #88); how a reload or return reseeds the world (#158) |
+| **4.2 Anatomy** | A jointed figure that stands and walks in place of the capsule | Parts, joints, limits and masses in content; the intended pose; the body's extent from its parts (#57); the pose in what the client is told |
+| **4.3 Powered limbs** | It jumps with its own legs; a hit to the leg makes it stumble and catch itself, a harder one ragdolls it, and it gets up | The physics engine; the actual pose; terrain as collision shapes; balance; contacts and senses by part (#141) |
+| **4.4 Hands and equipment** | Picking up and equipping one of two weapons, and swinging it at a post, where it bites or skids; a hit to the arm drops it | Objects; a grip; a blade swept through its swing; hardness deciding what it does |
+
+4.1 and 4.2 can run in parallel once this spec settles where they meet; 4.3 joins them
+(Decision 0157-1). Every step is played in the dungeon's own spaces.
+
+## Settled
+1. **A new spec for slice 4,** numbered after #184.
+2. **A hybrid body** (owner, 2026-12-30; Decision 0157-2): carried hips, powered limbs, one
+   balance; steady, staggered, down or getting up; the intended pose and the actual pose
+   kept apart from the start, equal until 4.3. *Risks:* in Decision 0157-2's premortem.
+3. **The order of steps** (Decision 0157-1): 4.1 and 4.2 in parallel, then 4.3, then 4.4,
+   each merged in small PRs. Anatomy holds only what a later step's settled choice reads
+   (Decision 0130-6).
+4. **Abilities stay behind `World::ability(id, sense)`** (Decision 0169-6). Anatomy moves
+   them onto body parts behind that one read (#141); "ability" means a capacity and how good
+   it is.
+
+## The owner's wants
+From Decision 0157-2, to become acceptance criteria in the step that delivers each. They hold
+for the player and for creatures alike.
+
+| Want | Step |
+|---|---|
+| 1. An unhurt biped that stands, walks, turns, stops or takes a step up or down doesn't look unstable, and never staggers by itself | 4.2 (intended pose), 4.3 (actual pose) |
+| 2. A hit to the leg can make it stumble; a light enough one doesn't | 4.3 |
+| 3. A staggered body tries to regain its balance with its limbs: it recovers if it can place a foot in time, and falls if it can't, or if something stops the foot | 4.3 |
+| 4. A hit to the arm can make that hand drop what it holds, which falls as its own object and can be picked up again | 4.4 |
+| 5. An impulse beyond the body's stability ragdolls it, and it can get up | 4.3 |
+| 6. The same hits give the same result | every step |
+
+## Open, settled up front
+The roadmap and Decision 0157-2's Consequences leave these for this spec, before 4.1 and 4.2
+start. Each is settled with the owner one at a time, with its options, a recommendation and a
+premortem (Decision 0103).
+
+1. **Where 4.1 and 4.2 meet:** what the capsule, the pose, the contacts and the client's
+   updates look like, so the two steps don't wait on each other.
+2. **The physics engine's boundary** (#51): which crate owns it, what crosses it, and how its
+   determinism is tested on every platform released.
+3. **Terrain as collision shapes** (#88): what shape the terrain takes for the engine, and
+   when it is measured against the dungeon (Decision 0157-2's premortem: before anything is
+   built on it).
+
+## Open, settled at the start of each step
+- **4.1:** what velocity, gravity, the ground and a knock-back are; the jump; the dungeon's
+  spaces in fills; reseeding (#158).
+- **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
+  extent (#57).
+- **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141).
+- **4.4:** objects, the grip, the swing, and what hardness decides.
