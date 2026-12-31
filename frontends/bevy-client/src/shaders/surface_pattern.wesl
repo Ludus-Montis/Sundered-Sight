@@ -1,7 +1,8 @@
 // A surface's pattern, the terrain's today (spec 0130, 3b.3c; Decision 0130-5 point 10), from the owner's
-// surface-axes spike (#147). Each face is drawn as it looks (Decision 0130-10), its look's
-// four values in the mesh's UV channels (pattern.rs): uv = (roughness, coarseness),
-// uv_b = (slipperiness, hardness). Each writes its own PBR input, so all show at once:
+// surface-axes spike (#147). Each face is drawn as it looks (Decision 0130-10): the mesh's UV
+// channel carries its look's index (pattern.rs), and its look's four values are read from the
+// storage buffer of every look's values by that index (Decision 0169-7). Each writes its own
+// PBR input, so all show at once:
 //   coarseness   -> base colour (speckle size)
 //   roughness    -> normal      (relief strength)
 //   hardness     -> normal      (relief shape: slumped when soft, creased when hard)
@@ -16,9 +17,9 @@ import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
 };
 
-// Field order must match SurfacePattern in surface_pattern.rs, which documents each field;
+// Field order must match PatternTuning in surface_pattern.rs, which documents each field;
 // a test there checks it.
-struct SurfacePattern {
+struct PatternTuning {
     bump_frequency: f32,
     grain_contrast: f32,
     fine_grain: f32,
@@ -38,11 +39,24 @@ const OCTAVE_GAIN: f32 = 0.4;
 const OCTAVE_SCALE: f32 = 2.1;
 const OCTAVE_OFFSET: f32 = 17.0;
 
+// One look's values, in the order pattern.rs's `slot` places them, 16 bytes as `Values` is; a
+// test there checks the names.
+struct LookValues {
+    roughness: f32,
+    coarseness: f32,
+    slipperiness: f32,
+    hardness: f32,
+}
+
 // The middle of a scale: what a face without a UV channel is drawn at (pattern.rs's UNKNOWN).
 const UNKNOWN: f32 = 0.5;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100)
-var<uniform> tuning: SurfacePattern;
+var<uniform> tuning: PatternTuning;
+
+// Every look's values, by index; the first is a look of nothing shown, so it is never empty.
+@group(constants::MATERIAL_BIND_GROUP) @binding(101)
+var<storage, read> looks: array<LookValues>;
 
 // A lattice corner's value, from 0 to 1. Integer arithmetic (the pcg3d hash), so two
 // neighbouring cells always give the corner they share the same value (the spike's fix for
@@ -115,12 +129,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var slipperiness = UNKNOWN;
     var hardness_drawn = UNKNOWN;
     @if(VERTEX_UVS_A) {
-        roughness = in.uv.x;
-        coarseness = in.uv.y;
-    }
-    @if(VERTEX_UVS_B) {
-        slipperiness = in.uv_b.x;
-        hardness_drawn = in.uv_b.y;
+        // The index is whole on every vertex of a face, so rounding only undoes interpolation's
+        // drift; one past the end, which a frame's late upload could give, reads the last.
+        let at = min(u32(in.uv.x + 0.5), arrayLength(&looks) - 1u);
+        let look = looks[at];
+        roughness = look.roughness;
+        coarseness = look.coarseness;
+        slipperiness = look.slipperiness;
+        hardness_drawn = look.hardness;
     }
     // Creases finer than a pixel shimmer, so the hard profile fades to the soft one there.
     let bump_p = in.world_position.xyz * tuning.bump_frequency;
