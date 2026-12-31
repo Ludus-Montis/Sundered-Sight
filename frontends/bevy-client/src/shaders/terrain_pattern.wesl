@@ -1,6 +1,6 @@
 // The terrain's pattern (spec 0130, 3b.3c; Decision 0130-5 point 10), from the owner's
-// surface-axes spike (#147). Each face is drawn as what the character takes it to be like,
-// its four values in the mesh's UV channels (pattern.rs): uv = (roughness, coarseness),
+// surface-axes spike (#147). Each face is drawn as it looks (Decision 0130-10), its look's
+// four values in the mesh's UV channels (pattern.rs): uv = (roughness, coarseness),
 // uv_b = (slipperiness, hardness). Each writes its own PBR input, so all show at once:
 //   coarseness   -> base colour (speckle size)
 //   roughness    -> normal      (relief strength)
