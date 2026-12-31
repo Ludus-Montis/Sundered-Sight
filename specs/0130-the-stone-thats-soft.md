@@ -1174,6 +1174,41 @@ goes and `Guess::nearby` becomes `Guess::elsewhere`. The requirements change so:
   touches its region and those within its reach, a look's every region holding it.
   [`each_face_is_drawn_by_what_it_is_taken_to_be`, `a_change_says_what_it_touches`]
 
+### After the owner's second play of 3b.3c (2026-12-31)
+Decision 0130-10: every surface is drawn as it looks, and a touch never redraws; a look's guess
+stays sight's, and what touch found on it is told beside it, on a line of its own:
+"looks like white stone" then "felt soft and smooth". `Reading` becomes `{ broader, guess,
+felt, others, features }`, `guess` and `felt` each an `Option<KnownKind>`; `Guess` and
+`Reading.substance` go. 3b.3c's step is now *the pattern draws the look*. The requirements
+change so:
+
+- **R22:** after a surprise, the look still reads stone by sight, and felt the learned kind.
+  [`a_surprise_teaches_an_unnamed_kind`, `a_surprise_without_a_broader_kind_forms_one`]
+- **R23:** a patch reads its look's guess, and felt the kind what was felt fits.
+  [`a_patch_reads_what_was_felt_and_seen`, `a_patch_felt_as_expected_is_confirmed`]
+- **R24** becomes *A touch tells the whole look* (`perception/tests/touched_looks.rs`): a patch
+  taken to be a kind makes it what its look was felt as, its guess staying sight's
+  [`a_touch_tells_the_whole_look`, `a_touch_that_confirms_tells_the_look`]; other looks are
+  felt as nothing [`other_looks_are_felt_as_nothing`]; the last patch decides
+  [`the_look_is_felt_as_last_felt`]; expectation and stability as before
+  [`a_look_expects_what_it_was_felt_as`, `a_guess_changes_only_when_a_patch_is_felt`].
+- **R25:** the floor's look is sent felt as ground; after the wall, the rock's look felt as the
+  kind it taught. [`the_session_sends_looks_and_their_changes`]
+- **R26:** after touching the chalk, the white stone look reads stone by sight and felt the
+  learned kind; the chalk's patch the same; the grey look felt as nothing.
+  [`touching_the_chalk_teaches_its_look_and_no_more`]
+- **R27:** the ping words what is seen, then on a new line what was felt: a named kind "felt
+  like stone", an unnamed one by what set it apart, "felt soft and smooth".
+  [`a_reading_is_worded_in_parts`, `a_ping_reads_what_it_hit`]
+- **R28** goes: nothing reads a substance.
+- **R29:** the mesh carries each face's look in its UVs, as before; quads' centres go
+  [`looks_give_each_quads_centre` is dropped].
+- **R30** becomes *Faces are drawn by their look* (`bevy-client/tests/pattern.rs`): each quad's
+  values are the middles of its look's bands, 0.5 where it has none.
+  [`each_face_is_drawn_by_its_look`]; `Touched` and its tests go.
+- **R31:** in the room, the chalk is drawn smoother and paler than the rock by its look alone,
+  and nothing is redrawn when it is touched.
+
 ### 3b.3d Naming
 3b.3b's point 3 of 2026-12-29 (#149): Shift+Q names the kind a surface is believed to be. Its API and
 requirements are added at its start.
