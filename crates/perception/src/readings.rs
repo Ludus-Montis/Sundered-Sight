@@ -22,8 +22,8 @@ pub(crate) fn of_look(knowledge: &Knowledge, look: &Look) -> Reading {
 }
 
 /// A patch's reading, made out as `made` on `look`, and the kind it is taken to be: the first
-/// of the look's candidates that what `made`'s sense made out matches (Decision 0169-4). Its guess is
-/// its look's. With no look, guessed by `made`'s sense alone.
+/// of the look's candidates that what `made`'s sense made out matches (Decision 0169-4). Its
+/// guess is its look's. With no look, guessed by `made`'s sense alone.
 pub(crate) fn of_patch(
     knowledge: &Knowledge,
     look: Option<&Look>,
