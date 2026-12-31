@@ -26,12 +26,12 @@ impl WorldDisplacement {
         }
     }
 
-    /// Create a displacement without checking its parts, for callers in `spatial` that
+    /// Create a displacement without checking its parts, for callers in this crate that
     /// can show every part is finite (such as the offset between two world positions).
     ///
     /// The caller is responsible for that: a NaN or infinite part here breaks the
     /// type's guarantee. Anything that cannot show it uses [`Self::from_metres`].
-    pub(super) fn new(x: f64, y: f64, z: f64) -> Self {
+    pub(crate) fn new(x: f64, y: f64, z: f64) -> Self {
         Self { x, y, z }
     }
 

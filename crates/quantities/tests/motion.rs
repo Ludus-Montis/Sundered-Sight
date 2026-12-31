@@ -237,7 +237,10 @@ fn each_motion_quantity_refuses_what_it_cannot_be() {
     assert_eq!(Mass::from_kilograms(f64::NAN), Err(MassError::NotFinite));
     assert_eq!(Mass::from_kilograms(0.0), Err(MassError::NotPositive));
     assert_eq!(Mass::from_kilograms(-1.0), Err(MassError::NotPositive));
-    assert_eq!(Force::from_newtons(f64::INFINITY), Err(ForceError::NotFinite));
+    assert_eq!(
+        Force::from_newtons(f64::INFINITY),
+        Err(ForceError::NotFinite)
+    );
     assert_eq!(Force::from_newtons(-0.5), Err(ForceError::Negative));
     assert!(Force::from_newtons(0.0).is_ok());
     assert_eq!(

@@ -25,6 +25,18 @@ impl Speed {
         }
     }
 
+    /// A speed from a value the caller shows is finite and not negative, such as a length.
+    pub(crate) fn from_finite(value: f64) -> Speed {
+        Self {
+            metres_per_second: positive_zero(value.max(0.0)),
+        }
+    }
+
+    /// Returns the speed in metres per second.
+    pub fn metres_per_second(self) -> f64 {
+        self.metres_per_second
+    }
+
     /// Returns the distance travelled at this speed over `duration`.
     #[expect(
         clippy::cast_precision_loss,
