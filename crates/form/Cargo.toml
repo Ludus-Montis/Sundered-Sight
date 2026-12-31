@@ -6,9 +6,11 @@ rust-version.workspace = true
 description = "The shapes of things and what is seen of them: terrain regions, sampled volumes and their tops, shared by the senses, perception and the client."
 publish = false
 
-# Decision 0108-3: shared data, depending only on quantities.
+# Decision 0108-3: shared data, depending only on quantities; and sense-kind, which it
+# re-exports (Decision 0169-6).
 [dependencies]
 quantities = { path = "../quantities" }
+sense-kind = { path = "../sense-kind" }
 
 # A headless crate: game-sim's rules (Decision 0080). No panics, deterministic.
 # Tests are exempt from the panic lints through clippy.toml.

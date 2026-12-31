@@ -3,7 +3,7 @@
     reason = "every surface here lies on a grid point, so elevations are exact"
 )]
 
-use super::{Acuity, EntityId, Physique, SenseAbility, SpawnError, Terrain, World};
+use super::{EntityId, Physique, SpawnError, Terrain, World};
 use crate::{
     materials::test_table::soil,
     motion::Speed,
@@ -28,12 +28,7 @@ fn stepping(step_height: f64) -> Physique {
         step_height: distance(step_height),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a valid speed"),
         radius: distance(0.25),
-        touch: SenseAbility {
-            acuity: Acuity::new(std::num::NonZeroU16::MIN),
-        },
-        sight: SenseAbility {
-            acuity: Acuity::new(std::num::NonZeroU16::MIN),
-        },
+        senses: std::collections::BTreeMap::new(),
     }
 }
 

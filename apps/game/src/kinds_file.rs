@@ -11,6 +11,7 @@ use crate::{
     file_error::FileError,
     labelled,
     naming::{own, reference},
+    sense_names::by_sense,
 };
 
 #[derive(Deserialize)]
@@ -27,16 +28,9 @@ struct KindsFile {
 struct KindFile {
     name: String,
     kind_of: Option<String>,
-    by_sense: Option<BySenseFile>,
+    by_sense: Option<BTreeMap<String, BTreeMap<String, [f64; 2]>>>,
     #[serde(flatten)]
     ranges: BTreeMap<String, [f64; 2]>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BySenseFile {
-    sight: Option<BTreeMap<String, [f64; 2]>>,
-    touch: Option<BTreeMap<String, [f64; 2]>>,
 }
 
 /// The kinds `pack`'s `text` describes, under their full labels, each `kind_of` resolved to a
@@ -60,27 +54,21 @@ fn taught(pack: &str, label: &str, kind: KindFile) -> Result<TaughtKind, FileErr
     Ok(TaughtKind {
         label: full,
         ranges: ranges_of(label, &kind.ranges)?,
-        by_sense: by_sense(label, kind.by_sense.as_ref())?,
+        by_sense: ranges_by_sense(label, kind.by_sense.unwrap_or_default())?,
         name: kind.name,
         kind_of,
     })
 }
 
-/// The ranges a kind allows one sense, as `senses` gives them.
-fn by_sense(
+/// The ranges a kind allows one sense, as `senses` gives them under each sense's name (Decision
+/// 0169-6).
+fn ranges_by_sense(
     label: &str,
-    senses: Option<&BySenseFile>,
+    senses: BTreeMap<String, BTreeMap<String, [f64; 2]>>,
 ) -> Result<Vec<(SenseKind, Property, Range)>, FileError> {
-    let Some(senses) = senses else {
-        return Ok(Vec::new());
-    };
     let mut ranges = Vec::new();
-    for (sense, given) in [
-        (SenseKind::Sight, &senses.sight),
-        (SenseKind::Touch, &senses.touch),
-    ] {
-        let Some(given) = given else { continue };
-        let of_sense = ranges_of(label, given)?;
+    for (sense, given) in by_sense(label, senses)? {
+        let of_sense = ranges_of(label, &given)?;
         ranges.extend(
             of_sense
                 .into_iter()

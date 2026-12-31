@@ -30,8 +30,7 @@
     step_height: 0.6,
     walking_speed: 1.5,
     radius: 0.25,
-    touch: { acuity: 4 },
-    sight: { acuity: 4 },
+    senses: { touch: { acuity: 4 }, sight: { acuity: 4 } },
     background: { upbringing: "debug" },
   },
 }

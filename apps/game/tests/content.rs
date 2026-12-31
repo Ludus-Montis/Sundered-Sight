@@ -22,6 +22,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use form::SenseKind;
 use game::{Content, ContentError, ContentParts, content_dir};
 use game_sim::{
     materials::{Hardness, MaterialId, Materials, Substance},
@@ -69,7 +70,7 @@ const ROOM_FILE: &str = r#"{
   fills: [{ min: [0.0, 0.0, -1.0], max: [4.0, 4.0, 0.0], material: "rock" }],
   character: {
     spawn: [1.0, 1.0, 0.0], height: 1.8, step_height: 0.6, walking_speed: 1.5,
-    radius: 0.25, touch: { acuity: 4 }, sight: { acuity: 3 },
+    radius: 0.25, senses: { touch: { acuity: 4 }, sight: { acuity: 3 } },
   },
 }"#;
 
@@ -207,12 +208,10 @@ fn the_content_is_spec_0006s_room() {
             step_height: distance(0.6),
             walking_speed: Speed::from_metres_per_second(1.5).expect("a speed"),
             radius: distance(0.25),
-            touch: SenseAbility {
-                acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-            },
-            sight: SenseAbility {
-                acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-            },
+            senses: [SenseKind::Touch, SenseKind::Sight]
+                .into_iter()
+                .map(|sense| (sense, of_acuity(4)))
+                .collect(),
         }
     );
 }
@@ -493,10 +492,10 @@ fn each_missing_value_is_refused_by_name() {
             ("materials.json5", "hardness"),
         ),
         (
-            "missing_sight",
+            "unknown_sense",
             MATERIALS.to_owned(),
-            ROOM_FILE.replace(", sight: { acuity: 3 }", ""),
-            ("room.json5", "sight"),
+            ROOM_FILE.replace("sight: { acuity: 3 }", "smell: { acuity: 3 }"),
+            ("room.json5", "smell"),
         ),
     ];
     for (name, materials, room, (file, field)) in cases {
@@ -512,6 +511,44 @@ fn each_missing_value_is_refused_by_name() {
         let message = error.to_string();
         assert!(message.contains(field), "{name}: names {field}: {message}");
     }
+}
+
+/// A sense ability of `bands` acuity.
+fn of_acuity(bands: u16) -> SenseAbility {
+    SenseAbility {
+        acuity: Acuity::new(NonZeroU16::new(bands).expect("test count is not zero")),
+    }
+}
+
+// #169 fix 7 (Decision 0169-6): a character's senses are keyed by name, any sense there is;
+// a sense left out is one it lacks.
+
+#[test]
+fn a_character_may_lack_a_sense() {
+    let room = ROOM_FILE.replace(", sight: { acuity: 3 }", "");
+    let dir = folder("a_character_may_lack_a_sense", MATERIALS, &room);
+
+    let physique = Content::load(&dir).expect("loads").into_parts().physique;
+    assert_eq!(
+        physique.senses,
+        [(SenseKind::Touch, of_acuity(4))].into_iter().collect(),
+        "touch, and no sight"
+    );
+}
+
+#[test]
+fn a_character_may_have_any_sense_there_is() {
+    let room = ROOM_FILE.replace(
+        "sight: { acuity: 3 }",
+        "sight: { acuity: 3 }, echolocation: { acuity: 2 }",
+    );
+    let dir = folder("a_character_may_have_any_sense", MATERIALS, &room);
+
+    let physique = Content::load(&dir).expect("loads").into_parts().physique;
+    assert_eq!(
+        physique.senses.get(&SenseKind::Echolocation),
+        Some(&of_acuity(2))
+    );
 }
 
 #[test]
@@ -840,8 +877,8 @@ const BACKGROUNDS: &str = r#"{
 /// character has `background`.
 fn knowing(test: &str, kinds: &str, backgrounds: &str, background: &str) -> PathBuf {
     let room = ROOM_FILE.replace(
-        "sight: { acuity: 3 },",
-        &format!("sight: {{ acuity: 3 }}, background: {background},"),
+        "sight: { acuity: 3 } },",
+        &format!("sight: {{ acuity: 3 }} }}, background: {background},"),
     );
     let content = fresh(test);
     let files = [
@@ -1067,6 +1104,36 @@ fn teaching_a_kind_teaches_what_it_is_a_kind_of() {
         (Some("stone".to_owned()), Some("rock".to_owned())),
         "stone, a kind of rock, though only stone was taught"
     );
+}
+
+#[test]
+fn a_kind_may_give_any_sense_its_own_range_and_no_other() {
+    let kinds = |sense: &str| {
+        format!(
+            r#"{{ kinds: {{ slate: {{ name: "slate", by_sense: {{ {sense}: {{ hardness: [0, 2.5] }} }} }} }} }}"#
+        )
+    };
+    let backgrounds = r#"{ upbringing: { debug: { teaches: ["slate"] } } }"#;
+    let echoed = knowing(
+        "by_any_sense",
+        &kinds("echolocation"),
+        backgrounds,
+        r#"{ upbringing: "debug" }"#,
+    );
+    assert!(Content::load(&echoed).is_ok(), "echolocation is a sense");
+
+    let smelt = knowing(
+        "by_no_sense",
+        &kinds("smell"),
+        backgrounds,
+        r#"{ upbringing: "debug" }"#,
+    );
+    let error = refusal(&smelt);
+    assert!(
+        matches!(error, ContentError::Parse { .. }),
+        "a parse error, as an unknown property is: {error:?}"
+    );
+    assert!(error.to_string().contains("smell"), "names it: {error}");
 }
 
 #[test]

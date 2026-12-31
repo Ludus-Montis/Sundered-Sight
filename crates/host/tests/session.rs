@@ -102,12 +102,17 @@ fn physique() -> Physique {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
-        touch: SenseAbility {
-            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-        },
-        sight: SenseAbility {
-            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-        },
+        senses: [form::SenseKind::Touch, form::SenseKind::Sight]
+            .into_iter()
+            .map(|sense| {
+                (
+                    sense,
+                    SenseAbility {
+                        acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+                    },
+                )
+            })
+            .collect(),
     }
 }
 

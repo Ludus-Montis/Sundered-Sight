@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 AREAS = {
     "sim": "crates/game-sim",
     "quantities": "crates/quantities",
+    "sense-kind": "crates/sense-kind",
     "form": "crates/form",
     "cases": "crates/mesh-cases",
     "surface": "crates/surface",

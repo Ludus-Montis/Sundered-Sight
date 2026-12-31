@@ -25,6 +25,7 @@ use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
+use sense_kind::SenseKind;
 
 const SPACING: f64 = 0.25;
 const RADIUS: f64 = 0.25;
@@ -92,8 +93,9 @@ fn physique() -> Physique {
         step_height: distance(STEP_HEIGHT),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(RADIUS),
-        touch: touch(4),
-        sight: touch(4),
+        senses: [(SenseKind::Touch, touch(4)), (SenseKind::Sight, touch(4))]
+            .into_iter()
+            .collect(),
     }
 }
 
@@ -177,11 +179,11 @@ fn unknown_id_and_world() -> (EntityId, World) {
 #[test]
 fn a_creature_touches_with_its_acuity() {
     let (world, creature) = world_with_creature(floor_to(10.0));
-    assert_eq!(world.touch_of(creature), Some(touch(4)));
+    assert_eq!(world.ability(creature, SenseKind::Touch), Some(touch(4)));
     assert_eq!(touch(4).acuity.bands().get(), 4);
 
     let (unknown, world) = unknown_id_and_world();
-    assert_eq!(world.touch_of(unknown), None);
+    assert_eq!(world.ability(unknown, SenseKind::Touch), None);
     assert_eq!(world.contacts_of(unknown), None);
 }
 

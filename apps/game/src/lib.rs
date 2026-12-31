@@ -18,6 +18,7 @@ mod materials_file;
 mod naming;
 mod pack;
 mod room_file;
+mod sense_names;
 
 use std::path::Path;
 

@@ -68,7 +68,7 @@ impl Sense for Sight {
         let mut noticed = self.presences(world);
         // THROWAWAY until 4: sight sees terrain only at its own spacing; slice 4 resamples at
         // its acuity.
-        let sight = world.sight_of(self.observer);
+        let sight = world.ability(self.observer, SenseKind::Sight);
         if let Some(sight) = sight.filter(|_| world.terrain().spacing() == sample_spacing()) {
             let materials = world.materials();
             let look = |material| appearance_features(materials, material, sight);

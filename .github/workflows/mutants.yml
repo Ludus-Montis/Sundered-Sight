@@ -15,6 +15,7 @@ on:
     paths:
       - crates/game-sim/src/**
       - crates/quantities/src/**
+      - crates/sense-kind/src/**
       - crates/observation/src/**
       - crates/senses/src/**
       - crates/form/src/**
@@ -80,7 +81,7 @@ jobs:
           if [ -f diff.txt ]; then in_diff=(--in-diff diff.txt); fi
           # Exit 2 (missed) and 3 (timed out) are advisory; the report reads every code.
           set +e
-          cargo mutants --package game-sim --package quantities --package observation \
+          cargo mutants --package game-sim --package quantities --package sense-kind --package observation \
             --package senses --package form --package surface --package view --package perception --package api --package host --package game \
             --no-shuffle "${in_diff[@]}"
           echo "code=$?" >> "$GITHUB_OUTPUT"

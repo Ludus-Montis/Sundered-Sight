@@ -17,7 +17,6 @@ mod place_form;
 mod property;
 mod region_index;
 mod sampled_volume;
-mod sense_kind;
 mod spacing;
 mod volume_error;
 mod volume_sample;
@@ -31,6 +30,7 @@ pub use place_form::PlaceForm;
 pub use property::Property;
 pub use region_index::RegionIndex;
 pub use sampled_volume::SampledVolume;
+/// Which sense, from its own crate so the simulation can name it too (Decision 0169-6).
 pub use sense_kind::SenseKind;
 pub use spacing::{APRON, SAMPLES_PER_SIDE, sample_spacing};
 pub use volume_error::VolumeError;

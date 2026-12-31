@@ -39,7 +39,7 @@ impl Sense for Touch {
     fn notice(&mut self, world: &World) -> Vec<Noticed> {
         let (Some(contacts), Some(touch)) = (
             world.contacts_of(self.observer),
-            world.touch_of(self.observer),
+            world.ability(self.observer, SenseKind::Touch),
         ) else {
             return Vec::new();
         };

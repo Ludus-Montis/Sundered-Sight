@@ -8,6 +8,8 @@ publish = false
 
 [dependencies]
 quantities = { path = "../quantities" }
+# Decision 0169-6: a creature's abilities are kept by sense.
+sense-kind = { path = "../sense-kind" }
 
 # The simulation must not panic (a panic loses a run) and must be deterministic.
 # Tests are exempt from the panic lints through clippy.toml.
