@@ -72,6 +72,8 @@ impl Frontend for BevyClient {
                     camera::steer,
                     play::play,
                     draw::draw,
+                    // In the same frame as `draw`, after it (the tuple is chained), so a look
+                    // drawn for the first time has its values before it is rendered.
                     draw::upload_looks,
                     camera::follow,
                     cue::fade,

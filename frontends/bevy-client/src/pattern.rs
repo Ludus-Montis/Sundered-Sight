@@ -54,6 +54,8 @@ impl LookValues {
         if let Some(&index) = self.indices.get(&key) {
             return index;
         }
+        // Past 2^24 looks an index no longer rounds back exactly from `UV_0`, and past u32::MAX
+        // the last index is reused: neither is reached, as each is a different look made out.
         let index = u32::try_from(self.values.len()).unwrap_or(u32::MAX);
         self.values.push(values);
         self.indices.insert(key, index);
