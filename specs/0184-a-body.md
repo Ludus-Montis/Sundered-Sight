@@ -52,6 +52,10 @@ criteria when it starts.
    velocity, on the ground, facing); 4.2 reads the motion to make an intended pose and never
    moves the capsule; the client is told the pose from 4.2 only. *Risks:* in Decision
    0184-1's premortem.
+6. **The physics engine is adapted in a crate of its own** (owner, 2026-12-31; Decision
+   0184-2): `physics`, from 4.3, with plain data across, facts out and rules kept in
+   `game-sim`, and a determinism job on Linux and Windows. *Risks:* in Decision 0184-2's
+   premortem.
 
 ## The owner's wants
 From Decision 0157-2, to become acceptance criteria in the step that delivers each. They hold
@@ -72,8 +76,9 @@ start. Each is settled with the owner one at a time, with its options, a recomme
 premortem (Decision 0103).
 
 1. ~~Where 4.1 and 4.2 meet~~: settled, point 5 above.
-2. **The physics engine's boundary** (#51): which crate owns it, what crosses it, and how its
-   determinism is tested on every platform released.
+2. ~~The physics engine's boundary~~: settled, point 6 above.
+2a. **Which physics engine** `physics` adapts (#28, #51): never chosen; Decision 0157-2's
+   trial used Rapier.
 3. **Terrain as collision shapes** (#88): what shape the terrain takes for the engine, and
    when it is measured against the dungeon (Decision 0157-2's premortem: before anything is
    built on it).
