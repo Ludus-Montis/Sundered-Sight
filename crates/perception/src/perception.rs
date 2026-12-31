@@ -138,7 +138,9 @@ impl Perception {
     /// makes out, a place's palette entry or a presence (Decision 0169-3), and later an
     /// occurrence.
     ///
-    /// Cost: O(l) over l looks held, a handful, to find it held; a match on a new look.
+    /// Cost: O(l) over l looks held, a handful, to find it held. A new look is matched once:
+    /// what [`Knowledge::guessed`](crate::Knowledge) costs for its f features, then its
+    /// features cloned twice, into the look and its belief, and its reading built.
     fn match_look(&mut self, made: MadeOut<'_>, when: SimTime) {
         if made.features.is_empty() || self.looks.get(made.features).is_some() {
             return;
