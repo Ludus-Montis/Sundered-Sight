@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use form::{
-    Feature, Palette, PlaceForm, RegionIndex, SampledVolume, SeenIndex, VolumeSample,
+    EntryIndex, Feature, Palette, PlaceForm, RegionIndex, SampledVolume, VolumeSample,
     sample_spacing,
 };
 use game_sim::{
@@ -23,7 +23,7 @@ pub(crate) struct RegionWatch {
     /// Where a region's samples are read, before they become a volume.
     buffer: Vec<TerrainSample>,
     /// The palette entry each material was seen as in the region being read.
-    known: Vec<(Option<MaterialId>, SeenIndex)>,
+    known: Vec<(Option<MaterialId>, EntryIndex)>,
 }
 
 impl RegionWatch {
@@ -79,33 +79,33 @@ impl RegionWatch {
         self.known.clear();
         let mut samples = Vec::with_capacity(self.buffer.len());
         for sample in &self.buffer {
-            let seen = seen_as(&mut self.known, &mut palette, sample.material, made_out_of)?;
+            let entry = entry_for(&mut self.known, &mut palette, sample.material, made_out_of)?;
             samples.push(VolumeSample {
                 distance: sample.distance,
-                seen,
+                entry,
             });
         }
         SampledVolume::new(region, samples, palette).ok()
     }
 }
 
-/// The entry of `palette` that `material` is seen as: one already found in this region, or
-/// the entry for what `made_out_of` makes of it, remembered in `known`.
+/// The entry of `palette` that `material` is made out as: one already found in this region,
+/// or the entry for what `made_out_of` makes of it, remembered in `known`.
 ///
 /// `None` only if the palette is full, which a region can't reach: it holds one entry per
 /// distinct material among its 20³ samples, and nothing made out, far below 65,536.
-fn seen_as(
-    known: &mut Vec<(Option<MaterialId>, SeenIndex)>,
+fn entry_for(
+    known: &mut Vec<(Option<MaterialId>, EntryIndex)>,
     palette: &mut Palette,
     material: Option<MaterialId>,
     made_out_of: &mut impl FnMut(Option<MaterialId>) -> Vec<Feature>,
-) -> Option<SeenIndex> {
-    if let Some(&(_, seen)) = known.iter().find(|(known, _)| *known == material) {
-        return Some(seen);
+) -> Option<EntryIndex> {
+    if let Some(&(_, entry)) = known.iter().find(|(known, _)| *known == material) {
+        return Some(entry);
     }
-    let seen = palette.entry_for(&made_out_of(material)).ok()?;
-    known.push((material, seen));
-    Some(seen)
+    let entry = palette.entry_for(&made_out_of(material)).ok()?;
+    known.push((material, entry));
+    Some(entry)
 }
 
 /// `extent` grown by one sample on its low side, so a face on its low edge is seen

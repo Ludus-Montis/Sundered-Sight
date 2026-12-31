@@ -1,4 +1,4 @@
-use form::{Palette, RegionIndex, SampledVolume, SeenIndex, VolumeSample};
+use form::{EntryIndex, Palette, RegionIndex, SampledVolume, VolumeSample};
 use quantities::spatial::SurfaceDistance;
 
 use super::*;
@@ -9,7 +9,7 @@ fn volume(distance: f64, odd: Option<f64>) -> SampledVolume {
         let distance = SurfaceDistance::from_metres(metres).expect("finite");
         VolumeSample {
             distance,
-            seen: SeenIndex::NOTHING,
+            entry: EntryIndex::NOTHING,
         }
     };
     let mut samples = vec![sample(distance); SIDE * SIDE * SIDE];

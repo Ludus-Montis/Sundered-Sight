@@ -12,7 +12,7 @@
 )]
 
 use bevy::mesh::{Indices, Mesh, VertexAttributeValues};
-use bevy_client::{Looks, terrain_mesh};
+use bevy_client::{LookValues, Looks, terrain_mesh};
 use form::PerceivedColour;
 use mesh_cases::{
     Case, EARTH, STONE, Triangle, doubled_triangles, farthest_from_surface, nearest_corner,
@@ -77,7 +77,7 @@ fn triangles_of(mesh: &Mesh) -> Vec<Triangle> {
 fn triangles(case: Case) -> Vec<Triangle> {
     case.regions()
         .iter()
-        .flat_map(|volume| triangles_of(&terrain_mesh(volume)))
+        .flat_map(|volume| triangles_of(&terrain_mesh(volume, &mut LookValues::default())))
         .collect()
 }
 
@@ -150,7 +150,7 @@ fn a_region_without_a_surface_draws_nothing() {
 fn looks_follow_the_mesh() {
     for case in MESHED {
         for volume in case.regions() {
-            let drawn = triangles_of(&terrain_mesh(&volume));
+            let drawn = triangles_of(&terrain_mesh(&volume, &mut LookValues::default()));
             let looks = Looks::of(&volume);
             for (index, triangle) in drawn.iter().enumerate() {
                 let features: &[form::Feature] = looks.at(index);
@@ -174,4 +174,119 @@ fn looks_follow_the_mesh() {
             );
         }
     }
+}
+
+// Spec 0130, 3b.3c R29, as Decision 0169-7 carries it (#169 fix 9): each face is drawn with its
+// look's four values, roughness, coarseness, slipperiness and hardness, each the middle of its
+// bands, a property the look lacks at 0.5. They are held once a look, in the client's look
+// values, which the shader reads by index; each vertex carries only its look's index, as UV_0's
+// first value.
+
+/// Region (0, 0, 0), solid below z = 0.875 m, made out as `look`.
+fn floor(look: &[form::Feature]) -> form::SampledVolume {
+    let mut palette = form::Palette::new();
+    let entry = palette.entry_for(look).expect("room in the palette");
+    let distance = |m| quantities::spatial::SurfaceDistance::from_metres(m).expect("finite");
+    let mut samples = Vec::new();
+    for _ in 0..20 {
+        for _ in 0..20 {
+            for k in 0..20_u32 {
+                let z = -0.5 + 0.25 * f64::from(k);
+                samples.push(form::VolumeSample {
+                    distance: distance(z - 0.875),
+                    entry,
+                });
+            }
+        }
+    }
+    let region = form::RegionIndex { x: 0, y: 0, z: 0 };
+    form::SampledVolume::new(region, samples, palette).expect("every sample")
+}
+
+/// Bands `from` up to `to` of 4.
+fn of_four(from: u16, to: u16) -> form::Bands {
+    let four = std::num::NonZeroU16::new(4).expect("not zero");
+    form::Bands::new(from, to, four).expect("within 4")
+}
+
+/// The mesh's values in UV channel `channel`, one per vertex.
+fn uvs(mesh: &Mesh, channel: bevy::mesh::MeshVertexAttribute) -> Vec<[f32; 2]> {
+    let Some(VertexAttributeValues::Float32x2(values)) = mesh.attribute(channel) else {
+        panic!("the mesh carries UV values");
+    };
+    values.clone()
+}
+
+/// The look index each vertex of `mesh` carries.
+fn indices(mesh: &Mesh) -> Vec<f32> {
+    uvs(mesh, Mesh::ATTRIBUTE_UV_0)
+        .into_iter()
+        .map(|[index, _]| index)
+        .collect()
+}
+
+/// Grey stone's look, as sight makes it out.
+fn grey_stone() -> [form::Feature; 5] {
+    use form::{
+        Feature::{Banded, Colour},
+        Property::{Coarseness, Hardness, Roughness, Slipperiness},
+    };
+    [
+        Colour(PerceivedColour::from_srgb(STONE)),
+        Banded(Hardness, of_four(2, 3)),
+        Banded(Roughness, of_four(2, 3)),
+        Banded(Coarseness, of_four(1, 2)),
+        Banded(Slipperiness, of_four(0, 1)),
+    ]
+}
+
+/// The values the look at `index` is drawn with.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a whole, small index"
+)]
+fn values_at(looks: &LookValues, index: f32) -> Option<[f32; 4]> {
+    looks.values().get(index as usize).copied()
+}
+
+#[test]
+fn a_mesh_carries_each_faces_look_by_index() {
+    let mut looks = LookValues::default();
+    let mesh = terrain_mesh(&floor(&grey_stone()), &mut looks);
+
+    let drawn = indices(&mesh);
+    let first = *drawn.first().expect("the floor has a surface");
+    assert!(
+        drawn.iter().all(|&index| index == first),
+        "one look throughout"
+    );
+    assert_eq!(
+        values_at(&looks, first),
+        Some([0.625, 0.375, 0.125, 0.625]),
+        "roughness, coarseness, slipperiness, hardness"
+    );
+    assert!(
+        mesh.attribute(Mesh::ATTRIBUTE_UV_1).is_none(),
+        "one channel: the values are held with the look"
+    );
+
+    let colour_only = terrain_mesh(&floor(&[grey_stone()[0]]), &mut looks);
+    let lacking = *indices(&colour_only).first().expect("a surface");
+    assert_eq!(
+        values_at(&looks, lacking),
+        Some([0.5; 4]),
+        "what a look lacks is drawn at the middle"
+    );
+}
+
+#[test]
+fn faces_that_look_alike_share_their_values() {
+    let mut looks = LookValues::default();
+    let once = indices(&terrain_mesh(&floor(&grey_stone()), &mut looks));
+    let held = looks.values().len();
+    let again = indices(&terrain_mesh(&floor(&grey_stone()), &mut looks));
+
+    assert_eq!(once, again, "the same look, the same index");
+    assert_eq!(looks.values().len(), held, "its values held once");
 }

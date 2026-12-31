@@ -1,6 +1,6 @@
 use quantities::spatial::SurfaceDistance;
 
-use crate::SeenIndex;
+use crate::EntryIndex;
 
 /// What is seen at one sample point of a region: how far it is from the nearest surface, and
 /// the entry of its volume's palette that says what was made out there (Decision 0110-1).
@@ -10,5 +10,5 @@ pub struct VolumeSample {
     /// Negative inside solid, positive in open air.
     pub distance: SurfaceDistance,
     /// What was made out here: an entry of the volume's palette.
-    pub seen: SeenIndex,
+    pub entry: EntryIndex,
 }

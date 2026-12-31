@@ -31,6 +31,7 @@ use game_sim::{
     world::{Acuity, EntityId, Physique, SenseAbility, World, WorldError},
 };
 use host::{MAX_ADVANCE, PlaySession};
+use perception::Knowledge;
 use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
@@ -101,12 +102,17 @@ fn physique() -> Physique {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
-        touch: SenseAbility {
-            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-        },
-        sight: SenseAbility {
-            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-        },
+        senses: [form::SenseKind::Touch, form::SenseKind::Sight]
+            .into_iter()
+            .map(|sense| {
+                (
+                    sense,
+                    SenseAbility {
+                        acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+                    },
+                )
+            })
+            .collect(),
     }
 }
 
@@ -140,7 +146,8 @@ struct Watched {
 impl Watched {
     fn new(world: World, character: EntityId) -> Self {
         Self {
-            session: PlaySession::new(world, character).expect("the character is a creature"),
+            session: PlaySession::new(world, character, Knowledge::default())
+                .expect("the character is a creature"),
             drawn: BTreeMap::new(),
         }
     }
@@ -173,7 +180,7 @@ impl Watched {
 fn play_session() -> PlaySession {
     let mut world = floor_world();
     let character = spawn(&mut world, 0.0, 0.0);
-    PlaySession::new(world, character).expect("the character is a creature")
+    PlaySession::new(world, character, Knowledge::default()).expect("the character is a creature")
 }
 
 /// A session driving a character at the origin, alone on the floor.
@@ -206,7 +213,7 @@ fn presences(updates: &[Update]) -> Vec<Belief> {
 
 /// Where a belief places its thing, and how precisely.
 fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
-    let BeliefContent::Presence { location } = belief.content else {
+    let BeliefContent::Presence { location, .. } = belief.content else {
         panic!("only presences are placed: {belief:?}");
     };
     let BeliefLocation::At { at, precision } = location;
@@ -488,7 +495,7 @@ fn a_session_needs_a_creature_to_drive() {
     let stranger = spawn(&mut other, 1.0, 0.0);
 
     assert_eq!(
-        PlaySession::new(world, stranger).err(),
+        PlaySession::new(world, stranger, Knowledge::default()).err(),
         Some(WorldError::UnknownEntity)
     );
 }

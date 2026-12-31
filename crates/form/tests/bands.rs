@@ -11,7 +11,7 @@
 
 use std::num::NonZeroU16;
 
-use form::{Bands, Feature};
+use form::{Bands, Feature, Property};
 
 fn count(of: u16) -> NonZeroU16 {
     NonZeroU16::new(of).expect("test count is not zero")
@@ -37,8 +37,8 @@ fn bands_are_some_of_a_count() {
     assert_fraction(bands(0, 1, 1).to(), 1.0);
     assert_fraction(bands(601, 602, 1000).from(), 0.601);
     assert_eq!(
-        Feature::Hardness(bands(0, 1, 4)),
-        Feature::Hardness(bands(0, 1, 4)),
+        Feature::Banded(Property::Hardness, bands(0, 1, 4)),
+        Feature::Banded(Property::Hardness, bands(0, 1, 4)),
         "bands are what a hardness feature holds"
     );
     assert_ne!(bands(0, 1, 4), bands(0, 2, 4));
@@ -72,4 +72,21 @@ fn the_middle_is_halfway() {
     assert_fraction(bands(0, 1, 4).middle(), 0.125);
     assert_fraction(bands(1, 4, 4).middle(), 0.625);
     assert_fraction(bands(0, 1, 1).middle(), 0.5);
+}
+
+// Spec 0130, 3b.3b R18: bands fit a range they overlap, edges not counting (settled point 4).
+
+#[test]
+fn bands_fit_a_range_they_overlap() {
+    let second_of_four = bands(1, 2, 4); // 0.25 to 0.5
+    assert!(second_of_four.fits(0.0, 1.0), "within the whole scale");
+    assert!(second_of_four.fits(0.4, 0.9), "overlapping its top");
+    assert!(second_of_four.fits(0.1, 0.3), "overlapping its bottom");
+    assert!(second_of_four.fits(0.3, 0.4), "holding the range");
+    assert!(!second_of_four.fits(0.5, 1.0), "touching its top edge only");
+    assert!(
+        !second_of_four.fits(0.0, 0.25),
+        "touching its bottom edge only"
+    );
+    assert!(!second_of_four.fits(0.6, 0.8), "beyond it");
 }

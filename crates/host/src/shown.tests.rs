@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use api::Update;
-use form::{Palette, PlaceForm, RegionIndex, SampledVolume, SeenIndex, VolumeSample};
+use form::{EntryIndex, Palette, PlaceForm, RegionIndex, SampledVolume, VolumeSample};
 use quantities::spatial::{SurfaceDistance, WorldCoordinate, WorldDistance, WorldPosition};
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
@@ -18,6 +18,7 @@ fn moved(id: u64, x: f64) -> Belief {
                 at: WorldPosition::new(coordinate(x), origin, origin),
                 precision: WorldDistance::ZERO,
             },
+            features: Vec::new(),
         },
     }
 }
@@ -31,7 +32,7 @@ fn belief(id: u64) -> Belief {
 fn open_air() -> Arc<SampledVolume> {
     let air = VolumeSample {
         distance: SurfaceDistance::from_metres(0.25).expect("test value is finite"),
-        seen: SeenIndex::NOTHING,
+        entry: EntryIndex::NOTHING,
     };
     let region = RegionIndex { x: 0, y: 0, z: 0 };
     let samples = vec![air; 20 * 20 * 20];

@@ -16,7 +16,7 @@
 
 use std::num::NonZeroU16;
 
-use form::{Bands, Feature};
+use form::{Bands, Feature, Property};
 use observation::{ContactPart, Noticed, Observation, ObserverId, PerceivedPosition, SenseKind};
 use perception::Perception;
 use quantities::{
@@ -48,7 +48,8 @@ fn hard() -> Vec<Feature> {
 
 fn band(index: u16) -> Vec<Feature> {
     let four = NonZeroU16::new(4).expect("4 is not zero");
-    vec![Feature::Hardness(
+    vec![Feature::Banded(
+        Property::Hardness,
         Bands::new(index, index + 1, four).expect("test band is within 4"),
     )]
 }
@@ -76,19 +77,24 @@ fn touched(
 }
 
 /// Every patch held, in the order formed: where, how it felt, and whether it stood out. Each of
-/// its features is known by touch.
+/// its features is known by touch alone, since no place is seen (3b.3b R21).
 fn patches(perception: &Perception) -> Vec<(WorldPosition, Vec<Feature>, bool)> {
     perception
         .beliefs()
         .map(|belief| match belief.content {
             BeliefContent::Patch {
                 location: BeliefLocation::At { at, precision },
-                features,
+                reading,
                 stood_out,
             } => {
+                let features = reading.features;
                 assert!(
-                    features.iter().all(|known| known.by == SenseKind::Touch),
-                    "known by touch: {features:?}"
+                    features.iter().all(|known| known.by == [SenseKind::Touch]),
+                    "known by touch alone: {features:?}"
+                );
+                assert_eq!(
+                    reading.guess, None,
+                    "with no place seen, no kind is guessed"
                 );
                 let made_out = features.iter().map(|known| known.feature).collect();
                 assert_eq!(

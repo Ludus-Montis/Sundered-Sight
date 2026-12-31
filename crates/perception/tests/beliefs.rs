@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use form::{Palette, PlaceForm, RegionIndex, SampledVolume, SeenIndex, VolumeSample};
+use form::{EntryIndex, Palette, PlaceForm, RegionIndex, SampledVolume, VolumeSample};
 use observation::{Noticed, Observation, ObserverId, PerceivedPosition, PresenceNumber, SenseKind};
 use perception::Perception;
 use quantities::{
@@ -50,7 +50,7 @@ fn volume(x: i64, distance: f64) -> Arc<SampledVolume> {
     let distance = SurfaceDistance::from_metres(distance).expect("test distance is finite");
     let sample = VolumeSample {
         distance,
-        seen: SeenIndex::NOTHING,
+        entry: EntryIndex::NOTHING,
     };
     let region = RegionIndex { x, y: 0, z: 0 };
     let samples = vec![sample; 20 * 20 * 20];
@@ -77,7 +77,7 @@ fn believed_volume(belief: &Belief) -> Arc<SampledVolume> {
 
 /// Where a belief places its thing, and how precisely.
 fn placed(belief: &Belief) -> (WorldPosition, WorldDistance) {
-    let BeliefContent::Presence { location } = belief.content else {
+    let BeliefContent::Presence { location, .. } = belief.content else {
         panic!("expected a belief of a presence, got {belief:?}");
     };
     let BeliefLocation::At { at, precision } = location;
@@ -219,6 +219,7 @@ fn presences_and_places_share_one_id_sequence() {
             BeliefContent::Presence { .. } => "presence",
             BeliefContent::Place(_) => "place",
             BeliefContent::Patch { .. } => "patch",
+            BeliefContent::Look { .. } => "look",
         })
         .collect();
     assert_eq!(

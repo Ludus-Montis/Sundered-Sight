@@ -14,7 +14,7 @@
 
 use std::num::NonZeroU16;
 
-use form::{Bands, Feature};
+use form::{Bands, Feature, Property};
 use game_sim::materials::{
     Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
 };
@@ -99,12 +99,19 @@ fn physique(bands: u16) -> Physique {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
-        touch: SenseAbility {
-            acuity: Acuity::new(NonZeroU16::new(bands).expect("test count is not zero")),
-        },
-        sight: SenseAbility {
-            acuity: Acuity::new(NonZeroU16::new(bands).expect("test count is not zero")),
-        },
+        senses: [observation::SenseKind::Touch, observation::SenseKind::Sight]
+            .into_iter()
+            .map(|sense| {
+                (
+                    sense,
+                    SenseAbility {
+                        acuity: Acuity::new(
+                            NonZeroU16::new(bands).expect("test count is not zero"),
+                        ),
+                    },
+                )
+            })
+            .collect(),
     }
 }
 
@@ -144,7 +151,7 @@ fn features(observation: &Observation) -> &[Feature] {
 fn hardness_underfoot(scale: f64, bands: u16) -> Vec<Feature> {
     let all = features_underfoot(&table(&[("floor", scale)]), bands);
     all.into_iter()
-        .filter(|feature| matches!(feature, Feature::Hardness(_)))
+        .filter(|feature| matches!(feature, Feature::Banded(Property::Hardness, _)))
         .collect()
 }
 
@@ -166,7 +173,8 @@ fn features_underfoot(materials: &Materials, bands: u16) -> Vec<Feature> {
 /// Bands `from` up to `to` of `of`, as touch reports them.
 fn band(from: u16, to: u16, of: u16) -> Vec<Feature> {
     let of = NonZeroU16::new(of).expect("test count is not zero");
-    vec![Feature::Hardness(
+    vec![Feature::Banded(
+        Property::Hardness,
         Bands::new(from, to, of).expect("test bands are within their count"),
     )]
 }
@@ -333,20 +341,20 @@ fn touch_reports_texture() {
     assert_eq!(
         features_underfoot(&chalk, 4),
         vec![
-            Feature::Hardness(of_four(0, 1)),
-            Feature::Roughness(of_four(1, 2)),
-            Feature::Coarseness(of_four(0, 1)),
-            Feature::Slipperiness(of_four(1, 2)),
+            Feature::Banded(Property::Hardness, of_four(0, 1)),
+            Feature::Banded(Property::Roughness, of_four(1, 2)),
+            Feature::Banded(Property::Coarseness, of_four(0, 1)),
+            Feature::Banded(Property::Slipperiness, of_four(1, 2)),
         ]
     );
     let rough = table_of(&[("floor", 6.0, (0.9, 0.65, 0.15))]);
     assert_eq!(
         features_underfoot(&rough, 4),
         vec![
-            Feature::Hardness(of_four(2, 3)),
-            Feature::Roughness(of_four(3, 4)),
-            Feature::Coarseness(of_four(2, 3)),
-            Feature::Slipperiness(of_four(0, 1)),
+            Feature::Banded(Property::Hardness, of_four(2, 3)),
+            Feature::Banded(Property::Roughness, of_four(3, 4)),
+            Feature::Banded(Property::Coarseness, of_four(2, 3)),
+            Feature::Banded(Property::Slipperiness, of_four(0, 1)),
         ]
     );
 }
@@ -358,10 +366,10 @@ fn texture_near_an_edge_is_blurred() {
     assert_eq!(
         features_underfoot(&near, 4),
         vec![
-            Feature::Hardness(of_four(0, 1)),
-            Feature::Roughness(of_four(1, 3)),
-            Feature::Coarseness(of_four(0, 2)),
-            Feature::Slipperiness(of_four(1, 3)),
+            Feature::Banded(Property::Hardness, of_four(0, 1)),
+            Feature::Banded(Property::Roughness, of_four(1, 3)),
+            Feature::Banded(Property::Coarseness, of_four(0, 2)),
+            Feature::Banded(Property::Slipperiness, of_four(1, 3)),
         ]
     );
 }

@@ -1,6 +1,7 @@
 //! `room.json5`: the terrain's spacing and fills, and the character's place and body
 //! (Decision 0109-1).
 
+use form::SenseKind;
 use game_sim::{
     materials::Materials,
     terrain::{Terrain, TerrainError},
@@ -11,9 +12,15 @@ use quantities::{
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use serde::Deserialize;
-use std::num::NonZeroU16;
+use std::{collections::BTreeMap, num::NonZeroU16};
 
-use crate::{file_error::FileError, naming::reference};
+use crate::{
+    categories::{self, Count, category},
+    file_error::FileError,
+    labelled,
+    naming::reference,
+    sense_names::{by_sense, content_name},
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -40,8 +47,21 @@ struct CharacterFile {
     step_height: f64,
     walking_speed: f64,
     radius: f64,
-    touch: SenseAbilityFile,
-    sight: SenseAbilityFile,
+    /// Its senses by name, each with its ability; a sense left out is one it lacks (Decision
+    /// 0169-6).
+    senses: BTreeMap<String, SenseAbilityFile>,
+    /// Its background by category: none knows no kind (spec 0130, 3b.3b settled point 3).
+    #[serde(default, deserialize_with = "labelled::entries")]
+    background: Vec<(String, GivenFile)>,
+}
+
+/// What a character's background gives for one category: one element's label for a core
+/// category, a list for an optional one (`categories`).
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum GivenFile {
+    One(String),
+    Many(Vec<String>),
 }
 
 /// One of the character's senses, as a `SenseAbility` (Decision 0018-2).
@@ -57,6 +77,8 @@ pub(crate) struct Room {
     pub(crate) terrain: Terrain,
     pub(crate) spawn_point: WorldPosition,
     pub(crate) physique: Physique,
+    /// The character's background: each element's category and full label.
+    pub(crate) background: Vec<(&'static str, String)>,
 }
 
 /// The room `pack`'s `text` describes, its fills naming materials in `materials`: a bare
@@ -74,6 +96,7 @@ pub(crate) fn read(text: &str, pack: &str, materials: &Materials) -> Result<Room
     let character = &file.character;
     Ok(Room {
         terrain,
+        background: background(pack, &character.background)?,
         spawn_point: position("the character's spawn", character.spawn)?,
         physique: Physique {
             height: distance("the character's height", character.height)?,
@@ -81,12 +104,7 @@ pub(crate) fn read(text: &str, pack: &str, materials: &Materials) -> Result<Room
             walking_speed: Speed::from_metres_per_second(character.walking_speed)
                 .map_err(|error| invalid("the character's walking speed", error))?,
             radius: distance("the character's radius", character.radius)?,
-            touch: SenseAbility {
-                acuity: acuity("the character's touch acuity", character.touch.acuity)?,
-            },
-            sight: SenseAbility {
-                acuity: acuity("the character's sight acuity", character.sight.acuity)?,
-            },
+            senses: abilities(by_sense("the character's senses", &character.senses)?)?,
         },
     })
 }
@@ -119,6 +137,43 @@ fn add(
     })
 }
 
+/// Each element `given` names, with its category, by its full label: one for a core category,
+/// a list for an optional one, each category once.
+fn background(
+    pack: &str,
+    given: &[(String, GivenFile)],
+) -> Result<Vec<(&'static str, String)>, FileError> {
+    let invalid = |what: String| FileError::Invalid(format!("the character's background: {what}"));
+    let mut elements = Vec::new();
+    for (at, (name, labels)) in given.iter().enumerate() {
+        let (category, count) = category(name).ok_or_else(|| {
+            invalid(format!(
+                "{name:?} isn't a category; the categories are {}",
+                categories::names()
+            ))
+        })?;
+        if given.iter().take(at).any(|(earlier, _)| earlier == name) {
+            return Err(invalid(format!("{category} is given twice")));
+        }
+        let labels = match (count, labels) {
+            (Count::Core, GivenFile::One(label)) => std::slice::from_ref(label),
+            (Count::Optional, GivenFile::Many(labels)) => labels.as_slice(),
+            (Count::Core, GivenFile::Many(_)) => {
+                return Err(invalid(format!("{category} names one element, not a list")));
+            }
+            (Count::Optional, GivenFile::One(_)) => {
+                return Err(invalid(format!("{category} is a list of elements")));
+            }
+        };
+        for label in labels {
+            let full = reference(pack, label)
+                .ok_or_else(|| invalid(format!("{category} {label:?} isn't a label")))?;
+            elements.push((category, full));
+        }
+    }
+    Ok(elements)
+}
+
 fn position(what: &str, [x, y, z]: [f64; 3]) -> Result<WorldPosition, FileError> {
     let coordinate = |metres| WorldCoordinate::from_metres(metres).map_err(|e| invalid(what, e));
     Ok(WorldPosition::new(
@@ -126,6 +181,24 @@ fn position(what: &str, [x, y, z]: [f64; 3]) -> Result<WorldPosition, FileError>
         coordinate(y)?,
         coordinate(z)?,
     ))
+}
+
+/// The character's ability in each sense `given`.
+fn abilities(
+    given: BTreeMap<SenseKind, &SenseAbilityFile>,
+) -> Result<BTreeMap<SenseKind, SenseAbility>, FileError> {
+    given
+        .into_iter()
+        .map(|(sense, file)| {
+            let what = format!("the character's {} acuity", content_name(sense));
+            Ok((
+                sense,
+                SenseAbility {
+                    acuity: acuity(&what, file.acuity)?,
+                },
+            ))
+        })
+        .collect()
 }
 
 /// An acuity of `bands` bands, if `bands` is a whole number from 1 to 65,535.

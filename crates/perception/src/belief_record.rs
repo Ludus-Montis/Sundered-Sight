@@ -1,6 +1,7 @@
+use form::{PlaceForm, SampledVolume};
 use observation::{Noticed, Observation, PerceivedPosition};
 use quantities::time::SimTime;
-use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
+use view::{Belief, BeliefContent, BeliefId, BeliefLocation, Reading};
 
 /// Perception's own record of one belief: what it holds, and what it is based on. Private to
 /// perception: only the `Belief` it makes reaches a frontend.
@@ -36,6 +37,25 @@ impl BeliefRecord {
         }
     }
 
+    /// The volume it holds, if it is of a region.
+    pub(crate) fn volume(&self) -> Option<&SampledVolume> {
+        match &self.content {
+            BeliefContent::Place(PlaceForm::Region(volume)) => Some(volume),
+            _ => None,
+        }
+    }
+
+    /// A patch's or look's belief with `reading` in place of its own, as of `when`; any other
+    /// belief is left as it is.
+    pub(crate) fn reread(&mut self, reading: Reading, when: SimTime) {
+        if let BeliefContent::Patch { reading: held, .. }
+        | BeliefContent::Look { reading: held, .. } = &mut self.content
+        {
+            *held = reading;
+            self.when = when;
+        }
+    }
+
     /// The belief as a frontend sees it.
     pub(crate) fn as_belief(&self, id: BeliefId) -> Belief {
         Belief {
@@ -48,8 +68,11 @@ impl BeliefRecord {
     /// what the sense reported. `None` for a contact.
     fn content_of(noticed: &Noticed) -> Option<BeliefContent> {
         match noticed {
-            Noticed::Presence { position, .. } => Some(BeliefContent::Presence {
+            Noticed::Presence {
+                position, features, ..
+            } => Some(BeliefContent::Presence {
                 location: Self::location_of(*position),
+                features: features.clone(),
             }),
             Noticed::Place(form) => Some(BeliefContent::Place(form.clone())),
             Noticed::Contact { .. } => None,

@@ -1,12 +1,40 @@
 use std::collections::BTreeMap;
 
-use observation::{Noticed, Observation, PerceivedPosition};
-use view::{Belief, BeliefContent, BeliefId, BeliefLocation, KnownFeature};
+use form::{Feature, PlaceForm, RegionIndex, SampledVolume, SenseKind};
+use observation::{Noticed, Observation};
+use quantities::time::SimTime;
+use view::{Belief, BeliefContent, BeliefId};
 
-use super::{BeliefRecord, Evidence, Patches, patches::PATCH};
+use super::{
+    BeliefRecord, Evidence, Knowledge, Patches,
+    looks::{Look, Looks},
+    made_out::MadeOut,
+    readings,
+};
 
-/// One character's beliefs about what is around it, formed and revised only from
-/// observations, never from the truth (Decisions 0020-1, 0021-1).
+mod contact;
+
+/// A patch, as perception reads it again: its belief, the look it met, the sense that made it
+/// out, and what that sense made out.
+struct HeldPatch {
+    belief: BeliefId,
+    look: Option<Vec<Feature>>,
+    by: SenseKind,
+    features: Vec<Feature>,
+}
+
+impl HeldPatch {
+    /// What its sense made out.
+    fn made_out(&self) -> MadeOut<'_> {
+        MadeOut {
+            by: self.by,
+            features: &self.features,
+        }
+    }
+}
+
+/// One character's knowledge and beliefs about what is around it, formed and revised only
+/// from observations, never from the truth (Decisions 0020-1, 0021-1, 0130-5).
 #[derive(Default)]
 pub struct Perception {
     /// Which belief each piece of evidence is of (Decision 0086-2): a sense's presence, or a
@@ -17,24 +45,39 @@ pub struct Perception {
     /// The patches the character has made out, to judge whether a contact is new (Decision
     /// 0130-3); their beliefs are among `records`.
     patches: Patches,
+    /// The kinds the character knows.
+    knowledge: Knowledge,
+    /// The looks it has seen and what each may be; their beliefs are among `records`.
+    looks: Looks,
+    /// Each patch's belief, the look it met and what was made out, to read it again when a
+    /// kind is learned (spec 0130, 3b.3b settled point 10).
+    held_patches: Vec<HeldPatch>,
     /// The number the next belief formed will get.
     next: u64,
 }
 
 impl Perception {
-    /// A character who believes in nothing yet.
+    /// A character who knows no kind and believes in nothing yet.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// A character who knows `knowledge`'s kinds and believes in nothing yet.
+    pub fn knowing(knowledge: Knowledge) -> Self {
+        Self {
+            knowledge,
+            ..Self::default()
+        }
+    }
+
     /// Believes what one observation says, the one way perception learns anything (Decision
-    /// 0021-1):
-    /// it forms a belief about a presence or place not yet believed in, or revises the belief
-    /// it has, unless that belief comes from a later observation; a contact that is new becomes
-    /// a patch.
+    /// 0021-1): it forms a belief about a presence or place not yet believed in, or revises the
+    /// belief it has, unless that belief comes from a later observation; a place's looks not
+    /// yet seen are matched against what the character knows; a contact that is new becomes a
+    /// patch, and may surprise.
     ///
-    /// Cost: O(log n) in n beliefs, for two map lookups; a contact also walks the patches held,
-    /// as [`Patches::judge`] says.
+    /// Cost: O(log n) in n beliefs, for two map lookups; a place also matches each look new
+    /// to it, and a contact costs as [`Patches::judge`] says, and a reading of its look.
     pub fn believe(&mut self, observation: &Observation) {
         let Some(evidence) = Evidence::of(observation) else {
             self.hold_contact(observation);
@@ -47,6 +90,25 @@ impl Perception {
                 }
             }
             None => self.form(evidence, observation),
+        }
+        match &observation.noticed {
+            Noticed::Place(PlaceForm::Region(volume)) => {
+                for features in volume.palette().entries() {
+                    let made = MadeOut {
+                        by: observation.sense,
+                        features,
+                    };
+                    self.match_look(made, observation.when);
+                }
+            }
+            Noticed::Presence { features, .. } => {
+                let made = MadeOut {
+                    by: observation.sense,
+                    features,
+                };
+                self.match_look(made, observation.when);
+            }
+            Noticed::Contact { .. } => {}
         }
     }
 
@@ -71,37 +133,32 @@ impl Perception {
         self.records.insert(id, record);
     }
 
-    /// Holds a contact as a new patch, if it is new (Decision 0130-3).
-    fn hold_contact(&mut self, observation: &Observation) {
-        let Noticed::Contact {
-            part,
-            position: PerceivedPosition::At { at, .. },
-            features,
-        } = &observation.noticed
-        else {
+    /// Forms a `Look` belief for what `made` made out, unless it is nothing or a look already
+    /// held, matched against what the character knows: the one matcher for whatever a sense
+    /// makes out, a place's palette entry or a presence (Decision 0169-3), and later an
+    /// occurrence.
+    ///
+    /// Cost: O(l) over l looks held, a handful, to find it held. A new look is matched once:
+    /// what [`Knowledge::guessed`](crate::Knowledge) costs for its f features, then its
+    /// features cloned twice, into the look and its belief, and its reading built.
+    fn match_look(&mut self, made: MadeOut<'_>, when: SimTime) {
+        if made.features.is_empty() || self.looks.get(made.features).is_some() {
             return;
-        };
-        let Some(stood_out) = self.patches.judge(*part, *at, features) else {
-            return;
-        };
-        let location = BeliefLocation::At {
-            at: *at,
-            precision: PATCH,
-        };
-        let by = observation.sense;
-        let known = features
-            .iter()
-            .map(|&feature| KnownFeature { feature, by })
-            .collect();
-        let content = BeliefContent::Patch {
-            location,
-            features: known,
-            stood_out,
-        };
+        }
         let id = self.next_id();
-        self.records
-            .insert(id, BeliefRecord::new(content, observation.when));
-        self.patches.hold(*part, *at, features.clone());
+        let look = Look::matched(made, id, &self.knowledge);
+        let content = BeliefContent::Look {
+            features: look.features.clone(),
+            reading: readings::of_look(&self.knowledge, &look),
+        };
+        self.records.insert(id, BeliefRecord::new(content, when));
+        self.looks.hold(look);
+    }
+
+    /// The believed volume of `region`, if it is seen.
+    fn volume(&self, region: RegionIndex) -> Option<&SampledVolume> {
+        let id = self.beliefs_by_evidence.get(&Evidence::Region(region))?;
+        self.records.get(id)?.volume()
     }
 
     /// The number for a belief being formed.

@@ -24,6 +24,7 @@ use game_sim::{
     world::{Acuity, Physique, SenseAbility, World},
 };
 use host::PlaySession;
+use perception::Knowledge;
 use quantities::{
     motion::Speed,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
@@ -116,17 +117,22 @@ fn session() -> PlaySession {
         step_height: distance(0.5),
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         radius: distance(0.25),
-        touch: SenseAbility {
-            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-        },
-        sight: SenseAbility {
-            acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-        },
+        senses: [form::SenseKind::Touch, form::SenseKind::Sight]
+            .into_iter()
+            .map(|sense| {
+                (
+                    sense,
+                    SenseAbility {
+                        acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+                    },
+                )
+            })
+            .collect(),
     };
     let character = world
         .spawn_creature(at(2.5, 2.5, 0.0), physique)
         .expect("the floor is within reach");
-    PlaySession::new(world, character).expect("the character is a creature")
+    PlaySession::new(world, character, Knowledge::default()).expect("the character is a creature")
 }
 
 fn east() -> Command {
@@ -147,7 +153,9 @@ fn regions_sent(updates: &[Update]) -> Vec<Arc<SampledVolume>> {
         .filter_map(belief)
         .filter_map(|belief| match &belief.content {
             BeliefContent::Place(PlaceForm::Region(volume)) => Some(Arc::clone(volume)),
-            BeliefContent::Presence { .. } | BeliefContent::Patch { .. } => None,
+            BeliefContent::Presence { .. }
+            | BeliefContent::Patch { .. }
+            | BeliefContent::Look { .. } => None,
         })
         .collect()
 }
@@ -162,7 +170,7 @@ fn seen_at(volumes: &[Arc<SampledVolume>], point: WorldPosition) -> (bool, Vec<F
             // Its colour: what these tests check (3b.3a adds apparent values after it).
             let features = volume
                 .palette()
-                .features(sample.seen)?
+                .features(sample.entry)?
                 .iter()
                 .filter(|feature| matches!(feature, Feature::Colour(_)))
                 .copied()

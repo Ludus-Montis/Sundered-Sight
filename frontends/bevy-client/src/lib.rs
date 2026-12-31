@@ -5,14 +5,17 @@
 mod axes;
 mod camera;
 pub mod capture;
+mod colour_name;
 mod cue;
 mod draw;
 mod face_colours;
 pub mod keys;
+mod known;
 mod looks;
-mod patches;
+mod pattern;
 mod play;
 mod probe;
+mod surface_pattern;
 mod terrain_mesh;
 mod wording;
 
@@ -21,8 +24,12 @@ use bevy::prelude::*;
 use quantities::time::TICKS_PER_SECOND;
 
 use capture::CapturePlugin;
+pub use known::{Known, Pinged, reading};
 pub use looks::Looks;
-pub use patches::{Patches, Pinged, reading};
+pub use pattern::{LookValues, Values};
+pub use surface_pattern::{
+    PatternTuning, SurfaceMaterial, SurfacePattern, SurfacePatternPlugin, surface_material,
+};
 pub use terrain_mesh::terrain_mesh;
 pub use wording::worded;
 
@@ -52,14 +59,22 @@ impl Frontend for BevyClient {
             .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND as f64))
             .insert_resource(play::Game(session))
             .init_resource::<camera::OrbitCamera>()
-            .init_resource::<Patches>()
-            .add_plugins((draw::DrawPlugin, cue::CuePlugin, probe::ProbePlugin))
+            .init_resource::<Known>()
+            .add_plugins((
+                SurfacePatternPlugin,
+                draw::DrawPlugin,
+                cue::CuePlugin,
+                probe::ProbePlugin,
+            ))
             .add_systems(
                 Update,
                 (
                     camera::steer,
                     play::play,
                     draw::draw,
+                    // In the same frame as `draw`, after it (the tuple is chained), so a look
+                    // drawn for the first time has its values before it is rendered.
+                    draw::upload_looks,
                     camera::follow,
                     cue::fade,
                     probe::probe,

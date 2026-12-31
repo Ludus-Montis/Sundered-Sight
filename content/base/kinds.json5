@@ -1,0 +1,15 @@
+// What a character can know things as (Decision 0130-5; spec 0130, 3b.3b). A kind allows a
+// range of each property it describes, in that property's own scale: hardness 0 to 10, the
+// rest 0 to 1. One range serves every sense; `by_sense: { sight: {…}, touch: {…} }`, under
+// any sense's name, gives a sense's own where they differ (Decision 0169-6). A property a
+// kind doesn't describe, colour included, neither matches nor contradicts. A kind with kinds
+// under it is a category: it spans what they allow, so it states no range (Decision 0169-4).
+// `name` is the character's word for it; labels are for developers only.
+{
+  kinds: {
+    rock: { name: "rock" },
+    // Stone is any but the smoothest: chalk looks it, smooth as it is (Decision 0130-8).
+    stone: { name: "stone", kind_of: "rock", hardness: [5, 10], roughness: [0.25, 1] },
+    earth: { name: "earth", hardness: [0, 2.5], coarseness: [0.5, 1] },
+  },
+}

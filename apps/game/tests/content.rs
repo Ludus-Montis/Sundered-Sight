@@ -1,7 +1,8 @@
 //! Spec 0130 (3b.1) R3: content loads from JSON5 (`specs/0130-the-stone-thats-soft.md`,
 //! Decision 0109-1); R3b: in packs, each named by a manifest (Decision 0109-3). 3b.3a R16:
 //! materials and appearances give their substance, an appearance's apparent, and the
-//! character a sight acuity (Decision 0130-4).
+//! character a sight acuity (Decision 0130-4). 3b.3b R19: kinds, and the background that
+//! teaches them (settled points 2 and 3).
 //!
 //! Written before the implementation. The repository's `content/` must hold one pack,
 //! `sundered_sight`, with spec 0006's room (spec 0003's fills, the character at (2.5, 2.5)
@@ -21,6 +22,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use form::SenseKind;
 use game::{Content, ContentError, ContentParts, content_dir};
 use game_sim::{
     materials::{Hardness, MaterialId, Materials, Substance},
@@ -68,7 +70,7 @@ const ROOM_FILE: &str = r#"{
   fills: [{ min: [0.0, 0.0, -1.0], max: [4.0, 4.0, 0.0], material: "rock" }],
   character: {
     spawn: [1.0, 1.0, 0.0], height: 1.8, step_height: 0.6, walking_speed: 1.5,
-    radius: 0.25, touch: { acuity: 4 }, sight: { acuity: 3 },
+    radius: 0.25, senses: { touch: { acuity: 4 }, sight: { acuity: 3 } },
   },
 }"#;
 
@@ -186,6 +188,7 @@ fn the_content_is_spec_0006s_room() {
         world,
         spawn_point,
         physique,
+        ..
     } = parts();
     let terrain = world.terrain();
     let expected = expected_room(world.materials());
@@ -205,12 +208,10 @@ fn the_content_is_spec_0006s_room() {
             step_height: distance(0.6),
             walking_speed: Speed::from_metres_per_second(1.5).expect("a speed"),
             radius: distance(0.25),
-            touch: SenseAbility {
-                acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-            },
-            sight: SenseAbility {
-                acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-            },
+            senses: [SenseKind::Touch, SenseKind::Sight]
+                .into_iter()
+                .map(|sense| (sense, of_acuity(4)))
+                .collect(),
         }
     );
 }
@@ -231,7 +232,7 @@ fn chalk_is_in_the_north_wall() {
 }
 
 #[test]
-fn chalk_is_softer_and_looks_like_rock() {
+fn chalk_is_softer_and_looks_like_paler_stone() {
     let world = parts().world;
     let materials = world.materials();
     let material = |label| {
@@ -249,7 +250,23 @@ fn chalk_is_softer_and_looks_like_rock() {
         chalk.substance.hardness <= Hardness::from_scale(3.0).expect("on the scale"),
         "soft to any touch (Decision 0094-3)"
     );
-    assert_eq!(chalk.appearance, rock.appearance, "one shared appearance");
+    // Decision 0130-8: a look of its own, paler, and as hard to the eye as rock.
+    assert_ne!(chalk.appearance, rock.appearance, "a look of its own");
+    let appearance = |material: game_sim::materials::Material| {
+        materials
+            .appearance(material.appearance)
+            .expect("its appearance")
+    };
+    let (looks_chalk, looks_rock) = (appearance(chalk), appearance(rock));
+    let lightness = |colour: game_sim::materials::SrgbColour| {
+        form::PerceivedColour::from_srgb([colour.red, colour.green, colour.blue]).oklab()[0]
+    };
+    assert!(lightness(looks_chalk.colour) >= 0.9, "white to the eye");
+    assert!(lightness(looks_rock.colour) < 0.9, "rock isn't");
+    assert_eq!(
+        looks_chalk.substance.hardness, looks_rock.substance.hardness,
+        "looks as hard"
+    );
 }
 
 // 3b.3a R16: the repository's content gives texture and apparent values (settled point 1).
@@ -292,14 +309,21 @@ fn the_content_gives_texture() {
     assert_texture(material("rock").substance, [0.6, 0.35, 0.15], "rock");
     assert_texture(material("soil").substance, [0.6, 0.65, 0.15], "soil");
 
-    let grey_stone = appearance_of("chalk");
     let on_the_scale = |scale| Hardness::from_scale(scale).expect("on the scale");
+    let grey_stone = appearance_of("rock");
+    assert_eq!(grey_stone.substance.hardness, on_the_scale(6.0));
+    assert_texture(grey_stone.substance, [0.6, 0.35, 0.15], "grey stone");
+    let white_stone = appearance_of("chalk");
     assert_eq!(
-        grey_stone.substance.hardness,
+        white_stone.substance.hardness,
         on_the_scale(6.0),
         "chalk looks as hard as rock"
     );
-    assert_texture(grey_stone.substance, [0.6, 0.35, 0.15], "grey stone");
+    assert_texture(
+        white_stone.substance,
+        [0.4, 0.1, 0.35],
+        "white stone: chalk's texture, as it is (Decision 0130-8)",
+    );
     let earth = appearance_of("soil");
     assert_eq!(
         earth.substance.hardness,
@@ -468,10 +492,10 @@ fn each_missing_value_is_refused_by_name() {
             ("materials.json5", "hardness"),
         ),
         (
-            "missing_sight",
+            "unknown_sense",
             MATERIALS.to_owned(),
-            ROOM_FILE.replace(", sight: { acuity: 3 }", ""),
-            ("room.json5", "sight"),
+            ROOM_FILE.replace("sight: { acuity: 3 }", "smell: { acuity: 3 }"),
+            ("room.json5", "smell"),
         ),
     ];
     for (name, materials, room, (file, field)) in cases {
@@ -487,6 +511,44 @@ fn each_missing_value_is_refused_by_name() {
         let message = error.to_string();
         assert!(message.contains(field), "{name}: names {field}: {message}");
     }
+}
+
+/// A sense ability of `bands` acuity.
+fn of_acuity(bands: u16) -> SenseAbility {
+    SenseAbility {
+        acuity: Acuity::new(NonZeroU16::new(bands).expect("test count is not zero")),
+    }
+}
+
+// #169 fix 7 (Decision 0169-6): a character's senses are keyed by name, any sense there is;
+// a sense left out is one it lacks.
+
+#[test]
+fn a_character_may_lack_a_sense() {
+    let room = ROOM_FILE.replace(", sight: { acuity: 3 }", "");
+    let dir = folder("a_character_may_lack_a_sense", MATERIALS, &room);
+
+    let physique = Content::load(&dir).expect("loads").into_parts().physique;
+    assert_eq!(
+        physique.senses,
+        [(SenseKind::Touch, of_acuity(4))].into_iter().collect(),
+        "touch, and no sight"
+    );
+}
+
+#[test]
+fn a_character_may_have_any_sense_there_is() {
+    let room = ROOM_FILE.replace(
+        "sight: { acuity: 3 }",
+        "sight: { acuity: 3 }, echolocation: { acuity: 2 }",
+    );
+    let dir = folder("a_character_may_have_any_sense", MATERIALS, &room);
+
+    let physique = Content::load(&dir).expect("loads").into_parts().physique;
+    assert_eq!(
+        physique.senses.get(&SenseKind::Echolocation),
+        Some(&of_acuity(2))
+    );
 }
 
 #[test]
@@ -715,5 +777,382 @@ fn two_rooms_are_refused() {
     assert!(
         message.contains("first_folder") && message.contains("second_folder"),
         "names both packs' folders: {message}"
+    );
+}
+
+// 3b.3b R19: content teaches kinds, through the character's background.
+
+/// Sight's report at acuity 4 of a region solid throughout, looking as an appearance with
+/// apparent hardness `hardness` (0 to 10) and texture `texture`.
+fn seen_solid(hardness: f64, texture: [f64; 3]) -> observation::Observation {
+    use std::sync::Arc;
+
+    use form::{
+        Bands, Feature, Palette, PlaceForm, Property, RegionIndex, SampledVolume, VolumeSample,
+    };
+    use observation::{Noticed, Observation, ObserverId, SenseKind};
+    use quantities::{spatial::SurfaceDistance, time::SimTime};
+
+    let four = NonZeroU16::new(4).expect("4 is not zero");
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "0 to 3"
+    )]
+    let band = |fraction: f64| {
+        let index = (fraction * 4.0).floor().min(3.0) as u16;
+        Bands::new(index, index + 1, four).expect("within 4")
+    };
+    let [roughness, coarseness, slipperiness] = texture;
+    let look = [
+        Feature::Banded(Property::Hardness, band(hardness / 10.0)),
+        Feature::Banded(Property::Roughness, band(roughness)),
+        Feature::Banded(Property::Coarseness, band(coarseness)),
+        Feature::Banded(Property::Slipperiness, band(slipperiness)),
+    ];
+    let mut palette = Palette::new();
+    let entry = palette.entry_for(&look).expect("room in the palette");
+    let distance = SurfaceDistance::from_metres(-1.0).expect("finite");
+    let samples = vec![VolumeSample { distance, entry }; 20 * 20 * 20];
+    let region = RegionIndex { x: 0, y: 0, z: 0 };
+    let volume = SampledVolume::new(region, samples, palette).expect("whole");
+    Observation {
+        observer: ObserverId::new(0),
+        sense: SenseKind::Sight,
+        when: SimTime::START,
+        noticed: Noticed::Place(PlaceForm::Region(Arc::new(volume))),
+    }
+}
+
+/// What a character knowing `knowledge` takes a look to be on first sight, as
+/// [`seen_solid`] gives it: the name of its guess and of its broader kind.
+fn taken_for(
+    knowledge: perception::Knowledge,
+    hardness: f64,
+    texture: [f64; 3],
+) -> (Option<String>, Option<String>) {
+    let mut perception = perception::Perception::knowing(knowledge);
+    perception.believe(&seen_solid(hardness, texture));
+    perception
+        .beliefs()
+        .find_map(|belief| match belief.content {
+            view::BeliefContent::Look { reading, .. } => Some((
+                reading.guess.and_then(|guess| guess.kind.name),
+                reading.broader.and_then(|kind| kind.name),
+            )),
+            _ => None,
+        })
+        .expect("the look is matched")
+}
+
+#[test]
+fn the_background_teaches_kinds() {
+    let knowledge = || parts().knowledge;
+    assert_eq!(
+        taken_for(knowledge(), 6.0, [0.6, 0.35, 0.15]),
+        (Some("stone".to_owned()), Some("rock".to_owned())),
+        "grey stone looks like stone, a kind of rock"
+    );
+    assert_eq!(
+        taken_for(knowledge(), 1.0, [0.6, 0.65, 0.15]),
+        (Some("earth".to_owned()), None),
+        "earth looks like earth"
+    );
+}
+
+/// Kinds as the repository gives them, in a pack of their own.
+const KINDS: &str = r#"{
+  kinds: {
+    rock: { name: "rock" },
+    stone: { name: "stone", kind_of: "rock", hardness: [5, 10], roughness: [0.5, 1] },
+    earth: { name: "earth", hardness: [0, 2.5], coarseness: [0.5, 1] },
+  },
+}"#;
+const BACKGROUNDS: &str = r#"{
+  upbringing: { debug: { teaches: ["rock", "stone", "earth"] } },
+  profession: { mason: { teaches: ["stone", "rock"] } },
+}"#;
+
+/// A content folder for `test` whose one pack gives `kinds`, `backgrounds` and a room whose
+/// character has `background`.
+fn knowing(test: &str, kinds: &str, backgrounds: &str, background: &str) -> PathBuf {
+    let room = ROOM_FILE.replace(
+        "sight: { acuity: 3 } },",
+        &format!("sight: {{ acuity: 3 }} }}, background: {background},"),
+    );
+    let content = fresh(test);
+    let files = [
+        ("materials.json5", MATERIALS),
+        ("room.json5", room.as_str()),
+        ("kinds.json5", kinds),
+        ("backgrounds.json5", backgrounds),
+    ];
+    pack(&content, "base", "test_pack", &files);
+    content
+}
+
+const DEBUG_AND_MASON: &str = r#"{ upbringing: "debug", profession: ["mason"] }"#;
+
+#[test]
+fn a_kind_taught_twice_is_known_once() {
+    let dir = knowing("a_kind_taught_twice", KINDS, BACKGROUNDS, DEBUG_AND_MASON);
+    let knowledge = Content::load(&dir).expect("loads").into_parts().knowledge;
+
+    assert_eq!(
+        taken_for(knowledge, 6.0, [0.6, 0.35, 0.15]),
+        (Some("stone".to_owned()), Some("rock".to_owned())),
+        "one stone, not two candidates"
+    );
+}
+
+#[test]
+fn a_room_without_a_background_knows_nothing() {
+    let dir = folder("a_room_without_a_background", MATERIALS, ROOM_FILE);
+    let knowledge = Content::load(&dir).expect("loads").into_parts().knowledge;
+
+    assert_eq!(taken_for(knowledge, 6.0, [0.6, 0.35, 0.15]), (None, None));
+}
+
+/// One change to the kinds, backgrounds or room of a pack that loads, and the file and word
+/// its refusal names: `(name, file changed, text replaced, replacement, word named)`.
+type Case = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
+/// The content `case` changes, refused as its `ContentError`.
+fn refused(prefix: &str, (name, file, from, to, _): Case) -> ContentError {
+    let change = |text: &str, which| {
+        if file == which {
+            text.replace(from, to)
+        } else {
+            text.to_owned()
+        }
+    };
+    let background = if file == "room.json5" {
+        to
+    } else {
+        DEBUG_AND_MASON
+    };
+    let dir = knowing(
+        &format!("{prefix}_{name}"),
+        &change(KINDS, "kinds.json5"),
+        &change(BACKGROUNDS, "backgrounds.json5"),
+        background,
+    );
+    refusal(&dir)
+}
+
+const INVALID: [Case; 11] = [
+    ("hardness_off", "kinds.json5", "[5, 10]", "[5, 11]", "stone"),
+    (
+        "falling",
+        "kinds.json5",
+        "coarseness: [0.5, 1]",
+        "coarseness: [1, 0.5]",
+        "earth",
+    ),
+    (
+        "unknown_broader",
+        "kinds.json5",
+        "kind_of: \"rock\"",
+        "kind_of: \"granite\"",
+        "granite",
+    ),
+    (
+        "unknown_kind",
+        "backgrounds.json5",
+        "\"stone\", \"rock\"",
+        "\"stone\", \"slate\"",
+        "slate",
+    ),
+    (
+        "unknown_element",
+        "room.json5",
+        "",
+        r#"{ upbringing: "palace" }"#,
+        "palace",
+    ),
+    (
+        "unknown_category",
+        "backgrounds.json5",
+        "profession",
+        "guild",
+        "guild",
+    ),
+    (
+        "unknown_category_in_room",
+        "room.json5",
+        "",
+        r#"{ guild: ["mason"] }"#,
+        "guild",
+    ),
+    (
+        "core_as_a_list",
+        "room.json5",
+        "",
+        r#"{ upbringing: ["debug"] }"#,
+        "one element",
+    ),
+    (
+        "optional_as_one",
+        "room.json5",
+        "",
+        r#"{ upbringing: "debug", profession: "mason" }"#,
+        "list",
+    ),
+    (
+        "category_twice",
+        "room.json5",
+        "",
+        r#"{ upbringing: "debug", upbringing: "debug" }"#,
+        "twice",
+    ),
+    (
+        "label_twice",
+        "kinds.json5",
+        "    earth: {",
+        "    stone: { name: \"stone\" },\n    earth: {",
+        "stone",
+    ),
+];
+
+#[test]
+fn each_invalid_kind_or_background_is_refused() {
+    for case in INVALID {
+        let (_, file, _, _, what) = case;
+        assert_invalid(&refused("kinds_invalid", case), file, what);
+    }
+}
+
+const UNREADABLE: [Case; 3] = [
+    (
+        "unknown_property",
+        "kinds.json5",
+        "coarseness",
+        "wetness",
+        "wetness",
+    ),
+    (
+        "missing_name",
+        "kinds.json5",
+        "name: \"earth\", ",
+        "",
+        "name",
+    ),
+    (
+        "missing_teaches",
+        "backgrounds.json5",
+        "{ teaches: [\"stone\", \"rock\"] }",
+        "{}",
+        "teaches",
+    ),
+];
+
+#[test]
+fn each_unreadable_kind_or_background_is_refused_by_name() {
+    for case in UNREADABLE {
+        let (name, file, _, _, what) = case;
+        let error = refused("kinds_unparsed", case);
+        let ContentError::Parse { file: path, .. } = &error else {
+            panic!("{name}: a parse error, not {error:?}");
+        };
+        assert!(
+            path.ends_with(file),
+            "{name}: in {file}: {}",
+            path.display()
+        );
+        assert!(
+            error.to_string().contains(what),
+            "{name}: names {what}: {error}"
+        );
+    }
+}
+
+#[test]
+fn an_unknown_category_lists_the_categories() {
+    let backgrounds = BACKGROUNDS.replace("profession", "guild");
+    let dir = knowing(
+        "unknown_category_listed",
+        KINDS,
+        &backgrounds,
+        DEBUG_AND_MASON,
+    );
+
+    let message = refusal(&dir).to_string();
+    for category in ["heritage", "upbringing", "age", "profession", "faith"] {
+        assert!(message.contains(category), "lists {category}: {message}");
+    }
+}
+
+#[test]
+fn teaching_a_kind_teaches_what_it_is_a_kind_of() {
+    let only_stone = r#"{ upbringing: { debug: { teaches: ["stone"] } } }"#;
+    let dir = knowing(
+        "teaches_broader",
+        KINDS,
+        only_stone,
+        r#"{ upbringing: "debug" }"#,
+    );
+    let knowledge = Content::load(&dir).expect("loads").into_parts().knowledge;
+
+    assert_eq!(
+        taken_for(knowledge, 6.0, [0.6, 0.35, 0.15]),
+        (Some("stone".to_owned()), Some("rock".to_owned())),
+        "stone, a kind of rock, though only stone was taught"
+    );
+}
+
+#[test]
+fn a_kind_may_give_any_sense_its_own_range_and_no_other() {
+    let kinds = |sense: &str| {
+        format!(
+            r#"{{ kinds: {{ slate: {{ name: "slate", by_sense: {{ {sense}: {{ hardness: [0, 2.5] }} }} }} }} }}"#
+        )
+    };
+    let backgrounds = r#"{ upbringing: { debug: { teaches: ["slate"] } } }"#;
+    let echoed = knowing(
+        "by_any_sense",
+        &kinds("echolocation"),
+        backgrounds,
+        r#"{ upbringing: "debug" }"#,
+    );
+    assert!(Content::load(&echoed).is_ok(), "echolocation is a sense");
+
+    let smelt = knowing(
+        "by_no_sense",
+        &kinds("smell"),
+        backgrounds,
+        r#"{ upbringing: "debug" }"#,
+    );
+    let error = refusal(&smelt);
+    assert!(
+        matches!(error, ContentError::Parse { .. }),
+        "a parse error, as an unknown property is: {error:?}"
+    );
+    assert!(error.to_string().contains("smell"), "names it: {error}");
+}
+
+#[test]
+fn a_kind_may_give_one_sense_its_own_range() {
+    // Slate looks soft to sight, whatever its hardness to touch: grey stone, which looks hard,
+    // isn't slate; without the range for sight, it would be.
+    let kinds = r#"{
+      kinds: {
+        slate: { name: "slate", hardness: [5, 10], by_sense: { sight: { hardness: [0, 2.5] } } },
+      },
+    }"#;
+    let backgrounds = r#"{ upbringing: { debug: { teaches: ["slate"] } } }"#;
+    let dir = knowing("by_sense", kinds, backgrounds, r#"{ upbringing: "debug" }"#);
+    let knowledge = || Content::load(&dir).expect("loads").into_parts().knowledge;
+
+    assert_eq!(taken_for(knowledge(), 6.0, [0.6, 0.35, 0.15]), (None, None));
+    assert_eq!(
+        taken_for(knowledge(), 1.0, [0.6, 0.35, 0.15]),
+        (Some("slate".to_owned()), None),
+        "what looks soft is slate"
     );
 }

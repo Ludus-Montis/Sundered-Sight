@@ -1,8 +1,12 @@
+use std::collections::BTreeMap;
+
+use sense_kind::SenseKind;
+
 use super::{BodyExtent, SenseAbility};
 use crate::{motion::Speed, spatial::WorldDistance};
 
 /// A creature's body, as movement and the senses use it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Physique {
     /// Its standing height, from its feet to the top of its head.
     pub height: WorldDistance,
@@ -12,12 +16,9 @@ pub struct Physique {
     pub walking_speed: Speed,
     /// From its centre to its side: it never comes nearer a wall than this.
     pub radius: WorldDistance,
-    /// Its touch (Decision 0018-2): one for the whole body until anatomy gives each part its
-    /// own (#141).
-    pub touch: SenseAbility,
-    /// Its sight (Decision 0130-4), one for the whole body until anatomy gives the eyes
-    /// their own (#141).
-    pub sight: SenseAbility,
+    /// Its senses, each with its ability (Decisions 0018-2, 0169-6): a sense not here is one it
+    /// lacks. One for the whole body until anatomy gives each sensing part its own (#141).
+    pub senses: BTreeMap<SenseKind, SenseAbility>,
 }
 
 impl Physique {

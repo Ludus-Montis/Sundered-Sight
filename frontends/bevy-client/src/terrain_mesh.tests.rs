@@ -3,11 +3,12 @@
 //! seen as nothing made out (settled point 9).
 use bevy::mesh::{Mesh, VertexAttributeValues};
 use form::{
-    Feature, Palette, PerceivedColour, RegionIndex, SampledVolume, SeenIndex, VolumeSample,
+    EntryIndex, Feature, Palette, PerceivedColour, RegionIndex, SampledVolume, VolumeSample,
 };
 use quantities::spatial::SurfaceDistance;
 
 use super::*;
+use crate::pattern::LookValues;
 
 /// Earth, as the content's soil looks: sRGB.
 const EARTH: [u8; 3] = [0x9e, 0x6b, 0x3d];
@@ -16,24 +17,24 @@ const EARTH: [u8; 3] = [0x9e, 0x6b, 0x3d];
 fn floor() -> SampledVolume {
     let mut palette = Palette::new();
     let earth = Feature::Colour(PerceivedColour::from_srgb(EARTH));
-    let seen = palette.entry_for(&[earth]).expect("room left");
-    floor_seen_as(seen, palette)
+    let earth_entry = palette.entry_for(&[earth]).expect("room left");
+    floor_seen_as(earth_entry, palette)
 }
 
-/// Region (0, 0, 0), a floor with its top at 1.1 m, its solid seen as `seen` in `palette`.
-fn floor_seen_as(seen: SeenIndex, palette: Palette) -> SampledVolume {
+/// Region (0, 0, 0), a floor with its top at 1.1 m, its solid seen as `solid` in `palette`.
+fn floor_seen_as(solid: EntryIndex, palette: Palette) -> SampledVolume {
     let mut samples = Vec::new();
     for _x in 0..20 {
         for _y in 0..20 {
             for k in 0..20_u32 {
                 let z = -0.5 + f64::from(k) * 0.25;
                 let distance = SurfaceDistance::from_metres(z - 1.1).expect("finite");
-                let seen = if distance.is_solid() {
-                    seen
+                let entry = if distance.is_solid() {
+                    solid
                 } else {
-                    SeenIndex::NOTHING
+                    EntryIndex::NOTHING
                 };
-                samples.push(VolumeSample { distance, seen });
+                samples.push(VolumeSample { distance, entry });
             }
         }
     }
@@ -42,7 +43,7 @@ fn floor_seen_as(seen: SeenIndex, palette: Palette) -> SampledVolume {
 
 #[test]
 fn a_floors_normals_point_up_bevys_y() {
-    let mesh = terrain_mesh(&floor());
+    let mesh = terrain_mesh(&floor(), &mut LookValues::default());
     let Some(VertexAttributeValues::Float32x3(normals)) = mesh.attribute(Mesh::ATTRIBUTE_NORMAL)
     else {
         panic!("a mesh has normals");
@@ -75,7 +76,7 @@ fn near(found: [f32; 4], expected: [f32; 4]) -> bool {
 #[test]
 fn a_face_takes_its_palettes_colour() {
     let [red, green, blue] = PerceivedColour::from_srgb(EARTH).linear_rgb();
-    let found = colours(&terrain_mesh(&floor()));
+    let found = colours(&terrain_mesh(&floor(), &mut LookValues::default()));
 
     assert_eq!(found.len(), 4 * 16 * 16);
     assert!(
@@ -87,10 +88,10 @@ fn a_face_takes_its_palettes_colour() {
 #[test]
 fn a_face_seen_as_nothing_takes_the_magenta_fallback() {
     // A solid floor seen, but with nothing made out: loud, so it can't pass for content.
-    let found = colours(&terrain_mesh(&floor_seen_as(
-        SeenIndex::NOTHING,
-        Palette::new(),
-    )));
+    let found = colours(&terrain_mesh(
+        &floor_seen_as(EntryIndex::NOTHING, Palette::new()),
+        &mut LookValues::default(),
+    ));
 
     assert_eq!(found.len(), 4 * 16 * 16);
     assert!(

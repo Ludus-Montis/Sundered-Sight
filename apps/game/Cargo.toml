@@ -9,15 +9,17 @@ publish = false
 # Decision 0112-2: headless; it runs any frontend through api::Frontend and names none.
 [dependencies]
 api = { path = "../../crates/api" }
+form = { path = "../../crates/form" }
 game-sim = { path = "../../crates/game-sim" }
 host = { path = "../../crates/host" }
+perception = { path = "../../crates/perception" }
 quantities = { path = "../../crates/quantities" }
 # Content is JSON5, read with serde at start (Decision 0109-1); game-sim never sees a format.
 json5 = "1.3"
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
-form = { path = "../../crates/form" }
+observation = { path = "../../crates/observation" }
 view = { path = "../../crates/view" }
 
 # A headless crate: game-sim's rules (Decision 0080). No panics, deterministic.

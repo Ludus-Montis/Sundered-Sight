@@ -8,9 +8,9 @@ use bevy::{prelude::*, window::PrimaryWindow};
 
 use crate::{
     axes::world_position,
-    draw::Pingable,
+    draw::{Pingable, PresenceOf},
+    known::{Known, reading},
     looks::Looks,
-    patches::{Patches, reading},
 };
 
 /// How long a ping's label shows, in seconds.
@@ -54,7 +54,15 @@ fn setup(mut commands: Commands) {
 type Aim<'w, 's> = (
     Query<'w, 's, &'static Window, With<PrimaryWindow>>,
     Query<'w, 's, (&'static Camera, &'static GlobalTransform), With<Camera3d>>,
-    Query<'w, 's, (&'static Pingable, Option<&'static Looks>)>,
+    Query<
+        'w,
+        's,
+        (
+            &'static Pingable,
+            Option<&'static Looks>,
+            Option<&'static PresenceOf>,
+        ),
+    >,
     MeshRayCast<'w, 's>,
 );
 
@@ -77,7 +85,7 @@ type Label<'w, 's> = Query<
 pub(crate) fn probe(
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
-    patches: Res<Patches>,
+    known: Res<Known>,
     (windows, cameras, pingable, mut ray_cast): Aim,
     mut labels: Label,
 ) {
@@ -95,17 +103,20 @@ pub(crate) fn probe(
             let drawn = |entity| pingable.contains(entity);
             let settings = MeshRayCastSettings::default().with_filter(&drawn);
             let (entity, hit) = ray_cast.cast_ray(ray, &settings).first()?;
-            let (pinged, looks) = pingable.get(*entity).ok()?;
-            // What was made out where it struck: the hit triangle's entry, for a surface.
-            let look = looks
-                .zip(hit.triangle_index)
-                .map_or(&[][..], |(looks, triangle)| looks.at(triangle));
+            let (pinged, looks, presence) = pingable.get(*entity).ok()?;
+            // What was made out where it struck: the hit triangle's entry, for a surface; what
+            // was made out of it, for a creature.
+            let look = match (looks.zip(hit.triangle_index), presence) {
+                (Some((looks, triangle)), _) => looks.at(triangle),
+                (None, Some(presence)) => known.presence_look(presence.0),
+                (None, None) => &[][..],
+            };
             Some((pinged.0, hit.point, look))
         });
         if let Some((pinged, point, look)) = hit {
             text.0 = world_position(point).map_or_else(
                 || "nothing there".to_owned(),
-                |at| reading(pinged, at, &patches, look),
+                |at| reading(pinged, at, &known, look),
             );
             *label = ProbeLabel {
                 at: point,

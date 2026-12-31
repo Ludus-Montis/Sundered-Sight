@@ -1,4 +1,4 @@
-use form::SeenIndex;
+use form::EntryIndex;
 
 use crate::{
     cells::CellVertices,
@@ -48,15 +48,15 @@ const AXES: [Axis; 3] = {
 pub(crate) fn each(
     field: &Field<'_>,
     cells: &CellVertices,
-    mut quad: impl FnMut([Vec3; 4], SeenIndex),
+    mut quad: impl FnMut([Vec3; 4], EntryIndex),
 ) {
     for i in OWN {
         for j in OWN {
             for k in OWN {
                 let start = [i, j, k];
                 for axis in &AXES {
-                    if let Some((corners, seen)) = crossing(field, cells, start, axis) {
-                        quad(corners, seen);
+                    if let Some((corners, entry)) = crossing(field, cells, start, axis) {
+                        quad(corners, entry);
                     }
                 }
             }
@@ -70,7 +70,7 @@ fn crossing(
     cells: &CellVertices,
     start: Index,
     axis: &Axis,
-) -> Option<([Vec3; 4], SeenIndex)> {
+) -> Option<([Vec3; 4], EntryIndex)> {
     let from = flat(start);
     let starts_solid = field.distance(from)? <= 0.0;
     if starts_solid == (field.distance(from + axis.along)? <= 0.0) {
@@ -87,12 +87,12 @@ fn crossing(
     let corners = [first?, second?, third?, fourth?];
     // Counter-clockwise about the axis, they face along it: from the start into the end.
     if starts_solid {
-        Some((corners, field.seen(start)?))
+        Some((corners, field.entry(start)?))
     } else {
         let [first, second, third, fourth] = corners;
         Some((
             [fourth, third, second, first],
-            field.seen(plus(start, axis.unit))?,
+            field.entry(plus(start, axis.unit))?,
         ))
     }
 }
