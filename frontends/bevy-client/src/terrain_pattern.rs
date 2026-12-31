@@ -18,7 +18,7 @@ const SHADER: &str = "embedded://bevy_client/shaders/terrain_pattern.wesl";
 pub type TerrainMaterial = ExtendedMaterial<StandardMaterial, TerrainPattern>;
 
 /// What the pattern is tuned by, the same for every face; what differs from face to face comes
-/// from the mesh. Field order must match `TerrainPattern` in the shader.
+/// from the mesh. Field order must match `TerrainPattern` in the shader, as a test checks.
 #[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
 pub struct TerrainPattern {
     /// Bumps per metre.
@@ -27,15 +27,51 @@ pub struct TerrainPattern {
     /// How strongly the speckle of coarseness shows.
     #[uniform(100)]
     pub grain_contrast: f32,
+    /// The speckle's size in metres on the finest surface.
+    #[uniform(100)]
+    pub fine_grain: f32,
+    /// The speckle's size in metres on the coarsest surface.
+    #[uniform(100)]
+    pub coarse_grain: f32,
+    /// Where, in the speckle's noise from 0 to 1, a speck starts to show.
+    #[uniform(100)]
+    pub speckle_low: f32,
+    /// Where it shows fully: the nearer to `speckle_low`, the sharper its edge.
+    #[uniform(100)]
+    pub speckle_high: f32,
+    /// How far the relief bends the surface at full roughness.
+    #[uniform(100)]
+    pub relief_strength: f32,
+    /// The perceptual roughness of the grippiest surface: its matte end.
+    #[uniform(100)]
+    pub matte: f32,
+    /// The perceptual roughness of the slickest surface: its glossy end.
+    #[uniform(100)]
+    pub glossy: f32,
+    /// How fine, in cells per pixel, a crease or speck gets before it starts to fade.
+    #[uniform(100)]
+    pub fade_from: f32,
+    /// How fine it gets before it has faded out, so it never shimmers.
+    #[uniform(100)]
+    pub fade_to: f32,
 }
 
 impl Default for TerrainPattern {
-    /// The spike's bump frequency (#147), and its grain contrast lowered from 0.5 by eye
-    /// (owner, 2026-12-31), so the relief leads.
+    /// The spike's tuning (#147), its grain contrast lowered from 0.5 by eye (owner,
+    /// 2026-12-31), so the relief leads.
     fn default() -> Self {
         Self {
             bump_frequency: 7.0,
             grain_contrast: 0.2,
+            fine_grain: 0.02,
+            coarse_grain: 0.16,
+            speckle_low: 0.35,
+            speckle_high: 0.65,
+            relief_strength: 0.42,
+            matte: 0.9,
+            glossy: 0.12,
+            fade_from: 0.5,
+            fade_to: 1.2,
         }
     }
 }
@@ -57,11 +93,11 @@ impl Plugin for TerrainPatternPlugin {
 }
 
 /// The terrain's material, white so each vertex's colour shows as it is, tuned by `tuning`.
+/// Its gloss comes from each face's slipperiness, in the shader.
 pub fn terrain_material(tuning: TerrainPattern) -> TerrainMaterial {
     TerrainMaterial {
         base: StandardMaterial {
             base_color: Color::WHITE,
-            perceptual_roughness: 0.95,
             ..default()
         },
         extension: tuning,

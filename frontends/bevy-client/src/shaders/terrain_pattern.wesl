@@ -16,11 +16,30 @@ import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
 };
 
-// Field order must match TerrainPattern in terrain_pattern.rs.
+// Field order must match TerrainPattern in terrain_pattern.rs, which documents each field;
+// a test there checks it.
 struct TerrainPattern {
     bump_frequency: f32,
     grain_contrast: f32,
+    fine_grain: f32,
+    coarse_grain: f32,
+    speckle_low: f32,
+    speckle_high: f32,
+    relief_strength: f32,
+    matte: f32,
+    glossy: f32,
+    fade_from: f32,
+    fade_to: f32,
 }
+
+// The relief's second octave: how strong it is beside the first, how much finer, and how far
+// its noise is offset so the two don't line up. Part of how the relief is built, not tuning.
+const OCTAVE_GAIN: f32 = 0.4;
+const OCTAVE_SCALE: f32 = 2.1;
+const OCTAVE_OFFSET: f32 = 17.0;
+
+// The middle of a scale: what a face without a UV channel is drawn at (pattern.rs's UNKNOWN).
+const UNKNOWN: f32 = 0.5;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100)
 var<uniform> tuning: TerrainPattern;
@@ -91,10 +110,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // A mesh without a UV channel gets a pipeline variant without that input; it draws at
     // the middle of each scale rather than failing to compile (pattern.rs's UNKNOWN). WESL's
     // conditional, @if, keeps or drops each block by Bevy's shader definitions.
-    var roughness = 0.5;
-    var coarseness = 0.5;
-    var slipperiness = 0.5;
-    var hardness_drawn = 0.5;
+    var roughness = UNKNOWN;
+    var coarseness = UNKNOWN;
+    var slipperiness = UNKNOWN;
+    var hardness_drawn = UNKNOWN;
     @if(VERTEX_UVS_A) {
         roughness = in.uv.x;
         coarseness = in.uv.y;
@@ -105,7 +124,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     // Creases finer than a pixel shimmer, so the hard profile fades to the soft one there.
     let bump_p = in.world_position.xyz * tuning.bump_frequency;
-    let crease_fade = 1.0 - smoothstep(0.5, 1.2, length(fwidth(bump_p)));
+    let crease_fade = 1.0 - smoothstep(tuning.fade_from, tuning.fade_to, length(fwidth(bump_p)));
     let hardness = hardness_drawn * crease_fade;
 
     // World space: the terrain's meshes are where the world is, so the pattern runs on
@@ -113,21 +132,22 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let p = in.world_position.xyz;
 
     // Coarseness: speckle in colour only, faded where finer than a pixel.
-    let grain_p = p / mix(0.02, 0.16, coarseness);
-    let grain = smoothstep(0.35, 0.65, noise(grain_p).value) * 2.0 - 1.0;
-    let grain_fade = 1.0 - smoothstep(0.5, 1.2, length(fwidth(grain_p)));
+    let grain_p = p / mix(tuning.fine_grain, tuning.coarse_grain, coarseness);
+    let grain = smoothstep(tuning.speckle_low, tuning.speckle_high, noise(grain_p).value) * 2.0 - 1.0;
+    let grain_fade = 1.0 - smoothstep(tuning.fade_from, tuning.fade_to, length(fwidth(grain_p)));
     let base = pbr_input.material.base_color;
     let tint = 1.0 + tuning.grain_contrast * grain * grain_fade;
     pbr_input.material.base_color = vec4<f32>(base.rgb * tint, base.a);
 
     // Roughness and hardness: relief in the normal only, two octaves.
-    let g = relief(bump_p, hardness) + 0.4 * 2.1 * relief(bump_p * 2.1 + 17.0, hardness);
+    let second = relief(bump_p * OCTAVE_SCALE + OCTAVE_OFFSET, hardness);
+    let g = relief(bump_p, hardness) + OCTAVE_GAIN * OCTAVE_SCALE * second;
     let n = pbr_input.N;
     let slope = g - n * dot(g, n);
-    pbr_input.N = normalize(n - slope * roughness * 0.42);
+    pbr_input.N = normalize(n - slope * roughness * tuning.relief_strength);
 
     // Slipperiness: gloss; Bevy's perceptual_roughness is its inverse.
-    pbr_input.material.perceptual_roughness = mix(0.9, 0.12, slipperiness);
+    pbr_input.material.perceptual_roughness = mix(tuning.matte, tuning.glossy, slipperiness);
 
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,
