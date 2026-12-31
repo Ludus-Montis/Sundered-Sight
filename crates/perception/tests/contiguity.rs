@@ -2,7 +2,9 @@
 //! (`specs/0130-the-stone-thats-soft.md`, 3b.3b settled points 2 and 8).
 //!
 //! Written before the implementation. A stretch is the wall's surface samples with the
-//! patch's look, joined to it through face neighbours with that look and within 2 m of it.
+//! patch's look, joined to it through face neighbours with that look, within the patch's
+//! region and its neighbours: no reach in metres (Decision 0130-8). One left with no samples
+//! is dropped.
 //! Sight sees the wall (`fixtures`); touch feels chalk or rock on its face.
 #![expect(
     clippy::expect_used,
@@ -45,15 +47,15 @@ fn a_patch_guesses_the_surface_joined_to_it() {
     assert_eq!(others, ["stone"], "what the look is taken for");
     assert_eq!(reading.features, known_by(&grey(), Sight));
 
-    for sample in [surface(2.0, 2.0), surface(0.5, 1.0), surface(3.75, 2.75)] {
+    for sample in [surface(2.0, 2.0), surface(0.0, 0.0), surface(3.75, 3.75)] {
         assert!(samples.contains(&sample), "{sample:?} is joined and near");
     }
     assert!(
         samples.iter().all(|sample| {
             let on_surface = (sample.y.metres() - SURFACE).abs() < 1e-9;
-            on_surface && sample.distance_to(felt).metres() <= 2.0
+            on_surface
         }),
-        "only surface samples, within 2 m"
+        "only surface samples, however far they are joined"
     );
     assert!(
         !samples.contains(&at(2.0, 2.25, 2.0)),
@@ -70,7 +72,7 @@ fn a_patch_guesses_the_surface_joined_to_it() {
 }
 
 #[test]
-fn a_stretch_stops_at_a_break_and_at_its_reach() {
+fn a_stretch_stops_only_at_a_break() {
     // Brown stone through the wall at x = 3 m, and a slot of open air through it at z = 1 m.
     let broken = wall(0, |x, _, z| {
         if (x - 3.0).abs() < 1e-9 {
@@ -110,8 +112,7 @@ fn a_stretch_stops_at_a_break_and_at_its_reach() {
         ],
     );
     let samples = the_stretch(&plain);
-    assert!(samples.contains(&surface(2.75, 1.0)), "1.75 m off");
-    assert!(!samples.contains(&surface(3.25, 1.0)), "2.25 m off");
+    assert!(samples.contains(&surface(3.75, 3.75)), "3.9 m off, joined");
 }
 
 #[test]
@@ -140,6 +141,8 @@ fn a_stretch_reaches_into_the_next_region() {
 
 #[test]
 fn the_last_patch_felt_guesses() {
+    // A chalk patch and a rock patch on one look: the rock, felt last, takes the whole
+    // joined surface, and the chalk's stretch, left with none, is dropped.
     let perception = after(
         background(),
         &[
@@ -150,25 +153,16 @@ fn the_last_patch_felt_guesses() {
     );
 
     let held = stretches(&perception);
-    assert_eq!(held.len(), 2);
-    let ((chalk_samples, _), (rock_samples, rock_reading)) = (&held[0], &held[1]);
+    assert_eq!(held.len(), 1, "the chalk's stretch is dropped");
+    let (samples, reading) = &held[0];
     assert!(
-        rock_samples.contains(&surface(2.0, 2.0)),
-        "nearer the rock felt last"
+        samples.contains(&surface(0.25, 2.0)),
+        "all of the joined surface"
     );
-    assert!(
-        !chalk_samples.contains(&surface(2.0, 2.0)),
-        "taken from the chalk's"
-    );
-    assert!(
-        chalk_samples.contains(&surface(0.25, 2.0)),
-        "beyond the rock's reach"
-    );
-
-    let guess = rock_reading.guess.as_ref().expect("a guess");
+    let guess = reading.guess.as_ref().expect("a guess");
     assert_eq!(name(&guess.kind), "stone");
     assert_eq!((guess.by, guess.nearby), (Touch, true));
-    let others = rock_reading
+    let others = reading
         .others
         .iter()
         .map(|kind| kind.name.clone())
@@ -197,10 +191,19 @@ fn a_guess_changes_only_when_a_patch_is_felt() {
 
 #[test]
 fn an_older_stretch_learns_what_it_could_be() {
+    // Brown stone through the wall at x = 2 m parts it: the rock's stretch, left of it, is
+    // never taken by the chalk's, right of it, though both are grey stone's look.
+    let parted = wall(0, |x, _, _| {
+        if (x - 2.0).abs() < 1e-9 {
+            Made::Brown
+        } else {
+            Made::Grey
+        }
+    });
     let perception = after(
         background(),
         &[
-            seen(&grey_wall(0), 1),
+            seen(&parted, 1),
             touched(on_face(0.5, 0.5), felt_rock(), 2),
             touched(on_face(3.5, 3.5), felt_chalk(), 3),
         ],

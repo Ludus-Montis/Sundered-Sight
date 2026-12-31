@@ -385,3 +385,56 @@ fn what_is_known_follows_updates() {
     known.apply(&Update::Change(look(1, grey_stone(), learned)));
     assert_eq!(ping(&known), "looks like stone");
 }
+
+// Decision 0130-8: a look's lightness is worded when well off the middle: "white" at an OKLab
+// lightness of 0.9 or more, "dark" at 0.4 or less.
+
+/// A reading of a look in `srgb`, hard and rough to sight, guessed `guess`.
+fn coloured(srgb: [u8; 3], guess: Option<Guess>) -> Reading {
+    let mut features = grey_stone();
+    features[0] = Feature::Colour(form::PerceivedColour::from_srgb(srgb));
+    Reading {
+        broader: Some(named(1, "rock")),
+        guess,
+        others: Vec::new(),
+        features: known(&features, &[Sight]),
+        substance: Vec::new(),
+    }
+}
+
+#[test]
+fn a_looks_lightness_is_worded() {
+    let stone = || guess(named(2, "stone"), Sight, false);
+    assert_eq!(
+        worded(&coloured([0xec, 0xeb, 0xe4], stone())),
+        "looks like white stone"
+    );
+    assert_eq!(
+        worded(&coloured([0xc7, 0xc7, 0xbd], stone())),
+        "looks like stone"
+    );
+    assert_eq!(
+        worded(&coloured([0x30, 0x2e, 0x2a], stone())),
+        "looks like dark stone"
+    );
+    assert_eq!(
+        worded(&coloured(
+            [0xec, 0xeb, 0xe4],
+            guess(soft_stuff(), Touch, true)
+        )),
+        "looks like white, soft, smooth rock",
+        "by what was felt nearby, still as it looks"
+    );
+    assert_eq!(
+        worded(&coloured(
+            [0xec, 0xeb, 0xe4],
+            guess(soft_stuff(), Touch, false)
+        )),
+        "feels like soft, smooth rock",
+        "touch doesn't make out colour"
+    );
+    assert_eq!(
+        worded(&coloured([0xec, 0xeb, 0xe4], None)),
+        "looks white, hard, rough, fine and grippy"
+    );
+}

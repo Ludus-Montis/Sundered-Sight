@@ -1,7 +1,8 @@
 //! Spec 0006, 3a.5 R2: `game` builds the session and hands it over (`specs/0006-the-split.md`).
 //! Spec 0130, 3b.1 R4: it builds it from the repository's content (`content/`); 3b.2 R8:
 //! walking into its walls is felt; 3b.3a R16: with texture, and sliding along them; 3b.3b
-//! R26: the character expects stone and earth, and the chalk leaves the stone in doubt.
+//! R26: the character expects stone and earth, and the chalk teaches its look and no more
+//! (Decision 0130-8).
 //!
 //! Written before the implementation. Fake frontends stand in for the client: each records
 //! what the session sends it, and can drive the session, then ends as the test asks. The
@@ -209,7 +210,7 @@ fn content_that_does_not_load_fails_play() {
 }
 
 /// Spec 0130, 3b.1 R11: the room is seen by its content's colours (`content/base/`): soil as
-/// earth, and rock and chalk alike as grey stone, through the whole game.
+/// earth, rock as grey stone, and chalk paler, as white stone (Decision 0130-8).
 #[test]
 fn the_room_is_seen_by_its_contents_colours() {
     let seen = Rc::new(RefCell::new(Seen::default()));
@@ -250,8 +251,8 @@ fn the_room_is_seen_by_its_contents_colours() {
     );
     assert_eq!(
         seen_at(3.0, 7.5, 1.0),
-        colour([0xc7, 0xc7, 0xbd]),
-        "the chalk, alike"
+        colour([0xec, 0xeb, 0xe4]),
+        "the chalk, paler"
     );
 }
 
@@ -467,23 +468,42 @@ fn guessed_soft_along(held: &[Belief]) -> Vec<f64> {
 }
 
 #[test]
-fn touching_the_chalk_leaves_the_stone_in_doubt() {
+fn touching_the_chalk_teaches_its_look_and_no_more() {
     use form::SenseKind::{Sight, Touch};
 
     let held = held_after_touching_the_chalk();
+    let look_of = |srgb: [u8; 3]| {
+        let colour = form::Feature::Colour(form::PerceivedColour::from_srgb(srgb));
+        read(
+            &held,
+            move |content| matches!(content, BeliefContent::Look { features, .. } if features.first() == Some(&colour)),
+        )
+    };
+    let names = |reading: &view::Reading| {
+        reading
+            .others
+            .iter()
+            .map(|kind| kind.name.clone())
+            .collect::<Vec<_>>()
+    };
 
-    let grey = form::Feature::Colour(form::PerceivedColour::from_srgb([0xc7, 0xc7, 0xbd]));
-    let look = read(
-        &held,
-        |content| matches!(content, BeliefContent::Look { features, .. } if features.first() == Some(&grey)),
+    let white = look_of([0xec, 0xeb, 0xe4]);
+    assert_eq!(
+        guessed(white),
+        (Some("stone".to_owned()), Sight, false),
+        "white stone, seen"
     );
-    assert_eq!(guessed(look), (Some("stone".to_owned()), Sight, false));
-    let others = look
-        .others
-        .iter()
-        .map(|kind| kind.name.clone())
-        .collect::<Vec<_>>();
-    assert_eq!(others, [None], "or the kind the chalk taught");
+    assert_eq!(
+        names(white),
+        [None],
+        "it could be the kind the chalk taught"
+    );
+    let grey = look_of([0xc7, 0xc7, 0xbd]);
+    assert_eq!(guessed(grey), (Some("stone".to_owned()), Sight, false));
+    assert!(
+        names(grey).is_empty(),
+        "the rock's look learned nothing from the chalk's"
+    );
 
     let chalk_patch = read(
         &held,
@@ -492,12 +512,9 @@ fn touching_the_chalk_leaves_the_stone_in_doubt() {
     assert_eq!(guessed(chalk_patch), (None, Touch, false));
 
     let xs = guessed_soft_along(&held);
+    assert!(!xs.is_empty(), "the chalk around the patch is guessed soft");
     assert!(
-        xs.iter().any(|x| *x < 2.0),
-        "rock past the seam at x = 2 m is guessed soft by what was felt nearby: {xs:?}"
-    );
-    assert!(
-        xs.iter().all(|x| *x < 5.0),
-        "rock 2.5 m past the chalk's end still reads as its look, stone: {xs:?}"
+        xs.iter().all(|x| (2.0..=4.0).contains(x)),
+        "only the chalk, from x = 2 m to 4 m, never the rock past its seams: {xs:?}"
     );
 }
