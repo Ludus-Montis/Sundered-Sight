@@ -5,6 +5,7 @@
 mod axes;
 mod camera;
 pub mod capture;
+mod colour_name;
 mod cue;
 mod draw;
 mod face_colours;

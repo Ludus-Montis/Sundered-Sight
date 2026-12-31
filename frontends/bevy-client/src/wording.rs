@@ -1,13 +1,14 @@
 //! How the probe words a reading perception sent (spec 0130, 3b.3b; Decisions 0130-7,
-//! 0130-10 to 0130-12). Where no later sense disputes the guess of the sense that first made a
-//! surface out, the kind alone: "stone", "earth", and by sight a look's lightness where it is
-//! well off the middle, "white stone". Where a later sense found another kind, both, each with
-//! its verb on a line of its own: "looks like white stone", then "felt soft and smooth". A
-//! named kind by its name; an unnamed one by what set it apart and the named kind it is grouped
-//! under ("soft, smooth rock"), else by what set it apart ("soft and smooth"); with no guess,
-//! what was made out, under each sense's verb ("looks hard, rough, fine and grippy"). What else
-//! it could be, and how each sense knows it, wait for a view of what is known (#154). It words
-//! what perception decided, and decides nothing itself.
+//! 0130-10 to 0130-13). Where no later sense disputes the guess of the sense that first made a
+//! surface out, the kind alone: "stone", "earth", and by sight the look's colour, "light grey
+//! stone". Where a later sense found another kind, both, each with its verb on a line of its
+//! own: "looks like white stone", then "felt soft and smooth". Words come in English order:
+//! physical qualities, then colour, then the kind ("soft, smooth white rock"). A named kind by
+//! its name; an unnamed one under the named kind it is grouped under, else by its words alone
+//! ("soft and smooth"); with no guess, what was made out, under each sense's verb ("looks
+//! white, hard, rough, fine and grippy"). What else it could be, and how each sense knows it,
+//! wait for a view of what is known (#154). It words what perception decided, and decides
+//! nothing itself.
 //!
 //! Watched (#153): how what the character knows reaches the player; names (#149) and
 //! languages (#148) will come through here.
@@ -17,8 +18,10 @@
 //! slipperiness each one of two words, by whether the middle is below or above 0.5, and left
 //! out at exactly 0.5, where the bands were blurred across it.
 
-use form::{Bands, Feature, PerceivedColour, SenseKind};
+use form::{Bands, Feature, SenseKind};
 use view::{Guess, KnownFeature, KnownKind, Reading};
+
+use crate::colour_name::colour_name;
 
 /// How `reading` is worded for the player: its guess alone, or where a later sense found
 /// another kind, both with their verbs on lines of their own; "nothing made out" when it says
@@ -37,11 +40,11 @@ pub fn worded(reading: &Reading) -> String {
         .guess
         .as_ref()
         .map(|guess| {
-            let light = match guess.by {
-                SenseKind::Sight => lightness_of(reading),
+            let colour = match guess.by {
+                SenseKind::Sight => colour_of(reading),
                 SenseKind::Touch => None,
             };
-            let phrase = phrase(&guess.kind, reading.broader.as_ref(), light);
+            let phrase = phrase(&guess.kind, reading.broader.as_ref(), colour);
             if later.is_some() {
                 with_verb(present(guess.by), phrase)
             } else {
@@ -70,28 +73,48 @@ struct Phrase {
     noun: bool,
 }
 
-/// `kind`, `light` leading where sight made one out (Decision 0130-8): by its name; unnamed,
-/// by what set it apart and the named kind `broader`; else by what set it apart alone, empty
-/// when nothing did.
-fn phrase(kind: &KnownKind, broader: Option<&KnownKind>, light: Option<&'static str>) -> Phrase {
-    let apart = light
-        .into_iter()
-        .chain(apart_words(kind))
-        .collect::<Vec<_>>();
+/// `kind`, its words in English order (Decision 0130-13): what set it apart, a physical
+/// quality, then `colour` where sight made one out, then the noun. By its name; unnamed, by the
+/// named kind `broader`; else by its words alone, listed ("soft, smooth and white"), empty when
+/// it has none.
+fn phrase(kind: &KnownKind, broader: Option<&KnownKind>, colour: Option<String>) -> Phrase {
+    let qualities = apart_words(kind).collect::<Vec<_>>();
+    let words = attributive(&qualities, colour.as_deref());
     match (&kind.name, broader.and_then(|kind| kind.name.as_ref())) {
-        (Some(name), _) => Phrase {
-            text: light.map_or_else(|| name.clone(), |light| format!("{light} {name}")),
-            noun: true,
-        },
-        (None, Some(broader)) if !apart.is_empty() => Phrase {
-            text: format!("{} {broader}", apart.join(", ")),
-            noun: true,
-        },
+        (Some(noun), _) => noun_phrase(words, noun),
+        (None, Some(noun)) if !words.is_empty() => noun_phrase(words, noun),
         (None, _) => Phrase {
-            text: listed(&apart),
+            text: listed(
+                &qualities
+                    .into_iter()
+                    .map(str::to_owned)
+                    .chain(colour)
+                    .collect::<Vec<_>>(),
+            ),
             noun: false,
         },
     }
+}
+
+/// `qualities` then `colour`, before a noun: words of one category joined by commas, the
+/// categories by a space ("soft, smooth white").
+fn attributive(qualities: &[&str], colour: Option<&str>) -> String {
+    let qualities = qualities.join(", ");
+    [qualities.as_str(), colour.unwrap_or_default()]
+        .into_iter()
+        .filter(|words| !words.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `noun`, after `words` if any.
+fn noun_phrase(words: String, noun: &str) -> Phrase {
+    let text = if words.is_empty() {
+        noun.to_owned()
+    } else {
+        format!("{words} {noun}")
+    };
+    Phrase { text, noun: true }
 }
 
 /// `phrase` under `verb`: "looks like stone" for a noun, "felt soft and smooth" for what set a
@@ -120,15 +143,17 @@ fn past(sense: SenseKind) -> &'static str {
     }
 }
 
-/// The words for what set `kind` apart.
+/// The words for what set `kind` apart: banded properties, physical qualities.
 fn apart_words(kind: &KnownKind) -> impl Iterator<Item = &'static str> + '_ {
-    kind.apart.iter().filter_map(|&feature| word_for(feature))
+    kind.apart
+        .iter()
+        .filter_map(|&feature| quality_word(feature))
 }
 
 /// What was made out, each run of features made out by the same senses under its own verb:
 /// "looks hard and rough", "looks hard, feels soft", "looks and feels hard"; empty for none.
 fn features_worded(features: &[KnownFeature]) -> String {
-    let mut runs: Vec<(String, Vec<&'static str>)> = Vec::new();
+    let mut runs: Vec<(String, Vec<String>)> = Vec::new();
     for known in features {
         let Some(word) = word_for(known.feature) else {
             continue;
@@ -147,7 +172,8 @@ fn features_worded(features: &[KnownFeature]) -> String {
 }
 
 /// `words` as a list: "a", "a and b", "a, b and c".
-fn listed(words: &[&str]) -> String {
+fn listed<S: AsRef<str>>(words: &[S]) -> String {
+    let words = words.iter().map(AsRef::as_ref).collect::<Vec<_>>();
     match words.split_last() {
         None => String::new(),
         Some((last, [])) => (*last).to_owned(),
@@ -161,13 +187,13 @@ fn verb_for(by: &[SenseKind]) -> String {
     verbs.join(" and ")
 }
 
-/// The lightness word for what sight made out in `reading`, if any.
-fn lightness_of(reading: &Reading) -> Option<&'static str> {
+/// The name of the colour sight made out in `reading`, if any (Decision 0130-13).
+fn colour_of(reading: &Reading) -> Option<String> {
     reading
         .features
         .iter()
         .find_map(|known| match known.feature {
-            Feature::Colour(colour) => lightness(colour),
+            Feature::Colour(colour) => Some(colour_name(colour)),
             Feature::Hardness(_)
             | Feature::Roughness(_)
             | Feature::Coarseness(_)
@@ -175,24 +201,20 @@ fn lightness_of(reading: &Reading) -> Option<&'static str> {
         })
 }
 
-/// "white" at an OKLab lightness of 0.9 or more, "dark" at 0.4 or less, nothing between
-/// (Decision 0130-8): grey stone gets no word, chalk "white".
-fn lightness(colour: PerceivedColour) -> Option<&'static str> {
-    let [lightness, _, _] = colour.oklab();
-    if lightness >= 0.9 {
-        Some("white")
-    } else if lightness <= 0.4 {
-        Some("dark")
-    } else {
-        None
+/// The word for one feature: a colour by its name, a banded property as [`quality_word`]
+/// says.
+fn word_for(feature: Feature) -> Option<String> {
+    match feature {
+        Feature::Colour(colour) => Some(colour_name(colour)),
+        banded => quality_word(banded).map(str::to_owned),
     }
 }
 
-/// The word for one feature: a colour by its lightness, a banded property by its middle;
-/// `None` for a colour near the middle, or a middle exactly between two words.
-fn word_for(feature: Feature) -> Option<&'static str> {
+/// The word for a banded property, a physical quality, by the middle of its bands; `None` for
+/// a colour, or a middle exactly between two words.
+fn quality_word(feature: Feature) -> Option<&'static str> {
     match feature {
-        Feature::Colour(colour) => lightness(colour),
+        Feature::Colour(_) => None,
         Feature::Hardness(bands) => Some(hardness_word(bands.middle())),
         Feature::Roughness(bands) => either(bands, "smooth", "rough"),
         Feature::Coarseness(bands) => either(bands, "fine", "coarse"),
