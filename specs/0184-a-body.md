@@ -15,8 +15,9 @@ of it (#53).
 anatomy and whose hits land by limb and joint (#89).
 
 ## Who writes what
-The agent drafts this spec. Who writes each step's tests and code is the owner's call at
-the start of the slice, and of each step if it changes.
+Settled with the owner (2026-12-31) for the whole slice: the agent interviews the owner for
+each choice and Decision, writes this spec and the red tests in full, then the code in full,
+and walks the owner through each step of the process, with the code shown.
 
 ## How this spec grows
 As specs 0006 and 0130 did: only choices that shape later steps are settled up front, and
