@@ -23,7 +23,7 @@ pub(crate) fn of_patch(
     made: MadeOut<'_>,
 ) -> (Reading, Option<usize>) {
     let Some(look) = look else {
-        return of_unseen(knowledge, made);
+        return of_patch_without_look(knowledge, made);
     };
     let taken = look.candidates().find(|&kind| {
         knowledge
@@ -35,9 +35,10 @@ pub(crate) fn of_patch(
     (reading, taken)
 }
 
-/// A patch made out as `made` where no look was, and the kind it is taken to be: guessed by
-/// `made`'s sense as a look is by its own (Decision 0130-11).
-fn of_unseen(knowledge: &Knowledge, made: MadeOut<'_>) -> (Reading, Option<usize>) {
+/// A patch made out as `made` with no look to read it against, whichever sense made it out,
+/// and the kind it is taken to be: guessed by `made`'s sense as a look is by its own (Decision
+/// 0130-11).
+fn of_patch_without_look(knowledge: &Knowledge, made: MadeOut<'_>) -> (Reading, Option<usize>) {
     let (guess, others) = knowledge.guessed(made.by, made.features);
     // Its candidates without a new list: the guess alone, or with none, its others.
     let candidates = match &guess {

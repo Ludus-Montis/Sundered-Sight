@@ -392,10 +392,11 @@ fn a_surprise_unlike_any_learned_kind_teaches_another() {
     );
 }
 
-// Decision 0130-11: what a belief is first made out by decides it.
+// Decision 0130-11: what a belief is first made out by decides it. Here touch makes out a
+// patch where nothing was seen, so touch's own guess is the patch's.
 
 #[test]
-fn a_patch_unseen_is_guessed_by_touch() {
+fn a_patch_with_no_look_is_guessed_by_its_own_sense() {
     let perception = after(background(), &[touched(on_face(2.0, 1.0), felt_rock(), 1)]);
 
     let held = patches(&perception);
