@@ -216,12 +216,15 @@ fn against(wall: f64, at: f64) -> bool {
     (wall - at).abs() <= radius + tick + spacing + TOLERANCE
 }
 
+/// Frames a weighted walk takes to come to rest: 80 kg on 500 N stops from walking speed in
+/// about a quarter of a second (spec 0184, 4.1 point 8).
+const SETTLING_FRAMES: usize = 10;
+
 #[test]
 fn the_rooms_walk_is_seen_standing_until_told_and_opposite_keys_cancel() {
     let legs = replay_the_rooms_walk();
     let first = legs.first().expect("the walk has legs");
-    let last = legs.last().expect("the walk has legs");
-    for leg in [first, leg(&legs, &["a", "d"], 0), last] {
+    for leg in [first, leg(&legs, &["a", "d"], 0)] {
         assert!(
             distance(leg.start, leg.end()) < TOLERANCE,
             "{:?} moved it from {:?} to {:?}",
@@ -230,13 +233,21 @@ fn the_rooms_walk_is_seen_standing_until_told_and_opposite_keys_cancel() {
             leg.end()
         );
     }
+    let last = legs.last().expect("the walk has legs");
+    let rest = last.path[SETTLING_FRAMES - 1];
+    assert!(
+        distance(rest, last.end()) < TOLERANCE,
+        "letting go, it came to rest at {rest:?} and stayed, not moving on to {:?}",
+        last.end()
+    );
 }
 
 /// A step's x and y, as across a wall and along it.
 type AcrossAlong = fn((f64, f64)) -> (f64, f64);
 
 /// Spec 0130, 3b.3a R12: a diagonal walks at walking speed, meets its wall and slides along
-/// it at cos 45° of the pace (Decision 0130-4 point 5); it no longer stops dead.
+/// it at cos 45° of the pace (Decision 0130-4 point 5); it no longer stops dead. Weighted,
+/// it speeds up to walking speed and no faster (spec 0184, 4.1 point 8).
 #[test]
 fn the_rooms_walk_is_seen_going_diagonally_and_sliding_along_walls() {
     let legs = replay_the_rooms_walk();
@@ -252,12 +263,17 @@ fn the_rooms_walk_is_seen_going_diagonally_and_sliding_along_walls() {
         let (across, along) = steps
             .iter()
             .copied()
-            .find(|&(across, along)| across.hypot(along) >= TOLERANCE)
-            .expect("the leg moves");
+            .find(|&(across, along)| (across.hypot(along) - tick).abs() < TOLERANCE)
+            .expect("the leg reaches walking speed");
         assert!(
-            (across.abs() - along.abs()).abs() < TOLERANCE
-                && (across.hypot(along) - tick).abs() < TOLERANCE,
-            "{keys:?} set off diagonally at walking speed, not ({across}, {along})"
+            (across.abs() - along.abs()).abs() < TOLERANCE,
+            "{keys:?} reached walking speed diagonally, not ({across}, {along})"
+        );
+        assert!(
+            steps
+                .iter()
+                .all(|&(across, along)| across.hypot(along) <= tick + TOLERANCE),
+            "{keys:?} never walked faster than walking speed: {steps:?}"
         );
         let end = across_along((leg.end().0, leg.end().1)).0;
         assert!(
