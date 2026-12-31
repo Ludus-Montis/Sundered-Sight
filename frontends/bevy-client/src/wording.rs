@@ -145,6 +145,7 @@ impl SenseWords for SenseKind {
         match self {
             SenseKind::Sight => "looks",
             SenseKind::Touch => "feels",
+            SenseKind::Echolocation => "echoes",
         }
     }
 
@@ -152,6 +153,7 @@ impl SenseWords for SenseKind {
         match self {
             SenseKind::Sight => "looked",
             SenseKind::Touch => "felt",
+            SenseKind::Echolocation => "echoed",
         }
     }
 }
