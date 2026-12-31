@@ -1,14 +1,13 @@
 //! How the probe words a reading perception sent (spec 0130, 3b.3b; Decisions 0130-7,
-//! 0130-10, 0130-11): what the sense that first made a surface out takes it to be, then on a
-//! line of its own, only where a later sense found another kind, what that found; nothing else.
-//! A guess by a named kind's name ("looks like stone", "feels like stone"), an unnamed one by
-//! what set it apart and the named kind it is grouped under ("looks like soft, smooth rock"),
-//! else described ("looks soft and smooth"); with no guess, what was made out ("looks hard,
-//! rough, fine and grippy"); a look's lightness leads where it is well off the middle ("looks
-//! like white stone"). What a later sense found, in the past: "felt like stone", or by what
-//! set it apart, "felt soft and smooth". What else it could be, and how each sense knows it,
-//! wait for a view of what is known (#154). It words what perception decided, and decides
-//! nothing itself.
+//! 0130-10 to 0130-12). Where no later sense disputes the guess of the sense that first made a
+//! surface out, the kind alone: "stone", "earth", and by sight a look's lightness where it is
+//! well off the middle, "white stone". Where a later sense found another kind, both, each with
+//! its verb on a line of its own: "looks like white stone", then "felt soft and smooth". A
+//! named kind by its name; an unnamed one by what set it apart and the named kind it is grouped
+//! under ("soft, smooth rock"), else by what set it apart ("soft and smooth"); with no guess,
+//! what was made out, under each sense's verb ("looks hard, rough, fine and grippy"). What else
+//! it could be, and how each sense knows it, wait for a view of what is known (#154). It words
+//! what perception decided, and decides nothing itself.
 //!
 //! Watched (#153): how what the character knows reaches the player; names (#149) and
 //! languages (#148) will come through here.
@@ -21,24 +20,36 @@
 use form::{Bands, Feature, PerceivedColour, SenseKind};
 use view::{Guess, KnownFeature, KnownKind, Reading};
 
-/// How `reading` is worded for the player: its guess, then on a new line what a later sense
-/// found, if that is another kind; "nothing made out" when it says nothing.
+/// How `reading` is worded for the player: its guess alone, or where a later sense found
+/// another kind, both with their verbs on lines of their own; "nothing made out" when it says
+/// nothing.
 ///
 /// Cost: a few small allocations, only when a ping reads.
 pub fn worded(reading: &Reading) -> String {
-    // A guess with nothing to word it by is described as a reading with none is.
-    let first = reading
-        .guess
-        .as_ref()
-        .map(|guess| guess_worded(guess, reading.broader.as_ref(), lightness_of(reading)))
-        .filter(|worded| !worded.is_empty())
-        .unwrap_or_else(|| features_worded(&reading.features));
     let later = reading
         .found
         .as_ref()
         .filter(|found| differs(reading.guess.as_ref(), found))
-        .map(found_worded)
+        .map(|found| with_verb(past(found.by), phrase(&found.kind, None, None)))
         .filter(|worded| !worded.is_empty());
+    // A guess with nothing to word it by is described as a reading with none is.
+    let first = reading
+        .guess
+        .as_ref()
+        .map(|guess| {
+            let light = match guess.by {
+                SenseKind::Sight => lightness_of(reading),
+                SenseKind::Touch => None,
+            };
+            let phrase = phrase(&guess.kind, reading.broader.as_ref(), light);
+            if later.is_some() {
+                with_verb(present(guess.by), phrase)
+            } else {
+                phrase.text
+            }
+        })
+        .filter(|worded| !worded.is_empty())
+        .unwrap_or_else(|| features_worded(&reading.features));
     match (first.is_empty(), later) {
         (true, None) => "nothing made out".to_owned(),
         (true, Some(later)) => later,
@@ -52,48 +63,60 @@ fn differs(guess: Option<&Guess>, found: &Guess) -> bool {
     guess.is_none_or(|guess| guess.kind.id != found.kind.id)
 }
 
-/// A guess, asserted: "looks" by sight, "feels" by touch; like a named kind or like an unnamed
-/// one under the named kind `broader`; else described by what set it apart; empty when nothing
-/// set it apart either. A look's `light`ness leads by sight (Decision 0130-8): touch doesn't
-/// make out colour.
-fn guess_worded(guess: &Guess, broader: Option<&KnownKind>, light: Option<&'static str>) -> String {
-    let (verb, light) = match guess.by {
-        SenseKind::Sight => ("looks", light),
-        SenseKind::Touch => ("feels", None),
-    };
-    let kind = &guess.kind;
+/// A kind as the ping words it, and whether that is a noun ("stone", "soft, smooth rock") or
+/// only what set it apart ("soft and smooth").
+struct Phrase {
+    text: String,
+    noun: bool,
+}
+
+/// `kind`, `light` leading where sight made one out (Decision 0130-8): by its name; unnamed,
+/// by what set it apart and the named kind `broader`; else by what set it apart alone, empty
+/// when nothing did.
+fn phrase(kind: &KnownKind, broader: Option<&KnownKind>, light: Option<&'static str>) -> Phrase {
     let apart = light
         .into_iter()
         .chain(apart_words(kind))
         .collect::<Vec<_>>();
     match (&kind.name, broader.and_then(|kind| kind.name.as_ref())) {
-        (Some(name), _) => match light {
-            Some(light) => format!("{verb} like {light} {name}"),
-            None => format!("{verb} like {name}"),
+        (Some(name), _) => Phrase {
+            text: light.map_or_else(|| name.clone(), |light| format!("{light} {name}")),
+            noun: true,
         },
-        (None, Some(broader)) if !apart.is_empty() => {
-            format!("{verb} like {} {broader}", apart.join(", "))
-        }
-        (None, _) if !apart.is_empty() => format!("{verb} {}", listed(&apart)),
-        (None, _) => String::new(),
+        (None, Some(broader)) if !apart.is_empty() => Phrase {
+            text: format!("{} {broader}", apart.join(", ")),
+            noun: true,
+        },
+        (None, _) => Phrase {
+            text: listed(&apart),
+            noun: false,
+        },
     }
 }
 
-/// What a later sense found, in the past: "felt" by touch, "looked" by sight; like a named kind,
-/// else what set it apart ("felt soft and smooth"); empty when nothing set it apart.
-fn found_worded(found: &Guess) -> String {
-    let verb = match found.by {
+/// `phrase` under `verb`: "looks like stone" for a noun, "felt soft and smooth" for what set a
+/// kind apart; empty for an empty phrase.
+fn with_verb(verb: &str, phrase: Phrase) -> String {
+    match (phrase.text.is_empty(), phrase.noun) {
+        (true, _) => String::new(),
+        (false, true) => format!("{verb} like {}", phrase.text),
+        (false, false) => format!("{verb} {}", phrase.text),
+    }
+}
+
+/// The verb for a guess by `sense`.
+fn present(sense: SenseKind) -> &'static str {
+    match sense {
+        SenseKind::Sight => "looks",
+        SenseKind::Touch => "feels",
+    }
+}
+
+/// The verb for what a later `sense` found.
+fn past(sense: SenseKind) -> &'static str {
+    match sense {
         SenseKind::Sight => "looked",
         SenseKind::Touch => "felt",
-    };
-    if let Some(name) = &found.kind.name {
-        return format!("{verb} like {name}");
-    }
-    let apart = apart_words(&found.kind).collect::<Vec<_>>();
-    if apart.is_empty() {
-        String::new()
-    } else {
-        format!("{verb} {}", listed(&apart))
     }
 }
 
@@ -134,13 +157,7 @@ fn listed(words: &[&str]) -> String {
 
 /// The verb for what `by` made out: "looks" by sight, "feels" by touch, joined by "and".
 fn verb_for(by: &[SenseKind]) -> String {
-    let verbs = by
-        .iter()
-        .map(|sense| match sense {
-            SenseKind::Sight => "looks",
-            SenseKind::Touch => "feels",
-        })
-        .collect::<Vec<_>>();
+    let verbs = by.iter().map(|&sense| present(sense)).collect::<Vec<_>>();
     verbs.join(" and ")
 }
 
