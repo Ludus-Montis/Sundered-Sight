@@ -219,6 +219,7 @@ fn presences_and_places_share_one_id_sequence() {
             BeliefContent::Presence { .. } => "presence",
             BeliefContent::Place(_) => "place",
             BeliefContent::Patch { .. } => "patch",
+            BeliefContent::Look { .. } => "look",
         })
         .collect();
     assert_eq!(

@@ -3,12 +3,16 @@
 //! frontend through `api::Frontend`, and names none. The binary that picks one is
 //! `sundered-sight`.
 
+mod backgrounds_file;
+mod categories;
 mod content;
 mod content_dir;
 mod content_error;
 mod content_file;
 mod file_error;
 mod game_error;
+mod kinds_file;
+mod knowing;
 mod labelled;
 mod materials_file;
 mod naming;
@@ -38,7 +42,8 @@ pub fn play(frontend: Box<dyn Frontend>, content: &Path) -> Result<(), GameError
 }
 
 /// The player's session, as `play` hands it to a frontend: the world of the content in
-/// `content`, with the character standing at its spawn point.
+/// `content`, with the character standing at its spawn point, knowing what its background
+/// teaches.
 ///
 /// # Errors
 /// - [`GameError::Content`] if the content can't be loaded.
@@ -49,12 +54,13 @@ pub fn session(content: &Path) -> Result<Box<dyn Session>, GameError> {
         mut world,
         spawn_point,
         physique,
+        knowledge,
     } = Content::load(content)
         .map_err(GameError::Content)?
         .into_parts();
     let character = world
         .spawn_creature(spawn_point, physique)
         .map_err(GameError::Spawn)?;
-    let session = PlaySession::new(world, character).map_err(GameError::Session)?;
+    let session = PlaySession::new(world, character, knowledge).map_err(GameError::Session)?;
     Ok(Box::new(session))
 }

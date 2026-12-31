@@ -1,6 +1,7 @@
+use form::{PlaceForm, SampledVolume};
 use observation::{Noticed, Observation, PerceivedPosition};
 use quantities::time::SimTime;
-use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
+use view::{Belief, BeliefContent, BeliefId, BeliefLocation, Reading};
 
 /// Perception's own record of one belief: what it holds, and what it is based on. Private to
 /// perception: only the `Belief` it makes reaches a frontend.
@@ -33,6 +34,25 @@ impl BeliefRecord {
         }
         if let Some(revised) = Self::from_observation(observation) {
             *self = revised;
+        }
+    }
+
+    /// The volume it holds, if it is of a region.
+    pub(crate) fn volume(&self) -> Option<&SampledVolume> {
+        match &self.content {
+            BeliefContent::Place(PlaceForm::Region(volume)) => Some(volume),
+            _ => None,
+        }
+    }
+
+    /// A patch's or look's belief with `reading` in place of its own, as of `when`; any other
+    /// belief is left as it is.
+    pub(crate) fn reread(&mut self, reading: Reading, when: SimTime) {
+        if let BeliefContent::Patch { reading: held, .. }
+        | BeliefContent::Look { reading: held, .. } = &mut self.content
+        {
+            *held = reading;
+            self.when = when;
         }
     }
 

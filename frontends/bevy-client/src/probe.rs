@@ -9,8 +9,8 @@ use bevy::{prelude::*, window::PrimaryWindow};
 use crate::{
     axes::world_position,
     draw::Pingable,
+    known::{Known, reading},
     looks::Looks,
-    patches::{Patches, reading},
 };
 
 /// How long a ping's label shows, in seconds.
@@ -77,7 +77,7 @@ type Label<'w, 's> = Query<
 pub(crate) fn probe(
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
-    patches: Res<Patches>,
+    known: Res<Known>,
     (windows, cameras, pingable, mut ray_cast): Aim,
     mut labels: Label,
 ) {
@@ -105,7 +105,7 @@ pub(crate) fn probe(
         if let Some((pinged, point, look)) = hit {
             text.0 = world_position(point).map_or_else(
                 || "nothing there".to_owned(),
-                |at| reading(pinged, at, &patches, look),
+                |at| reading(pinged, at, &known, look),
             );
             *label = ProbeLabel {
                 at: point,

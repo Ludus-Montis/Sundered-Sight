@@ -1,0 +1,10 @@
+// The elements a character's background is made of, by category, and the kinds each teaches
+// (Decision 0130-5 point 4). Core categories: heritage, place_of_origin, species, upbringing,
+// languages, age; optional: profession, significant_events, training, faith.
+{
+  // THROWAWAY until #148: one element that teaches what the room needs, until the
+  // categories are filled in.
+  upbringing: {
+    debug: { teaches: ["rock", "stone", "earth"] },
+  },
+}

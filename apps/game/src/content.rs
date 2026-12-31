@@ -4,12 +4,13 @@ use game_sim::{
     materials::{Materials, MaterialsError},
     world::{Physique, World},
 };
+use perception::Knowledge;
 use quantities::spatial::WorldPosition;
 
 use crate::{
     ContentError,
     content_file::read_if_present,
-    materials_file,
+    knowing, materials_file,
     naming::pack_of,
     pack::{self, Pack},
     room_file::{self, Room},
@@ -21,11 +22,12 @@ const MATERIALS: &str = "materials.json5";
 const ROOM: &str = "room.json5";
 
 /// The game's content, read and checked (Decision 0109-1): the world it is played in, and
-/// where and as what the character starts.
+/// where and as what the character starts, knowing what.
 pub struct Content {
     world: World,
     spawn_point: WorldPosition,
     physique: Physique,
+    knowledge: Knowledge,
 }
 
 /// [`Content`]'s parts, moved out to build a session from.
@@ -36,11 +38,14 @@ pub struct ContentParts {
     pub spawn_point: WorldPosition,
     /// The character's body.
     pub physique: Physique,
+    /// The kinds the character knows, from its background (Decision 0130-5).
+    pub knowledge: Knowledge,
 }
 
 impl Content {
     /// Reads the packs under `dir` (Decision 0109-3): every pack's materials into one table
-    /// under their full labels, then the room from the one pack that gives it.
+    /// under their full labels, then the room from the one pack that gives it, then every
+    /// pack's kinds and backgrounds, for what the character knows.
     ///
     /// # Errors
     /// [`ContentError`], naming the file: one that can't be read, isn't JSON5 of the
@@ -49,11 +54,13 @@ impl Content {
     pub fn load(dir: &Path) -> Result<Content, ContentError> {
         let packs = pack::find(dir)?;
         let materials = materials_of(&packs, dir)?;
-        let room = room_of(&packs, dir, &materials)?;
+        let (room, room_file) = room_of(&packs, dir, &materials)?;
+        let knowledge = knowing::knowledge(&packs, dir, &room.background, &room_file)?;
         Ok(Content {
             world: World::new(room.terrain, materials),
             spawn_point: room.spawn_point,
             physique: room.physique,
+            knowledge,
         })
     }
 
@@ -63,6 +70,7 @@ impl Content {
             world: self.world,
             spawn_point: self.spawn_point,
             physique: self.physique,
+            knowledge: self.knowledge,
         }
     }
 }
@@ -101,9 +109,13 @@ fn in_pack(error: &MaterialsError, packs: &[Pack], dir: &Path) -> ContentError {
     }
 }
 
-/// The room, from the one pack that gives it. Each pack's room file is read if it has one,
-/// so a second is refused only once it has been read; there is one in practice.
-fn room_of(packs: &[Pack], dir: &Path, materials: &Materials) -> Result<Room, ContentError> {
+/// The room, from the one pack that gives it, and its file. Each pack's room file is read if
+/// it has one, so a second is refused only once it has been read; there is one in practice.
+fn room_of(
+    packs: &[Pack],
+    dir: &Path,
+    materials: &Materials,
+) -> Result<(Room, std::path::PathBuf), ContentError> {
     let mut rooms = Vec::new();
     for pack in packs {
         let read_pack = |text: &str| room_file::read(text, &pack.name, materials);
@@ -128,5 +140,5 @@ fn room_of(packs: &[Pack], dir: &Path, materials: &Materials) -> Result<Room, Co
             ),
         });
     }
-    Ok(room)
+    Ok((room, first.dir.join(ROOM)))
 }

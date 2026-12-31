@@ -22,7 +22,8 @@
 
   // The player's character: where it starts on the floor, and its body. It climbs the
   // 0.5 m steps with some margin and walks 1.5 m/s. It is 0.25 m round, as it is drawn, and
-  // its touch and its sight each tell 4 bands apart, of every property they read.
+  // its touch and its sight each tell 4 bands apart, of every property they read. Its
+  // background teaches it rock, stone and earth (backgrounds.json5).
   character: {
     spawn: [2.5, 2.5, 0.0],
     height: 1.8,
@@ -31,5 +32,6 @@
     radius: 0.25,
     touch: { acuity: 4 },
     sight: { acuity: 4 },
+    background: { upbringing: "debug" },
   },
 }

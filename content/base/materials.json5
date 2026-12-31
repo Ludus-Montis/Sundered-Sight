@@ -15,6 +15,12 @@
       colour: "#c7c7bd",
       substance: { hardness: 6.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },
     },
+    // A paler stone (Decision 0130-8): chalk to the eye is light, smooth and fine, as it is,
+    // and as hard as stone looks; only touch finds it softer.
+    white_stone: {
+      colour: "#ecebe4",
+      substance: { hardness: 6.0, roughness: 0.4, coarseness: 0.1, slipperiness: 0.35 },
+    },
   },
 
   // Materials: what things are. In a substance, hardness is our own scale from 0 to 10,
@@ -31,11 +37,11 @@
       substance: { hardness: 6.0, roughness: 0.6, coarseness: 0.35, slipperiness: 0.15 },
       appearance: "grey_stone",
     },
-    // The stone that's soft (spec 0130): looks like rock; feels soft, smoother, finer and a
-    // little slicker.
+    // The stone that's soft (spec 0130): looks like a paler stone, smoother, finer and a
+    // little slicker than rock, and feels it; and soft, which it doesn't look.
     chalk: {
       substance: { hardness: 1.0, roughness: 0.4, coarseness: 0.1, slipperiness: 0.35 },
-      appearance: "grey_stone",
+      appearance: "white_stone",
     },
   },
 }

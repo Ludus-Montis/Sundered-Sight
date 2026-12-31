@@ -41,6 +41,7 @@ impl Walker {
             mut world,
             spawn_point,
             physique,
+            ..
         } = Content::load(&content)
             .expect("the repository's content loads")
             .into_parts();

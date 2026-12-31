@@ -5,16 +5,21 @@ use view::{BeliefContent, BeliefLocation};
 use super::KeyframePair;
 
 /// What the interpolator keeps of one belief between ticks: a presence's last two locations,
-/// to blend between, or what doesn't move: a place's latest form, or a patch (Decision
+/// to blend between, or what doesn't move: a place's latest form, a patch or a look (Decision
 /// 0108-2).
 #[derive(Debug)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one a belief, rebuilt by `shift` every tick: boxing a patch's or look's content \
+              would add an allocation per belief per tick to save some 200 bytes each"
+)]
 pub(crate) enum Keyframes {
     /// A presence's location at the last two ticks.
     Presence(KeyframePair),
     /// A place's latest form: nothing to blend.
     Place(PlaceForm),
-    /// A patch, which stays where it was made out.
-    Patch(BeliefContent),
+    /// A patch or a look, which stays as it was last held.
+    Still(BeliefContent),
 }
 
 impl Keyframes {
@@ -23,7 +28,9 @@ impl Keyframes {
         match content {
             BeliefContent::Presence { location } => Self::Presence(KeyframePair::still(location)),
             BeliefContent::Place(form) => Self::Place(form),
-            patch @ BeliefContent::Patch { .. } => Self::Patch(patch),
+            still @ (BeliefContent::Patch { .. } | BeliefContent::Look { .. }) => {
+                Self::Still(still)
+            }
         }
     }
 
@@ -47,7 +54,7 @@ impl Keyframes {
                 location: blend(pair, by),
             },
             Self::Place(form) => BeliefContent::Place(form.clone()),
-            Self::Patch(content) => content.clone(),
+            Self::Still(content) => content.clone(),
         }
     }
 }
