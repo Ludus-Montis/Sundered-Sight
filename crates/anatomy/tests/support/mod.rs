@@ -128,7 +128,7 @@ fn side_parts(side: Side) -> Vec<PlanPart> {
     let mut thigh = hanging(
         Role::Thigh(side),
         Role::Pelvis,
-        [0.06 * x, 0.0, 0.0],
+        [0.065 * x, 0.0, 0.0],
         0.245,
         0.045,
         0.10,

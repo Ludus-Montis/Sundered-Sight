@@ -32,6 +32,20 @@ impl Pose {
         &self.turns
     }
 
+    /// Rewrites this pose in place: `root`, and `turns` for the parts after it, so a pose kept
+    /// from tick to tick is remade without allocating.
+    ///
+    /// # Errors
+    /// - [`PoseError::Mismatch`] if `turns` isn't one for each of its parts after the root.
+    pub fn set(&mut self, root: Placement, turns: &[Rotation]) -> Result<(), PoseError> {
+        if turns.len() != self.turns.len() {
+            return Err(PoseError::Mismatch);
+        }
+        self.root = root;
+        self.turns.copy_from_slice(turns);
+        Ok(())
+    }
+
     /// The pose `share` of the way from this one to `other`, written into `into`, which must be
     /// of the same body: each joint turned that share of the way, the root moved and turned so.
     /// Writes into a pose kept for it, so blending allocates nothing.
@@ -69,3 +83,7 @@ fn between(from: WorldDisplacement, to: WorldDisplacement, share: f64) -> WorldD
     )
     .unwrap_or(from)
 }
+
+#[cfg(test)]
+#[path = "pose.tests.rs"]
+mod tests;
