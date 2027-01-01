@@ -502,13 +502,24 @@ The headless crates' and the client's tests pass, clippy is clean, and in
 and climbs out by the steps), is knocked back by I, J, K and M, and F5 to F7 change how it
 feels.
 
+**Done** (owner, 2027-01-01, after three rounds of play): points 1–8 as first settled, and
+points 9–14 from play (facing the camera, the knee-high step and tuck, the stub mantle, the
+reset, the starting trial and harder pushes, the run), with the fixes play found (R4a, R4b),
+in PRs #191–#211. Carried on: the head and strafing steps, and the charge on the legs (4.2);
+low catches as stumbles, and hands before a wall (4.3); the mantle proper (#201, 4.4);
+skill in jumping (#200); the free camera (#197).
+
 ## Open, settled at the start of each step
 - **4.1:** settled above.
 - **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
   extent (#57); leaning into turns and with speed, from facing's turn rate (owner,
   2026-12-31); the head following the camera's look within the neck's range, and the gait
   stepping sideways and back for point 9's strafing (owner, 2027-01-01); a jump's charge
-  shown on the legs, as a crouch (owner, 2027-01-01).
+  shown on the legs, as a crouch (owner, 2027-01-01); and what the parts then give in
+  place of today's content values and stand-in shares (owner, 2027-01-01): height and
+  radius, mass and its spread, the legs' strength, the turn rate, the step height (the knee,
+  `KNEE_SHARE`), the legs and the tuck (`LEG_SHARE`, `TUCK_SHARE`), the mantle's reach
+  (`MANTLE_REACH_SHARE`), and the walking and running speeds.
 - **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141);
   hands put out before walking into a wall, by sight or first contact (owner, 2026-12-31;
   #140, #141); a low catch of a ledge as a stumble that regathers footing by the legs, not a
