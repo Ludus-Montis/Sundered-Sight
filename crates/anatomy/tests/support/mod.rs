@@ -85,7 +85,7 @@ fn hanging(
         mass,
         muscle: 0.5,
         fat: 0.2,
-        limits: limits((-20.0, 120.0)),
+        limits: limits((-20.0, 90.0)),
         limited: Limited::ItsOwn,
         sliders: Vec::new(),
         elements: Vec::new(),
@@ -107,6 +107,7 @@ fn leg_flesh(kind: ElementKind, at: [f64; 3], radii: [f64; 3], mass: f64) -> Pla
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "one side's limbs, read as one table")]
 fn side_parts(side: Side) -> Vec<PlanPart> {
     let x = match side {
         Side::Left => -1.0,
@@ -115,8 +116,8 @@ fn side_parts(side: Side) -> Vec<PlanPart> {
     let mut arm = hanging(
         Role::UpperArm(side),
         Role::UpperChest,
-        [0.115 * x, 0.0, 0.16],
-        0.33,
+        [0.14 * x, 0.0, 0.16],
+        0.15,
         0.025,
         0.05,
     );
@@ -127,7 +128,7 @@ fn side_parts(side: Side) -> Vec<PlanPart> {
     let mut thigh = hanging(
         Role::Thigh(side),
         Role::Pelvis,
-        [0.05 * x, 0.0, 0.0],
+        [0.06 * x, 0.0, 0.0],
         0.245,
         0.045,
         0.10,
@@ -139,8 +140,8 @@ fn side_parts(side: Side) -> Vec<PlanPart> {
     ]);
     thigh.elements = vec![leg_flesh(
         ElementKind::ThighBack(side),
-        [0.0, -0.02, -0.12],
-        [0.025, 0.02, 0.06],
+        [0.0, -0.045, -0.16],
+        [0.025, 0.025, 0.07],
         0.01,
     )];
     let mut shin = hanging(
@@ -157,7 +158,7 @@ fn side_parts(side: Side) -> Vec<PlanPart> {
     shin.sliders = uses(&[(Slider::LegLength, Dimension::Length)]);
     shin.elements = vec![leg_flesh(
         ElementKind::Calf(side),
-        [0.0, -0.02, -0.07],
+        [0.0, -0.035, -0.08],
         [0.022, 0.02, 0.055],
         0.005,
     )];
