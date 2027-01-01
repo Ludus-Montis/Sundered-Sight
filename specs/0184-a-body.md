@@ -533,6 +533,12 @@ Being settled one question at a time, from the open list below.
    and hip width, leg and arm length, chest depth, build). Male and female presets are
    numbers in content, never read as labels. A drawn rig of many more bones is the client's,
    over the parts. *Risks:* in Decision 0184-10's premortem.
+3. **The pose is a whole-body solve, started each tick from an exact one** (owner,
+   2027-01-01; Decision 0184-11): one seam, targets in and pose out; a closed-form start
+   (legs to planned feet, spine and neck by shares, arms clear of the hips, key poses), then
+   a fixed number of rounds towards balance, hands and look, with planted feet and limits
+   as hard bounds; the refinement can be turned off per body. *Risks:* in Decision 0184-11's
+   premortem.
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
