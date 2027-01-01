@@ -40,7 +40,7 @@ class OwnFiles(unittest.TestCase):
     def test_a_form_change_needs_everything_that_carries_a_form(self):
         self.assertEqual(
             areas("crates/form/src/lib.rs"),
-            {"form", "cases", "surface", "observation", "senses", "view", "perception", "api",
+            {"form", "anatomy", "cases", "surface", "observation", "senses", "view", "perception", "api",
              "host", "game", "client", "app"},
         )
 
@@ -48,7 +48,7 @@ class OwnFiles(unittest.TestCase):
         # The simulation and every crate that carries a form (Decision 0169-6).
         self.assertEqual(
             areas("crates/sense-kind/src/lib.rs"),
-            {"sense-kind", "sim", "form", "cases", "surface", "observation", "senses", "view",
+            {"sense-kind", "sim", "form", "anatomy", "cases", "surface", "observation", "senses", "view",
              "perception", "api", "host", "game", "client", "app"},
         )
 
@@ -80,7 +80,7 @@ class SharedInputs(unittest.TestCase):
         for path in ["Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml",
                      ".cargo/config.toml", ".github/workflows/ci.yml"]:
             with self.subTest(path=path):
-                self.assertEqual(areas(path), {"sim", "quantities", "sense-kind", "form", "cases", "surface", "observation", "senses",
+                self.assertEqual(areas(path), {"sim", "quantities", "sense-kind", "form", "anatomy", "cases", "surface", "observation", "senses",
                                                "view", "perception", "api", "host", "game",
                                                "client", "app"})
 

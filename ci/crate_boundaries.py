@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-HEADLESS = {"quantities", "sense-kind", "form", "observation", "view", "game-sim", "senses", "perception", "api"}
+HEADLESS = {"quantities", "sense-kind", "form", "anatomy", "observation", "view", "game-sim", "senses", "perception", "api"}
 
 # The workspace crates each workspace crate may depend on (Decisions 0020-1, 0086-1, 0095-2, 0108-3, 0112-2, 0169-6).
 ALLOWED = {
@@ -27,6 +27,8 @@ ALLOWED = {
     # Decision 0169-6: the senses' one list, below the simulation, so it can name a sense.
     "sense-kind": set(),
     "form": {"quantities", "sense-kind"},
+    # Decision 0184-15: a body, on quantities and form alone, never the simulation.
+    "anatomy": {"quantities", "form"},
     # Spec 0006 3a.6: the meshers' benchmark terrain, from what is seen alone. Test and
     # benchmark support: a crate may name it only as a dev-dependency.
     "mesh-cases": {"quantities", "form"},

@@ -25,6 +25,7 @@ CRATES = (
     "crates/sense-kind",
     "crates/senses",
     "crates/form",
+    "crates/anatomy",
     "crates/mesh-cases",
     "crates/surface",
     "crates/view",
