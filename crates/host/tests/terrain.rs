@@ -21,12 +21,12 @@ use api::{Command, Session, Update};
 use form::{Feature, PerceivedColour, PlaceForm, RegionIndex, SampledVolume};
 use game_sim::{
     terrain::Terrain,
-    world::{Acuity, Capsule, Physique, SenseAbility, World},
+    world::{Acuity, EntityId, SenseAbility, SpawnError, Trial, World},
 };
 use host::PlaySession;
 use perception::Knowledge;
 use quantities::{
-    motion::{Force, Mass, Speed, TurnRate},
+    motion::Mass,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use view::{Belief, BeliefContent};
@@ -112,32 +112,19 @@ fn room() -> World {
 /// A session driving a character standing in the room's corridor.
 fn session() -> PlaySession {
     let mut world = room();
-    let physique = Physique {
-        capsule: Capsule {
-            height: distance(1.8),
-            radius: distance(0.25),
-            mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
-        },
-        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
-        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
-        // Strong enough to reach walking speed within a tick: walking as before (spec 0184, 4.1).
-        strength: Force::from_newtons(1e9).expect("test value is a force"),
-        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
-        senses: [form::SenseKind::Touch, form::SenseKind::Sight]
-            .into_iter()
-            .map(|sense| {
-                (
-                    sense,
-                    SenseAbility {
-                        acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-                    },
-                )
-            })
-            .collect(),
-    };
-    let character = world
-        .spawn_creature(at(2.5, 2.5, 0.0), physique)
-        .expect("the floor is within reach");
+    let senses = [form::SenseKind::Touch, form::SenseKind::Sight]
+        .into_iter()
+        .map(|sense| {
+            (
+                sense,
+                SenseAbility {
+                    acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+                },
+            )
+        })
+        .collect();
+    let character =
+        unweighted(&mut world, at(2.5, 2.5, 0.0), senses).expect("the floor is within reach");
     PlaySession::new(world, character, Knowledge::default()).expect("the character is a creature")
 }
 
@@ -287,4 +274,31 @@ fn the_regions_sent_have_the_rooms_surfaces() {
             "{what}: air above, nothing made out"
         );
     }
+}
+
+/// Spawns the repository's biped from content at `at`, 1.8 m tall and 80 kg, sensing with
+/// `senses`, walking unweighted, at once, as these rules were written before weight (spec 0184,
+/// 4.2; THROWAWAY with the trial).
+fn unweighted(
+    world: &mut World,
+    at: WorldPosition,
+    senses: std::collections::BTreeMap<form::SenseKind, SenseAbility>,
+) -> Result<EntityId, SpawnError> {
+    let body = body_file::biped(
+        WorldDistance::from_metres(1.8).expect("test value is a distance"),
+        Mass::from_kilograms(80.0).expect("test value is a mass"),
+        &[],
+    )
+    .expect("the repository's biped builds");
+    let id = world.spawn_creature(at, body, senses)?;
+    world
+        .set_trial(
+            id,
+            Trial {
+                weighted: false,
+                ..Trial::default()
+            },
+        )
+        .expect("the creature exists");
+    Ok(id)
 }

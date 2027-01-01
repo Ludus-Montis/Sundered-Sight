@@ -6,9 +6,10 @@ use quantities::spatial::Rotation;
 
 use crate::{
     Ground, Moving,
-    gait::{Gait, Placed, Stepping},
+    gait::{Gait, Placed},
     legs::{heights, reach},
     rig::{Leg, Rig},
+    stepping::Stepping,
     tuning::{ARM_GAIT, ARM_SWING, MOST_REACH, MOVING},
     turns::{relative, want, want_arm},
     vector::{Vector, about, add, dot, heading, less, turned},

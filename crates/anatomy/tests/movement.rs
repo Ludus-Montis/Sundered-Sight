@@ -131,10 +131,19 @@ fn a_fleshier_leg_tucks_less() {
 
 #[test]
 fn the_capsule_holds_the_standing_figure() {
+    // Point 5 (owner, 2027-01-01): it holds the trunk, head and collarbones; the arms and legs
+    // reach past it until 4.3.
     let body = body();
-    let extent = body.extent(&body.rest()).expect("the rest pose fits");
+    let trunk: Vec<_> = [Role::Pelvis, Role::UpperChest, Role::Head]
+        .into_iter()
+        .filter_map(|role| body.part(role))
+        .collect();
+    let extent = body
+        .extent_of(&body.rest(), &trunk)
+        .expect("the rest pose fits");
     assert!(body.capsule_radius().metres() >= extent.radius.metres());
-    assert_close(body.height().metres(), extent.highest.z_metres(), 1e-9);
+    let whole = body.extent(&body.rest()).expect("the rest pose fits");
+    assert_close(body.height().metres(), whole.highest.z_metres(), 1e-9);
     let broad = body_with(&[(Slider::ShoulderWidth, 1.4)]);
     assert!(
         broad.capsule_radius().metres() > body.capsule_radius().metres(),

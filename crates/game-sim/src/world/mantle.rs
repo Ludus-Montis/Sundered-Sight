@@ -7,7 +7,7 @@ use super::{
     Creature, Terrain,
     body_contact::{self, Pressing},
     legs,
-    tuning::{MANTLE_REACH_SHARE, MANTLE_TIME},
+    tuning::MANTLE_TIME,
     world_footing,
 };
 use crate::{
@@ -38,9 +38,8 @@ pub(super) fn catch(terrain: &Terrain, creature: &mut Creature, pressing: Pressi
     if creature.motion.on_ground || creature.mantle.is_some() || !heads_into(towards, into) {
         return;
     }
-    let capsule = creature.physique.capsule;
     let feet = creature.motion.position;
-    let reach = feet.z.metres() + MANTLE_REACH_SHARE * capsule.height.metres();
+    let reach = feet.z.metres() + creature.physique.mantle_reach.metres();
     let at = pressing.contact.at;
     let Some(top) = terrain
         .column(at.x, at.y)

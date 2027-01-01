@@ -27,17 +27,31 @@ fn distance(metres: f64) -> WorldDistance {
     WorldDistance::from_metres(metres).expect("test value is a distance")
 }
 
+/// The repository's biped, for the creature's body; its movement is `physique`'s.
+fn biped() -> anatomy::Body {
+    body_file::biped(
+        distance(1.8),
+        Mass::from_kilograms(80.0).expect("test value is a mass"),
+        &[],
+    )
+    .expect("the repository's biped builds")
+}
+
 fn physique() -> Physique {
     Physique {
         capsule: Capsule {
             height: distance(1.8),
             radius: distance(0.25),
             mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
+            step_height: WorldDistance::from_metres(0.504).expect("test value is a distance"),
         },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
         strength: Force::from_newtons(500.0).expect("test value is a force"),
         turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
+        legs: WorldDistance::from_metres(0.9).expect("test value is a distance"),
+        tuck: WorldDistance::from_metres(0.315).expect("test value is a distance"),
+        mantle_reach: WorldDistance::from_metres(1.08).expect("test value is a distance"),
         senses: std::collections::BTreeMap::new(),
     }
 }
@@ -60,8 +74,8 @@ fn ledge() -> Terrain {
 
 /// A creature in the air at `feet`, meaning to move east, against the ledge.
 fn in_the_air_at(terrain: &Terrain, feet: WorldPosition) -> Creature {
-    let mut creature =
-        Creature::fresh(terrain, feet, physique(), Trial::default()).expect("free space");
+    let mut creature = Creature::fresh(terrain, feet, (biped(), physique()), Trial::default())
+        .expect("free space");
     creature.motion.on_ground = false;
     creature.intent = Intent::Move(way(1.0, 0.0));
     creature

@@ -1,8 +1,8 @@
 //! Spec 0006, 3a.3 R1–R5: the session drives the character (`specs/0006-the-split.md`).
 //!
 //! Written before the implementation. Every world here is a flat soil floor with its top at
-//! 0 m. The character stands at the origin and walks at 1.5 m/s: 0.05 m a tick, 30 ticks a
-//! second. Positions are read from the updates, never from the world, and compared within
+//! 0 m. The character, the repository's biped from content, stands at the origin and walks at
+//! its body's walking speed, about 1.5 m/s (spec 0184, 4.2), 30 ticks a second. Positions are read from the updates, never from the world, and compared within
 //! `TOLERANCE`. Shown positions are blended between the last two ticks, so they trail the
 //! newest tick: the tests compare how far the character is shown to move between two
 //! moments, not where it is.
@@ -34,14 +34,12 @@ use api::{Command, Develop, Session, Side, Update};
 use form::{BodyShape, Pose};
 use game_sim::{
     terrain::Terrain,
-    world::{
-        Acuity, Capsule, EntityId, JumpStyle, Physique, SenseAbility, Trial, World, WorldError,
-    },
+    world::{Acuity, EntityId, JumpStyle, SenseAbility, SpawnError, Trial, World, WorldError},
 };
 use host::{Development, MAX_ADVANCE, PlaySession};
 use perception::Knowledge;
 use quantities::{
-    motion::{Force, Mass, Speed, TurnRate},
+    motion::Mass,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use std::sync::Arc;
@@ -105,30 +103,55 @@ fn distance(metres: f64) -> WorldDistance {
     WorldDistance::from_metres(metres).expect("test value is a distance")
 }
 
-fn physique() -> Physique {
-    Physique {
-        capsule: Capsule {
-            height: distance(1.8),
-            radius: distance(0.25),
-            mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
-        },
-        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
-        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
-        // Strong enough to reach walking speed within a tick: walking as before (spec 0184, 4.1).
-        strength: Force::from_newtons(1e9).expect("test value is a force"),
-        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
-        senses: [form::SenseKind::Touch, form::SenseKind::Sight]
-            .into_iter()
-            .map(|sense| {
-                (
-                    sense,
-                    SenseAbility {
-                        acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-                    },
-                )
-            })
-            .collect(),
-    }
+/// The repository's biped from content, 1.8 m tall and 80 kg, its legs its own: weighted.
+fn biped() -> anatomy::Body {
+    body_file::biped(
+        WorldDistance::from_metres(1.8).expect("test value is a distance"),
+        Mass::from_kilograms(80.0).expect("test value is a mass"),
+        &[],
+    )
+    .expect("the repository's biped builds")
+}
+
+fn senses() -> std::collections::BTreeMap<form::SenseKind, SenseAbility> {
+    [form::SenseKind::Touch, form::SenseKind::Sight]
+        .into_iter()
+        .map(|sense| {
+            (
+                sense,
+                SenseAbility {
+                    acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+                },
+            )
+        })
+        .collect()
+}
+
+/// Spawns the repository's biped from content at `at`, 1.8 m tall and 80 kg, sensing with
+/// `senses`, walking unweighted, at once, as these rules were written before weight (spec 0184,
+/// 4.2; THROWAWAY with the trial).
+fn unweighted(
+    world: &mut World,
+    at: WorldPosition,
+    senses: std::collections::BTreeMap<form::SenseKind, SenseAbility>,
+) -> Result<EntityId, SpawnError> {
+    let body = body_file::biped(
+        WorldDistance::from_metres(1.8).expect("test value is a distance"),
+        Mass::from_kilograms(80.0).expect("test value is a mass"),
+        &[],
+    )
+    .expect("the repository's biped builds");
+    let id = world.spawn_creature(at, body, senses)?;
+    world
+        .set_trial(
+            id,
+            Trial {
+                weighted: false,
+                ..Trial::default()
+            },
+        )
+        .expect("the creature exists");
+    Ok(id)
 }
 
 /// A world with a soil floor from -10 m to 10 m on x and y, its top at 0 m.
@@ -146,9 +169,7 @@ fn floor_world() -> World {
 }
 
 fn spawn(world: &mut World, x: f64, y: f64) -> EntityId {
-    world
-        .spawn_creature(at(x, y), physique())
-        .expect("the floor is within reach")
+    unweighted(world, at(x, y), senses()).expect("the floor is within reach")
 }
 
 /// A session watched as a frontend watches it: it does what each update says, and keeps
@@ -276,6 +297,13 @@ fn shown(session: &mut Watched) -> (f64, f64) {
     (at.x.metres(), at.y.metres())
 }
 
+/// How fast the biped walks, in metres a second: its body's (spec 0184, 4.2).
+fn walk() -> f64 {
+    game_sim::world::Physique::of(&biped(), senses())
+        .walking_speed
+        .metres_per_second()
+}
+
 fn assert_moved(from: (f64, f64), to: (f64, f64), by: (f64, f64)) {
     let (dx, dy) = (to.0 - from.0, to.1 - from.1);
     assert!(
@@ -297,7 +325,7 @@ fn each_second_of_play_is_thirty_ticks() {
 
     play(&mut session, SECOND);
 
-    assert_moved(before, shown(&mut session), (1.5, 0.0));
+    assert_moved(before, shown(&mut session), (walk(), 0.0));
 }
 
 #[test]
@@ -371,7 +399,7 @@ fn move_moves_the_character_that_way() {
 
     let after = shown(&mut session);
     assert!(after.0 > before.0, "it moved east");
-    assert_moved(before, after, (1.5, 0.0));
+    assert_moved(before, after, (walk(), 0.0));
 }
 
 #[test]
@@ -483,10 +511,10 @@ fn positions_are_blended_between_ticks() {
     play(&mut session, SECOND);
     let on_a_tick = shown(&mut session);
 
-    // 50 ms is one and a half ticks: one whole tick (0.05 m) and half a tick's blend (0.025 m).
+    // 50 ms is one and a half ticks: one whole tick and half a tick's blend.
     session.advance(Duration::from_millis(50));
 
-    assert_moved(on_a_tick, shown(&mut session), (0.075, 0.0));
+    assert_moved(on_a_tick, shown(&mut session), (1.5 * walk() / 30.0, 0.0));
 }
 
 // R5: A session is deterministic, thread-safe, and only for a creature.
@@ -539,17 +567,15 @@ fn a_session_needs_a_creature_to_drive() {
 
 // --- Spec 0184, 4.1 R10: the jump's commands and the development commands ---
 
-/// A session whose character has the character's real legs, 500 N for 80 kg, so a push isn't
-/// cancelled within a tick and walking takes time to reach its speed.
+/// A session whose character has the character's real legs, its body's strength for 80 kg, so
+/// a push isn't cancelled within a tick and walking takes time to reach its speed.
 fn real_session() -> Watched {
     let mut world = floor_world();
     let character = world
         .spawn_creature(
             WorldPosition::new(coordinate(0.0), coordinate(0.0), coordinate(0.0)),
-            Physique {
-                strength: Force::from_newtons(500.0).expect("test value is a force"),
-                ..physique()
-            },
+            biped(),
+            senses(),
         )
         .expect("the floor is free");
     Watched::new(world, character)
@@ -915,10 +941,8 @@ fn a_session_pushes_with_the_size_it_develops_with() {
         let character = world
             .spawn_creature(
                 WorldPosition::new(coordinate(0.0), coordinate(0.0), coordinate(0.0)),
-                Physique {
-                    strength: Force::from_newtons(500.0).expect("test value is a force"),
-                    ..physique()
-                },
+                biped(),
+                senses(),
             )
             .expect("the floor is free");
         let session = PlaySession::new(world, character, Knowledge::default())

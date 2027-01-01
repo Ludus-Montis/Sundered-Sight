@@ -7,7 +7,7 @@
 use super::{
     Creature, JumpStyle, Physique, Terrain,
     airborne::GRAVITY,
-    tuning::{CUT, FULL_HOLD, GRACE, HOP, LEG_SHARE, PUSH_TIME, TUCK_SHARE},
+    tuning::{CUT, FULL_HOLD, GRACE, HOP, PUSH_TIME},
 };
 use crate::{motion::Velocity, spatial::WorldDistance};
 
@@ -22,8 +22,7 @@ pub(super) struct Jump {
     cuttable: bool,
     /// Its horizontal velocity when it left the ground: what steering in the air works from.
     pub(super) takeoff: Velocity,
-    /// How far its legs are tucked up now: its feet that much higher, its head where it was
-    /// (THROWAWAY until 4.2's legs, point 10).
+    /// How far its legs are tucked up now: its feet that much higher, its head where it was.
     pub(super) tuck: WorldDistance,
     /// How far this jump tucks them, at most.
     tuck_to: WorldDistance,
@@ -87,11 +86,12 @@ pub(super) fn release(creature: &mut Creature) {
 }
 
 /// After a tick: a held jump has been held one tick longer, the ticks since the ground count
-/// on, and the legs tuck in the air or stretch on the ground.
+/// on, and the legs tuck in the air, unless a climb has them, or stretch on the ground.
 pub(super) fn tick(terrain: &Terrain, creature: &mut Creature) {
     if creature.motion.on_ground {
         stretch(terrain, creature);
-    } else {
+    } else if creature.mantle.is_none() {
+        // A climb holds the legs where the catch found them: it starts from there.
         tuck(creature);
     }
     let jump = &mut creature.jump;
@@ -139,10 +139,22 @@ pub(super) fn clearance(physique: &Physique) -> WorldDistance {
     WorldDistance::from_metres(rise + full_tuck(physique).metres()).unwrap_or(WorldDistance::MAX)
 }
 
-// THROWAWAY until 4.2's legs (point 10): they tuck and stretch by their joints then.
-/// How far a full jump tucks `physique`'s legs.
+/// How far a full jump tucks `physique`'s legs: its body's tuck (spec 0184, 4.2).
 fn full_tuck(physique: &Physique) -> WorldDistance {
-    physique.capsule.height.scaled_by(TUCK_SHARE * LEG_SHARE)
+    physique.tuck
+}
+
+/// How far a held jump is charged, 0 to 1, while it is held (spec 0184, 4.2 point 11).
+pub(super) fn charge(jump: &Jump) -> Option<f64> {
+    jump.held
+        .map(|held| f64::from(held.min(FULL_HOLD)) / f64::from(FULL_HOLD))
+}
+
+/// How far into its tuck a rising body's legs are, 0 to 1; `None` on the ground.
+pub(super) fn rising(creature: &Creature) -> Option<f64> {
+    let full = creature.physique.tuck.metres();
+    (!creature.motion.on_ground && full > 0.0)
+        .then(|| (creature.jump.tuck.metres() / full).min(1.0))
 }
 
 /// One tick of tucking in the air: the legs come up as the launch's rise is spent, fully at

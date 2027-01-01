@@ -3,8 +3,8 @@
 //!
 //! Written before the implementation, on the small made-up biped in `support`, moved by the
 //! harness in `support::gait`. Through every gait, the crouch and the tuck, no two shapes
-//! overlap (neighbours' cores excepted); everything above the legs stays inside the capsule,
-//! and the whole body does standing, crouched and tucked (point 5, owner's choice A).
+//! overlap (neighbours' cores excepted); the trunk, head and collarbones stay inside the
+//! capsule, the arms and legs reaching past it until 4.3 (point 5, the owner's choices).
 #![allow(
     clippy::expect_used,
     clippy::too_many_lines,
@@ -85,17 +85,21 @@ fn nothing_overlaps_in_any_gait() {
     }
 }
 
-/// The parts that aren't a leg's: the trunk, the head and the arms.
-fn above_the_legs(body: &anatomy::Body) -> Vec<form::PartId> {
-    let legs: Vec<_> = [Side::Left, Side::Right]
-        .into_iter()
-        .flat_map(|side| [Role::Thigh(side), Role::Shin(side), Role::Foot(side)])
-        .filter_map(|role| body.part(role))
-        .collect();
-    (0..body.shape().parts().len())
-        .map(form::PartId::new)
-        .filter(|part| !legs.contains(part))
-        .collect()
+/// The trunk, head and collarbones: what the capsule holds.
+fn trunk(body: &anatomy::Body) -> Vec<form::PartId> {
+    [
+        Role::Pelvis,
+        Role::Abdomen,
+        Role::LowerChest,
+        Role::UpperChest,
+        Role::Neck,
+        Role::Head,
+        Role::Collarbone(Side::Left),
+        Role::Collarbone(Side::Right),
+    ]
+    .into_iter()
+    .filter_map(|role| body.part(role))
+    .collect()
 }
 
 fn inside(body: &anatomy::Body, how: &str, extent: anatomy::Extent) {
@@ -111,23 +115,17 @@ fn inside(body: &anatomy::Body, how: &str, extent: anatomy::Extent) {
     );
 }
 
-// Point 5 (owner, 2027-01-01, choice A): the legs may stride out of the capsule until 4.3's
-// parts collide for themselves; everything above them stays in it, and the whole body does
-// standing, crouched and tucked.
+// Point 5 (owner, 2027-01-01): the arms and legs may reach out of the capsule until 4.3's parts
+// collide for themselves; the trunk, head and collarbones stay in it in every pose.
 #[test]
 fn every_pose_stays_in_the_capsule() {
     let body = body();
-    let upper = above_the_legs(&body);
+    let trunk = trunk(&body);
     let mut ways = every_way(&body);
     ways.push(("standing", run(&body, &Flat, 30, |_| Input::default())));
     for (how, ticks) in ways {
-        let whole = matches!(how, "standing" | "crouching" | "tucked");
         for tick in &ticks {
-            let extent = if whole {
-                body.extent(&tick.pose)
-            } else {
-                body.extent_of(&tick.pose, &upper)
-            };
+            let extent = body.extent_of(&tick.pose, &trunk);
             inside(&body, how, extent.expect("the pose fits its body"));
         }
     }
