@@ -682,15 +682,18 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 ##### `anatomy` (Decision 0184-15)
 | Item | Shape |
 |---|---|
-| `Plan` | The structure of a body plan (Decision 0184-10): `Plan::new(PlanParts) -> Result<Plan, PlanError>`, from plain data content fills (`PlanPart`: name, parent, de Leva's length, mass and centre-of-mass shares, core shape, joint limits, the share a joint follows a neighbour by, its elements and the sliders sizing them; `SliderRange` per slider). A joint whose limit alone decides, with no flesh to meet, says so; a plan that leaves a joint neither is refused (`PlanError::UncoveredJoint`) |
-| `Build` | Plain data: `height: WorldDistance`, `mass: Mass`, `sliders: BTreeMap<Slider, f64>` (unnamed sliders at 1) |
+| `Plan` | `Plan::new(Vec<PlanPart>, Vec<SliderRange>) -> Result<Plan, PlanError>`: parts in order, parents first; their mass shares, elements' included, summing to the whole body. `PlanError::{Empty, RootNotFirst, UnknownParent(Role), ParentAfterChild(Role), RoleTwice(Role), MassDoesntAddUp { total }, NoFleshAt(Role)}`: a joint marked as limited by flesh needs an element on its part and on its parent |
+| `PlanPart` | Plain data, what content fills: `role: Role`, `parent: Option<Role>`; `joint`, where it hangs from its parent, and `along`, the way it runs at rest, and `bends_about`, its joint's axis, each `[f64; 3]` in shares of the height or as a direction; `core: CoreKind` (`RoundCone`, `RoundBox`) with `length`, `width`, `depth` as shares of the height; `mass`, a share of the body's, and `muscle` and `fat`, shares of its own; `limits: JointLimits { flex, side, twist }`, each a pair of degrees; `limited: Limited` (`Flesh`, `ItsOwn`); `sliders: Vec<SliderUse>`; `elements: Vec<PlanElement>` |
+| `PlanElement` | Plain data: `kind: ElementKind`, `at` and `radii` (`[f64; 3]`, shares of the height, in its part's rest frame), `mass`, `muscle`, `fat`, `sliders` |
+| `Role`, `Side`, `ElementKind` | The biped's parts by role (`Pelvis`, `Abdomen`, `LowerChest`, `UpperChest`, `Neck`, `Head`, and by `Side`: `Collarbone`, `UpperArm`, `Forearm`, `Hand`, `Thigh`, `Shin`, `Foot`, `Toes`), and its elements by kind (`Chest(Side)`, `UpperBack`, `Belly`, `Seat(Side)`, `Shoulder(Side)`, `UpperArm(Side)`, `Forearm(Side)`, `ThighFront(Side)`, `ThighBack(Side)`, `Calf(Side)`): the vocabulary the gait and the values read. Other plans add roles of their own (#186) |
+| `SliderUse`, `Dimension`, `SliderRange` | Plain data: a slider scaling one `Dimension` of a part or element (`Length`, `Width`, `Depth`, `Spread`, the joint's sideways offset, `Size`, `Muscle`, `Fat`) by `weight`; a slider's `low` and `high` |
 | `Slider` | The sliders, one enum (Decisions 0184-10, 0184-12, 0184-13): `ShoulderWidth`, `HipWidth`, `WaistWidth`, `WaistHeight`, `LegLength`, `KneeHeight`, `ArmLength`, `ChestDepth`, `ChestSize`, `ChestSpread`, `ChestHeight`, `ChestProjection`, `BellySize`, `BellyHeight`, `SeatSize`, `SeatWidth`, `SeatProjection`, `UpperBack`, `ArmMuscle`, `ArmFat`, `LegMuscle`, `LegFat`, `MuscleQuality` |
-| `Body` | `Plan::build(&self, &Build) -> Result<Body, BuildError>`; `BuildError::OutOfRange { slider, value, range }`. `shape(&self) -> &Arc<BodyShape>`; `mass_of(PartId) -> Mass` (summing to the build's mass); `range_of(PartId) -> JointRange` (its limits, narrowed where its flesh meets); `rest(&self) -> Pose` |
+| `Build` | `Build::new(WorldDistance, Mass)`, every slider at 1; `with(self, Slider, f64) -> Build` |
+| `Body` | `Plan::build(&self, &Build) -> Result<Body, BuildError>`; `BuildError::OutOfRange { slider, value, low, high }`, a slider without a range held at 1. `shape(&self) -> &Arc<BodyShape>`; `part(Role) -> Option<PartId>`; `mass`, `mass_of(PartId) -> Option<Mass>` (its elements' included, summing to the body's); `range_of(PartId) -> Option<JointRange>` (`flex`, `side`, `twist`, each a pair of `Angle`s, narrowed where flesh meets); `rest(&self) -> Pose`, standing with the soles at 0; `flexed(&self, &Pose, PartId, Angle) -> Pose`, one joint bent about its axis; `extent(&self, &Pose) -> Result<Extent, BodyShapeError>` (`lowest`, `highest`, `radius` from the upright through the feet); `overlaps(&self, &Pose) -> Result<Vec<(Piece, Piece)>, BodyShapeError>`, the shapes that overlap, neighbours' cores excepted (`Piece { part, element: Option<ElementKind> }`) |
 | The values a body gives (Decision 0184-13) | On `Body`: `height`, `capsule_radius`, `step_height` (the knee's height), `leg_length` (the hip's), `tuck` (how far the tuck pose lifts the feet), `mantle_reach` (the upper chest's height), `strength: Force`, `walking_speed`, `running_speed: Speed`, `turn_rate: TurnRate`. The constants behind them in `anatomy::tuning` |
 | `Moving` | Plain data, the solver's input, filled by `game-sim` (Decision 0184-15 point 2): `velocity`, `acceleration` (from the legs only, never a push), `facing`, `look: Option<Direction>`, `on_ground`, `running`, `charge: Option<f64>` (the jump's, 0 to 1), `rising: Option<f64>` (the tuck's share in the air) |
 | `Ground` | A trait `game-sim` implements from its terrain: `height_at(x, y) -> Option<WorldCoordinate>`, the ground's top under a planned foot |
 | `Poser` | One creature's pose over time: `Poser::new(&Body)`; `next(&mut self, &Body, &Moving, &impl Ground, SimDuration) -> Pose`, the intended pose this tick; its gait's planted feet carried from tick to tick, nothing else. `refining(bool)`: the whole-body rounds on or off (Decision 0184-11 point 4), on by default. `planted(&self) -> [Option<WorldPosition>; 2]`: where each foot is planted, for tests |
-| `overlaps(&Body, &Pose) -> Vec<(PartId, PartId)>` | The shapes that overlap beyond the tolerance, neighbours' cores excepted (want 8); empty for a good pose |
 
 ##### `game_sim`
 | Item | Shape |
@@ -754,32 +757,35 @@ bodies.
   bodies don't mix. [`a_pose_between_two_turns_each_joint_between`, `poses_of_different_bodies_dont_mix`]
 
 ##### R16: A plan and a body (`anatomy/tests/body.rs`)
+- A plan needs its parents first, the shares of the whole body, and flesh on both sides of a
+  joint it marks as limited by flesh. [`a_plan_needs_its_parents_first`, `a_plan_weighs_all_of_a_body`, `a_joint_limited_by_flesh_needs_flesh_on_both_sides`]
 - A body's parts' masses sum to its mass. [`the_parts_weigh_what_the_body_does`]
 - At rest it stands its height, from the soles to the top of the head.
   [`at_rest_a_body_stands_its_height`]
 - Left and right mirror each other. [`left_and_right_mirror`]
-- A slider outside its range is refused, naming it. [`a_slider_out_of_its_range_is_refused`]
-- Fat adds mass and size but no strength; muscle quality adds strength but no mass or size.
+- A slider outside its range is refused, naming it; one without a range stays at 1.
+  [`a_slider_out_of_its_range_is_refused`]
+- Fat adds mass but no strength; muscle quality adds strength but no mass or size.
   [`fat_weighs_but_doesnt_push`, `muscle_quality_pushes_but_doesnt_weigh`]
 - An element near zero all but vanishes. [`an_element_near_zero_all_but_vanishes`]
-- A plan that leaves a joint neither flesh-limited nor marked as its limit's alone is
-  refused. [`a_plan_covers_every_joint`]
 
 ##### R17: Flesh limits (`anatomy/tests/flesh.rs`; Decision 0184-12 point 5)
 - A knee bends until calf meets thigh back, and less on a more muscular leg.
   [`a_knee_bends_until_calf_meets_thigh`, `more_leg_muscle_bends_the_knee_less`]
-- At every joint's limit either flesh meets, or the plan marks it as the limit's alone.
+- At every joint's limit nothing touches; short of its plan's limit only where flesh meets.
   [`every_joint_is_limited_by_flesh_or_its_own_limit`]
-- No two shapes overlap at rest, neighbours' cores excepted. [`nothing_overlaps_at_rest`]
+- Nothing overlaps at rest, across the sliders' ends. [`nothing_overlaps_at_rest`]
 
 ##### R18: The values a body gives (`anatomy/tests/movement.rs`; Decision 0184-13)
-- The step height is the knee's height, the legs the hip's. [`the_step_is_the_knee`, `the_legs_are_the_hip`]
+- The step height is the knee's height, the legs the hip's, the mantle's reach the upper
+  chest's. [`the_step_is_the_knee`, `the_legs_are_the_hip`, `the_mantle_reach_is_the_upper_chest`]
 - Walking is √(¼·g·L) and running √(g·L) for leg length L.
   [`walking_and_running_come_from_the_legs`]
-- Strength follows the legs' muscle times its quality; a body twice as heavy in fat is no
-  stronger. [`strength_follows_muscle_and_its_quality`]
+- Strength follows the legs' muscle times its quality, the arms' no part of it.
+  [`strength_follows_muscle_and_its_quality`]
 - The turn rate falls as the body's resistance to turning grows. [`a_body_harder_to_turn_turns_slower`]
-- The capsule's radius holds the standing figure with its arm swing.
+- A fleshier leg tucks less. [`a_fleshier_leg_tucks_less`]
+- The capsule's radius holds the standing figure, wider for broader shoulders.
   [`the_capsule_holds_the_standing_figure`]
 
 ##### R19: The exact start (`anatomy/tests/pose.rs`)
