@@ -667,3 +667,24 @@ fn the_development_line_shows_the_characters_speed() {
         "at walking speed: {walking:?}"
     );
 }
+
+// Spec 0184, 4.1 point 12: the reset key.
+
+#[test]
+fn a_development_reset_returns_the_character_to_where_it_began() {
+    let mut session = real_session();
+    let began = shown(&mut session);
+    session.command(east());
+    play(&mut session, SECOND);
+    assert!(shown(&mut session).0 > began.0 + 0.5, "it walked away");
+
+    session.command(Command::Develop(Develop::Reset));
+    session.command(Command::Stop);
+    play(&mut session, SECOND);
+
+    let back = shown(&mut session);
+    assert!(
+        (back.0 - began.0).abs() < 1e-9 && (back.1 - began.1).abs() < 1e-9,
+        "back where it began: {back:?}, not {began:?}"
+    );
+}

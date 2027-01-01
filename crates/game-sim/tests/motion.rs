@@ -498,6 +498,56 @@ fn pushing_an_unknown_creature_is_refused() {
     assert_eq!(world.push(creature, impulse), Ok(()));
 }
 
+// R5a: A reset (spec 0184, 4.1 point 12; THROWAWAY with the development commands).
+
+#[test]
+fn a_reset_puts_a_body_at_rest_where_asked() {
+    let (mut world, creature) = standing(floor(1.0));
+    intend(&mut world, creature, Intent::Move(east()));
+    run(&mut world, 30);
+    push(&mut world, creature, 0.0, 0.0, 200.0);
+    world.step();
+
+    world
+        .reset_creature(creature, at(-2.0, 1.0, 0.0))
+        .expect("there is room there");
+    let reset = motion(&world, creature);
+
+    assert_eq!(reset.position, at(-2.0, 1.0, 0.0));
+    assert!(
+        near(reset.velocity.speed().metres_per_second(), 0.0, TOLERANCE),
+        "at rest"
+    );
+    assert!(reset.on_ground && !reset.mantling);
+    assert!(near(reset.facing.y(), 1.0, TOLERANCE), "facing north");
+    run(&mut world, 30);
+    assert_eq!(
+        motion(&world, creature).position,
+        at(-2.0, 1.0, 0.0),
+        "and it stays, meaning no move"
+    );
+}
+
+#[test]
+fn a_reset_into_solid_or_of_no_one_is_refused() {
+    let (mut world, creature) = standing(floor(1.0));
+
+    assert_eq!(
+        world.reset_creature(creature, at(0.0, 0.0, -0.5)),
+        Err(WorldError::NoRoom)
+    );
+    let mut other = World::new(floor(1.0), materials());
+    assert_eq!(
+        other.reset_creature(creature, at(0.0, 0.0, 0.0)),
+        Err(WorldError::UnknownEntity)
+    );
+    assert_eq!(
+        motion(&world, creature).position,
+        at(0.0, 0.0, 0.0),
+        "unmoved"
+    );
+}
+
 // R6: Facing.
 
 fn facing(world: &World, creature: EntityId) -> (f64, f64) {

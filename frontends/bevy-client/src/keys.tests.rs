@@ -111,6 +111,7 @@ fn the_jump_and_development_keys_map_to_commands() {
         (KeyCode::F5, Command::Develop(Develop::CycleJumpStyle)),
         (KeyCode::F6, Command::Develop(Develop::ToggleAirSteering)),
         (KeyCode::F7, Command::Develop(Develop::ToggleWeighted)),
+        (KeyCode::KeyR, Command::Develop(Develop::Reset)),
         (KeyCode::Space, Command::BeginJump),
     ];
     for (key, command) in cases {
