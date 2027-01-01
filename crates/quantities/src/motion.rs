@@ -1,6 +1,8 @@
-//! Motion types and calculations for simulated entities: speeds, velocities, masses, forces,
-//! impulses and turn rates.
+//! Motion types and calculations for simulated entities: speeds, velocities, accelerations,
+//! masses, forces, impulses and turn rates.
 
+mod acceleration;
+mod acceleration_error;
 mod force;
 mod force_error;
 mod impulse;
@@ -14,6 +16,8 @@ mod turn_rate_error;
 mod velocity;
 mod velocity_error;
 
+pub use acceleration::Acceleration;
+pub use acceleration_error::AccelerationError;
 pub use force::Force;
 pub use force_error::ForceError;
 pub use impulse::Impulse;
