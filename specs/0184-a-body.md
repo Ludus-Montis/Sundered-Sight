@@ -515,7 +515,11 @@ skill in jumping (#200); the free camera (#197).
   extent (#57); leaning into turns and with speed, from facing's turn rate (owner,
   2026-12-31); the head following the camera's look within the neck's range, and the gait
   stepping sideways and back for point 9's strafing (owner, 2027-01-01); a jump's charge
-  shown on the legs, as a crouch (owner, 2027-01-01).
+  shown on the legs, as a crouch (owner, 2027-01-01); and what the parts then give in
+  place of today's content values and stand-in shares (owner, 2027-01-01): height and
+  radius, mass and its spread, the legs' strength, the turn rate, the step height (the knee,
+  `KNEE_SHARE`), the legs and the tuck (`LEG_SHARE`, `TUCK_SHARE`), the mantle's reach
+  (`MANTLE_REACH_SHARE`), and the walking and running speeds.
 - **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141);
   hands put out before walking into a wall, by sight or first contact (owner, 2026-12-31;
   #140, #141); a low catch of a ledge as a stumble that regathers footing by the legs, not a
