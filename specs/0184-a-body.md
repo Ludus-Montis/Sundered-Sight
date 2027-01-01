@@ -573,6 +573,15 @@ Being settled one question at a time, from the open list below.
    fixed-size update each tick; the client draws the parts in place of the capsule marker.
    Third person stays drawn from belief, not a sight cone (#85). How other senses show is
    #226. *Risks:* in Decision 0184-14's premortem.
+8. **The head follows the look, neck first, then the upper spine** (owner, 2027-01-01,
+   choice A): the camera's look (4.1 point 9) is shared out over the two neck joints up to
+   their limits, then a small share of twist in the upper spine, from content; past that the
+   head waits at its limit while the body turns round. The head turns at a rate of its own,
+   quicker than the body's, so it never snaps. Sight will look out of the head (#84), and
+   first person sits at the eyes. The eyes take the look first once they are parts, with
+   #84's gaze (owner: "eventually C"). *Risks:* a twisted torso while strafing (guard: the
+   spine's share small); first person inside the chest or skull at the pitch limits (guard:
+   the camera at the eyes, the neck's pitch limits from content).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
