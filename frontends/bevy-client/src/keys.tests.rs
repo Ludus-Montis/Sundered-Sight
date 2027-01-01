@@ -81,3 +81,59 @@ fn the_keys_turn_with_the_camera() {
         "S walks west"
     );
 }
+
+/// The commands the keys' changes give this frame, after `pressed` went down and `released`
+/// came up.
+fn changed(pressed: &[KeyCode], released: &[KeyCode]) -> Vec<Command> {
+    let mut input = ButtonInput::default();
+    for &key in released {
+        input.press(key);
+    }
+    input.clear();
+    for &key in released {
+        input.release(key);
+    }
+    for &key in pressed {
+        input.press(key);
+    }
+    presses_from(&input).collect()
+}
+
+// Spec 0184, 4.1 R12.
+#[test]
+fn the_jump_and_development_keys_map_to_commands() {
+    use api::{Develop, Side};
+    let cases = [
+        (KeyCode::KeyI, Command::Develop(Develop::Push(Side::Front))),
+        (KeyCode::KeyJ, Command::Develop(Develop::Push(Side::Left))),
+        (KeyCode::KeyK, Command::Develop(Develop::Push(Side::Right))),
+        (KeyCode::KeyM, Command::Develop(Develop::Push(Side::Behind))),
+        (KeyCode::F5, Command::Develop(Develop::CycleJumpStyle)),
+        (KeyCode::F6, Command::Develop(Develop::ToggleAirSteering)),
+        (KeyCode::F7, Command::Develop(Develop::ToggleWeighted)),
+        (KeyCode::Space, Command::BeginJump),
+    ];
+    for (key, command) in cases {
+        assert_eq!(changed(&[key], &[]), [command], "pressing {key:?}");
+    }
+    assert_eq!(changed(&[], &[KeyCode::Space]), [Command::Jump], "Space up");
+    assert_eq!(changed(&[], &[]), [], "no change, no command");
+    assert_eq!(
+        changed(&[], &[KeyCode::KeyI, KeyCode::F5]),
+        [],
+        "releasing the others does nothing"
+    );
+}
+
+#[test]
+fn a_held_key_gives_its_command_once() {
+    let mut input = ButtonInput::default();
+    input.press(KeyCode::Space);
+    input.press(KeyCode::KeyI);
+    input.clear();
+    assert_eq!(
+        presses_from(&input).count(),
+        0,
+        "held since an earlier frame"
+    );
+}
