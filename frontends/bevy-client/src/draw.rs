@@ -119,6 +119,12 @@ fn setup_assets(
 
 /// What `draw` keeps up to date besides what it draws: the readings the probe reads, and what
 /// a cue is drawn with.
+/// What `draw` moves or rewrites in place: the characters' markers, and the development line.
+type Shown<'w, 's> = (
+    Query<'w, 's, &'static mut Transform, With<Character>>,
+    Query<'w, 's, &'static mut Text, With<DevelopmentLine>>,
+);
+
 type Cueing<'w> = (
     ResMut<'w, Known>,
     Res<'w, CueMesh>,
@@ -138,9 +144,8 @@ pub(crate) fn draw(
     mut drawn: ResMut<Drawn>,
     assets: Res<DrawAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut markers: Query<&mut Transform, With<Character>>,
+    (mut markers, mut development): Shown,
     (mut known, cue_mesh, mut materials, mut looks): Cueing,
-    mut development: Query<&mut Text, With<DevelopmentLine>>,
 ) {
     for update in game.0.updates() {
         known.apply(&update);
