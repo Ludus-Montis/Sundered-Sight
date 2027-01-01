@@ -79,9 +79,23 @@ pub fn run(
     body: &Body,
     ground: &impl Ground,
     ticks: usize,
+    input: impl FnMut(usize) -> Input,
+) -> Vec<Tick> {
+    run_with(body, ground, ticks, None, input)
+}
+
+/// As `run`, with the whole-body refinement turned on or off, or left at its default (`None`).
+pub fn run_with(
+    body: &Body,
+    ground: &impl Ground,
+    ticks: usize,
+    refining: Option<bool>,
     mut input: impl FnMut(usize) -> Input,
 ) -> Vec<Tick> {
     let mut poser = Poser::new(body);
+    if let Some(on) = refining {
+        poser.refining(on);
+    }
     let (mut at, mut before) = (
         WorldPosition::new(coordinate(0.0), coordinate(0.0), coordinate(0.0)),
         Velocity::ZERO,
