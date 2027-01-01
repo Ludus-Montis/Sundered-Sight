@@ -674,7 +674,7 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 | `Shape` | Plain data: `RoundCone { length, start_radius, end_radius }` (along the part, from its joint), `RoundBox { half_extents: [WorldDistance; 3], rounding }`, `Ellipsoid { radii: [WorldDistance; 3] }` |
 | `Element` | Plain data: `at: WorldDisplacement` and `turn: Rotation` in its part's frame, `shape: Shape` (an ellipsoid) |
 | `BodyPart` | Plain data: `parent: Option<PartId>`, `joint: WorldDisplacement` (where it hangs from its parent, in the parent's frame), `core: Shape`, `elements: Vec<Element>` |
-| `BodyShape` | `Clone`, `Debug`, `PartialEq`. `new(Vec<BodyPart>) -> Result<BodyShape, BodyShapeError>` (`Empty`, `RootNotFirst`, `TwoRoots(PartId)`, `ParentNotBefore(PartId)`): one root, first; every parent before its child; any number of parts, so a dragon's tail and wings or an octopus's arms are chains of parts (#186). `parts(&self) -> &[BodyPart]`; `place(&self, &Pose) -> Result<Placements, BodyShapeError>`: where each part is, from its feet, in the body's frame; `PoseDoesNotFit { turns, parts }` for a pose of another body |
+| `BodyShape` | `Clone`, `Debug`, `PartialEq`. `new(Vec<BodyPart>) -> Result<BodyShape, BodyShapeError>` (`Empty`, `RootNotFirst`, `TwoRoots(PartId)`, `ParentNotBefore(PartId)`): one root, first; every parent before its child; any number of parts, so a dragon's tail and wings or an octopus's arms are chains of parts (#186). `parts(&self) -> &[BodyPart]`; `place(&self, &Pose) -> Result<Placements, BodyShapeError>`: where each part is, from its feet, in the body's frame; `PoseDoesNotFit { turns, parts }` for a pose of another body. `seeing_from(self, PartId, WorldDisplacement) -> Result<BodyShape, BodyShapeError>` (`NoSuchPart`) and `eyes(&self) -> Option<(PartId, WorldDisplacement)>`: where its eyes are, on which part, for first person and later sight (#84); `anatomy` puts them on the head |
 | `Pose` | `Clone`, `Debug`, `PartialEq`: the root's placement and a turn per part but the root, as many as its body has. `new(root: Placement, turns: Vec<Rotation>)`; `root`, `turn(PartId) -> Option<Rotation>`, `towards_into(&self, &Pose, f64, &mut Pose) -> Result<(), PoseError>`, a share of the way, written into a pose kept for it; `PoseError::Mismatch` for poses of different bodies. Made each tick into a pose the solver keeps and reuses, so the simulation allocates nothing for it per tick; an update to the client carries a copy, one small allocation per moving body per frame (Decision 0184-14 point 2) |
 | `Placement` | Plain data: `at: WorldDisplacement`, `turn: Rotation` |
 | `Placements` | Each part's `Placement`, by `PartId`: `get(PartId) -> Option<Placement>`; `iter` |
@@ -740,8 +740,11 @@ human's numbers.
 ##### `bevy-client`
 The character's presence with `own_body` is drawn as one simple shape per part and element,
 placed by its latest pose, in place of the marker capsule; the camera follows it, and first
-person sits at the head's eyes. Other presences keep their marker until a sense gives their
-bodies.
+person sits at its shape's eyes. Other presences keep their marker until a sense gives their
+bodies. Crate-private, tested beside it: `figure::pieces(WorldPosition, &BodyShape, &Pose) ->
+Vec<Piece>`, one per core and element, each a `PieceShape` with its place and turn in Bevy's
+axes; `figure::eyes(WorldPosition, &BodyShape, &Pose) -> Option<Vec3>`. Cloud sessions can't
+compile the client, so its red is seen in CI.
 
 ### Requirements and acceptance criteria
 ##### R14: Angles and turns (`quantities/tests/rotation.rs`)
@@ -761,6 +764,7 @@ bodies.
   doesn't fit. [`at_rest_parts_hang_from_their_joints`, `a_turn_moves_only_what_hangs_below`, `the_root_carries_the_whole_body`, `a_pose_must_fit_its_shape`]
 - A pose a share of the way to another turns each joint that share, and poses of different
   bodies don't mix. [`a_pose_between_two_turns_each_joint_between`, `poses_of_different_bodies_dont_mix`]
+- A shape's eyes sit on one of its parts. [`the_eyes_sit_on_their_part`]
 
 ##### R16: A plan and a body (`anatomy/tests/body.rs`)
 - A plan needs its parents first, the shares of the whole body, and flesh on both sides of a
@@ -774,6 +778,7 @@ bodies.
 - Fat adds mass but no strength; muscle quality adds strength but no mass or size.
   [`fat_weighs_but_doesnt_push`, `muscle_quality_pushes_but_doesnt_weigh`]
 - An element near zero all but vanishes. [`an_element_near_zero_all_but_vanishes`]
+- A body sees from its head. [`a_body_sees_from_its_head`]
 
 ##### R17: Flesh limits (`anatomy/tests/flesh.rs`; Decision 0184-12 point 5)
 - A knee bends until calf meets thigh back, and less on a more muscular leg.
@@ -861,10 +866,12 @@ bodies.
   pose updates set aside)
 
 ##### R26: The figure drawn (`bevy-client/src/figure.tests.rs`)
-- A presence with its own body is drawn as one shape per part and element, placed by the
-  pose; the marker capsule goes. [`the_figure_has_a_shape_per_part_and_element`]
-- The camera follows the figure, and first person sits at the head's eyes.
-  [`first_person_sits_at_the_eyes`]
+- A body is drawn as one shape per part and per element, each where the pose places it, from
+  the feet, in Bevy's axes; a turn at a joint moves what hangs below it.
+  [`the_figure_has_a_shape_per_part_and_element`, `pieces_follow_the_pose`]
+- First person sits at the shape's eyes, and a shape without eyes has none.
+  [`first_person_sits_at_the_eyes`, `a_figure_without_eyes_has_no_first_person`]
+- The figure in place of the marker, and the camera following it, are seen in play.
 
 ##### R27: The dungeon plays as before (`game/tests/walk.rs`, `sundered-sight/tests/launch.rs`)
 - The room's walk, the trench's jump and fall, and the steps pass as in 4.1, with the
