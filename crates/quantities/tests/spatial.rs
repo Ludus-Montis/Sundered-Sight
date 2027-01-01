@@ -530,7 +530,15 @@ fn a_distance_less_another_stops_at_zero() {
 #[test]
 fn a_distance_scaled_by_a_share_stays_a_distance() {
     assert_eq!(distance(2.0).scaled_by(0.25), distance(0.5));
-    assert_eq!(distance(2.0).scaled_by(-1.0), WorldDistance::ZERO, "no less than none");
-    assert_eq!(distance(2.0).scaled_by(f64::NAN), WorldDistance::ZERO, "nothing for no share");
+    assert_eq!(
+        distance(2.0).scaled_by(-1.0),
+        WorldDistance::ZERO,
+        "no less than none"
+    );
+    assert_eq!(
+        distance(2.0).scaled_by(f64::NAN),
+        WorldDistance::ZERO,
+        "nothing for no share"
+    );
     assert_eq!(distance(2.0).scaled_by(f64::INFINITY), WorldDistance::MAX);
 }

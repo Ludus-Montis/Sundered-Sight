@@ -10,13 +10,22 @@ impl SimDuration {
     const MILLIS_PER_SECOND: u64 = 1000;
 
     /// Creates a duration from a tick count.
-    pub fn from_ticks(ticks: u64) -> Self {
+    pub const fn from_ticks(ticks: u64) -> Self {
         Self { ticks }
     }
 
     /// Returns this duration's length in ticks.
     pub fn ticks(self) -> u64 {
         self.ticks
+    }
+
+    /// Returns this duration's length in seconds.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "precision is lost only for durations far longer than play"
+    )]
+    pub fn seconds(self) -> f64 {
+        self.ticks as f64 / TICKS_PER_SECOND as f64
     }
 
     /// Converts a millisecond count to simulation ticks, rounding to the nearest tick.

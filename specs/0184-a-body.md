@@ -222,7 +222,7 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    more fixed values"; the dungeon being easy is fine, it is terrain to practise on). A body in
    the air that meets a ledge it is moving towards, the ledge's top above its feet and within
    `MANTLE_REACH_SHARE` (0.6) of its height above them, catches it where there is room to stand
-   on top, and climbs on over `MANTLE_SECONDS` (0.8 s): up, then over, with no control
+   on top, and climbs on over `MANTLE_TIME` (0.8 s): up, then over, with no control
    meanwhile. Walking into a ledge, or meaning no move, catches nothing. `Motion::mantling`
    says it is climbing. The one entry point is `mantle::catch`, marked THROWAWAY until 4.4 (the
    real mantle, #201). The trench widens to 1 m, so a full jump still clears it in flight while
@@ -287,7 +287,7 @@ Stacked, each one step reviewable in a sitting, red tests first on each `feature
 | `World::look(&mut self, EntityId, Direction) -> Result<(), WorldError>` | Point 9: the creature faces the look's horizontal part from the next step, and walks any way at a share of its speed by the angle; `UnknownEntity` for an unknown id |
 | `World::reset_creature(&mut self, EntityId, WorldPosition) -> Result<(), WorldError>` | **THROWAWAY (point 12):** back at rest at the place, as if freshly spawned, body and trial kept; `UnknownEntity`, or `NoRoom` (new) if its body wouldn't fit |
 | `Physique::jump_clearance(&self) -> WorldDistance` | How high a full jump lifts its feet: the push over the mass, plus the tuck (point 10) |
-| `world::tuning` | The tuning constants, public: `KNEE_SHARE`, `LEG_SHARE`, `TUCK_SHARE`, `CLEARANCE_MARGIN`, `PUSH_SECONDS`, `FULL_HOLD`, `HOP`, `GRACE`, `CUT`, `MANTLE_REACH_SHARE`, `MANTLE_SECONDS`, `SIDEWAYS_SHARE`, `BACKWARD_SHARE` |
+| `world::tuning` | The tuning constants, public: `KNEE_SHARE`, `LEG_SHARE`, `TUCK_SHARE`, `CLEARANCE_MARGIN`, `PUSH_TIME`, `FULL_HOLD`, `HOP`, `GRACE`, `CUT`, `MANTLE_REACH_SHARE`, `MANTLE_TIME`, `SIDEWAYS_SHARE`, `BACKWARD_SHARE` |
 
 ##### `api` and `host`
 | Item | Shape |
@@ -437,7 +437,7 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 
 ##### R7b: The mantle stub (`game-sim/tests/jump.rs`; point 11, THROWAWAY until 4.4)
 - A jump at a ledge too high to clear, within reach, catches it and stands on it after
-  `MANTLE_SECONDS`. [`a_jump_at_a_ledge_too_high_to_clear_catches_it_and_climbs_on`]
+  `MANTLE_TIME`. [`a_jump_at_a_ledge_too_high_to_clear_catches_it_and_climbs_on`]
 - While climbing it only rises, taking no control. [`a_mantle_takes_no_control`]
 - A ledge out of reach isn't caught; nor is one met meaning no move, or walked into.
   [`a_ledge_out_of_reach_is_not_caught`, `a_ledge_is_caught_only_while_moving_towards_it`,

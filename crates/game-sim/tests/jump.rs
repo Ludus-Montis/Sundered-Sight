@@ -22,8 +22,8 @@ use game_sim::{
         Acuity, Capsule, EntityId, GRAVITY, JumpStyle, Motion, Physique, SenseAbility, Trial,
         World,
         tuning::{
-            CLEARANCE_MARGIN, FULL_HOLD, KNEE_SHARE, LEG_SHARE, MANTLE_REACH_SHARE, MANTLE_SECONDS,
-            PUSH_SECONDS, TUCK_SHARE,
+            CLEARANCE_MARGIN, FULL_HOLD, KNEE_SHARE, LEG_SHARE, MANTLE_REACH_SHARE, MANTLE_TIME,
+            PUSH_TIME, TUCK_SHARE,
         },
     },
 };
@@ -185,7 +185,7 @@ fn peak(world: &mut World, creature: EntityId) -> f64 {
 
 /// How high a full push lifts the body's centre.
 fn full_rise(mass: f64) -> f64 {
-    let push = STRENGTH * PUSH_SECONDS;
+    let push = STRENGTH * PUSH_TIME.seconds();
     push * push / (2.0 * GRAVITY * mass * mass)
 }
 
@@ -431,15 +431,10 @@ fn a_jump_at_a_ledge_too_high_to_clear_catches_it_and_climbs_on() {
         "standing on the ledge: {end:?}"
     );
     assert!(!end.mantling, "done climbing");
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "a climb of under a second is a few dozen ticks"
-    )]
-    let expected = (MANTLE_SECONDS * 30.0).round() as usize;
+    let expected = usize::try_from(MANTLE_TIME.ticks()).expect("a few dozen ticks");
     assert!(
         climbing.abs_diff(expected) <= 1,
-        "the climb takes {MANTLE_SECONDS} s: {climbing} ticks, not {expected}"
+        "the climb takes {expected} ticks, not {climbing}"
     );
 }
 
