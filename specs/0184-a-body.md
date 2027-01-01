@@ -521,6 +521,13 @@ parts give the capsule its size and mass, and the client is told the pose.
 ### Settled at its start (owner, 2027-01-01)
 Being settled one question at a time, from the open list below.
 
+1. **A biped of 22 parts on 21 joints** (owner, 2027-01-01, choice C; Decision 0184-9): the
+   pelvis, abdomen, lower and upper chest; a neck and the head; each side a collarbone, upper
+   arm, forearm and hand; each leg a thigh, shin, foot and toes. The parts are the physical
+   skeleton, each a mass, a size and a collision shape; the list is content. Mocks of A (16),
+   B (13) and C are on a canvas shared with the owner. *Risks:* in Decision 0184-9's
+   premortem.
+
 ## Open, settled at the start of each step
 - **4.1:** settled above.
 - **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
