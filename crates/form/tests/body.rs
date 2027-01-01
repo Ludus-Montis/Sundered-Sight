@@ -238,3 +238,19 @@ fn poses_of_different_bodies_dont_mix() {
     let other = standing(1.0, vec![Rotation::IDENTITY; 5]);
     assert!(rest().towards_into(&other, 0.5, &mut out).is_err());
 }
+
+// R15: a shape may say where its eyes are, on one of its parts, for first person and for sight
+// (spec 0184, 4.2 point 8).
+
+#[test]
+fn the_eyes_sit_on_their_part() {
+    assert_eq!(legs().eyes(), None, "a shape has no eyes until given them");
+    let seeing = legs()
+        .seeing_from(part_id(0), offset(0.0, 0.1, 0.2))
+        .expect("the pelvis is a part");
+    assert_eq!(seeing.eyes(), Some((part_id(0), offset(0.0, 0.1, 0.2))));
+    assert_eq!(
+        legs().seeing_from(part_id(9), offset(0.0, 0.0, 0.0)),
+        Err(BodyShapeError::NoSuchPart(part_id(9)))
+    );
+}
