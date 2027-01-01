@@ -1,10 +1,10 @@
 use std::time::Duration;
 
-use super::{Actor, Clock, Development, Interpolator, Shown, development};
+use super::{Actor, Clock, Development, Interpolator, Shown, development, development::Reported};
 use api::{Command, Session, Update};
 use game_sim::{
     intent::Intent,
-    world::{EntityId, Trial, World, WorldError},
+    world::{EntityId, World, WorldError},
 };
 use perception::Knowledge;
 
@@ -19,8 +19,8 @@ pub struct PlaySession {
     shown: Shown,
     /// What the development commands use (THROWAWAY, spec 0184, 4.1 points 3 and 4).
     development: Development,
-    /// The trial the frontend was last shown, if any (THROWAWAY, R13).
-    reported: Option<Trial>,
+    /// What the development line last showed, if anything (THROWAWAY, R13).
+    reported: Option<Reported>,
 }
 
 impl PlaySession {

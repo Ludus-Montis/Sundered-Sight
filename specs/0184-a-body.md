@@ -355,6 +355,8 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
   again only when it changes: the jump's style, and air steering and weighted walking on or
   off, with their keys. The charge isn't shown; 4.2's legs show it (owner, 2027-01-01).
   [`the_session_shows_the_trial_as_a_development_line`]
+- It shows the character's speed to a tenth of a metre a second, sent again when that changes
+  (owner, 2027-01-01). [`the_development_line_shows_the_characters_speed`]
 
 ### Done when
 The headless crates' and the client's tests pass, clippy is clean, and in

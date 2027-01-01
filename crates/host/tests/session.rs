@@ -401,7 +401,11 @@ fn later_updates_change_the_same_belief() {
         let updates = session.updates();
 
         // Walking also feels new ground underfoot (spec 0130, 3b.2): those patches are added.
-        let (patches, changed): (Vec<&Update>, Vec<&Update>) = updates.iter().partition(|update| {
+        // The development line (spec 0184 R13) is no belief.
+        let beliefs = updates
+            .iter()
+            .filter(|update| !matches!(update, Update::Development(_)));
+        let (patches, changed): (Vec<&Update>, Vec<&Update>) = beliefs.partition(|update| {
             matches!(update, Update::Add(belief) if matches!(belief.content, BeliefContent::Patch { .. }))
         });
         assert!(
@@ -658,7 +662,9 @@ fn the_development_line_shows_the_characters_speed() {
         "standing still: {standing:?}"
     );
     assert!(
-        walking.last().is_some_and(|line| line.contains("speed 1.5 m/s")),
+        walking
+            .last()
+            .is_some_and(|line| line.contains("speed 1.5 m/s")),
         "at walking speed: {walking:?}"
     );
 }
