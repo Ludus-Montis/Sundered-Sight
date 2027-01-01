@@ -13,7 +13,7 @@ game-sim = { path = "../game-sim" }
 observation = { path = "../observation" }
 quantities = { path = "../quantities" }
 
-# Spec 0184, 4.2: tests build the repository's own biped from content.
+# Spec 0184, 4.2: tests spawn the repository's own biped from content.
 [dev-dependencies]
 body-file = { path = "../body-file" }
 

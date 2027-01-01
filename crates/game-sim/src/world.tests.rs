@@ -3,10 +3,12 @@
     reason = "every surface here lies on a grid point, so elevations are exact"
 )]
 
-use super::{Capsule, EntityId, Physique, SpawnError, Terrain, World};
+use std::collections::BTreeMap;
+
+use super::{EntityId, SpawnError, Terrain, World};
 use crate::{
     materials::test_table::soil,
-    motion::{Force, Mass, Speed, TurnRate},
+    motion::Mass,
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 
@@ -22,19 +24,14 @@ fn distance(metres: f64) -> WorldDistance {
     WorldDistance::from_metres(metres).expect("test value is a valid distance")
 }
 
-fn stepping() -> Physique {
-    Physique {
-        capsule: Capsule {
-            height: distance(1.8),
-            radius: distance(0.25),
-            mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
-        },
-        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a valid speed"),
-        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a valid speed"),
-        strength: Force::from_newtons(500.0).expect("test value is a force"),
-        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
-        senses: std::collections::BTreeMap::new(),
-    }
+/// The repository's biped from content, 1.8 m tall and 80 kg (spec 0184, 4.2).
+fn stepping() -> anatomy::Body {
+    body_file::biped(
+        distance(1.8),
+        Mass::from_kilograms(80.0).expect("test value is a mass"),
+        &[],
+    )
+    .expect("the repository's biped builds")
 }
 
 /// Fills a layer 20 m by 20 m around the origin, from `bottom` up to `top`.
@@ -80,8 +77,8 @@ fn elevation_of(world: &World, id: EntityId) -> f64 {
 fn ids_are_handed_out_in_order_from_zero() {
     let mut world = floored_world();
 
-    let first = world.spawn_creature(at(0.0, 0.0, 0.0), stepping());
-    let second = world.spawn_creature(at(1.0, 0.0, 0.0), stepping());
+    let first = world.spawn_creature(at(0.0, 0.0, 0.0), stepping(), BTreeMap::new());
+    let second = world.spawn_creature(at(1.0, 0.0, 0.0), stepping(), BTreeMap::new());
 
     assert_eq!(first, Ok(EntityId(0)));
     assert_eq!(second, Ok(EntityId(1)));
@@ -91,8 +88,8 @@ fn ids_are_handed_out_in_order_from_zero() {
 fn a_spawn_with_no_room_uses_up_no_id() {
     let mut world = floored_world();
 
-    let failed = world.spawn_creature(at(0.0, 0.0, -0.5), stepping());
-    let next = world.spawn_creature(at(0.0, 0.0, 0.0), stepping());
+    let failed = world.spawn_creature(at(0.0, 0.0, -0.5), stepping(), BTreeMap::new());
+    let next = world.spawn_creature(at(0.0, 0.0, 0.0), stepping(), BTreeMap::new());
 
     assert_eq!(failed, Err(SpawnError::NoRoom));
     assert_eq!(next, Ok(EntityId(0)));
@@ -103,7 +100,7 @@ fn a_world_out_of_ids_spawns_nothing() {
     let mut world = floored_world();
     world.next_id = u64::MAX;
 
-    let spawned = world.spawn_creature(at(0.0, 0.0, 0.0), stepping());
+    let spawned = world.spawn_creature(at(0.0, 0.0, 0.0), stepping(), BTreeMap::new());
 
     assert_eq!(spawned, Err(SpawnError::NoIdsLeft));
     assert!(world.creatures.is_empty());
@@ -115,7 +112,7 @@ fn no_room_is_reported_before_running_out_of_ids() {
     let mut world = floored_world();
     world.next_id = u64::MAX;
 
-    let spawned = world.spawn_creature(at(0.0, 0.0, -0.5), stepping());
+    let spawned = world.spawn_creature(at(0.0, 0.0, -0.5), stepping(), BTreeMap::new());
 
     assert_eq!(spawned, Err(SpawnError::NoRoom));
 }
@@ -125,7 +122,7 @@ fn a_creature_spawned_on_a_surface_stands_there() {
     let mut world = shelved_world();
 
     let id = world
-        .spawn_creature(at(0.0, 0.0, 1.5), stepping())
+        .spawn_creature(at(0.0, 0.0, 1.5), stepping(), BTreeMap::new())
         .expect("the shelf's top is free");
 
     assert_eq!(elevation_of(&world, id), 1.5);
@@ -137,7 +134,7 @@ fn a_creature_spawned_in_the_air_falls_to_the_surface_below() {
     let mut world = high_shelved_world();
 
     let id = world
-        .spawn_creature(at(0.0, 0.0, 0.3), stepping())
+        .spawn_creature(at(0.0, 0.0, 0.3), stepping(), BTreeMap::new())
         .expect("the space under the shelf is free");
     for _ in 0..30 {
         world.step();
@@ -151,7 +148,7 @@ fn a_ceiling_lower_than_the_body_stops_a_spawn() {
     let mut world = shelved_world();
 
     // The shelf's underside at 1 m is below a 1.8 m head standing on the floor.
-    let result = world.spawn_creature(at(0.0, 0.0, 0.0), stepping());
+    let result = world.spawn_creature(at(0.0, 0.0, 0.0), stepping(), BTreeMap::new());
 
     assert_eq!(result, Err(SpawnError::NoRoom));
 }
@@ -161,7 +158,7 @@ fn a_creature_keeps_its_x_and_y() {
     let mut world = floored_world();
 
     let id = world
-        .spawn_creature(at(2.5, -3.25, 0.1), stepping())
+        .spawn_creature(at(2.5, -3.25, 0.1), stepping(), BTreeMap::new())
         .expect("the floor is within reach");
     let feet = world.position_of(id).expect("the creature exists");
 
@@ -172,7 +169,7 @@ fn a_creature_keeps_its_x_and_y() {
 fn stepping_leaves_creatures_where_they_stand() {
     let mut world = floored_world();
     let id = world
-        .spawn_creature(at(0.0, 0.0, 0.0), stepping())
+        .spawn_creature(at(0.0, 0.0, 0.0), stepping(), BTreeMap::new())
         .expect("the floor is within reach");
     let before = world.position_of(id);
 

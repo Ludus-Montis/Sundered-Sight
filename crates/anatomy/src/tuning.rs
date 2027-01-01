@@ -16,8 +16,8 @@ pub const RUNNING_FROUDE: f64 = 1.0;
 pub const STRENGTH_PER_MUSCLE: f64 = 40.0;
 /// Turns a second per newton of strength per kg·m² of resistance to turning about the
 /// upright.
-pub const TURN: f64 = 0.02;
-/// How far the arms swing either way in a stride, in degrees: the capsule holds them.
+pub const TURN: f64 = 0.00285;
+/// The most the arms swing either way in a stride, in degrees.
 pub const ARM_SWING: f64 = 30.0;
 /// A cone's radius at its far end, as a share of its radius at its joint.
 pub const TAPER: f64 = 0.8;

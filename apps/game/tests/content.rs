@@ -150,6 +150,11 @@ fn pack(content: &Path, folder: &str, name: &str, files: &[(&str, &str)]) -> Pat
     for (file, text) in files {
         fs::write(dir.join(file), text).expect("written");
     }
+    // The body plan sits beside the room (spec 0184, 4.2): a pack with a room carries the
+    // repository's.
+    if files.iter().any(|(file, _)| *file == "room.json5") {
+        fs::write(dir.join("body.json5"), body_plan()).expect("written");
+    }
     dir
 }
 
@@ -421,9 +426,9 @@ fn invalid_rooms() -> [(&'static str, String, &'static str); 6] {
             "fill",
         ),
         (
-            "radius_below_zero",
-            ROOM_FILE.replace("radius: 0.25", "radius: -0.25"),
-            "radius",
+            "height_below_zero",
+            ROOM_FILE.replace("height: 1.8", "height: -1.8"),
+            "height",
         ),
         (
             "touch_acuity_of_no_bands",
@@ -1542,7 +1547,7 @@ fn a_body_too_weak_to_jump_its_step_loads() {
     let room = std::fs::read_to_string(pack.join("room.json5")).expect("the room");
     std::fs::write(
         pack.join("room.json5"),
-        room.replace("sliders: {", "sliders: { muscle_quality: 0.6, "),
+        room.replace("sliders: {", "sliders: { muscle_quality: 0.3, "),
     )
     .expect("written");
 
@@ -1570,8 +1575,8 @@ fn the_character_moves_as_it_did() {
         "hips near 0.93 m"
     );
     assert!(
-        within(body.capsule_radius().metres(), 0.24, 0.1),
-        "about 0.24 m round"
+        within(body.capsule_radius().metres(), 0.28, 0.1),
+        "about 0.28 m round: the trunk, leaned (point 5)"
     );
     let walking = body.walking_speed().metres_per_second();
     let running = body.running_speed().metres_per_second();

@@ -31,6 +31,7 @@ pub struct Moving {
 
 /// The ground the feet stand on: the simulation answers from its terrain.
 pub trait Ground {
-    /// The top of the ground under `at`, if there is ground to stand on.
+    /// The top of the ground under `at`'s east and north that a foot stepping from `at`'s
+    /// height would stand on, if there is ground to stand on.
     fn ground_under(&self, at: WorldPosition) -> Option<WorldCoordinate>;
 }

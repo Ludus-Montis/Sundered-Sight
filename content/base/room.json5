@@ -90,14 +90,10 @@
   // 200 N·s, 2.5 m/s for its 80 kg.
   character: {
     start: "entry",
-    height: 1.8,
-    walking_speed: 1.5,
-    // Holding Shift, a jog (spec 0184, 4.1 point 14).
-    running_speed: 3.0,
-    radius: 0.25,
-    mass: 80.0,
-    strength: 500.0,
-    turn_rate: 1.0,
+    // Its body, from body.json5's plan (spec 0184, 4.2): a preset at a height in metres and a
+    // mass in kilograms, with any sliders over the preset's. It walks, runs (holding Shift),
+    // pushes, turns and steps as its body gives.
+    body: { preset: "male", height: 1.8, mass: 80.0, sliders: {} },
     air_steering: 0.3,
     push: 200.0,
     // The trial it starts in: the owner's choice while playing (spec 0184, 4.1 point 13).

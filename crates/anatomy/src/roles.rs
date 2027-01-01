@@ -45,6 +45,21 @@ pub enum Role {
 }
 
 impl Role {
+    /// Whether the part is the trunk's, the head's or a collarbone: what the capsule holds
+    /// (spec 0184, 4.2 point 5).
+    pub fn is_trunk(self) -> bool {
+        matches!(
+            self,
+            Role::Pelvis
+                | Role::Abdomen
+                | Role::LowerChest
+                | Role::UpperChest
+                | Role::Neck
+                | Role::Head
+                | Role::Collarbone(_)
+        )
+    }
+
     /// Whether the part is a leg's, whose muscle pushes the body along (Decision 0184-13).
     pub(crate) fn is_leg(self) -> bool {
         matches!(

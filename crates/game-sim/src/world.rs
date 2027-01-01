@@ -16,6 +16,8 @@ mod motion;
 mod movement;
 mod orders;
 mod physique;
+mod posing;
+mod reading;
 mod sense_ability;
 mod spawn_error;
 mod trial;
@@ -24,6 +26,8 @@ mod world_error;
 mod world_footing;
 
 use std::collections::BTreeMap;
+
+use anatomy::Body;
 
 use sense_kind::SenseKind;
 
@@ -86,6 +90,7 @@ impl World {
         } = self;
         for creature in creatures.values_mut() {
             advance::advance(terrain, creature);
+            posing::pose(terrain, creature);
         }
 
         self.now = self.now + SimDuration::from_ticks(1);
@@ -169,7 +174,8 @@ impl World {
         self.creatures.get_mut(&id).ok_or(WorldError::UnknownEntity)
     }
 
-    /// Spawns a creature with its feet at `at`, facing north (+y), if its body fits there. It
+    /// Spawns a creature of `body`, sensing with `senses`, with its feet at `at`, facing north
+    /// (+y), if its body fits there; what it moves by is its body's (spec 0184, 4.2). It
     /// stands if `at` is on a surface, and otherwise falls from there (spec 0184, 4.1 point 1;
     /// #57).
     ///
@@ -182,9 +188,11 @@ impl World {
     pub fn spawn_creature(
         &mut self,
         at: WorldPosition,
-        physique: Physique,
+        body: Body,
+        senses: BTreeMap<SenseKind, SenseAbility>,
     ) -> Result<EntityId, SpawnError> {
-        let creature = Creature::fresh(&self.terrain, at, physique, Trial::default())
+        let physique = Physique::of(&body, senses);
+        let creature = Creature::fresh(&self.terrain, at, (body, physique), Trial::default())
             .ok_or(SpawnError::NoRoom)?;
         let creature_id = self.allocate_id().ok_or(SpawnError::NoIdsLeft)?;
         self.creatures.insert(creature_id, creature);
@@ -202,26 +210,11 @@ impl World {
     /// - [`WorldError::NoRoom`] if its body would overlap solid at `at`; it stays as it was.
     pub fn reset_creature(&mut self, id: EntityId, at: WorldPosition) -> Result<(), WorldError> {
         let creature = self.creature_mut(id)?;
-        let (physique, trial) = (creature.physique.clone(), creature.trial);
-        let fresh =
-            Creature::fresh(&self.terrain, at, physique, trial).ok_or(WorldError::NoRoom)?;
+        let kept = (creature.body.clone(), creature.physique.clone());
+        let trial = creature.trial;
+        let fresh = Creature::fresh(&self.terrain, at, kept, trial).ok_or(WorldError::NoRoom)?;
         *self.creature_mut(id)? = fresh;
         Ok(())
-    }
-
-    /// What the body of the creature with `id` met on the last step, or when it was spawned:
-    /// state for touch to read (Decision 0130-3). `None` if no creature has `id`.
-    pub fn contacts_of(&self, id: EntityId) -> Option<Contacts> {
-        self.creatures.get(&id).map(|creature| creature.contacts)
-    }
-
-    /// The effective ability of the creature with `id` in `sense`: the one place every rule
-    /// asks how it senses (Decisions 0018-2, 0169-6), so modifiers and growth can arrive behind
-    /// it. `None` if no creature has `id`, or it lacks `sense`.
-    pub fn ability(&self, id: EntityId, sense: SenseKind) -> Option<SenseAbility> {
-        self.creatures
-            .get(&id)
-            .and_then(|creature| creature.physique.senses.get(&sense).copied())
     }
 
     /// Every creature, with where it stands, in id order: read-only state for the senses

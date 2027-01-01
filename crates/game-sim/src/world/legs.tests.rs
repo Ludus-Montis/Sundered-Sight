@@ -21,11 +21,15 @@ fn body_of(kilograms: f64, newtons: f64, turns: f64) -> Physique {
             height: metres(1.8),
             radius: metres(0.25),
             mass: Mass::from_kilograms(kilograms).expect("test value is a mass"),
+            step_height: WorldDistance::from_metres(0.504).expect("test value is a distance"),
         },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
         running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
         strength: Force::from_newtons(newtons).expect("test value is a force"),
         turn_rate: TurnRate::from_turns_per_second(turns).expect("test value is a turn rate"),
+        legs: WorldDistance::from_metres(0.9).expect("test value is a distance"),
+        tuck: WorldDistance::from_metres(0.315).expect("test value is a distance"),
+        mantle_reach: WorldDistance::from_metres(1.08).expect("test value is a distance"),
         senses: std::collections::BTreeMap::new(),
     }
 }

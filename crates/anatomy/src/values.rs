@@ -12,9 +12,7 @@ use crate::{
     posing::flexed,
     rig::{Parts, Rig},
     sizing::SizedPart,
-    tuning::{
-        ARM_SWING, GRAVITY, LEAN_MOST, RUNNING_FROUDE, STRENGTH_PER_MUSCLE, TURN, WALKING_FROUDE,
-    },
+    tuning::{GRAVITY, LEAN_MOST, RUNNING_FROUDE, STRENGTH_PER_MUSCLE, TURN, WALKING_FROUDE},
     turns::leaned,
 };
 
@@ -80,10 +78,6 @@ impl Valued<'_> {
         })
     }
 
-    fn reach(&self, pose: &Pose) -> f64 {
-        placed(self.shape, self.kinds, pose).map_or(0.0, |pieces| extent(&pieces).radius.metres())
-    }
-
     /// How far the tuck lifts the left ankle: knees to their most, thighs up by half as much
     /// (no more than their own range), so the shins fold back under the body and a knee that
     /// bends further always lifts the feet further.
@@ -109,9 +103,9 @@ impl Valued<'_> {
         (ankle(&tucked) - ankle(self.rest)).max(0.0)
     }
 
-    /// The radius that holds the standing figure leaned its most each way, or not at all, with
-    /// its arms hanging or swung either way (spec 0184, 4.2 point 5): fifteen poses, each
-    /// placed once per body.
+    /// The radius that holds the trunk, head and collarbones standing, leaned its most each
+    /// way or not at all (spec 0184, 4.2 point 5): the arms and legs reach past it until 4.3's
+    /// parts collide. Five poses, each placed once per body.
     fn capsule_radius(&self) -> f64 {
         let roles: Vec<Role> = self.parts.iter().map(|part| part.role).collect();
         let bends: Vec<[f64; 3]> = self.parts.iter().map(|part| part.bends_about).collect();
@@ -124,19 +118,24 @@ impl Valued<'_> {
             points: &points(self.parts),
         });
         let most = LEAN_MOST.to_radians();
-        let leans = [
+        [
             [0.0, 0.0],
             [most, 0.0],
             [-most, 0.0],
             [0.0, most],
             [0.0, -most],
-        ];
-        let swing = ARM_SWING.to_radians();
-        leans
-            .into_iter()
-            .flat_map(|lean| [0.0, swing, -swing].map(|swing| (lean, swing)))
-            .map(|(lean, swing)| self.reach(&leaned(&rig, lean, swing)))
-            .fold(0.0, f64::max)
+        ]
+        .into_iter()
+        .filter_map(|lean| placed(self.shape, self.kinds, &leaned(&rig, lean, 0.0)).ok())
+        .map(|mut pieces| {
+            pieces.retain(|piece| {
+                roles
+                    .get(piece.piece.part.index())
+                    .is_some_and(|role| role.is_trunk())
+            });
+            extent(&pieces).radius.metres()
+        })
+        .fold(0.0, f64::max)
     }
 
     /// Resistance to turning about the upright through the feet, kg·m².
