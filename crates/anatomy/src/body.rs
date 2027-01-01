@@ -12,6 +12,7 @@ use crate::{
     flesh::range,
     pieces::{extent, may_meet, overlapping, placed},
     posing::flexed,
+    rig::{Parts, Rig},
     sizing::{SizedPart, check_sliders, sized},
     values::{Valued, Values},
 };
@@ -195,12 +196,34 @@ impl Body {
         flexed(pose, part, bends, flex)
     }
 
+    /// Its parts as the poser moves them.
+    pub(crate) fn rig(&self) -> Rig {
+        Rig::of(&Parts {
+            shape: &self.shape,
+            roles: &self.roles,
+            ranges: &self.ranges,
+            bends: &self.bends,
+            rest: &self.rest,
+        })
+    }
+
     /// How far it reaches in `pose`.
     ///
     /// # Errors
     /// - [`BodyShapeError::PoseDoesNotFit`] for a pose of another body.
     pub fn extent(&self, pose: &Pose) -> Result<Extent, BodyShapeError> {
         Ok(extent(&placed(&self.shape, &self.kinds, pose)?))
+    }
+
+    /// How far `parts`, with their elements, reach in `pose`: the trunk and arms, say, which
+    /// stay in the capsule while the legs stride out of it (spec 0184, 4.2 point 5).
+    ///
+    /// # Errors
+    /// - [`BodyShapeError::PoseDoesNotFit`] for a pose of another body.
+    pub fn extent_of(&self, pose: &Pose, parts: &[PartId]) -> Result<Extent, BodyShapeError> {
+        let mut pieces = placed(&self.shape, &self.kinds, pose)?;
+        pieces.retain(|piece| parts.contains(&piece.piece.part));
+        Ok(extent(&pieces))
     }
 
     /// The pieces that overlap in `pose`, neighbours' cores excepted (want 8).

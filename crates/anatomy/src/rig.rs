@@ -1,0 +1,186 @@
+//! What the poser reads off a body once (spec 0184, 4.2 points 3, 8 to 11): its legs, spine,
+//! neck, head and arms by role, their joints and ranges, and where it stands at rest.
+
+use form::{BodyShape, PartId, Pose};
+
+use crate::{
+    JointRange, Role, Side,
+    tuning::LOOK_SPINE_SHARE,
+    vector::{Vector, about, add, length, less, of, turned},
+};
+
+/// A leg: its three parts, its joints, its knee's range and where its ankle stands at rest.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Leg {
+    pub(crate) thigh: PartId,
+    pub(crate) shin: PartId,
+    pub(crate) foot: PartId,
+    /// The hip, in the thigh's parent's frame.
+    pub(crate) hip: Vector,
+    /// The knee, in the thigh's frame.
+    pub(crate) knee: Vector,
+    /// The ankle, in the shin's frame.
+    pub(crate) ankle: Vector,
+    /// The knee's axis, in the thigh's frame, and the hip's.
+    pub(crate) axis: Vector,
+    pub(crate) hip_axis: Vector,
+    /// How far the knee bends, least and most, in radians, and the hip.
+    pub(crate) bend: (f64, f64),
+    pub(crate) hip_bend: (f64, f64),
+    /// The ankle at rest, east and north of the pelvis, and its height.
+    pub(crate) stance: [f64; 2],
+    pub(crate) ankle_height: f64,
+}
+
+impl Leg {
+    /// How far the ankle is from the hip with the knee bent by `bend` radians.
+    pub(crate) fn span(&self, bend: f64) -> f64 {
+        length(add(self.knee, turned(about(self.axis, bend), self.ankle)))
+    }
+
+    /// The hip to ankle at the knee's least bend, and at its most.
+    pub(crate) fn longest(&self) -> f64 {
+        self.span(self.bend.0)
+    }
+
+    pub(crate) fn shortest(&self) -> f64 {
+        self.span(self.bend.1)
+    }
+}
+
+/// A body's parts as the poser moves them.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Rig {
+    /// Each part's parent, by index.
+    pub(crate) parents: Vec<Option<usize>>,
+    /// Left, then right; `None` for a body without two legs, which stands at rest.
+    pub(crate) legs: Option<[Leg; 2]>,
+    /// The spine's parts above the pelvis, lowest first; the last is the chest.
+    pub(crate) spine: Vec<PartId>,
+    pub(crate) neck: Option<PartId>,
+    pub(crate) head: Option<PartId>,
+    pub(crate) arms: [Option<PartId>; 2],
+    /// The pelvis's height at rest.
+    pub(crate) standing: f64,
+    /// How far the head turns on the neck, and the spine for the look, in radians; and how
+    /// far the spine twists in all.
+    pub(crate) turning: f64,
+    pub(crate) spine_turning: f64,
+    pub(crate) spine_twist: f64,
+    /// How far the head nods, down and up, in radians.
+    pub(crate) nodding: (f64, f64),
+}
+
+const SIDES: [Side; 2] = [Side::Left, Side::Right];
+
+/// A body's parts as a rig is read from them: built or still being built.
+pub(crate) struct Parts<'a> {
+    pub(crate) shape: &'a BodyShape,
+    pub(crate) roles: &'a [Role],
+    pub(crate) ranges: &'a [Option<JointRange>],
+    pub(crate) bends: &'a [[f64; 3]],
+    pub(crate) rest: &'a Pose,
+}
+
+impl Parts<'_> {
+    fn part(&self, role: Role) -> Option<PartId> {
+        self.roles.iter().position(|&r| r == role).map(PartId::new)
+    }
+
+    fn range_of(&self, part: PartId) -> Option<JointRange> {
+        self.ranges.get(part.index()).copied().flatten()
+    }
+
+    fn bends_of(&self, part: PartId) -> Vector {
+        self.bends
+            .get(part.index())
+            .copied()
+            .unwrap_or([1.0, 0.0, 0.0])
+    }
+}
+
+fn twist(range: Option<JointRange>) -> f64 {
+    range.map_or(0.0, |range| {
+        range
+            .twist
+            .0
+            .radians()
+            .abs()
+            .min(range.twist.1.radians().abs())
+    })
+}
+
+fn flex(range: Option<JointRange>) -> (f64, f64) {
+    range.map_or((0.0, 0.0), |range| {
+        (range.flex.0.radians(), range.flex.1.radians())
+    })
+}
+
+impl Rig {
+    /// The rig of a body's `body` parts. Linear in its parts.
+    pub(crate) fn of(body: &Parts) -> Rig {
+        let parts = body.shape.parts();
+        let spine: Vec<PartId> = [Role::Abdomen, Role::LowerChest, Role::UpperChest]
+            .into_iter()
+            .filter_map(|role| body.part(role))
+            .collect();
+        let (neck, head) = (body.part(Role::Neck), body.part(Role::Head));
+        let range = |part: Option<PartId>| part.and_then(|part| body.range_of(part));
+        let (neck_flex, head_flex) = (flex(range(neck)), flex(range(head)));
+        let spine_twist: f64 = spine.iter().map(|&part| twist(range(Some(part)))).sum();
+        Rig {
+            parents: parts
+                .iter()
+                .map(|part| part.parent.map(PartId::index))
+                .collect(),
+            legs: legs(body),
+            turning: twist(range(neck)) + twist(range(head)),
+            spine_turning: spine_twist * LOOK_SPINE_SHARE,
+            spine_twist,
+            nodding: (neck_flex.0 + head_flex.0, neck_flex.1 + head_flex.1),
+            spine,
+            neck,
+            head,
+            arms: SIDES.map(|side| body.part(Role::UpperArm(side))),
+            standing: body.rest.root().at.z_metres(),
+        }
+    }
+}
+
+fn legs(body: &Parts) -> Option<[Leg; 2]> {
+    let [left, right] = SIDES.map(|side| leg(body, side));
+    Some([left?, right?])
+}
+
+fn leg(body: &Parts, side: Side) -> Option<Leg> {
+    let (thigh, shin, foot) = (
+        body.part(Role::Thigh(side))?,
+        body.part(Role::Shin(side))?,
+        body.part(Role::Foot(side))?,
+    );
+    let joint = |part: PartId| {
+        body.shape
+            .parts()
+            .get(part.index())
+            .map(|part| of(part.joint))
+    };
+    let placed = body.shape.place(body.rest).ok()?;
+    let root = of(body.rest.root().at);
+    let ankle = of(placed.get(foot)?.at);
+    let [east, north, _] = less(ankle, root);
+    let [_, _, ankle_height] = ankle;
+    Some(Leg {
+        thigh,
+        shin,
+        foot,
+        hip: joint(thigh)?,
+        knee: joint(shin)?,
+        ankle: joint(foot)?,
+        axis: body.bends_of(shin),
+        hip_axis: body.bends_of(thigh),
+        bend: flex(body.range_of(shin)),
+        hip_bend: flex(body.range_of(thigh)),
+        stance: [east, north],
+        ankle_height,
+    })
+}
