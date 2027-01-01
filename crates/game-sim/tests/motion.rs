@@ -420,6 +420,88 @@ fn a_body_steering_into_a_wall_in_the_air_slides_along_it() {
     );
 }
 
+#[test]
+fn a_body_in_the_air_stays_clear_of_both_walls_of_a_corner() {
+    // A tall wall east from x 1 m, a step north from y 1 m with its top at 0.5 m: a body
+    // falling beside both, pushed into the corner between them (found in play, 2027-01-01:
+    // the trench's east side and its lower step).
+    let corner = || {
+        let mut terrain = floor(1.0);
+        fill(&mut terrain, (1.0, -5.0, 0.0), (3.0, 5.0, 3.0));
+        fill(&mut terrain, (-5.0, 1.0, 0.0), (1.0, 3.0, 0.5));
+        terrain
+    };
+    for (x, y) in [
+        (120.0, 40.0),
+        (120.0, 80.0),
+        (80.0, 120.0),
+        (40.0, 120.0),
+        (100.0, 100.0),
+    ] {
+        let (mut world, creature) = spawned(corner(), at(0.5, 0.5, 0.3), MASS);
+        push(&mut world, creature, x, y, 0.0);
+
+        for tick in 0..30 {
+            world.step();
+            let at_ = motion(&world, creature).position;
+            assert!(
+                short_of(1.0, at_.x.metres()) && short_of(1.0, at_.y.metres()),
+                "pushed ({x}, {y}), tick {tick}: into a wall at {at_:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_body_falling_past_a_lip_beside_a_wall_stays_clear_of_the_wall() {
+    // A floor at 0 m west of x 1 m and at -0.25 m east of it, a tall wall north from y 1 m: a
+    // body flying north-east drops past the lip beside the wall (found in play, 2027-01-01:
+    // the top of the trench's stairs).
+    let mut terrain = Terrain::new(distance(SPACING)).expect("test spacing is valid");
+    fill(&mut terrain, (-5.0, -5.0, -1.0), (1.0, 5.0, 0.0));
+    fill(&mut terrain, (1.0, -5.0, -1.0), (5.0, 5.0, -0.25));
+    fill(&mut terrain, (-5.0, 1.0, -1.0), (5.0, 3.0, 3.0));
+    let (mut world, creature) = spawned(terrain, at(0.8, 0.5, 0.6), MASS);
+    push(&mut world, creature, 84.0, 84.0, 0.0);
+
+    for tick in 0..30 {
+        world.step();
+        let at_ = motion(&world, creature).position;
+        assert!(
+            short_of(1.0, at_.y.metres()),
+            "tick {tick}: into the wall at {at_:?}"
+        );
+    }
+}
+
+#[test]
+fn a_body_dropping_off_an_edge_is_pushed_clear_of_it() {
+    // Spawned with its centre just past an edge, its rim still over the floor it overhangs: it
+    // slides off the edge as it drops, rather than sinking into the edge's side.
+    let mut terrain = Terrain::new(distance(SPACING)).expect("test spacing is valid");
+    fill(&mut terrain, (-5.0, -5.0, -2.0), (0.0, 5.0, 0.0));
+    fill(&mut terrain, (0.0, -5.0, -2.0), (5.0, 5.0, -1.25));
+    let (mut world, creature) = spawned(terrain, at(0.1, 0.0, 0.0), MASS);
+
+    run(&mut world, 30);
+    let landed = motion(&world, creature);
+    intend(&mut world, creature, Intent::Move(direction(0.0, 1.0, 0.0)));
+    run(&mut world, 30);
+    let walked = motion(&world, creature);
+
+    assert!(near(landed.position.z.metres(), -1.25, TOLERANCE) && landed.on_ground);
+    assert!(
+        landed.position.x.metres() >= 0.25 - TOLERANCE,
+        "clear of the edge's side: {:?}",
+        landed.position
+    );
+    assert!(
+        walked.position.y.metres() > 0.5,
+        "and free to walk: {:?}",
+        walked.position
+    );
+}
+
 // R5: Pushes.
 
 #[test]
