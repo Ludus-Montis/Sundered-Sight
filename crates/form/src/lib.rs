@@ -2,13 +2,14 @@
 //! sampled volume a region carries (Decision 0108-1), and what a sense made out at each of
 //! its samples, through the volume's palette of features (Decision 0110-1), colour first,
 //! seen as banded OKLab (Decision 0094-2); and where a sense placed a property on its range, as
-//! bands (Decision 0130-3).
+//! bands (Decision 0130-3); and a body's shape and pose (spec 0184, 4.2).
 //!
 //! Shared data between the senses, perception and the client, so one volume passes from
 //! evidence to belief to update without a copy. Only shapes and what is seen of them belong
 //! here.
 
 mod bands;
+mod body;
 mod entry_index;
 mod feature;
 mod palette;
@@ -22,6 +23,10 @@ mod volume_error;
 mod volume_sample;
 
 pub use bands::Bands;
+pub use body::{
+    BodyPart, BodyShape, BodyShapeError, Element, PartId, Placement, Placements, Pose, PoseError,
+    Shape,
+};
 pub use entry_index::EntryIndex;
 pub use feature::Feature;
 pub use palette::{Palette, PaletteError};
