@@ -852,3 +852,36 @@ fn running_for_an_unknown_creature_is_refused() {
 
     assert_eq!(other.run(creature, true), Err(WorldError::UnknownEntity));
 }
+
+// Answers to #192's mutants: a push lifts a body off the ground only upwards, and a body is
+// spawned only where its side is clear as well as its column.
+
+#[test]
+fn only_an_upward_push_lifts_a_body_off_the_ground() {
+    for (z, lifted) in [(120.0, true), (0.0, false), (-120.0, false)] {
+        let (mut world, creature) = standing(floor(1.0));
+
+        push(&mut world, creature, 40.0, 0.0, z);
+
+        assert_eq!(
+            motion(&world, creature).on_ground,
+            !lifted,
+            "a push of {z} N·s up"
+        );
+    }
+}
+
+#[test]
+fn spawning_with_a_side_in_a_wall_is_refused() {
+    let mut terrain = floor(1.0);
+    fill(&mut terrain, (2.0, -3.0, 0.0), (3.0, 3.0, 3.0));
+    let mut world = World::new(terrain, materials());
+
+    let spawned = world.spawn_creature(at(1.85, 0.0, 0.0), body(MASS));
+
+    assert_eq!(
+        spawned,
+        Err(SpawnError::NoRoom),
+        "its column is clear, its side isn't"
+    );
+}

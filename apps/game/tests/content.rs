@@ -1550,3 +1550,15 @@ fn a_body_too_weak_to_jump_its_step_loads() {
     let physique = loaded.expect("a weak body loads").into_parts().physique;
     assert!(physique.jump_clearance().metres() < physique.capsule.step_height().metres() * 1.25);
 }
+
+/// Spec 0184, 4.1 point 14 (answers #211's mutant): a run no faster than the walk still loads;
+/// only a slower one is refused.
+#[test]
+fn a_run_as_fast_as_the_walk_loads() {
+    let room = ROOM_FILE.replace("running_speed: 3.0", "running_speed: 1.5");
+    let dir = folder("run_as_fast_as_the_walk", MATERIALS, &room);
+
+    let loaded = Content::load(&dir);
+
+    assert!(loaded.is_ok(), "{:?}", loaded.err());
+}

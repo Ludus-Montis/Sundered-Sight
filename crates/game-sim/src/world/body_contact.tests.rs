@@ -1,6 +1,6 @@
 use std::f64::consts::TAU;
 
-use super::{AROUND, BodyExtent, pressed_against};
+use super::{AROUND, BodyExtent, clear_in_air, pressed_against, way_out_in_air};
 use crate::{
     materials::test_table::soil,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
@@ -142,5 +142,35 @@ fn of_a_level_the_point_most_ahead_along_a_slant_is_pressed() {
     assert!(
         (found.0 - half).abs() < 1e-9 && (found.1 - half).abs() < 1e-9,
         "pressed at {found:?}, not the point at 45°"
+    );
+}
+
+// Answers to #207's mutants: what a body in the air overlaps, and the way out.
+
+/// A wall east of x 2 m, from the floor to 3 m up.
+fn wall() -> Terrain {
+    solid((2.0, -3.0, 0.0), (3.0, 3.0, 3.0))
+}
+
+#[test]
+fn a_body_in_the_air_near_a_wall_but_not_at_it_is_clear() {
+    assert!(
+        clear_in_air(&wall(), at(1.7, 0.0, 1.0), body()),
+        "0.3 m off, its rim short of it"
+    );
+    assert!(
+        !clear_in_air(&wall(), at(1.8, 0.0, 1.0), body()),
+        "0.2 m off, its rim in it"
+    );
+}
+
+#[test]
+fn the_way_out_of_a_wall_is_away_from_it() {
+    let out = way_out_in_air(&wall(), at(1.8, 0.0, 1.0), body()).expect("it overlaps the wall");
+
+    assert!(out.x() < -0.99 && out.y().abs() < 1e-9, "west: {out:?}");
+    assert!(
+        way_out_in_air(&wall(), at(1.0, 0.0, 1.0), body()).is_none(),
+        "clear, no way out"
     );
 }
