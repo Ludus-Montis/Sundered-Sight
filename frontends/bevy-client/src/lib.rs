@@ -10,6 +10,7 @@ mod cue;
 mod development_line;
 mod draw;
 mod face_colours;
+mod figure;
 pub mod keys;
 mod known;
 mod looks;
