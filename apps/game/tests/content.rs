@@ -1357,11 +1357,16 @@ fn the_trench_steps_lead_out() {
             quantities::spatial::Direction::from_components(x, y, 0.0).expect("a way"),
         )
     };
-    for (intent, ticks) in [
-        (way(1.0, 0.0), 90),
-        (way(0.0, 1.0), 120),
-        (way(-1.0, 0.0), 60),
-    ] {
+    // East until it walks off into the trench, then no move, so it doesn't mantle out of the
+    // far side (point 11); then north up the steps, and west out.
+    world
+        .set_intent(id, way(1.0, 0.0))
+        .expect("the creature exists");
+    while world.motion_of(id).expect("it exists").on_ground {
+        world.step();
+    }
+    let stop = game_sim::intent::Intent::Stop;
+    for (intent, ticks) in [(stop, 60), (way(0.0, 1.0), 120), (way(-1.0, 0.0), 60)] {
         world.set_intent(id, intent).expect("the creature exists");
         for _ in 0..ticks {
             world.step();
