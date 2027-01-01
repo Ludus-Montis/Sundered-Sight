@@ -708,7 +708,7 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 ##### `sense_kind`, `observation`, `senses`, `view`, `api`, `host`
 | Item | Shape |
 |---|---|
-| `SenseKind::Body` | The body sense (Decision 0184-14), in `ALL` |
+| `SenseKind::Body` | The body sense (Decision 0184-14), last in `ALL`; every creature feels its own body, needing no ability of its own |
 | `Noticed::Body { shape: Arc<BodyShape>, pose: Pose, position: PerceivedPosition }` | What the body sense makes out: its observer's own body, exactly |
 | `senses::BodySense` | `BodySense::new(EntityId)`: notices its observer's body each tick, and nobody else's. Sight no longer reports its own observer (spec 0006 3a.2's THROWAWAY ends; owner: revisit if play shows the figure needs sight of itself) |
 | `BeliefContent::Presence` | Gains `own_body: Option<Arc<BodyShape>>`: the character's own body, felt by its body sense; `None` for any other presence |
@@ -844,15 +844,21 @@ bodies.
   [`both_presets_build`, `each_invalid_value_is_refused_with_its_file`]
 - `a_run_as_fast_as_the_walk_loads` goes: speeds are no longer authored.
 
-##### R24: The body sense (`senses/tests/body_sense.rs`)
-- It notices its observer's own body, shape and pose exactly, and nobody else's.
-  [`the_body_sense_feels_its_own_body`, `the_body_sense_feels_no_one_else`]
-- Sight no longer reports its own observer. [`sight_doesnt_see_its_observer`]
+##### R24: The body sense (`senses/tests/body_sense.rs`, `sight.rs`; `sense-kind`'s unit test)
+- It feels its observer's own body, shape and pose exactly, each tick, and nobody else's; an
+  unknown creature feels nothing; it is one of the senses.
+  [`the_body_sense_feels_its_own_body`, `the_body_sense_feels_no_one_else`, `an_unknown_creature_feels_nothing`, `the_body_sense_is_one_of_the_senses`, `every_sense_is_listed_once`]
+- Sight no longer reports its own observer; its tests count and number the others.
+  [`sight_doesnt_see_its_observer`, in place of `a_creature_sees_itself_where_it_stands`; `terrain_at_another_spacing_is_not_seen` sees nothing at all]
 
 ##### R25: Perception and updates (`host/tests/session.rs`)
-- The character's presence belief carries its own body. [`the_character_knows_its_own_body`]
-- A pose update comes each frame the pose changes, none while it holds still, and frames
-  between ticks lie between the ticks' poses. [`the_pose_is_sent_as_it_changes`, `frames_pose_between_ticks`]
+- The character's presence belief carries its own body's shape, with its first pose; another
+  creature's, seen, carries none. [`the_character_knows_its_own_body`]
+- A pose update comes each frame the pose changes, one for the walking character, none while
+  it stands still; half a tick on, every joint is turned half way between the ticks' poses.
+  [`the_pose_is_sent_as_it_changes`, `frames_pose_between_ticks`]
+- Walking changes one belief; its pose comes apart. (`later_updates_change_the_same_belief`,
+  pose updates set aside)
 
 ##### R26: The figure drawn (`bevy-client/src/figure.tests.rs`)
 - A presence with its own body is drawn as one shape per part and element, placed by the
