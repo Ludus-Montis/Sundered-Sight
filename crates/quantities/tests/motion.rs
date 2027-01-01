@@ -1,4 +1,5 @@
-//! Spec 0004 R2–R4: the vocabulary of motion (`specs/0004-a-character-in-the-room.md`).
+//! Spec 0004 R2–R4: the vocabulary of motion (`specs/0004-a-character-in-the-room.md`), and
+//! spec 0184 R1: mass, force, impulse, velocity and turn rate (`specs/0184-a-body.md`, 4.1).
 //!
 //! Written before the implementation. Displacements and directions live in
 //! `quantities::spatial`, speed in `quantities::motion`. Values that pass through a square root
@@ -9,7 +10,10 @@
 )]
 
 use quantities::{
-    motion::{Speed, SpeedError},
+    motion::{
+        Force, ForceError, Impulse, ImpulseError, Mass, MassError, Speed, SpeedError, TurnRate,
+        TurnRateError, Velocity, VelocityError,
+    },
     spatial::{
         CoordinateError, Direction, DirectionError, DisplacementError, WorldCoordinate,
         WorldDisplacement, WorldDistance, WorldPosition,
@@ -212,4 +216,86 @@ fn no_time_or_no_speed_covers_no_distance() {
         speed(0.0).distance_in(SimDuration::from_ticks(30)),
         WorldDistance::ZERO
     );
+}
+
+// Spec 0184 R1: mass, force, impulse, velocity and turn rate.
+
+fn kilograms(value: f64) -> Mass {
+    Mass::from_kilograms(value).expect("test value is a mass")
+}
+
+fn velocity(x: f64, y: f64, z: f64) -> Velocity {
+    Velocity::from_metres_per_second(x, y, z).expect("test value is a velocity")
+}
+
+fn axes(v: Velocity) -> (f64, f64, f64) {
+    (v.x(), v.y(), v.z())
+}
+
+#[test]
+fn each_motion_quantity_refuses_what_it_cannot_be() {
+    assert_eq!(Mass::from_kilograms(f64::NAN), Err(MassError::NotFinite));
+    assert_eq!(Mass::from_kilograms(0.0), Err(MassError::NotPositive));
+    assert_eq!(Mass::from_kilograms(-1.0), Err(MassError::NotPositive));
+    assert_eq!(
+        Force::from_newtons(f64::INFINITY),
+        Err(ForceError::NotFinite)
+    );
+    assert_eq!(Force::from_newtons(-0.5), Err(ForceError::Negative));
+    assert!(Force::from_newtons(0.0).is_ok());
+    assert_eq!(
+        Impulse::from_newton_seconds(0.0, f64::NAN, 0.0),
+        Err(ImpulseError::NotFinite)
+    );
+    assert_eq!(
+        Velocity::from_metres_per_second(f64::INFINITY, 0.0, 0.0),
+        Err(VelocityError::NotFinite)
+    );
+    assert_eq!(
+        TurnRate::from_turns_per_second(f64::NAN),
+        Err(TurnRateError::NotFinite)
+    );
+    assert_eq!(
+        TurnRate::from_turns_per_second(0.0),
+        Err(TurnRateError::NotPositive)
+    );
+}
+
+#[test]
+fn each_motion_quantity_reads_back_its_value() {
+    assert!((kilograms(80.0).kilograms() - 80.0).abs() <= TOLERANCE);
+    let force = Force::from_newtons(500.0).expect("test value is a force");
+    assert!((force.newtons() - 500.0).abs() <= TOLERANCE);
+    let rate = TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate");
+    assert!((rate.turns_per_second() - 1.0).abs() <= TOLERANCE);
+    let push = Impulse::from_newton_seconds(1.0, -2.0, 3.0).expect("test value is an impulse");
+    assert_near((push.x(), push.y(), push.z()), (1.0, -2.0, 3.0));
+}
+
+#[test]
+fn an_impulse_over_a_mass_is_a_change_of_velocity() {
+    let push = Impulse::from_newton_seconds(40.0, -20.0, 8.0).expect("test value is an impulse");
+
+    assert_near(axes(push.over(kilograms(80.0))), (0.5, -0.25, 0.1));
+}
+
+#[test]
+fn an_impulse_along_a_direction_has_that_size_that_way() {
+    let push = Impulse::along(direction(0.0, -2.0, 0.0), 40.0);
+
+    assert_near((push.x(), push.y(), push.z()), (0.0, -40.0, 0.0));
+}
+
+#[test]
+fn a_velocity_moves_by_its_speed_over_time() {
+    let moving = velocity(3.0, 0.0, -4.0);
+
+    assert!((moving.speed().metres_per_second() - 5.0).abs() <= TOLERANCE);
+    assert_near(
+        parts(moving.displacement_in(SimDuration::from_ticks(15))),
+        (1.5, 0.0, -2.0),
+    );
+    assert_near(axes(moving.horizontal()), (3.0, 0.0, 0.0));
+    assert_near(axes(moving.plus(velocity(-1.0, 2.0, 4.0))), (2.0, 2.0, 0.0));
+    assert_near(axes(Velocity::ZERO), (0.0, 0.0, 0.0));
 }
