@@ -271,7 +271,7 @@ Stacked, each one step reviewable in a sitting, red tests first on each `feature
 | `motion::Force` | As `Mass`, in newtons, finite and not negative: `from_newtons`, `newtons` |
 | `motion::Impulse` | `Copy`, `Debug`, `PartialEq`: a vector in newton-seconds. `from_newton_seconds(x, y, z) -> Result<Impulse, ImpulseError>`: finite; `along(Direction, f64 newton-seconds)`; `x`, `y`, `z` in N·s |
 | `motion::Velocity` | `Copy`, `Debug`, `PartialEq`: a vector in metres per second. `from_metres_per_second(x, y, z)`: finite; `ZERO`; `x`, `y`, `z`; `speed(self) -> Speed`; `horizontal(self) -> Velocity`; `displacement_in(self, SimDuration) -> WorldDisplacement`; `plus(self, Velocity) -> Velocity`; `Impulse::over(self, Mass) -> Velocity`, the change of velocity a push gives a mass |
-| `motion::TurnRate` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`: turns per second, finite and above zero. `from_turns_per_second`, `turns_per_second` |
+| `motion::TurnRate` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`: turns per second, finite and above zero. `from_turns_per_second`, `turns_per_second`; from PR 4, `const fn from_degrees_per_second(NonZeroU32)`, for constants |
 
 ##### `game_sim`
 | Item | Shape |
@@ -557,9 +557,19 @@ the owner.
    Pressing against walls and turning sideways through gaps come with 4.3's parts colliding
    for themselves. A rounded footprint that turns with the facing (C) was set aside: it
    reworks 4.1's collision for what 4.3 replaces. Mocks of both and of 4.3's are on the
-   owner's canvas. *Risks:* a lean or reach leaving the circle (guard: a test that the walk's
-   and lean's poses stay inside it); the radius jumping with the sliders (guard: tested
-   against the dungeon's 2 m doors across their ranges).
+   owner's canvas. Two settled in PR 4 (owner, 2027-01-01): **the legs may stride out of
+   it** (choice A): the trunk, arms and head stay inside in every gait, and the whole body
+   standing, crouched and tucked, while a striding foot reaches past it until 4.3's parts
+   collide, a toe passing up to about 0.3 m into a wall mid-stride and the closing step
+   bringing it back. A capsule round the running stride (about 1.2 m across) and strides
+   short enough to stay inside (a shuffle) were set aside. And **it holds the lean** (choice
+   A): its radius is worked out with the body leaned its most (10°, point 10) each way as
+   well as with the arms swung, about 7 cm wider than round the upright figure. Capping the
+   sideways lean, or leaning about the chest with the hips thrown out, were set aside.
+   *Risks:* a lean or reach leaving the circle (guard: R21's test); toes seen in walls, and
+   the character stopping short of walls (warning signs in play; 4.3 answers both); the
+   radius jumping with the sliders (guard: tested against the dungeon's 2 m doors across
+   their ranges).
 6. **Every movement value comes from the parts** (owner, 2027-01-01, choice A; Decision
    0184-13): the step height from the knee, the legs from the hip, the tuck from the tuck
    pose within the flesh's limits, the mantle's reach from the upper chest, mass and its
@@ -596,7 +606,7 @@ the owner.
    choice A: "much like the (eyes)=>head=>upper spine turn would result in the full body
    following"). The lean is the angle balance asks for, the arctangent of the acceleration
    the legs produce over gravity, times a share from content (0.3 to start: about 10° at the
-   character's strongest start), smoothed over a few ticks. As the look passes from the neck
+   character's strongest start, and no more than 10°, which the capsule holds), smoothed over a few ticks. As the look passes from the neck
    to the spine, the lean passes through the chain, the ankles, hips and spine each taking a
    share within their limits, the neck keeping the head on the look, the arms swinging with
    the trunk. A running key pose adds a running body's steady lean forward. The pose's
@@ -676,7 +686,7 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 | `Element` | Plain data: `at: WorldDisplacement` and `turn: Rotation` in its part's frame, `shape: Shape` (an ellipsoid) |
 | `BodyPart` | Plain data: `parent: Option<PartId>`, `joint: WorldDisplacement` (where it hangs from its parent, in the parent's frame), `along: Direction` (the way its core runs from the joint), `core: Shape`, `elements: Vec<Element>` |
 | `BodyShape` | `Clone`, `Debug`, `PartialEq`. `new(Vec<BodyPart>) -> Result<BodyShape, BodyShapeError>` (`Empty`, `RootNotFirst`, `TwoRoots(PartId)`, `ParentNotBefore(PartId)`): one root, first; every parent before its child; any number of parts, so a dragon's tail and wings or an octopus's arms are chains of parts (#186). `parts(&self) -> &[BodyPart]`; `place(&self, &Pose) -> Result<Placements, BodyShapeError>`: where each part is, from its feet, in the body's frame; `PoseDoesNotFit { turns, parts }` for a pose of another body. `seeing_from(self, PartId, WorldDisplacement) -> Result<BodyShape, BodyShapeError>` (`NoSuchPart`) and `eyes(&self) -> Option<(PartId, WorldDisplacement)>`: where its eyes are, on which part, for first person and later sight (#84); `anatomy` puts them on the head |
-| `Pose` | `Clone`, `Debug`, `PartialEq`: the root's placement and a turn per part but the root, as many as its body has. `new(root: Placement, turns: Vec<Rotation>)`; `root`, `turn(PartId) -> Option<Rotation>`, `towards_into(&self, &Pose, f64, &mut Pose) -> Result<(), PoseError>`, a share of the way, written into a pose kept for it; `PoseError::Mismatch` for poses of different bodies. Made each tick into a pose the solver keeps and reuses, so the simulation allocates nothing for it per tick; an update to the client carries a copy, one small allocation per moving body per frame (Decision 0184-14 point 2) |
+| `Pose` | `Clone`, `Debug`, `PartialEq`: the root's placement and a turn per part but the root, as many as its body has. `new(root: Placement, turns: Vec<Rotation>)`; `root`, `turn(PartId) -> Option<Rotation>`, `towards_into(&self, &Pose, f64, &mut Pose) -> Result<(), PoseError>`, a share of the way, written into a pose kept for it; from PR 4, `set(&mut self, Placement, &[Rotation]) -> Result<(), PoseError>`, rewritten in place; `PoseError::Mismatch` for poses of different bodies. Made each tick into a pose the solver keeps and reuses, so the simulation allocates nothing for it per tick; an update to the client carries a copy, one small allocation per moving body per frame (Decision 0184-14 point 2) |
 | `Placement` | Plain data: `at: WorldDisplacement`, `turn: Rotation` |
 | `Placements` | Each part's `Placement`, by `PartId`: `get(PartId) -> Option<Placement>`; `iter` |
 
@@ -690,12 +700,12 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 | `SliderUse`, `Dimension`, `SliderRange` | Plain data: a slider scaling one `Dimension` of a part or element (`Length`, `Width`, `Depth`, `Spread`, the joint's sideways offset, `Size`, `Muscle`, `Fat`) by `weight`; a slider's `low` and `high` |
 | `Slider` | The sliders, one enum (Decisions 0184-10, 0184-12, 0184-13): `ShoulderWidth`, `HipWidth`, `WaistWidth`, `WaistHeight`, `LegLength`, `KneeHeight`, `ArmLength`, `ChestDepth`, `ChestSize`, `ChestSpread`, `ChestHeight`, `ChestProjection`, `BellySize`, `BellyHeight`, `SeatSize`, `SeatWidth`, `SeatProjection`, `UpperBack`, `ArmMuscle`, `ArmFat`, `LegMuscle`, `LegFat`, `MuscleQuality` |
 | `Build` | `Build::new(WorldDistance, Mass)`, every slider at 1; `with(self, Slider, f64) -> Build` |
-| `Body` | `Plan::build(&self, &Build) -> Result<Body, BuildError>`; `BuildError::OutOfRange { slider, value, low, high }`, a slider without a range held at 1; `BuildError::Unworkable`, for a build whose rest pose can't be placed or measured. `shape(&self) -> &Arc<BodyShape>`; `part(Role) -> Option<PartId>`; `mass`, `mass_of(PartId) -> Option<Mass>` (its elements' included, summing to the body's); `range_of(PartId) -> Option<JointRange>` (`flex`, `side`, `twist`, each a pair of `Angle`s, narrowed where flesh meets); `rest(&self) -> Pose`, standing with the soles at 0; `flexed(&self, &Pose, PartId, Angle) -> Pose`, one joint bent about its axis; `extent(&self, &Pose) -> Result<Extent, BodyShapeError>` (`lowest`, `highest`, `radius` from the upright through the feet); `overlaps(&self, &Pose) -> Result<Vec<(Piece, Piece)>, BodyShapeError>`, the shapes that overlap, neighbours' cores excepted (`Piece { part, element: Option<ElementKind> }`); from PR 5, `out_of_range(&self, &Pose) -> Result<Vec<PartId>, BodyShapeError>`, the joints turned past their range, and `centre_of_mass(&self, &Pose) -> Result<WorldDisplacement, BodyShapeError>`, from the feet |
-| The values a body gives (Decision 0184-13) | On `Body`: `height`, `capsule_radius`, `step_height` (the knee's height), `leg_length` (the hip's), `tuck` (how far the tuck pose lifts the feet: knees bent to their range's most, thighs raised by half as much, so a knee that bends further lifts the feet further), `mantle_reach` (the upper chest's height), `strength: Force`, `walking_speed`, `running_speed: Speed`, `turn_rate: TurnRate`. The constants behind them in `anatomy::tuning` |
+| `Body` | `Plan::build(&self, &Build) -> Result<Body, BuildError>`; `BuildError::OutOfRange { slider, value, low, high }`, a slider without a range held at 1; `BuildError::Unworkable`, for a build whose rest pose can't be placed or measured. `shape(&self) -> &Arc<BodyShape>`; `part(Role) -> Option<PartId>`; `mass`, `mass_of(PartId) -> Option<Mass>` (its elements' included, summing to the body's); `range_of(PartId) -> Option<JointRange>` (`flex`, `side`, `twist`, each a pair of `Angle`s, narrowed where flesh meets); `rest(&self) -> Pose`, standing with the soles at 0; `flexed(&self, &Pose, PartId, Angle) -> Pose`, one joint bent about its axis; `extent(&self, &Pose) -> Result<Extent, BodyShapeError>` (`lowest`, `highest`, `radius` from the upright through the feet); `overlaps(&self, &Pose) -> Result<Vec<(Piece, Piece)>, BodyShapeError>`, the shapes that overlap, neighbours' cores excepted (`Piece { part, element: Option<ElementKind> }`); from PR 4, `extent_of(&self, &Pose, &[PartId]) -> Result<Extent, BodyShapeError>`, how far those parts reach (the trunk and arms, which stay in the capsule while the legs stride out, point 5); from PR 5, `out_of_range(&self, &Pose) -> Result<Vec<PartId>, BodyShapeError>`, the joints turned past their range, and `centre_of_mass(&self, &Pose) -> Result<WorldDisplacement, BodyShapeError>`, from the feet |
+| The values a body gives (Decision 0184-13) | On `Body`: `height`, `capsule_radius` (round the standing figure leaned its most each way or upright, its arms hanging or swung, point 5), `step_height` (the knee's height), `leg_length` (the hip's), `tuck` (how far the tuck pose lifts the feet: knees bent to their range's most, thighs raised by half as much, so a knee that bends further lifts the feet further), `mantle_reach` (the upper chest's height), `strength: Force`, `walking_speed`, `running_speed: Speed`, `turn_rate: TurnRate`. The constants behind them in `anatomy::tuning` |
 | `Moving` | Plain data, the solver's input, filled by `game-sim` (Decision 0184-15 point 2): `at: WorldPosition`, where the capsule's feet are; `velocity`; `acceleration` (from the legs only, never a push); `facing`; `look: Option<Direction>`; `on_ground`; `running`; `charge: Option<f64>` (the jump's, 0 to 1); `rising: Option<f64>` (the tuck's share in the air) |
 | `Ground` | A trait `game-sim` implements from its terrain: `ground_under(&self, WorldPosition) -> Option<WorldCoordinate>`, the ground's top under a planned foot |
-| `Poser` | One creature's pose over time: `Poser::new(&Body)`; `next(&mut self, &Body, &Moving, &impl Ground, SimDuration) -> &Pose`, the intended pose this tick, in the world's axes from the capsule's feet, written into a pose it keeps (no allocation per tick); its gait's planted feet carried from tick to tick, nothing else. `planted(&self) -> [Option<WorldPosition>; 2]`: where each foot's ankle is planted, left then right. From PR 5: `refining(bool)`, the whole-body rounds on or off (Decision 0184-11 point 4), on by default |
-| `tuning` | The constants behind the values and the pose, public: among them `HEAD_TURN_RATE: TurnRate` (the head's own rate, point 8) and `LEAN_SHARE` (0.3, point 10) |
+| `Poser` | One creature's pose over time: `Poser::new(&Body)`; `next(&mut self, &Body, &Moving, &impl Ground, SimDuration) -> &Pose`, the intended pose this tick, in the world's axes from the capsule's feet, written into a pose it keeps (no allocation per tick); carried from tick to tick: its gait's feet, the smoothed lean, the head's turn towards the look and the pelvis's height (which rises at a rate), each tick's pose made afresh from them. `planted(&self) -> [Option<WorldPosition>; 2]`: where each foot's ankle is planted, left then right. From PR 5: `refining(bool)`, the whole-body rounds on or off (Decision 0184-11 point 4), on by default |
+| `tuning` | The constants behind the values and the pose, public: among them `HEAD_TURN_RATE: TurnRate` (the head's own rate, point 8), `LEAN_SHARE` (0.3, point 10), `LEAN_MOST` (10°), and the gait's cadence, stride and step lift |
 
 ##### `game_sim`
 | Item | Shape |
@@ -828,8 +838,9 @@ compile the client, so its red is seen in CI.
 - The same input gives the same pose. [`the_same_input_gives_the_same_pose`]
 
 ##### R21: Nothing passes through (`anatomy/tests/overlap.rs`; want 8)
-- Through a walk, a run, a strafe each way, the crouch and the tuck, nothing overlaps, and
-  every pose stays inside the capsule. [`nothing_overlaps_in_any_gait`, `every_pose_stays_in_the_capsule`]
+- Through a walk, a run, a strafe each way, the crouch and the tuck, nothing overlaps;
+  everything above the legs stays inside the capsule in every gait, and the whole body
+  standing, crouched and tucked (point 5). [`nothing_overlaps_in_any_gait`, `every_pose_stays_in_the_capsule`]
 
 ##### R22: The simulation keeps a body (`game-sim/tests/body.rs`)
 - A creature's capsule and movement values are its body's, and a different body moves

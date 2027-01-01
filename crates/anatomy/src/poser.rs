@@ -1,7 +1,7 @@
 //! The intended pose over time (Decision 0184-11): an exact start each tick from the gait, the
 //! lean and the look. Its turns are written into a pose it keeps, so a tick allocates nothing.
 
-use form::{PartId, Placement, Pose};
+use form::{Placement, Pose};
 use quantities::{
     spatial::{Rotation, WorldCoordinate, WorldPosition},
     time::SimDuration,
@@ -13,8 +13,9 @@ use crate::{
     rig::Rig,
     stance::Stance,
     trunk::Trunk,
-    tuning::{HIP_TURN, MOVING, PELVIS_LEAN},
-    vector::{about, bearing, displacement, heading, tilt},
+    tuning::{HIP_TURN, MOVING},
+    turns::{pelvis, resolve, want_trunk},
+    vector::{bearing, displacement},
 };
 
 /// One creature's pose over time. What it carries from tick to tick: its gait's feet, its
@@ -37,7 +38,7 @@ impl Poser {
     pub fn new(body: &Body) -> Poser {
         let parts = body.shape().parts().len();
         Poser {
-            rig: Rig::of(body),
+            rig: body.rig(),
             gait: Gait::new(),
             trunk: Trunk::new(),
             height: None,
@@ -83,11 +84,10 @@ impl Poser {
         let look = self.trunk.look(&self.rig, moving, seconds);
         let facing = bearing(moving.facing.x(), moving.facing.y());
         let hips = facing + self.hip_turn(moving, facing);
-        let [east, north] = lean;
-        let pelvis = heading(hips).then(tilt([east * PELVIS_LEAN, north * PELVIS_LEAN]));
+        let pelvis = pelvis(hips, lean);
         self.wanted.fill(None);
         self.turns.fill(Rotation::IDENTITY);
-        self.want_trunk(pelvis, facing, lean, look);
+        want_trunk(&self.rig, &mut self.wanted, (pelvis, facing), lean, look);
         let mut stance = Stance {
             rig: &self.rig,
             gait: &mut self.gait,
@@ -102,7 +102,18 @@ impl Poser {
             seconds,
         );
         self.height = Some(height);
-        self.resolve(pelvis);
+        self.write(pelvis, height)
+    }
+
+    /// Writes this tick's turns into the pose it keeps, its pelvis `height` up and turned
+    /// `pelvis`.
+    fn write(&mut self, pelvis: Rotation, height: f64) -> &Pose {
+        resolve(
+            &self.rig,
+            &self.wanted,
+            (&mut self.turns, &mut self.world),
+            pelvis,
+        );
         let root = Placement {
             at: displacement([0.0, 0.0, height]),
             turn: pelvis,
@@ -123,74 +134,5 @@ impl Poser {
         let way = bearing(east, north) - facing;
         let most = HIP_TURN.to_radians().min(self.rig.spine_twist);
         most * libm::sin(2.0 * way)
-    }
-
-    /// The spine shares the lean and the look's turn from the pelvis to the chest; the neck
-    /// and head keep the head on the look; the arms hang, swung later by the legs.
-    fn want_trunk(&mut self, pelvis: Rotation, facing: f64, lean: [f64; 2], look: [f64; 2]) {
-        let [right, up] = look;
-        let spine = (right.abs() - self.rig.turning).max(0.0).copysign(right);
-        let chest = heading(facing + spine).then(tilt(lean));
-        let count = self.rig.spine.len();
-        for (index, &part) in self.rig.spine.iter().enumerate() {
-            #[expect(clippy::cast_precision_loss, reason = "a spine is a few parts")]
-            let share = (index + 1) as f64 / count as f64;
-            want(&mut self.wanted, part, pelvis.towards(chest, share));
-        }
-        let head = about([1.0, 0.0, 0.0], up).then(heading(facing + right));
-        if let Some(neck) = self.rig.neck {
-            want(&mut self.wanted, neck, chest.towards(head, 0.5));
-        }
-        if let Some(part) = self.rig.head {
-            want(&mut self.wanted, part, head);
-        }
-    }
-
-    /// Every part's turn from its parent: a wanted world turn made relative, or its own turn
-    /// carried down from its parent. Linear in the parts.
-    fn resolve(&mut self, root: Rotation) {
-        if let Some(first) = self.world.first_mut() {
-            *first = root;
-        }
-        for index in 1..self.world.len() {
-            let parent = self
-                .rig
-                .parents
-                .get(index)
-                .copied()
-                .flatten()
-                .and_then(|parent| self.world.get(parent).copied())
-                .unwrap_or(root);
-            let wanted = self.wanted.get(index).copied().flatten();
-            let (Some(turn), Some(world)) =
-                (self.turns.get_mut(index - 1), self.world.get_mut(index))
-            else {
-                continue;
-            };
-            if let Some(wanted) = wanted {
-                *turn = wanted.then(parent.inverse());
-                *world = wanted;
-            } else {
-                *world = turn.then(parent);
-            }
-        }
-    }
-}
-
-/// Asks for `part` to be turned `turn` in the world.
-pub(crate) fn want(wanted: &mut [Option<Rotation>], part: PartId, turn: Rotation) {
-    if let Some(slot) = wanted.get_mut(part.index()) {
-        *slot = Some(turn);
-    }
-}
-
-/// Sets `part`'s turn from its parent.
-pub(crate) fn relative(turns: &mut [Rotation], part: PartId, turn: Rotation) {
-    if let Some(slot) = part
-        .index()
-        .checked_sub(1)
-        .and_then(|index| turns.get_mut(index))
-    {
-        *slot = turn;
     }
 }

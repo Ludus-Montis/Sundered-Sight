@@ -3,7 +3,8 @@
 //!
 //! Written before the implementation, on the small made-up biped in `support`, moved by the
 //! harness in `support::gait`. Through every gait, the crouch and the tuck, no two shapes
-//! overlap (neighbours' cores excepted), and every pose stays inside the capsule.
+//! overlap (neighbours' cores excepted); everything above the legs stays inside the capsule,
+//! and the whole body does standing, crouched and tucked (point 5, owner's choice A).
 #![allow(
     clippy::expect_used,
     clippy::too_many_lines,
@@ -12,7 +13,7 @@
 
 mod support;
 
-use anatomy::Slider;
+use anatomy::{Role, Side, Slider};
 use support::{
     body, body_with,
     gait::{Flat, Input, Tick, run},
@@ -84,24 +85,50 @@ fn nothing_overlaps_in_any_gait() {
     }
 }
 
+/// The parts that aren't a leg's: the trunk, the head and the arms.
+fn above_the_legs(body: &anatomy::Body) -> Vec<form::PartId> {
+    let legs: Vec<_> = [Side::Left, Side::Right]
+        .into_iter()
+        .flat_map(|side| [Role::Thigh(side), Role::Shin(side), Role::Foot(side)])
+        .filter_map(|role| body.part(role))
+        .collect();
+    (0..body.shape().parts().len())
+        .map(form::PartId::new)
+        .filter(|part| !legs.contains(part))
+        .collect()
+}
+
+fn inside(body: &anatomy::Body, how: &str, extent: anatomy::Extent) {
+    assert!(
+        extent.radius.metres() <= body.capsule_radius().metres() + 1e-9,
+        "{how}: reaches {} past the capsule's {}",
+        extent.radius.metres(),
+        body.capsule_radius().metres()
+    );
+    assert!(
+        extent.highest.z_metres() <= body.height().metres() + 1e-9,
+        "{how}: above its height"
+    );
+}
+
+// Point 5 (owner, 2027-01-01, choice A): the legs may stride out of the capsule until 4.3's
+// parts collide for themselves; everything above them stays in it, and the whole body does
+// standing, crouched and tucked.
 #[test]
 fn every_pose_stays_in_the_capsule() {
     let body = body();
-    for (how, ticks) in every_way(&body) {
+    let upper = above_the_legs(&body);
+    let mut ways = every_way(&body);
+    ways.push(("standing", run(&body, &Flat, 30, |_| Input::default())));
+    for (how, ticks) in ways {
+        let whole = matches!(how, "standing" | "crouching" | "tucked");
         for tick in &ticks {
-            let Ok(extent) = body.extent(&tick.pose) else {
-                panic!("{how}: the pose fits its body");
+            let extent = if whole {
+                body.extent(&tick.pose)
+            } else {
+                body.extent_of(&tick.pose, &upper)
             };
-            assert!(
-                extent.radius.metres() <= body.capsule_radius().metres() + 1e-9,
-                "{how}: reaches {} past the capsule's {}",
-                extent.radius.metres(),
-                body.capsule_radius().metres()
-            );
-            assert!(
-                extent.highest.z_metres() <= body.height().metres() + 1e-9,
-                "{how}: above its height"
-            );
+            inside(&body, how, extent.expect("the pose fits its body"));
         }
     }
 }

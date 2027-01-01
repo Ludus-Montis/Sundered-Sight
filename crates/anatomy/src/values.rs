@@ -9,8 +9,12 @@ use crate::{
     ElementKind, JointRange, Role,
     pieces::{extent, placed},
     posing::flexed,
+    rig::{Parts, Rig},
     sizing::SizedPart,
-    tuning::{ARM_SWING, GRAVITY, RUNNING_FROUDE, STRENGTH_PER_MUSCLE, TURN, WALKING_FROUDE},
+    tuning::{
+        ARM_SWING, GRAVITY, LEAN_MOST, RUNNING_FROUDE, STRENGTH_PER_MUSCLE, TURN, WALKING_FROUDE,
+    },
+    turns::leaned,
 };
 
 /// What a body gives, in metres, newtons and turns a second.
@@ -104,15 +108,32 @@ impl Valued<'_> {
         (ankle(&tucked) - ankle(self.rest)).max(0.0)
     }
 
-    /// The radius that holds the standing figure with its arms swung either way.
+    /// The radius that holds the standing figure leaned its most each way, or not at all, with
+    /// its arms hanging or swung either way (spec 0184, 4.2 point 5): fifteen poses, each
+    /// placed once per body.
     fn capsule_radius(&self) -> f64 {
-        use crate::Side::{Left, Right};
-        let arms = [Role::UpperArm(Left), Role::UpperArm(Right)];
-        let forward = self.bent(self.rest, &arms, Some(ARM_SWING));
-        let back = self.bent(self.rest, &arms, Some(-ARM_SWING));
-        [self.rest, &forward, &back]
+        let roles: Vec<Role> = self.parts.iter().map(|part| part.role).collect();
+        let bends: Vec<[f64; 3]> = self.parts.iter().map(|part| part.bends_about).collect();
+        let rig = Rig::of(&Parts {
+            shape: self.shape,
+            roles: &roles,
+            ranges: self.ranges,
+            bends: &bends,
+            rest: self.rest,
+        });
+        let most = LEAN_MOST.to_radians();
+        let leans = [
+            [0.0, 0.0],
+            [most, 0.0],
+            [-most, 0.0],
+            [0.0, most],
+            [0.0, -most],
+        ];
+        let swing = ARM_SWING.to_radians();
+        leans
             .into_iter()
-            .map(|pose| self.reach(pose))
+            .flat_map(|lean| [0.0, swing, -swing].map(|swing| (lean, swing)))
+            .map(|(lean, swing)| self.reach(&leaned(&rig, lean, swing)))
             .fold(0.0, f64::max)
     }
 

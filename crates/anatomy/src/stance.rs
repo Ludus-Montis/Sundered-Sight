@@ -8,9 +8,9 @@ use crate::{
     Ground, Moving,
     gait::{Gait, Placed, Stepping},
     legs::{heights, reach},
-    poser::{relative, want},
     rig::{Leg, Rig},
     tuning::{ARM_GAIT, ARM_SWING, MOST_REACH, MOVING, PELVIS_RISE},
+    turns::{relative, want, want_arm},
     vector::{Vector, about, add, dot, heading, less, turned},
 };
 
@@ -90,20 +90,7 @@ impl Stance<'_> {
             let [_, _, drop] = less(hip, ankle);
             let ahead = dot(less(ankle, hip), forward(hips));
             let swing = -ARM_GAIT * libm::atan2(ahead, drop) - crouch * ARM_SWING.to_radians();
-            self.arm(side, swing, hips);
-        }
-    }
-
-    /// The arm on `side` hanging plumb, swung forward by `swing` radians within its swing.
-    fn arm(&mut self, side: usize, swing: f64, hips: f64) {
-        let most = ARM_SWING.to_radians();
-        let swing = swing.max(-most).min(most);
-        if let Some(Some(arm)) = self.rig.arms.get(side) {
-            want(
-                self.wanted,
-                *arm,
-                about([1.0, 0.0, 0.0], swing).then(heading(hips)),
-            );
+            want_arm(self.rig, self.wanted, side, swing, hips);
         }
     }
 
@@ -116,7 +103,7 @@ impl Stance<'_> {
             let thigh = (knee / 2.0).min(leg.hip_bend.1) * share;
             relative(self.turns, leg.thigh, about(leg.hip_axis, thigh));
             relative(self.turns, leg.shin, about(leg.axis, knee * share));
-            self.arm(side, 0.0, hips);
+            want_arm(self.rig, self.wanted, side, 0.0, hips);
         }
     }
 }

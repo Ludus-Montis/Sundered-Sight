@@ -44,8 +44,9 @@ pub const LOOK_SPINE_SHARE: f64 = 0.5;
 pub const LEAN_SHARE: f64 = 0.3;
 /// How long the lean takes to settle, in seconds: most of the way in a few ticks.
 pub const LEAN_TIME: f64 = 0.1;
-/// The most the body leans, in degrees.
-pub const LEAN_MOST: f64 = 15.0;
+/// The most the body leans, in degrees: the capsule holds it leaning so far each way
+/// (spec 0184, 4.2 point 5, owner's choice).
+pub const LEAN_MOST: f64 = 10.0;
 /// How far a running body leans forward at a steady speed, in degrees.
 pub const RUNNING_LEAN: f64 = 5.0;
 /// How far the trunk leans forward in the deepest crouch, in degrees (point 11).
