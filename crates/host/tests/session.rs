@@ -31,9 +31,11 @@ use std::{
 use api::{Command, Develop, Session, Side, Update};
 use game_sim::{
     terrain::Terrain,
-    world::{Acuity, Capsule, EntityId, Physique, SenseAbility, World, WorldError},
+    world::{
+        Acuity, Capsule, EntityId, JumpStyle, Physique, SenseAbility, Trial, World, WorldError,
+    },
 };
-use host::{MAX_ADVANCE, PlaySession};
+use host::{Development, MAX_ADVANCE, PlaySession};
 use perception::Knowledge;
 use quantities::{
     motion::{Force, Mass, Speed, TurnRate},
@@ -107,6 +109,7 @@ fn physique() -> Physique {
             mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
         },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
         // Strong enough to reach walking speed within a tick: walking as before (spec 0184, 4.1).
         strength: Force::from_newtons(1e9).expect("test value is a force"),
         turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
@@ -152,6 +155,14 @@ struct Watched {
 }
 
 impl Watched {
+    /// Watches `session` as a frontend would.
+    fn of(session: PlaySession) -> Self {
+        Self {
+            session,
+            drawn: BTreeMap::new(),
+        }
+    }
+
     fn new(world: World, character: EntityId) -> Self {
         Self {
             session: PlaySession::new(world, character, Knowledge::default())
@@ -665,5 +676,287 @@ fn the_development_line_shows_the_characters_speed() {
             .last()
             .is_some_and(|line| line.contains("speed 1.5 m/s")),
         "at walking speed: {walking:?}"
+    );
+}
+
+// Spec 0184, 4.1 point 12: the reset key.
+
+#[test]
+fn a_development_reset_returns_the_character_to_where_it_began() {
+    let mut session = real_session();
+    let began = shown(&mut session);
+    session.command(east());
+    play(&mut session, SECOND);
+    assert!(shown(&mut session).0 > began.0 + 0.5, "it walked away");
+
+    session.command(Command::Develop(Develop::Reset));
+    session.command(Command::Stop);
+    play(&mut session, SECOND);
+
+    let back = shown(&mut session);
+    assert!(
+        (back.0 - began.0).abs() < 1e-9 && (back.1 - began.1).abs() < 1e-9,
+        "back where it began: {back:?}, not {began:?}"
+    );
+}
+
+// Spec 0184, 4.1 point 13: the trial the session starts in.
+
+#[test]
+fn a_session_developing_with_a_trial_starts_the_character_in_it() {
+    let mut world = floor_world();
+    let character = spawn(&mut world, 0.0, 0.0);
+    let trial = Trial {
+        jump: JumpStyle::ReleaseCutsRise,
+        air_steering: 0.3,
+        weighted: true,
+    };
+    let mut session = PlaySession::new(world, character, Knowledge::default())
+        .expect("the character is a creature")
+        .developing_with(Development {
+            trial,
+            ..Development::default()
+        });
+
+    let lines = development_lines(&session.updates());
+
+    let [line] = lines.as_slice() else {
+        panic!("one line from the start, not {lines:?}");
+    };
+    assert!(
+        line.contains("release cuts the rise") && line.contains("air steering on"),
+        "{line:?}"
+    );
+}
+
+// Spec 0184, 4.1 point 9: the character faces where the camera looks.
+
+/// How far east a real session's character walks in a second, told to look along `x`, `y`.
+fn walked_east_looking(x: f64, y: f64) -> f64 {
+    let mut session = real_session();
+    let before = shown(&mut session);
+    session.command(Command::Face(
+        Direction::from_components(x, y, 0.0).expect("test value is a direction"),
+    ));
+    session.command(east());
+    play(&mut session, SECOND);
+    shown(&mut session).0 - before.0
+}
+
+#[test]
+fn face_turns_the_character_to_look_and_walk_sideways_slower() {
+    let ahead = walked_east_looking(1.0, 0.0);
+    let sideways = walked_east_looking(0.0, 1.0);
+
+    assert!(
+        sideways < ahead - 0.2,
+        "looking north it walks east slower: {sideways} m against {ahead} m"
+    );
+}
+
+// Spec 0184, 4.1 R13: the development line shows the build and where the character is.
+
+#[test]
+fn the_development_line_shows_the_build_and_the_characters_position() {
+    let mut world = floor_world();
+    let character = spawn(&mut world, 1.5, -2.0);
+    let mut session = PlaySession::new(world, character, Knowledge::default())
+        .expect("the character is a creature")
+        .built("pr9-abc1234 fix/air-corners".to_owned());
+
+    let lines = development_lines(&session.updates());
+
+    let [line] = lines.as_slice() else {
+        panic!("one line from the start, not {lines:?}");
+    };
+    assert!(
+        line.contains("Build pr9-abc1234 fix/air-corners"),
+        "{line:?}"
+    );
+    assert!(line.contains("at (1.50, -2.00, 0.00)"), "{line:?}");
+}
+
+#[test]
+fn the_development_line_follows_the_character() {
+    let mut session = real_session();
+    let first = development_lines(&session.updates());
+
+    session.command(east());
+    play(&mut session, SECOND);
+    let walked = development_lines(&session.updates());
+
+    assert!(
+        first
+            .iter()
+            .any(|line| line.contains("at (0.00, 0.00, 0.00)")),
+        "{first:?}"
+    );
+    assert!(
+        walked
+            .last()
+            .is_some_and(|line| !line.contains("at (0.00,")),
+        "it moved on: {walked:?}"
+    );
+}
+
+// Spec 0184, 4.1 R13: the development line shows the facing, and the look and the move the
+// session was told, as compass degrees: 0 north, 90 east.
+
+#[test]
+fn the_development_line_shows_the_facing_the_look_and_the_move() {
+    let mut session = real_session();
+    let first = development_lines(&session.updates());
+
+    session.command(Command::Face(
+        Direction::from_components(1.0, 0.0, 0.0).expect("test value is a direction"),
+    ));
+    session.command(east());
+    play(&mut session, SECOND);
+    let turned = development_lines(&session.updates());
+
+    let first = first.last().expect("a line from the start");
+    assert!(
+        first.contains("facing 0°") && first.contains("look none") && first.contains("moving none"),
+        "{first:?}"
+    );
+    let turned = turned.last().expect("a line after turning");
+    for shown in ["facing 90°", "look 90°", "moving 90°"] {
+        assert!(turned.contains(shown), "{turned:?} shows {shown:?}");
+    }
+}
+
+// Spec 0184, 4.1 point 14: the run.
+
+#[test]
+fn running_walks_the_character_further() {
+    let walked = {
+        let mut session = real_session();
+        let before = shown(&mut session);
+        session.command(east());
+        play(&mut session, SECOND);
+        shown(&mut session).0 - before.0
+    };
+    let mut session = real_session();
+    let before = shown(&mut session);
+    session.command(Command::Run(true));
+    session.command(east());
+    play(&mut session, SECOND);
+    let ran = shown(&mut session).0 - before.0;
+
+    assert!(ran > walked + 0.5, "ran {ran} m against {walked} m");
+}
+
+// Answers to #193's, #209's and #211's mutants in the host.
+
+#[test]
+fn development_pushes_come_from_the_sides_of_any_facing() {
+    // Facing north-east, a push from the front moves the character south-west, and one from
+    // its left moves it to its right, south-east.
+    let half = std::f64::consts::FRAC_1_SQRT_2;
+    for (side, way) in [(Side::Front, (-half, -half)), (Side::Left, (half, -half))] {
+        let mut session = real_session();
+        session.command(Command::Face(
+            Direction::from_components(1.0, 1.0, 0.0).expect("test value is a direction"),
+        ));
+        play(&mut session, SECOND);
+        let before = shown(&mut session);
+
+        session.command(Command::Develop(Develop::Push(side)));
+        play(&mut session, Duration::from_millis(500));
+
+        let after = shown(&mut session);
+        let (dx, dy) = (after.0 - before.0, after.1 - before.1);
+        assert!(
+            dx * way.0 + dy * way.1 > 0.005 && (dx * way.1 - dy * way.0).abs() < 1e-9,
+            "a push from {side:?} moved it by ({dx}, {dy}), not along {way:?}"
+        );
+    }
+}
+
+#[test]
+fn air_steering_toggles_on_and_off_again() {
+    let mut session = real_session();
+    let _ = session.updates();
+
+    session.command(Command::Develop(Develop::ToggleAirSteering));
+    let on = development_lines(&session.updates());
+    session.command(Command::Develop(Develop::ToggleAirSteering));
+    let off = development_lines(&session.updates());
+
+    assert!(
+        on.last()
+            .is_some_and(|line| line.contains("air steering on")),
+        "{on:?}"
+    );
+    assert!(
+        off.last()
+            .is_some_and(|line| line.contains("air steering off")),
+        "{off:?}"
+    );
+}
+
+#[test]
+fn a_session_pushes_with_the_size_it_develops_with() {
+    let pushed_by = |development: Development| {
+        let mut world = floor_world();
+        let character = world
+            .spawn_creature(
+                WorldPosition::new(coordinate(0.0), coordinate(0.0), coordinate(0.0)),
+                Physique {
+                    strength: Force::from_newtons(500.0).expect("test value is a force"),
+                    ..physique()
+                },
+            )
+            .expect("the floor is free");
+        let session = PlaySession::new(world, character, Knowledge::default())
+            .expect("the character is a creature")
+            .developing_with(development);
+        let mut watched = Watched::of(session);
+        let before = shown(&mut watched);
+        watched.command(Command::Develop(Develop::Push(Side::Behind)));
+        play(&mut watched, SECOND);
+        shown(&mut watched).1 - before.1
+    };
+
+    let light = pushed_by(Development {
+        push: 80.0,
+        ..Development::default()
+    });
+    let heavy = pushed_by(Development::default());
+
+    assert!(
+        light < heavy - 0.05,
+        "80 N·s went {light} m, the default {heavy} m"
+    );
+}
+
+#[test]
+fn the_development_line_says_when_the_move_stops_and_the_run_starts_and_ends() {
+    let mut session = real_session();
+    session.command(east());
+    let _ = session.updates();
+
+    session.command(Command::Stop);
+    let stopped = development_lines(&session.updates());
+    session.command(Command::Run(true));
+    let running = development_lines(&session.updates());
+    session.command(Command::Run(false));
+    let walking = development_lines(&session.updates());
+
+    assert!(
+        stopped
+            .last()
+            .is_some_and(|line| line.contains("moving none")),
+        "{stopped:?}"
+    );
+    assert!(
+        running
+            .last()
+            .is_some_and(|line| line.contains("· running")),
+        "{running:?}"
+    );
+    assert!(
+        walking.last().is_some_and(|line| !line.contains("running")),
+        "{walking:?}"
     );
 }

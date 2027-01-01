@@ -57,3 +57,13 @@ fn time_stops_at_its_end_rather_than_overflowing() {
 
     assert_eq!(end + ticks(1), end);
 }
+
+// Spec 0184, 4.1 point 2 (the review of #202): how long a push lasts, as a duration.
+
+#[test]
+fn a_duration_is_so_many_seconds() {
+    const HALF_A_SECOND: SimDuration = SimDuration::from_ticks(15);
+
+    assert!((HALF_A_SECOND.seconds() - 0.5).abs() < 1e-12);
+    assert!(ticks(0).seconds().abs() < 1e-12);
+}

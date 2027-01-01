@@ -18,9 +18,21 @@ pub(super) fn advance(terrain: &Terrain, creature: &mut Creature) {
     let towards = legs::intended(&creature.intent);
     let physique = &creature.physique;
     let before = creature.motion;
-    let facing = towards.map_or(before.facing, |t| legs::turned(before.facing, t, physique));
+    // Facing turns to the look, if it was told one, else to the move (point 9).
+    let aim = creature.look.or(towards);
+    let facing = aim.map_or(before.facing, |t| legs::turned(before.facing, t, physique));
+    let share = match (creature.look, towards) {
+        (Some(_), Some(towards)) => legs::pace_share(facing, towards),
+        _ => 1.0,
+    };
     let velocity = if before.on_ground {
-        legs::walked(before.velocity, towards, physique, creature.trial.weighted)
+        let speed = if creature.running {
+            physique.running_speed
+        } else {
+            physique.walking_speed
+        };
+        let walk = (towards, speed.metres_per_second() * share);
+        legs::walked(before.velocity, walk, physique, creature.trial.weighted)
     } else {
         let steering = (creature.jump.takeoff, creature.trial.air_steering);
         legs::steered(before.velocity, towards, physique, steering)

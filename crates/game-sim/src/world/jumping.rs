@@ -7,10 +7,9 @@
 use super::{
     Creature, JumpStyle, Physique, Terrain,
     airborne::GRAVITY,
-    legs,
-    tuning::{CUT, FULL_HOLD, GRACE, HOP, LEG_SHARE, PUSH_SECONDS, TUCK_SHARE},
+    tuning::{CUT, FULL_HOLD, GRACE, HOP, LEG_SHARE, PUSH_TIME, TUCK_SHARE},
 };
-use crate::{motion::Velocity, spatial::WorldCoordinate};
+use crate::{motion::Velocity, spatial::WorldDistance};
 
 /// What a creature's jump is doing, kept between ticks.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,13 +22,13 @@ pub(super) struct Jump {
     cuttable: bool,
     /// Its horizontal velocity when it left the ground: what steering in the air works from.
     pub(super) takeoff: Velocity,
-    /// How far its legs are tucked up now, in metres: its feet that much higher, its head
-    /// where it was (THROWAWAY until 4.2's legs, point 10).
-    pub(super) tuck: f64,
+    /// How far its legs are tucked up now: its feet that much higher, its head where it was
+    /// (THROWAWAY until 4.2's legs, point 10).
+    pub(super) tuck: WorldDistance,
     /// How far this jump tucks them, at most.
-    tuck_to: f64,
-    /// How fast they tuck, in metres a second: fully tucked at the rise's peak.
-    tuck_rate: f64,
+    tuck_to: WorldDistance,
+    /// Its velocity as it launched: how much of the rise is spent says how far the legs are up.
+    launched: Velocity,
 }
 
 impl Default for Jump {
@@ -40,9 +39,9 @@ impl Default for Jump {
             airborne: 0,
             cuttable: false,
             takeoff: Velocity::ZERO,
-            tuck: 0.0,
-            tuck_to: 0.0,
-            tuck_rate: 0.0,
+            tuck: WorldDistance::ZERO,
+            tuck_to: WorldDistance::ZERO,
+            launched: Velocity::ZERO,
         }
     }
 }
@@ -116,40 +115,53 @@ fn launch(creature: &mut Creature, share: f64) -> bool {
         return false;
     }
     let physique = &creature.physique;
-    let push = physique.strength.newtons() * PUSH_SECONDS * share;
+    let push = physique.strength.newtons() * PUSH_TIME.seconds() * share;
     let rise = push / physique.capsule.mass.kilograms();
-    creature.jump.tuck_to = full_tuck(physique) * share;
-    // The rise peaks after rise / g seconds: the legs are fully up by then.
-    creature.jump.tuck_rate = creature.jump.tuck_to * GRAVITY / rise.max(f64::MIN_POSITIVE);
+    creature.jump.tuck_to = full_tuck(physique).scaled_by(share);
     let velocity = motion.velocity;
     motion.velocity =
         Velocity::from_metres_per_second(velocity.x(), velocity.y(), rise).unwrap_or(velocity);
+    creature.jump.launched = motion.velocity;
     motion.on_ground = false;
     creature.jump.airborne = GRACE + 1;
     creature.jump.takeoff = velocity.horizontal();
     true
 }
 
-/// How high a full jump lifts `physique`'s feet, in metres: the centre's rise under gravity,
-/// and the legs' full tuck.
-pub(super) fn clearance(physique: &Physique) -> f64 {
-    let speed = physique.strength.newtons() * PUSH_SECONDS / physique.capsule.mass.kilograms();
-    speed * speed / (2.0 * GRAVITY) + full_tuck(physique)
+/// How high a full jump lifts `physique`'s feet: the centre's rise under gravity, and the
+/// legs' full tuck.
+pub(super) fn clearance(physique: &Physique) -> WorldDistance {
+    let speed =
+        physique.strength.newtons() * PUSH_TIME.seconds() / physique.capsule.mass.kilograms();
+    let rise = speed * speed / (2.0 * GRAVITY);
+    // Finite and not negative for any body, whose strength, push time and mass are checked
+    // quantities: the fallback is never taken.
+    WorldDistance::from_metres(rise + full_tuck(physique).metres()).unwrap_or(WorldDistance::MAX)
 }
 
 // THROWAWAY until 4.2's legs (point 10): they tuck and stretch by their joints then.
-/// How far a full jump tucks `physique`'s legs, in metres.
-fn full_tuck(physique: &Physique) -> f64 {
-    TUCK_SHARE * LEG_SHARE * physique.capsule.height.metres()
+/// How far a full jump tucks `physique`'s legs.
+fn full_tuck(physique: &Physique) -> WorldDistance {
+    physique.capsule.height.scaled_by(TUCK_SHARE * LEG_SHARE)
 }
 
-/// One tick of tucking in the air: the feet come up towards this jump's tuck at its rate; the
-/// head stays, so the body only shrinks from below.
+/// One tick of tucking in the air: the legs come up as the launch's rise is spent, fully at
+/// its peak, towards this jump's tuck; the feet rise by what is new, the head stays, so the
+/// body only shrinks from below. At the world's upper limit, the feet stay.
 fn tuck(creature: &mut Creature) {
     let jump = &mut creature.jump;
-    let tuck = (jump.tuck + jump.tuck_rate * legs::tick_seconds()).min(jump.tuck_to);
+    let rise = jump.launched.z();
+    let spent = if rise > 0.0 {
+        1.0 - creature.motion.velocity.z() / rise
+    } else {
+        1.0
+    };
+    let tuck = jump.tuck_to.scaled_by(spent.min(1.0));
+    if tuck <= jump.tuck {
+        return;
+    }
     let feet = &mut creature.motion.position;
-    if let Ok(z) = WorldCoordinate::from_metres(feet.z.metres() + tuck - jump.tuck) {
+    if let Ok(z) = feet.z.raise_by(tuck.less(jump.tuck)) {
         feet.z = z;
         jump.tuck = tuck;
     }
@@ -161,19 +173,18 @@ fn tuck(creature: &mut Creature) {
 /// Cost: one column read while tucked, O(h log h); nothing once stretched.
 fn stretch(terrain: &Terrain, creature: &mut Creature) {
     let jump = &mut creature.jump;
-    jump.tuck_to = 0.0;
-    if jump.tuck <= 0.0 {
+    jump.tuck_to = WorldDistance::ZERO;
+    if jump.tuck <= WorldDistance::ZERO {
         return;
     }
     let feet = creature.motion.position;
-    let head = feet.z.metres() + creature.physique.capsule.height.metres();
-    let (Ok(from), Ok(to)) = (
-        WorldCoordinate::from_metres(head - jump.tuck),
-        WorldCoordinate::from_metres(head),
-    ) else {
+    let Ok(head) = feet.z.raise_by(creature.physique.capsule.height) else {
         return;
     };
-    if terrain.column(feet.x, feet.y).is_clear(from, to) {
-        jump.tuck = 0.0;
+    let Ok(tucked) = head.lower_by(jump.tuck) else {
+        return;
+    };
+    if terrain.column(feet.x, feet.y).is_clear(tucked, head) {
+        jump.tuck = WorldDistance::ZERO;
     }
 }

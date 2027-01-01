@@ -72,8 +72,9 @@ const ROOM_FILE: &str = r#"{
   fills: [{ min: [0.0, 0.0, -1.0], max: [4.0, 4.0, 0.0], material: "rock" }],
   spaces: { entry: [1.0, 1.0, 0.0], far_side: [3.0, 3.0, 0.0] },
   character: {
-    start: "entry", height: 1.8, walking_speed: 1.5,
+    start: "entry", height: 1.8, walking_speed: 1.5, running_speed: 3.0,
     radius: 0.25, mass: 80.0, strength: 500.0, turn_rate: 1.0, air_steering: 0.3, push: 40.0,
+    trial: { jump: "fixed", air_steering: true, weighted: false },
     senses: { touch: { acuity: 4 }, sight: { acuity: 3 } },
   },
 }"#;
@@ -215,6 +216,7 @@ fn the_entry_is_spec_0006s_room_with_a_door() {
                 mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
             },
             walking_speed: Speed::from_metres_per_second(1.5).expect("a speed"),
+            running_speed: Speed::from_metres_per_second(3.0).expect("a speed"),
             strength: Force::from_newtons(500.0).expect("test value is a force"),
             turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
             senses: [SenseKind::Touch, SenseKind::Sight]
@@ -441,13 +443,19 @@ fn invalid_rooms() -> [(&'static str, String, &'static str); 6] {
     ]
 }
 
-/// Spec 0184, 4.1 point 8: the body's mass, strength and turn rate.
-fn invalid_bodies() -> [(&'static str, String, &'static str); 7] {
+/// Spec 0184, 4.1 points 4, 5 and 13: the start and the development settings.
+fn invalid_developments() -> [(&'static str, String, &'static str); 4] {
     [
         (
             "unknown_start",
             ROOM_FILE.replace("start: \"entry\"", "start: \"attic\""),
             "attic",
+        ),
+        // Spec 0184, 4.1 point 13: a jump style the trial doesn't have.
+        (
+            "unknown_jump_style",
+            ROOM_FILE.replace("jump: \"fixed\"", "jump: \"double\""),
+            "double",
         ),
         (
             "negative_push",
@@ -459,6 +467,18 @@ fn invalid_bodies() -> [(&'static str, String, &'static str); 7] {
             ROOM_FILE.replace("air_steering: 0.3", "air_steering: 1.5"),
             "air steering",
         ),
+    ]
+}
+
+/// Spec 0184, 4.1 points 8 and 10: the body's mass, strength and turn rate.
+fn invalid_bodies() -> [(&'static str, String, &'static str); 4] {
+    [
+        // Spec 0184, 4.1 point 14: a run no faster than the walk.
+        (
+            "running_slower_than_walking",
+            ROOM_FILE.replace("running_speed: 3.0", "running_speed: 1.0"),
+            "running speed",
+        ),
         (
             "no_mass",
             ROOM_FILE.replace("mass: 80.0", "mass: 0.0"),
@@ -467,13 +487,6 @@ fn invalid_bodies() -> [(&'static str, String, &'static str); 7] {
         (
             "negative_strength",
             ROOM_FILE.replace("strength: 500.0", "strength: -1.0"),
-            "strength",
-        ),
-        // Spec 0184, 4.1 point 10: too weak for its full jump to clear its own step height with
-        // the margin (about 395 N for 80 kg at 1.8 m).
-        (
-            "too_weak_to_clear_its_step",
-            ROOM_FILE.replace("strength: 500.0", "strength: 300.0"),
             "strength",
         ),
         (
@@ -521,7 +534,8 @@ fn each_invalid_value_is_refused_with_its_file() {
         let dir = folder(&format!("invalid_{name}"), &materials, ROOM_FILE);
         assert_invalid(&refusal(&dir), "materials.json5", what);
     }
-    for (name, room, what) in invalid_rooms().into_iter().chain(invalid_bodies()) {
+    let rooms = invalid_rooms().into_iter().chain(invalid_developments());
+    for (name, room, what) in rooms.chain(invalid_bodies()) {
         let dir = folder(&format!("invalid_{name}"), MATERIALS, &room);
         assert_invalid(&refusal(&dir), "room.json5", what);
     }
@@ -1252,6 +1266,30 @@ fn the_character_starts_in_its_space() {
     assert_eq!(Some(&first_shown(&mut in_the_store)), spaces.get("store"));
 }
 
+/// The first development line `session` shows.
+fn first_development_line(session: &mut Box<dyn api::Session>) -> String {
+    session
+        .updates()
+        .into_iter()
+        .find_map(|update| match update {
+            api::Update::Development(line) => Some(line),
+            _ => None,
+        })
+        .expect("the session shows a development line")
+}
+
+/// Spec 0184, 4.1 point 13: the owner's choice while playing, as the dungeon's content gives it.
+#[test]
+fn the_character_starts_with_its_trial() {
+    let mut session = session_starting(&repository_content(), None).expect("the session starts");
+
+    let line = first_development_line(&mut session);
+
+    for shown in ["release cuts the rise", "air steering on", "weighted on"] {
+        assert!(line.contains(shown), "{line:?} shows {shown:?}");
+    }
+}
+
 #[test]
 fn an_unknown_start_is_refused() {
     let refused = session_starting(&repository_content(), Some("attic"));
@@ -1376,4 +1414,151 @@ fn the_trench_steps_lead_out() {
 
     assert!(out.z.metres().abs() <= 1e-9, "on the floor: {out:?}");
     assert!(out.x.metres() < near, "back west of the trench: {out:?}");
+}
+
+/// Spec 0184, 4.1 R4a: a full jump north-east towards the top of the trench's stairs, in the
+/// owner's trial, drops past the floor's lip beside the north wall and stays out of the wall
+/// (found in play, 2027-01-01: it sank in and stuck).
+#[test]
+fn a_jump_at_the_top_of_the_trench_stairs_stays_out_of_the_north_wall() {
+    let ContentParts {
+        mut world,
+        physique,
+        development,
+        ..
+    } = parts();
+    let at = WorldPosition::new(coordinate(12.8), coordinate(5.96), coordinate(0.0));
+    let id = world
+        .spawn_creature(at, physique)
+        .expect("the floor is free");
+    world.set_trial(id, development.trial).expect("it exists");
+    let north_east = quantities::spatial::Direction::from_components(1.0, 1.0, 0.0).expect("a way");
+    world.look(id, north_east).expect("it exists");
+    world
+        .set_intent(id, game_sim::intent::Intent::Move(north_east))
+        .expect("it exists");
+
+    for tick in 0..60 {
+        if tick == 5 {
+            world.begin_jump(id).expect("it exists");
+        }
+        if tick == 13 {
+            world.jump(id).expect("it exists");
+        }
+        world.step();
+        let y = world.position_of(id).expect("it exists").y.metres();
+        assert!(
+            y <= 7.0 - 0.25 + 1e-9,
+            "tick {tick}: into the north wall at y {y}"
+        );
+    }
+}
+
+/// Spec 0184, 4.1 R13: a release's zip holds `BUILD.txt` beside `content/`, naming the build;
+/// the game reads it to show. Run from the repository, there is none.
+#[test]
+fn the_build_is_read_from_beside_the_content() {
+    let folder = std::env::temp_dir().join(format!("sundered-build-{}", std::process::id()));
+    let content = folder.join("content");
+    std::fs::create_dir_all(&content).expect("a temporary folder");
+    std::fs::write(folder.join("BUILD.txt"), "pr9-abc1234 fix/air-corners\n").expect("written");
+
+    let read = game::build_beside(&content);
+    std::fs::remove_dir_all(&folder).expect("tidied");
+
+    assert_eq!(read.as_deref(), Some("pr9-abc1234 fix/air-corners"));
+    assert_eq!(
+        game::build_beside(&repository_content()),
+        None,
+        "none in the repository"
+    );
+}
+
+/// Spec 0184, 4.1 R4: walking south-west (226°) down the trench's stairs beside its west side,
+/// from where the owner walked it, goes on down (found in play, 2027-01-01: it stopped at
+/// (13.65, 6.00, -0.25)).
+#[test]
+fn walking_down_the_trench_stairs_beside_its_side_goes_on_down() {
+    let ContentParts {
+        mut world,
+        physique,
+        development,
+        ..
+    } = parts();
+    let at = WorldPosition::new(coordinate(14.29), coordinate(6.59), coordinate(-0.25));
+    let id = world
+        .spawn_creature(at, physique)
+        .expect("the step is free");
+    world.set_trial(id, development.trial).expect("it exists");
+    let (x, y) = (226.0_f64.to_radians().sin(), 226.0_f64.to_radians().cos());
+    let way = quantities::spatial::Direction::from_components(x, y, 0.0).expect("a way");
+    world.look(id, way).expect("it exists");
+    world
+        .set_intent(id, game_sim::intent::Intent::Move(way))
+        .expect("it exists");
+
+    for _ in 0..60 {
+        world.step();
+    }
+    let walked = world.position_of(id).expect("it exists");
+
+    assert!(walked.y.metres() < 5.5, "on down the stairs: {walked:?}");
+}
+
+/// Spec 0184, 4.1 point 10 (owner, 2027-01-01): the margin is the baseline character's, not
+/// every body's. The repository's character clears its step height with it...
+#[test]
+fn the_character_clears_its_step_with_the_margin() {
+    let physique = parts().physique;
+
+    let clears = physique.jump_clearance().metres();
+    let needs = game_sim::world::tuning::CLEARANCE_MARGIN * physique.capsule.step_height().metres();
+
+    assert!(
+        clears >= needs,
+        "its full jump lifts its feet {clears} m, short of {needs} m"
+    );
+}
+
+/// ...and a body too weak to jump its own step still loads: a weak or hurt creature moves less
+/// freely, rather than not existing.
+#[test]
+fn a_body_too_weak_to_jump_its_step_loads() {
+    let folder = std::env::temp_dir().join(format!("sundered-weak-{}", std::process::id()));
+    let pack = folder.join("base");
+    std::fs::create_dir_all(&pack).expect("a temporary folder");
+    for entry in std::fs::read_dir(repository_content().join("base")).expect("the base pack") {
+        let entry = entry.expect("an entry");
+        std::fs::copy(entry.path(), pack.join(entry.file_name())).expect("copied");
+    }
+    for file in std::fs::read_dir(repository_content()).expect("the content") {
+        let file = file.expect("an entry");
+        if file.path().is_file() {
+            std::fs::copy(file.path(), folder.join(file.file_name())).expect("copied");
+        }
+    }
+    let room = std::fs::read_to_string(pack.join("room.json5")).expect("the room");
+    std::fs::write(
+        pack.join("room.json5"),
+        room.replace("strength: 500.0", "strength: 300.0"),
+    )
+    .expect("written");
+
+    let loaded = Content::load(&folder);
+    std::fs::remove_dir_all(&folder).expect("tidied");
+
+    let physique = loaded.expect("a weak body loads").into_parts().physique;
+    assert!(physique.jump_clearance().metres() < physique.capsule.step_height().metres() * 1.25);
+}
+
+/// Spec 0184, 4.1 point 14 (answers #211's mutant): a run no faster than the walk still loads;
+/// only a slower one is refused.
+#[test]
+fn a_run_as_fast_as_the_walk_loads() {
+    let room = ROOM_FILE.replace("running_speed: 3.0", "running_speed: 1.5");
+    let dir = folder("run_as_fast_as_the_walk", MATERIALS, &room);
+
+    let loaded = Content::load(&dir);
+
+    assert!(loaded.is_ok(), "{:?}", loaded.err());
 }

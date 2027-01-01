@@ -7,12 +7,12 @@ use super::{
     Creature, Terrain,
     body_contact::{self, Pressing},
     legs,
-    tuning::{MANTLE_REACH_SHARE, MANTLE_SECONDS},
+    tuning::{MANTLE_REACH_SHARE, MANTLE_TIME},
     world_footing,
 };
 use crate::{
     motion::Velocity,
-    spatial::{Direction, WorldCoordinate, WorldDisplacement, WorldPosition},
+    spatial::{Direction, WorldCoordinate, WorldDisplacement, WorldDistance, WorldPosition},
 };
 
 /// The share of a climb spent rising to the ledge's top; the rest moves over onto it.
@@ -77,7 +77,7 @@ pub(super) fn climb(creature: &mut Creature) -> bool {
     if mantle.done >= mantle.ticks {
         motion.position = mantle.onto;
         (motion.on_ground, motion.mantling) = (true, false);
-        creature.jump.tuck = 0.0;
+        creature.jump.tuck = WorldDistance::ZERO;
         creature.mantle = None;
         return true;
     }
@@ -115,7 +115,7 @@ fn standing_on(
     let over = feet
         .displaced_by(WorldDisplacement::from_metres(into.x() * on, into.y() * on, 0.0).ok()?)
         .ok()?;
-    let extent = capsule.extent(0.0);
+    let extent = capsule.extent(WorldDistance::ZERO);
     let standing = world_footing::fit_at(terrain, WorldPosition::new(over.x, over.y, top), extent)?;
     body_contact::pressed_against(terrain, standing, extent, into)
         .is_none()
@@ -127,12 +127,11 @@ fn heads_into(towards: Direction, into: Direction) -> bool {
     towards.x() * into.x() + towards.y() * into.y() > 0.0
 }
 
-/// Ticks a climb takes: `MANTLE_SECONDS`, to the nearest tick.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "a climb of a second or so is a few dozen ticks, positive"
-)]
+/// Ticks a climb takes: `MANTLE_TIME`'s, or the most a count holds.
 fn climb_ticks() -> u32 {
-    (MANTLE_SECONDS / legs::tick_seconds()).round() as u32
+    u32::try_from(MANTLE_TIME.ticks()).unwrap_or(u32::MAX)
 }
+
+#[cfg(test)]
+#[path = "mantle.tests.rs"]
+mod tests;

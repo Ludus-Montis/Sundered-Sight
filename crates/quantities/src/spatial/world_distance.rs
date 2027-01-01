@@ -62,6 +62,28 @@ impl WorldDistance {
     pub fn metres(self) -> f64 {
         self.metres
     }
+
+    /// This distance less `other`, or none if `other` is longer.
+    #[must_use]
+    pub fn less(self, other: WorldDistance) -> WorldDistance {
+        Self {
+            metres: (self.metres - other.metres).max(0.0),
+        }
+    }
+
+    /// This distance scaled by `share`: none for a share below zero or not a number, and the
+    /// greatest distance there is for one too large to count.
+    #[must_use]
+    pub fn scaled_by(self, share: f64) -> WorldDistance {
+        let metres = self.metres * share;
+        Self {
+            metres: if metres.is_nan() || metres <= 0.0 {
+                0.0
+            } else {
+                metres.min(f64::MAX)
+            },
+        }
+    }
 }
 
 #[cfg(test)]

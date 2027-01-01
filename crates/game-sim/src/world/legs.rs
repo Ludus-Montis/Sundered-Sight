@@ -2,7 +2,10 @@
 //! and 8): facing turns towards the move it intends at its turn rate, and on the ground its
 //! legs bring its velocity towards that move, by at most their strength over its mass.
 
-use super::{Intent, Physique};
+use super::{
+    Intent, Physique,
+    tuning::{BACKWARD_SHARE, SIDEWAYS_SHARE},
+};
 use crate::{
     motion::Velocity,
     spatial::Direction,
@@ -58,15 +61,15 @@ pub(super) fn turned(facing: Direction, towards: Direction, physique: &Physique)
 }
 
 /// `velocity` after one tick of the legs on the ground: its horizontal part brought towards
-/// walking along `towards` (or standing, with none), by at most strength over mass for a tick,
-/// or at once unweighted (the trial, point 3); its vertical part kept.
+/// going along `towards` (or standing, with none) at `pace` metres a second, by at most
+/// strength over mass for a tick, or at once unweighted (the trial, point 3); its vertical
+/// part kept.
 pub(super) fn walked(
     velocity: Velocity,
-    towards: Option<Direction>,
+    (towards, pace): (Option<Direction>, f64),
     physique: &Physique,
     weighted: bool,
 ) -> Velocity {
-    let pace = physique.walking_speed.metres_per_second();
     let aim = towards.map_or((0.0, 0.0), |d| (d.x() * pace, d.y() * pace));
     let reach = if weighted {
         physique.strength.newtons() / physique.capsule.mass.kilograms() * tick_seconds()
@@ -74,6 +77,18 @@ pub(super) fn walked(
         f64::INFINITY
     };
     approached(velocity, aim, reach)
+}
+
+/// The share of its walking speed a body facing `facing` walks along `towards` at: whole
+/// ahead, `SIDEWAYS_SHARE` across, `BACKWARD_SHARE` back, and between them by the angle's
+/// cosine (point 9).
+pub(super) fn pace_share(facing: Direction, towards: Direction) -> f64 {
+    let ahead = facing.x() * towards.x() + facing.y() * towards.y();
+    if ahead >= 0.0 {
+        SIDEWAYS_SHARE + (1.0 - SIDEWAYS_SHARE) * ahead
+    } else {
+        SIDEWAYS_SHARE + (BACKWARD_SHARE - SIDEWAYS_SHARE) * -ahead
+    }
 }
 
 // THROWAWAY until the owner chooses (spec 0184, 4.1 point 3): steering in the air.

@@ -45,6 +45,8 @@ pub(crate) struct CharacterFile {
     pub(crate) start: String,
     pub(crate) height: f64,
     pub(crate) walking_speed: f64,
+    /// How fast it runs, in metres a second, no slower than its walk (spec 0184, 4.1 point 14).
+    pub(crate) running_speed: f64,
     pub(crate) radius: f64,
     /// Its mass in kilograms, above zero (spec 0184, 4.1 point 8).
     pub(crate) mass: f64,
@@ -57,6 +59,8 @@ pub(crate) struct CharacterFile {
     pub(crate) air_steering: f64,
     /// The development keys' push, in newton-seconds, not negative.
     pub(crate) push: f64,
+    /// The trial it starts in (spec 0184, 4.1 point 13).
+    pub(crate) trial: TrialFile,
     /// Its senses by name, each with its ability; a sense left out is one it lacks (Decision
     /// 0169-6).
     pub(crate) senses: BTreeMap<String, SenseAbilityFile>,
@@ -72,6 +76,17 @@ pub(crate) struct CharacterFile {
 enum GivenFile {
     One(String),
     Many(Vec<String>),
+}
+
+// THROWAWAY until the owner chooses the jump (spec 0184, 4.1 points 3 and 13).
+/// The trial the character starts in: its jump's style by name, whether it steers in the air
+/// (at `air_steering`), and whether its walking is weighted.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TrialFile {
+    pub(crate) jump: String,
+    pub(crate) air_steering: bool,
+    pub(crate) weighted: bool,
 }
 
 /// One of the character's senses, as a `SenseAbility` (Decision 0018-2).

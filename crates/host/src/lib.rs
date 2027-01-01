@@ -5,6 +5,7 @@
 mod actor;
 mod clock;
 mod development;
+mod development_line;
 mod interpolator;
 mod keyframe_pair;
 mod keyframes;

@@ -101,6 +101,7 @@ fn physique(bands: u16) -> Physique {
             mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
         },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
         // Strong enough to reach walking speed within a tick: walking as before (spec 0184, 4.1).
         strength: Force::from_newtons(1e9).expect("test value is a force"),
         turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),

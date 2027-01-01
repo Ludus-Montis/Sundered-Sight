@@ -21,6 +21,7 @@ use game_sim::{
     world::{
         Acuity, Capsule, EntityId, GRAVITY, Motion, Physique, SenseAbility, SpawnError, Trial,
         World, WorldError,
+        tuning::{BACKWARD_SHARE, SIDEWAYS_SHARE},
     },
 };
 use quantities::{
@@ -36,6 +37,7 @@ const SPACING: f64 = 0.25;
 const MASS: f64 = 80.0;
 const STRENGTH: f64 = 500.0;
 const WALK: f64 = 1.5;
+const RUN: f64 = 3.0;
 
 fn materials() -> Materials {
     let substance = |hardness| Substance {
@@ -101,6 +103,7 @@ fn body(mass: f64) -> Physique {
             mass: Mass::from_kilograms(mass).expect("test value is a mass"),
         },
         walking_speed: Speed::from_metres_per_second(WALK).expect("test value is a speed"),
+        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
         strength: Force::from_newtons(STRENGTH).expect("test value is a force"),
         turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
         senses: [(SenseKind::Touch, acuity)].into_iter().collect(),
@@ -256,6 +259,34 @@ fn a_heavier_body_is_slower_to_start() {
         STRENGTH / (2.0 * MASS) * TICK,
         TOLERANCE
     ));
+}
+
+#[test]
+fn stepping_down_beside_a_lip_brushes_clear_of_it() {
+    // A floor at 0 m west of x 0; east of it an upper step at -0.25 m north of y 1 m and a
+    // lower one at -0.75 m south of it. Standing on the upper step, the body's rim reaches over
+    // the floor's lip, a step there; a step down, the same lip is a wall beside it (found in
+    // play, 2027-01-01: the trench's stairs, at (13.65, 6.00, -0.25) walking 226°).
+    let mut terrain = Terrain::new(distance(SPACING)).expect("test spacing is valid");
+    fill(&mut terrain, (-5.0, -5.0, -1.0), (0.0, 5.0, 0.0));
+    fill(&mut terrain, (0.0, 1.0, -1.0), (5.0, 5.0, -0.25));
+    fill(&mut terrain, (0.0, -5.0, -1.0), (5.0, 1.0, -0.75));
+    let (mut world, creature) = spawned(terrain, at(0.4, 1.2, -0.25), MASS);
+    let south_west = direction(-1.0, -1.0, 0.0);
+    world
+        .look(creature, south_west)
+        .expect("the creature exists");
+    intend(&mut world, creature, Intent::Move(south_west));
+
+    run(&mut world, 60);
+    let walked = motion(&world, creature).position;
+
+    assert!(
+        near(walked.z.metres(), -0.75, TOLERANCE),
+        "down on the lower step: {walked:?}"
+    );
+    assert!(walked.y.metres() < 0.5, "and on south: {walked:?}");
+    assert!(short_of(0.0, -walked.x.metres()) || walked.x.metres() >= 0.25 - TOLERANCE);
 }
 
 // R4: Falls.
@@ -419,6 +450,88 @@ fn a_body_steering_into_a_wall_in_the_air_slides_along_it() {
     );
 }
 
+#[test]
+fn a_body_in_the_air_stays_clear_of_both_walls_of_a_corner() {
+    // A tall wall east from x 1 m, a step north from y 1 m with its top at 0.5 m: a body
+    // falling beside both, pushed into the corner between them (found in play, 2027-01-01:
+    // the trench's east side and its lower step).
+    let corner = || {
+        let mut terrain = floor(1.0);
+        fill(&mut terrain, (1.0, -5.0, 0.0), (3.0, 5.0, 3.0));
+        fill(&mut terrain, (-5.0, 1.0, 0.0), (1.0, 3.0, 0.5));
+        terrain
+    };
+    for (x, y) in [
+        (120.0, 40.0),
+        (120.0, 80.0),
+        (80.0, 120.0),
+        (40.0, 120.0),
+        (100.0, 100.0),
+    ] {
+        let (mut world, creature) = spawned(corner(), at(0.5, 0.5, 0.3), MASS);
+        push(&mut world, creature, x, y, 0.0);
+
+        for tick in 0..30 {
+            world.step();
+            let at_ = motion(&world, creature).position;
+            assert!(
+                short_of(1.0, at_.x.metres()) && short_of(1.0, at_.y.metres()),
+                "pushed ({x}, {y}), tick {tick}: into a wall at {at_:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_body_falling_past_a_lip_beside_a_wall_stays_clear_of_the_wall() {
+    // A floor at 0 m west of x 1 m and at -0.25 m east of it, a tall wall north from y 1 m: a
+    // body flying north-east drops past the lip beside the wall (found in play, 2027-01-01:
+    // the top of the trench's stairs).
+    let mut terrain = Terrain::new(distance(SPACING)).expect("test spacing is valid");
+    fill(&mut terrain, (-5.0, -5.0, -1.0), (1.0, 5.0, 0.0));
+    fill(&mut terrain, (1.0, -5.0, -1.0), (5.0, 5.0, -0.25));
+    fill(&mut terrain, (-5.0, 1.0, -1.0), (5.0, 3.0, 3.0));
+    let (mut world, creature) = spawned(terrain, at(0.8, 0.5, 0.6), MASS);
+    push(&mut world, creature, 84.0, 84.0, 0.0);
+
+    for tick in 0..30 {
+        world.step();
+        let at_ = motion(&world, creature).position;
+        assert!(
+            short_of(1.0, at_.y.metres()),
+            "tick {tick}: into the wall at {at_:?}"
+        );
+    }
+}
+
+#[test]
+fn a_body_dropping_off_an_edge_is_pushed_clear_of_it() {
+    // Spawned with its centre just past an edge, its rim still over the floor it overhangs: it
+    // slides off the edge as it drops, rather than sinking into the edge's side.
+    let mut terrain = Terrain::new(distance(SPACING)).expect("test spacing is valid");
+    fill(&mut terrain, (-5.0, -5.0, -2.0), (0.0, 5.0, 0.0));
+    fill(&mut terrain, (0.0, -5.0, -2.0), (5.0, 5.0, -1.25));
+    let (mut world, creature) = spawned(terrain, at(0.1, 0.0, 0.0), MASS);
+
+    run(&mut world, 30);
+    let landed = motion(&world, creature);
+    intend(&mut world, creature, Intent::Move(direction(0.0, 1.0, 0.0)));
+    run(&mut world, 30);
+    let walked = motion(&world, creature);
+
+    assert!(near(landed.position.z.metres(), -1.25, TOLERANCE) && landed.on_ground);
+    assert!(
+        landed.position.x.metres() >= 0.25 - TOLERANCE,
+        "clear of the edge's side: {:?}",
+        landed.position
+    );
+    assert!(
+        walked.position.y.metres() > 0.5,
+        "and free to walk: {:?}",
+        walked.position
+    );
+}
+
 // R5: Pushes.
 
 #[test]
@@ -498,6 +611,56 @@ fn pushing_an_unknown_creature_is_refused() {
     assert_eq!(world.push(creature, impulse), Ok(()));
 }
 
+// R5a: A reset (spec 0184, 4.1 point 12; THROWAWAY with the development commands).
+
+#[test]
+fn a_reset_puts_a_body_at_rest_where_asked() {
+    let (mut world, creature) = standing(floor(1.0));
+    intend(&mut world, creature, Intent::Move(east()));
+    run(&mut world, 30);
+    push(&mut world, creature, 0.0, 0.0, 200.0);
+    world.step();
+
+    world
+        .reset_creature(creature, at(-2.0, 1.0, 0.0))
+        .expect("there is room there");
+    let reset = motion(&world, creature);
+
+    assert_eq!(reset.position, at(-2.0, 1.0, 0.0));
+    assert!(
+        near(reset.velocity.speed().metres_per_second(), 0.0, TOLERANCE),
+        "at rest"
+    );
+    assert!(reset.on_ground && !reset.mantling);
+    assert!(near(reset.facing.y(), 1.0, TOLERANCE), "facing north");
+    run(&mut world, 30);
+    assert_eq!(
+        motion(&world, creature).position,
+        at(-2.0, 1.0, 0.0),
+        "and it stays, meaning no move"
+    );
+}
+
+#[test]
+fn a_reset_into_solid_or_of_no_one_is_refused() {
+    let (mut world, creature) = standing(floor(1.0));
+
+    assert_eq!(
+        world.reset_creature(creature, at(0.0, 0.0, -0.5)),
+        Err(WorldError::NoRoom)
+    );
+    let mut other = World::new(floor(1.0), materials());
+    assert_eq!(
+        other.reset_creature(creature, at(0.0, 0.0, 0.0)),
+        Err(WorldError::UnknownEntity)
+    );
+    assert_eq!(
+        motion(&world, creature).position,
+        at(0.0, 0.0, 0.0),
+        "unmoved"
+    );
+}
+
 // R6: Facing.
 
 fn facing(world: &World, creature: EntityId) -> (f64, f64) {
@@ -544,4 +707,181 @@ fn facing_stays_when_stopped_or_pushed() {
 
     assert!(near(turned.0, 1.0, 1e-9), "it faced east");
     assert_eq!(facing(&world, creature), turned);
+}
+
+// R6a: A body told where to look faces that way, and moves any way (point 9, owner
+// 2027-01-01): slower sideways and backwards.
+
+fn look(world: &mut World, creature: EntityId, x: f64, y: f64) {
+    world
+        .look(creature, direction(x, y, 0.0))
+        .expect("the creature exists");
+}
+
+#[test]
+fn a_body_told_where_to_look_turns_that_way_not_to_its_move() {
+    let (mut world, creature) = standing(floor(1.0));
+    look(&mut world, creature, 1.0, 0.0);
+    intend(
+        &mut world,
+        creature,
+        Intent::Move(direction(0.0, -1.0, 0.0)),
+    );
+
+    run(&mut world, 3);
+    let partway = facing(&world, creature);
+    run(&mut world, 12);
+
+    assert!(
+        partway.0 < 1.0 - 1e-6,
+        "not yet turned after 3 ticks: {partway:?}"
+    );
+    let (x, y) = facing(&world, creature);
+    assert!(
+        near(x, 1.0, 1e-9) && near(y, 0.0, 1e-9),
+        "facing east, its look: ({x}, {y})"
+    );
+}
+
+/// The speed a body looking north settles to, walking along `x`, `y`.
+fn settled_speed_looking_north(x: f64, y: f64) -> f64 {
+    let (mut world, creature) = standing(floor(1.0));
+    look(&mut world, creature, 0.0, 1.0);
+    intend(&mut world, creature, Intent::Move(direction(x, y, 0.0)));
+    run(&mut world, 30);
+    speed(&world, creature)
+}
+
+#[test]
+fn a_body_walks_slower_sideways_and_backwards_than_ahead() {
+    let ahead = settled_speed_looking_north(0.0, 1.0);
+    let sideways = settled_speed_looking_north(1.0, 0.0);
+    let back = settled_speed_looking_north(0.0, -1.0);
+
+    assert!(near(ahead, WALK, 1e-9), "ahead at walking speed: {ahead}");
+    assert!(
+        near(sideways, WALK * SIDEWAYS_SHARE, 1e-9),
+        "sideways: {sideways}"
+    );
+    assert!(near(back, WALK * BACKWARD_SHARE, 1e-9), "backwards: {back}");
+}
+
+#[test]
+fn a_body_never_told_where_to_look_walks_at_full_speed_any_way() {
+    let (mut world, creature) = standing(floor(1.0));
+    intend(
+        &mut world,
+        creature,
+        Intent::Move(direction(0.0, -1.0, 0.0)),
+    );
+
+    run(&mut world, 30);
+
+    assert!(
+        near(speed(&world, creature), WALK, 1e-9),
+        "facing its move, as before"
+    );
+}
+
+#[test]
+fn looking_for_an_unknown_creature_is_refused() {
+    let (_, creature) = standing(floor(1.0));
+    let mut other = World::new(floor(1.0), materials());
+
+    assert_eq!(
+        other.look(creature, direction(1.0, 0.0, 0.0)),
+        Err(WorldError::UnknownEntity)
+    );
+}
+
+// R6b: Running (point 14, owner 2027-01-01).
+
+fn run_at(world: &mut World, creature: EntityId, running: bool) {
+    world.run(creature, running).expect("the creature exists");
+}
+
+#[test]
+fn running_reaches_its_running_speed_by_the_same_strength() {
+    let (mut world, creature) = standing(floor(1.0));
+    run_at(&mut world, creature, true);
+    intend(&mut world, creature, Intent::Move(east()));
+
+    run(&mut world, 5);
+    let early = speed(&world, creature);
+    run(&mut world, 40);
+
+    assert!(
+        near(early, STRENGTH / MASS * 5.0 * TICK, 1e-9),
+        "speeding up by strength over mass: {early}"
+    );
+    assert!(
+        near(speed(&world, creature), RUN, 1e-9),
+        "at its running speed"
+    );
+}
+
+#[test]
+fn running_sideways_is_slower_by_the_walks_share() {
+    let (mut world, creature) = standing(floor(1.0));
+    look(&mut world, creature, 0.0, 1.0);
+    run_at(&mut world, creature, true);
+    intend(&mut world, creature, Intent::Move(east()));
+
+    run(&mut world, 60);
+
+    assert!(near(speed(&world, creature), RUN * SIDEWAYS_SHARE, 1e-9));
+}
+
+#[test]
+fn letting_go_of_the_run_walks_again() {
+    let (mut world, creature) = standing(floor(1.0));
+    run_at(&mut world, creature, true);
+    intend(&mut world, creature, Intent::Move(east()));
+    run(&mut world, 45);
+    run_at(&mut world, creature, false);
+
+    run(&mut world, 45);
+
+    assert!(near(speed(&world, creature), WALK, 1e-9));
+}
+
+#[test]
+fn running_for_an_unknown_creature_is_refused() {
+    let (_, creature) = standing(floor(1.0));
+    let mut other = World::new(floor(1.0), materials());
+
+    assert_eq!(other.run(creature, true), Err(WorldError::UnknownEntity));
+}
+
+// Answers to #192's mutants: a push lifts a body off the ground only upwards, and a body is
+// spawned only where its side is clear as well as its column.
+
+#[test]
+fn only_an_upward_push_lifts_a_body_off_the_ground() {
+    for (z, lifted) in [(120.0, true), (0.0, false), (-120.0, false)] {
+        let (mut world, creature) = standing(floor(1.0));
+
+        push(&mut world, creature, 40.0, 0.0, z);
+
+        assert_eq!(
+            motion(&world, creature).on_ground,
+            !lifted,
+            "a push of {z} N·s up"
+        );
+    }
+}
+
+#[test]
+fn spawning_with_a_side_in_a_wall_is_refused() {
+    let mut terrain = floor(1.0);
+    fill(&mut terrain, (2.0, -3.0, 0.0), (3.0, 3.0, 3.0));
+    let mut world = World::new(terrain, materials());
+
+    let spawned = world.spawn_creature(at(1.85, 0.0, 0.0), body(MASS));
+
+    assert_eq!(
+        spawned,
+        Err(SpawnError::NoRoom),
+        "its column is clear, its side isn't"
+    );
 }

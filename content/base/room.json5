@@ -79,23 +79,30 @@
     exit: [39.0, 5.5, 0.0],
   },
 
-  // The player's character: the space it starts in, and its body. It climbs the 0.5 m steps
-  // with some margin and walks 1.5 m/s. It is 0.25 m round, as it is drawn, and its touch and
+  // The player's character: the space it starts in, and its body. It steps up to its knee
+  // height, 0.28 of its 1.8 m: 0.504 m, which just takes the 0.5 m steps (spec 0184, 4.1 point 10),
+  // and walks 1.5 m/s. It is 0.25 m round, as it is drawn, and its touch and
   // its sight each tell 4 bands apart, of every property they read. Its background teaches it
   // rock, stone and earth (backgrounds.json5). It weighs 80 kg and its legs push with 500 N,
   // so it reaches its walking speed in about a quarter of a second, and it turns a whole turn
   // a second (spec 0184, 4.1 points 7 and 8). For trying things out (THROWAWAY, points 3 and
-  // 4): steering in the air at 0.3 of its walking speed when turned on, and pushes of 40 N·s.
+  // 4): steering in the air at 0.3 of its walking speed when turned on, and pushes of
+  // 200 N·s, 2.5 m/s for its 80 kg.
   character: {
     start: "entry",
     height: 1.8,
     walking_speed: 1.5,
+    // Holding Shift, a jog (spec 0184, 4.1 point 14).
+    running_speed: 3.0,
     radius: 0.25,
     mass: 80.0,
     strength: 500.0,
     turn_rate: 1.0,
     air_steering: 0.3,
-    push: 40.0,
+    push: 200.0,
+    // The trial it starts in: the owner's choice while playing (spec 0184, 4.1 point 13).
+    // Jump styles: set_before_take_off, release_cuts_the_rise, fixed.
+    trial: { jump: "release_cuts_the_rise", air_steering: true, weighted: true },
     senses: { touch: { acuity: 4 }, sight: { acuity: 4 } },
     background: { upbringing: "debug" },
   },

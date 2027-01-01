@@ -111,6 +111,7 @@ fn the_jump_and_development_keys_map_to_commands() {
         (KeyCode::F5, Command::Develop(Develop::CycleJumpStyle)),
         (KeyCode::F6, Command::Develop(Develop::ToggleAirSteering)),
         (KeyCode::F7, Command::Develop(Develop::ToggleWeighted)),
+        (KeyCode::KeyR, Command::Develop(Develop::Reset)),
         (KeyCode::Space, Command::BeginJump),
     ];
     for (key, command) in cases {
@@ -136,4 +137,12 @@ fn a_held_key_gives_its_command_once() {
         0,
         "held since an earlier frame"
     );
+}
+
+// Spec 0184, 4.1 point 14: either Shift runs.
+#[test]
+fn either_shift_runs() {
+    assert!(!running_from(&held(&[KeyCode::KeyW])));
+    assert!(running_from(&held(&[KeyCode::KeyW, KeyCode::ShiftLeft])));
+    assert!(running_from(&held(&[KeyCode::ShiftRight])));
 }

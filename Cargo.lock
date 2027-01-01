@@ -3250,6 +3250,7 @@ dependencies = [
  "api",
  "form",
  "game-sim",
+ "libm",
  "observation",
  "perception",
  "quantities",

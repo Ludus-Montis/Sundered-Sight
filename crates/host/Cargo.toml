@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 api = { path = "../api" }
 form = { path = "../form" }
+libm = "0.2"
 game-sim = { path = "../game-sim" }
 observation = { path = "../observation" }
 perception = { path = "../perception" }

@@ -196,7 +196,11 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    between the views; strafing natural in first person). Facing turns towards the camera's
    look at the turn rate; the body moves any way, slower sideways and backwards; the head
    follows the look within the neck's range (4.2). No free look: a free camera is a debug and
-   cutscene tool (#197). Supersedes point 7's "towards the intended move". Not yet built.
+   cutscene tool (#197). Supersedes point 7's "towards the intended move" for a creature told
+   where to look (`World::look`, `Command::Face`, sent by the client each frame from its
+   camera); one never told, as the simulation's tests and later the NPCs, still faces its move.
+   Speed follows the angle from facing: whole ahead, `SIDEWAYS_SHARE` (0.7) across,
+   `BACKWARD_SHARE` (0.5) back, by the cosine between, in `world::tuning`.
    *Risks:* weight lost as the camera leads (guard: the turn rate, tuned); slow sideways and
    back moves (guard: their speeds, tuned); 4.2's gait must step sideways and back.
 10. **The step height is the knee's, and a jump clears it with a margin** (owner, 2027-01-01:
@@ -206,9 +210,11 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    legs up over its rise, fully at its peak (`TUCK_SHARE` 0.35 of legs `LEG_SHARE` 0.5 of the
    height, times the jump's share of the full push), and stretches them once down, where there
    is headroom. A full jump's feet rise by the push over the mass plus the tuck
-   (`Physique::jump_clearance`): 0.81 m for the character. Content refuses a body whose
-   clearance is under `CLEARANCE_MARGIN` (1.25) times its step height, naming its strength
-   (about 395 N for 80 kg at 1.8 m). Skill will scale the push and tuck (#200). The numbers
+   (`Physique::jump_clearance`): 0.81 m for the character. `CLEARANCE_MARGIN` (1.25) times its
+   step height is the baseline character's target, tested on the repository's content (about
+   395 N for 80 kg at 1.8 m is the least that meets it); it is not every body's floor, and a
+   weaker or hurt body loads and moves less freely (owner, 2027-01-01: "just the minimum to feel
+   OK", to tune; at first content refused weaker bodies). Skill will scale the push and tuck (#200). The numbers
    are in `game_sim::world::tuning`, with the jump's. *Risks:* shares wrong for other bodies
    (guard: throwaway until 4.2); a wanted body refused (guard: mantling, #201, not a looser
    margin); jumps too easy (guard: the tuck grows with the charge, the trench test).
@@ -216,13 +222,33 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    more fixed values"; the dungeon being easy is fine, it is terrain to practise on). A body in
    the air that meets a ledge it is moving towards, the ledge's top above its feet and within
    `MANTLE_REACH_SHARE` (0.6) of its height above them, catches it where there is room to stand
-   on top, and climbs on over `MANTLE_SECONDS` (0.8 s): up, then over, with no control
+   on top, and climbs on over `MANTLE_TIME` (0.8 s): up, then over, with no control
    meanwhile. Walking into a ledge, or meaning no move, catches nothing. `Motion::mantling`
    says it is climbing. The one entry point is `mantle::catch`, marked THROWAWAY until 4.4 (the
    real mantle, #201). The trench widens to 1 m, so a full jump still clears it in flight while
    a short hop held on catches the far edge. *Risks:* everything under reach climbable (fine
    for a practice area; the reach is a constant); lost control in a mistimed catch (guard: only
    while moving towards the ledge); 4.4 fitted around the stub (guard: one entry point).
+12. **R resets the character** (owner, 2027-01-01: "a reset key would come in handy"; the
+   reset key only, no automatic return from a fall out of the world). A development command,
+   `Develop::Reset`, puts the character back where the session began, at rest, facing north,
+   its trial kept (`World::reset_creature`; `WorldError::NoRoom` if its body wouldn't fit).
+   THROWAWAY with the development commands. *Risks:* pressed by accident (guard: away from
+   WASD and Space); kept as a cheat (guard: the throwaway marker).
+13. **Play starts in the trial the owner chose, and pushes are 200 N·s** (owner, 2027-01-01:
+   "I find myself setting the jump to release cuts and air steering on, set those as the
+   default for now"; "raise the push to 200"). The character's `trial` in `room.json5` (`jump`:
+   `set_before_take_off`, `release_cuts_the_rise` or `fixed`; `air_steering` and `weighted`,
+   on or off) is the trial the session starts it in, through `host::Development::trial`;
+   F5 to F7 still change it. The simulation's own default stays point 2's, for its tests.
+   `push` is 200 N·s, 2.5 m/s for 80 kg; still small against weighted legs, so 4.3's balance
+   wants a harder knock (owner). THROWAWAY with the trial.
+14. **Shift runs** (owner, 2027-01-01: "movement does feel quite slow"; "build the run").
+   Held, either Shift sends `Command::Run(true)` (`World::run`): the legs bring the body to its
+   `running_speed` from content (3 m/s, a jog, for the character; no slower than its walk)
+   by the same strength over mass, and `SIDEWAYS_SHARE` and `BACKWARD_SHARE` slow it the same
+   way. A walking jump carries the run's speed. *Risks:* the trench trivial from a run (fine:
+   a practice area); one speed for every ground (guard: a gait and footing from 4.2 on).
 
 ### PRs
 Stacked, each one step reviewable in a sitting, red tests first on each `feature/` branch:
@@ -257,8 +283,11 @@ Stacked, each one step reviewable in a sitting, red tests first on each `feature
 | `World::spawn_creature` | Now needs only free space at `at` for the capsule; the creature falls from there. `SpawnError::NoRoom` if the capsule overlaps solid; `NoGround` goes |
 | `world::Trial`, `World::set_trial(&mut self, EntityId, Trial)`, `World::trial_of(&self, EntityId) -> Option<Trial>` | **THROWAWAY until the owner chooses (point 3):** `Trial { jump: JumpStyle, air_steering: f64, weighted: bool }`, `JumpStyle::{SetBeforeTakeOff, ReleaseCutsRise, Fixed}`; the default is `SetBeforeTakeOff`, no steering, weighted |
 | `world::GRAVITY` | 9.81 m/s² downward, the one place it is named |
+| `World::run(&mut self, EntityId, bool) -> Result<(), WorldError>`, `Physique::running_speed: Speed` | Point 14: run at the running speed, or walk again |
+| `World::look(&mut self, EntityId, Direction) -> Result<(), WorldError>` | Point 9: the creature faces the look's horizontal part from the next step, and walks any way at a share of its speed by the angle; `UnknownEntity` for an unknown id |
+| `World::reset_creature(&mut self, EntityId, WorldPosition) -> Result<(), WorldError>` | **THROWAWAY (point 12):** back at rest at the place, as if freshly spawned, body and trial kept; `UnknownEntity`, or `NoRoom` (new) if its body wouldn't fit |
 | `Physique::jump_clearance(&self) -> WorldDistance` | How high a full jump lifts its feet: the push over the mass, plus the tuck (point 10) |
-| `world::tuning` | The tuning constants, public: `KNEE_SHARE`, `LEG_SHARE`, `TUCK_SHARE`, `CLEARANCE_MARGIN`, `PUSH_SECONDS`, `FULL_HOLD`, `HOP`, `GRACE`, `CUT`, `MANTLE_REACH_SHARE`, `MANTLE_SECONDS` |
+| `world::tuning` | The tuning constants, public: `KNEE_SHARE`, `LEG_SHARE`, `TUCK_SHARE`, `CLEARANCE_MARGIN`, `PUSH_TIME`, `FULL_HOLD`, `HOP`, `GRACE`, `CUT`, `MANTLE_REACH_SHARE`, `MANTLE_TIME`, `SIDEWAYS_SHARE`, `BACKWARD_SHARE` |
 
 ##### `api` and `host`
 | Item | Shape |
@@ -321,6 +350,19 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
   doesn't stop it moving away. [`a_body_falling_into_a_trench_lands_clear_of_its_sides_and_walks_along_it`]
 - Steering into a wall in the air, it slides along the wall as on the ground.
   [`a_body_steering_into_a_wall_in_the_air_slides_along_it`]
+- Only solid lying ahead of a move stops it in the air, at any level, so in a corner the wall
+  it slides along never lets it into the other, even dropping past a lip beside it.
+  [`a_body_in_the_air_stays_clear_of_both_walls_of_a_corner`,
+  `a_body_falling_past_a_lip_beside_a_wall_stays_clear_of_the_wall`,
+  `a_jump_at_the_top_of_the_trench_stairs_stays_out_of_the_north_wall`]
+- A body dropping off an edge, its rim over the floor it left, is pushed clear of the edge's
+  side as it falls, and walks on once down. [`a_body_dropping_off_an_edge_is_pushed_clear_of_it`]
+
+##### R4b: Stepping down beside a lip (`game-sim/tests/motion.rs`, `game/tests/content.rs`; found in play, 2027-01-01)
+- A body whose rim reached over a lip as a step, stepping down to where that lip is a wall
+  beside it, brushes clear of it, up to its radius, and goes on along it; walking straight at a
+  wall still stops still. [`stepping_down_beside_a_lip_brushes_clear_of_it`,
+  `walking_down_the_trench_stairs_beside_its_side_goes_on_down`]
 
 ##### R5: Pushes (`game-sim/tests/motion.rs`)
 - A push changes the velocity by the impulse over the mass at once, and the legs slow it back
@@ -331,10 +373,40 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - A push off the ground carries on through the air. [`a_push_in_the_air_carries_on`]
 - An unknown id is refused. [`pushing_an_unknown_creature_is_refused`]
 
+##### R5a: A reset (`game-sim/tests/motion.rs`, `host/tests/session.rs`; point 12)
+- A reset puts a body at rest where asked, facing north, meaning no move; into solid, or of
+  no creature, it is refused. [`a_reset_puts_a_body_at_rest_where_asked`,
+  `a_reset_into_solid_or_of_no_one_is_refused`]
+- `Develop::Reset` returns the character to where the session began.
+- A session developing with a trial starts the character in it, and the dungeon's content
+  starts it in the owner's (point 13). [`a_session_developing_with_a_trial_starts_the_character_in_it`,
+  `the_character_starts_with_its_trial`]
+  [`a_development_reset_returns_the_character_to_where_it_began`]
+
 ##### R6: Facing (`game-sim/tests/motion.rs`)
 - Facing turns towards an intended move at the turn rate, not at once: reversing takes half a
   second at a turn a second. [`facing_turns_towards_the_move_at_its_rate`]
 - Stopping, or a push, leaves facing as it was. [`facing_stays_when_stopped_or_pushed`]
+
+##### R6a: Facing the look (`game-sim/tests/motion.rs`, `host/tests/session.rs`; point 9)
+- A body told where to look turns that way at its rate, not to its move.
+  [`a_body_told_where_to_look_turns_that_way_not_to_its_move`]
+- It walks at its walking speed ahead, `SIDEWAYS_SHARE` of it sideways and `BACKWARD_SHARE`
+  back. [`a_body_walks_slower_sideways_and_backwards_than_ahead`]
+- A body never told where to look walks at full speed any way, facing its move.
+  [`a_body_never_told_where_to_look_walks_at_full_speed_any_way`]
+- An unknown id is refused. [`looking_for_an_unknown_creature_is_refused`]
+- `Command::Face` turns the character to look, and it walks sideways slower.
+  [`face_turns_the_character_to_look_and_walk_sideways_slower`]
+
+##### R6b: Running (`game-sim/tests/motion.rs`, `host/tests/session.rs`; point 14)
+- Told to run, a body speeds up by strength over mass to its running speed; sideways it runs
+  at `SIDEWAYS_SHARE` of it; let go, it walks again. [`running_reaches_its_running_speed_by_the_same_strength`,
+  `running_sideways_is_slower_by_the_walks_share`, `letting_go_of_the_run_walks_again`]
+- An unknown id is refused. [`running_for_an_unknown_creature_is_refused`]
+- `Command::Run` walks the character further in a second. [`running_walks_the_character_further`]
+- Either Shift runs (`bevy-client/src/keys.tests.rs`). [`either_shift_runs`]
+- Content refuses a run slower than the walk (`each_invalid_value_is_refused_with_its_file`).
 
 ##### R7: The jump (`game-sim/tests/jump.rs`)
 - A full hold from the ground lifts the feet the height push² / (2 g m²) gives plus the tuck,
@@ -359,11 +431,13 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - A full walking jump lands on a ledge above the step height, within the margin; a hop
   doesn't reach it. [`a_full_jump_lands_on_a_ledge_above_its_step_height`,
   `a_hop_does_not_reach_a_ledge_above_its_step_height`]
-- Content refuses a body too weak to clear its step (`each_invalid_value_is_refused_with_its_file`).
+- The repository's character clears its step with the margin, and a body too weak to jump its
+  step still loads. [`the_character_clears_its_step_with_the_margin`,
+  `a_body_too_weak_to_jump_its_step_loads`]
 
 ##### R7b: The mantle stub (`game-sim/tests/jump.rs`; point 11, THROWAWAY until 4.4)
 - A jump at a ledge too high to clear, within reach, catches it and stands on it after
-  `MANTLE_SECONDS`. [`a_jump_at_a_ledge_too_high_to_clear_catches_it_and_climbs_on`]
+  `MANTLE_TIME`. [`a_jump_at_a_ledge_too_high_to_clear_catches_it_and_climbs_on`]
 - While climbing it only rises, taking no control. [`a_mantle_takes_no_control`]
 - A ledge out of reach isn't caught; nor is one met meaning no move, or walked into.
   [`a_ledge_out_of_reach_is_not_caught`, `a_ledge_is_caught_only_while_moving_towards_it`,
@@ -403,7 +477,7 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 
 ##### R12: The keys (`bevy-client/src/keys.tests.rs`)
 - Space down is `BeginJump`, Space up `Jump`; I, J, K and M are development pushes from the
-  front, left, right and behind; F5, F6 and F7 the trial's toggles.
+  front, left, right and behind; F5, F6 and F7 the trial's toggles; R the reset (point 12).
   [`the_jump_and_development_keys_map_to_commands`]
 
 ##### R13: The development line (`host/tests/session.rs`) (THROWAWAY until the owner chooses the jump)
@@ -413,6 +487,18 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
   [`the_session_shows_the_trial_as_a_development_line`]
 - It shows the character's speed to a tenth of a metre a second, sent again when that changes
   (owner, 2027-01-01). [`the_development_line_shows_the_characters_speed`]
+- Above the trial, it names the build played and where the character's feet are, to a
+  centimetre (owner, 2027-01-01: to report where play goes wrong). A release's zip holds
+  `BUILD.txt` beside `content/`, the version and branch (`ci/release/package.py`); the game
+  reads it (`game::build_beside`), and run from the repository the build is `local`.
+  [`the_development_line_shows_the_build_and_the_characters_position`,
+  `the_development_line_follows_the_character`, `the_build_is_read_from_beside_the_content`,
+  `test_a_build_file_names_the_version_and_branch_for_the_game_to_show`]
+- Below that, which way the character faces and the last look and move the session was
+  told, as compass degrees (0 north, 90 east; `none` before any); and the client shows the
+  keys held, bottom left (owner, 2027-01-01: feedback to give when play goes wrong).
+  [`the_development_line_shows_the_facing_the_look_and_the_move`,
+  `held_keys_are_named_plainly_in_order`]
 
 ### Done when
 The headless crates' and the client's tests pass, clippy is clean, and in
@@ -420,14 +506,26 @@ The headless crates' and the client's tests pass, clippy is clean, and in
 and climbs out by the steps), is knocked back by I, J, K and M, and F5 to F7 change how it
 feels.
 
+**Done** (owner, 2027-01-01, after three rounds of play): points 1–8 as first settled, and
+points 9–14 from play (facing the camera, the knee-high step and tuck, the stub mantle, the
+reset, the starting trial and harder pushes, the run), with the fixes play found (R4a, R4b),
+in PRs #191–#211. Carried on: the head and strafing steps, and the charge on the legs (4.2);
+low catches as stumbles, and hands before a wall (4.3); the mantle proper (#201, 4.4);
+skill in jumping (#200); the free camera (#197).
+
 ## Open, settled at the start of each step
 - **4.1:** settled above.
 - **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
   extent (#57); leaning into turns and with speed, from facing's turn rate (owner,
   2026-12-31); the head following the camera's look within the neck's range, and the gait
   stepping sideways and back for point 9's strafing (owner, 2027-01-01); a jump's charge
-  shown on the legs, as a crouch (owner, 2027-01-01).
+  shown on the legs, as a crouch (owner, 2027-01-01); and what the parts then give in
+  place of today's content values and stand-in shares (owner, 2027-01-01): height and
+  radius, mass and its spread, the legs' strength, the turn rate, the step height (the knee,
+  `KNEE_SHARE`), the legs and the tuck (`LEG_SHARE`, `TUCK_SHARE`), the mantle's reach
+  (`MANTLE_REACH_SHARE`), and the walking and running speeds.
 - **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141);
   hands put out before walking into a wall, by sight or first contact (owner, 2026-12-31;
-  #140, #141).
+  #140, #141); a low catch of a ledge as a stumble that regathers footing by the legs, not a
+  mantle, which is the arms' (owner, 2027-01-01; #201).
 - **4.4:** objects, the grip, the swing, and what hardness decides.

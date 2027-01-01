@@ -7,6 +7,11 @@ pub enum Command {
     Move(Direction),
     /// Stop trying to move.
     Stop,
+    /// Look that way, as the player's camera looks: the character turns to face it, and moves
+    /// any way, slower sideways and backwards (spec 0184, 4.1 point 9).
+    Face(Direction),
+    /// Run rather than walk, or walk again (spec 0184, 4.1 point 14).
+    Run(bool),
     /// The press of a jump: holding it sets the push (spec 0184, 4.1 point 2).
     BeginJump,
     /// The release of a jump: it launches.
@@ -28,6 +33,8 @@ pub enum Develop {
     ToggleAirSteering,
     /// Turn weighted walking on or off.
     ToggleWeighted,
+    /// Put the character back where the session began, at rest (spec 0184, 4.1 point 12).
+    Reset,
 }
 
 /// A side of the character, by where it faces.

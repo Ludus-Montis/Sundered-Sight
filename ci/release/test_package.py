@@ -20,7 +20,9 @@ class Package(unittest.TestCase):
         content.mkdir()
         (content / "materials.json5").write_text("{ materials: {} }\n")
         (content / "room.json5").write_text("{ fills: [] }\n")
-        return package.package(binary, "0.2.0", platform, "abc1234", tmp / "out", content)
+        return package.package(
+            binary, "0.2.0", platform, "abc1234", tmp / "out", content, branch="fix/air-corners"
+        )
 
     def test_the_zip_is_named_by_game_version_and_platform(self):
         archive = self.build("sundered-sight", "linux-x86_64")
@@ -34,6 +36,7 @@ class Package(unittest.TestCase):
             self.assertEqual(
                 sorted(contents.namelist()),
                 [
+                    "sundered-sight-0.2.0-windows-x86_64/BUILD.txt",
                     "sundered-sight-0.2.0-windows-x86_64/README.txt",
                     "sundered-sight-0.2.0-windows-x86_64/content/materials.json5",
                     "sundered-sight-0.2.0-windows-x86_64/content/room.json5",
@@ -60,6 +63,14 @@ class Package(unittest.TestCase):
         for expected in ["0.2.0", "abc1234", "linux-x86_64", "./sundered-sight"]:
             with self.subTest(expected=expected):
                 self.assertIn(expected, readme)
+
+    def test_a_build_file_names_the_version_and_branch_for_the_game_to_show(self):
+        # Spec 0184, 4.1 R13: the development line shows which build is being played.
+        archive = self.build("sundered-sight", "linux-x86_64")
+
+        with zipfile.ZipFile(archive) as contents:
+            build = contents.read("sundered-sight-0.2.0-linux-x86_64/BUILD.txt").decode()
+        self.assertEqual(build, "0.2.0 fix/air-corners\n")
 
     def test_the_game_stays_executable_on_linux(self):
         archive = self.build("sundered-sight", "linux-x86_64")
