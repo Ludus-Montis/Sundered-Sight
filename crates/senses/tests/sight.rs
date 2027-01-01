@@ -3,7 +3,8 @@
 //! Written before the implementation. Every world here is a flat soil floor with its top at
 //! 0 m. Tests tell creatures apart by where they stand, never by their ids, as perception
 //! must; where a creature stands is read from `World::position_of`, the truth sight reports
-//! exactly until slice 4. Sight also sees the terrain (3a.4); these tests read only the
+//! exactly until slice 4. Since spec 0184's 4.2 (R24) sight no longer reports its own observer:
+//! the character knows its own body by its body sense. Sight also sees the terrain (3a.4); these tests read only the
 //! presences it reports, and its terrain is tested in `sight_of_terrain.rs`.
 #![expect(
     clippy::expect_used,
@@ -173,17 +174,17 @@ fn seen_at(observations: &[Observation], position: WorldPosition) -> &Observatio
     observation
 }
 
-// R1: Sight reports every creature in the room, the observer included, where it stands.
+// R1: Sight reports every creature in the room but its observer, where it stands (spec 0184,
+// 4.2 R24: the observer's own body is its body sense's).
 
 #[test]
-fn a_creature_sees_itself_where_it_stands() {
+fn sight_doesnt_see_its_observer() {
     let mut world = floor_world();
     let creature = spawn(&mut world, 1.0, 2.0);
 
     let seen = look(&mut Sight::new(creature), &world);
 
-    assert_eq!(seen.len(), 1);
-    seen_at(&seen, truth(&world, creature));
+    assert_eq!(seen, Vec::new(), "alone, it sees no one");
 }
 
 #[test]
@@ -198,8 +199,11 @@ fn a_creature_sees_every_creature_in_the_room() {
     for observer in creatures {
         let seen = look(&mut Sight::new(observer), &world);
 
-        assert_eq!(seen.len(), 3);
-        for creature in creatures {
+        assert_eq!(seen.len(), 2);
+        for creature in creatures
+            .into_iter()
+            .filter(|&creature| creature != observer)
+        {
             seen_at(&seen, truth(&world, creature));
         }
     }
@@ -240,7 +244,7 @@ fn an_observation_says_who_saw_it_by_which_sense_and_when() {
         }
         let seen = look(&mut sight, &world);
 
-        assert_eq!(seen.len(), 2);
+        assert_eq!(seen.len(), 1);
         for observation in &seen {
             assert_eq!(observation.observer, observer_of(observer));
             assert_eq!(observation.sense, SenseKind::Sight);
@@ -270,11 +274,12 @@ fn sight_is_exact_and_reports_no_features() {
 fn a_creature_keeps_its_number_from_look_to_look() {
     let mut world = floor_world();
     let observer = spawn(&mut world, 0.0, 0.0);
+    let bystander = spawn(&mut world, -3.0, 0.0);
     let walker = spawn(&mut world, 3.0, 0.0);
     walk(&mut world, walker, 0.0, 1.0);
     let mut sight = Sight::new(observer);
     let first = look(&mut sight, &world);
-    let observer_number = number(seen_at(&first, truth(&world, observer)));
+    let bystander_number = number(seen_at(&first, truth(&world, bystander)));
     let walker_number = number(seen_at(&first, truth(&world, walker)));
 
     for _ in 0..20 {
@@ -282,8 +287,8 @@ fn a_creature_keeps_its_number_from_look_to_look() {
         let seen = look(&mut sight, &world);
 
         assert_eq!(
-            number(seen_at(&seen, truth(&world, observer))),
-            observer_number
+            number(seen_at(&seen, truth(&world, bystander))),
+            bystander_number
         );
         assert_eq!(number(seen_at(&seen, truth(&world, walker))), walker_number);
     }
@@ -299,22 +304,23 @@ fn each_creature_has_its_own_presence_number() {
     let seen = look(&mut Sight::new(observer), &world);
     let numbers: BTreeSet<PresenceNumber> = seen.iter().map(number).collect();
 
-    assert_eq!(numbers.len(), 3);
+    assert_eq!(numbers.len(), 2);
 }
 
 #[test]
 fn a_creature_first_seen_later_has_a_greater_number() {
     let mut world = floor_world();
     let observer = spawn(&mut world, 0.0, 0.0);
+    let first = spawn(&mut world, 4.0, 0.0);
     let mut sight = Sight::new(observer);
     look(&mut sight, &world);
     let newcomer = spawn(&mut world, -4.0, 0.0);
 
     let seen = look(&mut sight, &world);
 
-    let observer_number = number(seen_at(&seen, truth(&world, observer)));
+    let first_number = number(seen_at(&seen, truth(&world, first)));
     let newcomer_number = number(seen_at(&seen, truth(&world, newcomer)));
-    assert!(newcomer_number > observer_number);
+    assert!(newcomer_number > first_number);
 }
 
 #[test]
@@ -331,7 +337,7 @@ fn observations_come_in_number_order() {
     let seen = look(&mut sight, &world);
     let numbers: Vec<PresenceNumber> = seen.iter().map(number).collect();
 
-    assert_eq!(numbers.len(), 4);
+    assert_eq!(numbers.len(), 3);
     assert!(numbers.windows(2).all(|pair| pair[0] < pair[1]));
 }
 

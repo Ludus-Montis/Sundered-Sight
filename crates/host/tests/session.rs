@@ -13,6 +13,8 @@
 //!
 //! Spec 0184, 4.1 R10: the jump's commands and the development commands reach the world.
 //! Spec 0184, 4.1 R13: the session shows the trial as a development line.
+//! Spec 0184, 4.2 R25: the character's presence belief carries its own body, felt by its body
+//! sense, and its pose comes in an update of its own, each frame it changes.
 #![expect(
     clippy::expect_used,
     clippy::panic,
@@ -29,6 +31,7 @@ use std::{
 };
 
 use api::{Command, Develop, Session, Side, Update};
+use form::{BodyShape, Pose};
 use game_sim::{
     terrain::Terrain,
     world::{
@@ -41,6 +44,7 @@ use quantities::{
     motion::{Force, Mass, Speed, TurnRate},
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
+use std::sync::Arc;
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
 /// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2);
@@ -152,6 +156,8 @@ fn spawn(world: &mut World, x: f64, y: f64) -> EntityId {
 struct Watched {
     session: PlaySession,
     drawn: BTreeMap<BeliefId, Belief>,
+    /// The latest pose sent for each belief with a body (spec 0184, 4.2 R25).
+    posed: BTreeMap<BeliefId, Pose>,
 }
 
 impl Watched {
@@ -160,6 +166,7 @@ impl Watched {
         Self {
             session,
             drawn: BTreeMap::new(),
+            posed: BTreeMap::new(),
         }
     }
 
@@ -168,6 +175,7 @@ impl Watched {
             session: PlaySession::new(world, character, Knowledge::default())
                 .expect("the character is a creature"),
             drawn: BTreeMap::new(),
+            posed: BTreeMap::new(),
         }
     }
 
@@ -189,6 +197,10 @@ impl Watched {
                 }
                 Update::Remove(id) => {
                     self.drawn.remove(id);
+                    self.posed.remove(id);
+                }
+                Update::Pose { id, pose } => {
+                    self.posed.insert(*id, pose.clone());
                 }
                 Update::Development(_) => {}
             }
@@ -224,7 +236,7 @@ fn presences(updates: &[Update]) -> Vec<Belief> {
         .iter()
         .filter_map(|update| match update {
             Update::Add(belief) | Update::Change(belief) => Some(belief),
-            Update::Remove(_) | Update::Development(_) => None,
+            Update::Remove(_) | Update::Development(_) | Update::Pose { .. } => None,
         })
         .filter(|belief| is_presence(belief))
         .cloned()
@@ -412,9 +424,10 @@ fn later_updates_change_the_same_belief() {
 
         // Walking also feels new ground underfoot (spec 0130, 3b.2): those patches are added.
         // The development line (spec 0184 R13) is no belief.
+        // Its pose comes in an update of its own (spec 0184, 4.2 R25).
         let beliefs = updates
             .iter()
-            .filter(|update| !matches!(update, Update::Development(_)));
+            .filter(|update| !matches!(update, Update::Development(_) | Update::Pose { .. }));
         let (patches, changed): (Vec<&Update>, Vec<&Update>) = beliefs.partition(|update| {
             matches!(update, Update::Add(belief) if matches!(belief.content, BeliefContent::Patch { .. }))
         });
@@ -959,4 +972,132 @@ fn the_development_line_says_when_the_move_stops_and_the_run_starts_and_ends() {
         walking.last().is_some_and(|line| !line.contains("running")),
         "{walking:?}"
     );
+}
+
+// Spec 0184 R25: the character knows its own body; its pose is sent as it changes.
+
+/// The body a presence belief carries as the character's own, if it does.
+fn own_body(belief: &Belief) -> Option<&Arc<BodyShape>> {
+    match &belief.content {
+        BeliefContent::Presence { own_body, .. } => own_body.as_ref(),
+        _ => None,
+    }
+}
+
+/// The pose updates among `updates`, by belief.
+fn poses(updates: &[Update]) -> Vec<(BeliefId, Pose)> {
+    updates
+        .iter()
+        .filter_map(|update| match update {
+            Update::Pose { id, pose } => Some((*id, pose.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The character's own belief's id: the one presence with its own body.
+fn characters(session: &Watched) -> BeliefId {
+    let own: Vec<&Belief> = session
+        .drawn
+        .values()
+        .filter(|belief| own_body(belief).is_some())
+        .collect();
+    assert_eq!(own.len(), 1, "one presence is the character's own body");
+    own[0].id
+}
+
+#[test]
+fn the_character_knows_its_own_body() {
+    let mut world = floor_world();
+    let character = spawn(&mut world, 0.0, 0.0);
+    let other = spawn(&mut world, 3.0, 1.0);
+    let shape = world
+        .body_of(character)
+        .expect("the character has a body")
+        .shape()
+        .clone();
+    let (mine, theirs) = (
+        world.position_of(character).expect("it exists"),
+        world.position_of(other).expect("it exists"),
+    );
+    let mut session = Watched::new(world, character);
+
+    let added = presences(&session.updates());
+
+    let (own, others): (Vec<&Belief>, Vec<&Belief>) =
+        added.iter().partition(|belief| own_body(belief).is_some());
+    assert_eq!(own.len(), 1, "its own body, felt");
+    assert_eq!(own_body(own[0]), Some(&shape), "the shape of its parts");
+    assert_eq!(placed(own[0]).0, mine);
+    assert_eq!(others.len(), 1, "the other, seen, with no body of its own");
+    assert_eq!(placed(others[0]).0, theirs);
+    assert!(
+        session.posed.contains_key(&own[0].id),
+        "its first pose comes with it"
+    );
+}
+
+#[test]
+fn the_pose_is_sent_as_it_changes() {
+    let mut session = session();
+    session.updates();
+    play(&mut session, 3 * SECOND);
+    session.updates();
+    let character = characters(&session);
+
+    for _ in 0..10 {
+        session.advance(Duration::from_millis(33));
+        assert_eq!(
+            poses(&session.updates()),
+            Vec::new(),
+            "standing still, no pose is sent"
+        );
+    }
+    session.command(east());
+    for _ in 0..10 {
+        session.advance(Duration::from_millis(33));
+        let sent = poses(&session.updates());
+        assert_eq!(sent.len(), 1, "walking, one pose a frame");
+        assert_eq!(sent[0].0, character, "the character's own");
+    }
+}
+
+#[test]
+fn frames_pose_between_ticks() {
+    let mut session = session();
+    session.command(east());
+    play(&mut session, SECOND);
+    session.updates();
+    let character = characters(&session);
+    let tick = SECOND / 30;
+    let mut pose_after = |advance| {
+        session.advance(advance);
+        session.updates();
+        session
+            .posed
+            .get(&character)
+            .expect("the character is posed")
+            .clone()
+    };
+    let (start, half, end) = (pose_after(tick), pose_after(tick / 2), pose_after(tick / 2));
+    let shape = match &session.drawn.get(&character).expect("drawn").content {
+        BeliefContent::Presence {
+            own_body: Some(shape),
+            ..
+        } => shape.clone(),
+        _ => panic!("the character's own body"),
+    };
+    for index in 1..shape.parts().len() {
+        let part = form::PartId::new(index);
+        let turn = |pose: &Pose| pose.turn(part).expect("each part has a turn");
+        let (whole, first, second) = (
+            turn(&start).angle_to(turn(&end)).degrees(),
+            turn(&start).angle_to(turn(&half)).degrees(),
+            turn(&half).angle_to(turn(&end)).degrees(),
+        );
+        assert!(
+            (first + second - whole).abs() <= 1e-4 && (first - whole / 2.0).abs() <= 1e-4,
+            "half a tick on, every joint is turned half way: {first}° and {second}° of {whole}°"
+        );
+    }
 }

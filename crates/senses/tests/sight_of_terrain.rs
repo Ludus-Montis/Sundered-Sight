@@ -526,5 +526,9 @@ fn terrain_at_another_spacing_is_not_seen() {
     let (world, creature) = room_at(0.5);
     let seen = look(&mut Sight::new(creature), &world);
     assert_eq!(places(&seen), []);
-    assert_eq!(seen.len(), 1, "the creature is still seen");
+    assert_eq!(
+        seen.len(),
+        0,
+        "nothing at all is seen: not even itself (spec 0184, 4.2 R24)"
+    );
 }
