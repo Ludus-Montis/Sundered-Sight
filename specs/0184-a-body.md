@@ -350,6 +350,12 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
   front, left, right and behind; F5, F6 and F7 the trial's toggles.
   [`the_jump_and_development_keys_map_to_commands`]
 
+##### R13: The development line (`host/tests/session.rs`) (THROWAWAY until the owner chooses the jump)
+- The session shows the trial as a line of text (`Update::Development`) from the first updates,
+  again only when it changes: the jump's style, and air steering and weighted walking on or
+  off, with their keys. The charge isn't shown; 4.2's legs show it (owner, 2027-01-01).
+  [`the_session_shows_the_trial_as_a_development_line`]
+
 ### Done when
 The headless crates' and the client's tests pass, clippy is clean, and in
 `cargo run -p sundered-sight` the character walks from the entry, jumps the trench (or falls in
@@ -360,7 +366,9 @@ feels.
 - **4.1:** settled above.
 - **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
   extent (#57); leaning into turns and with speed, from facing's turn rate (owner,
-  2026-12-31).
+  2026-12-31); the head following the camera's look within the neck's range, and the gait
+  stepping sideways and back for point 9's strafing (owner, 2027-01-01); a jump's charge
+  shown on the legs, as a crouch (owner, 2027-01-01).
 - **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141);
   hands put out before walking into a wall, by sight or first contact (owner, 2026-12-31;
   #140, #141).

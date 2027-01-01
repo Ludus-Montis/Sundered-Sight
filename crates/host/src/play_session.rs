@@ -4,7 +4,7 @@ use super::{Actor, Clock, Development, Interpolator, Shown, development};
 use api::{Command, Session, Update};
 use game_sim::{
     intent::Intent,
-    world::{EntityId, World, WorldError},
+    world::{EntityId, Trial, World, WorldError},
 };
 use perception::Knowledge;
 
@@ -19,6 +19,8 @@ pub struct PlaySession {
     shown: Shown,
     /// What the development commands use (THROWAWAY, spec 0184, 4.1 points 3 and 4).
     development: Development,
+    /// The trial the frontend was last shown, if any (THROWAWAY, R13).
+    reported: Option<Trial>,
 }
 
 impl PlaySession {
@@ -39,6 +41,7 @@ impl PlaySession {
             interpolator: Interpolator::default(),
             shown: Shown::default(),
             development: Development::default(),
+            reported: None,
         };
         session.sense()?; // UnknownEntity if `character` isn't a creature (R5)
         Ok(session)
@@ -86,7 +89,11 @@ impl Session for PlaySession {
     }
 
     fn updates(&mut self) -> Vec<Update> {
-        self.shown
-            .instruct(self.interpolator.between(self.clock.progress()))
+        let mut updates = self
+            .shown
+            .instruct(self.interpolator.between(self.clock.progress()));
+        let body = self.character.body();
+        updates.extend(development::report(&self.world, body, &mut self.reported));
+        updates
     }
 }

@@ -214,7 +214,7 @@ fn presences(updates: &[Update]) -> Vec<Belief> {
         .iter()
         .filter_map(|update| match update {
             Update::Add(belief) | Update::Change(belief) => Some(belief),
-            Update::Remove(_) => None,
+            Update::Remove(_) | Update::Development(_) => None,
         })
         .filter(|belief| is_presence(belief))
         .cloned()

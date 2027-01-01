@@ -12,6 +12,7 @@ use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 use crate::{
     axes::bevy_position,
     cue::{self, CueMesh},
+    development_line::DevelopmentLine,
     known::{Known, Pinged},
     pattern::{LookValues, Values},
     play::Game,
@@ -126,7 +127,8 @@ type Cueing<'w> = (
 );
 
 // Every frame: does what the session's updates say, by belief id: draws a belief, moves a
-// presence's marker, redraws a place's mesh, or removes what was drawn; holds each reading for
+// presence's marker, redraws a place's mesh, or removes what was drawn, and shows the
+// development line (THROWAWAY, spec 0184 R13); holds each reading for
 // the probe, and cues a patch that stood out. A surface is drawn as it looks, so no reading
 // redraws it (Decision 0130-10). What is drawn comes only from the updates, never from the
 // world.
@@ -138,6 +140,7 @@ pub(crate) fn draw(
     mut meshes: ResMut<Assets<Mesh>>,
     mut markers: Query<&mut Transform, With<Character>>,
     (mut known, cue_mesh, mut materials, mut looks): Cueing,
+    mut development: Query<&mut Text, With<DevelopmentLine>>,
 ) {
     for update in game.0.updates() {
         known.apply(&update);
@@ -172,6 +175,11 @@ pub(crate) fn draw(
                 BeliefContent::Patch { .. } | BeliefContent::Look { .. } => {}
             },
             Update::Remove(id) => despawn_all(&mut commands, drawn.0.remove(&id)),
+            Update::Development(line) => {
+                for mut text in &mut development {
+                    text.0.clone_from(&line);
+                }
+            }
         }
     }
 }

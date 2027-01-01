@@ -2,7 +2,7 @@
 // pushes come from hits then, and the trial's toggles go once its choices are made.
 //! The development commands: pushes from each side of the character, and the trial's toggles.
 
-use api::{Develop, Side};
+use api::{Develop, Side, Update};
 use game_sim::world::{EntityId, JumpStyle, Trial, World, WorldError};
 use quantities::{motion::Impulse, spatial::Direction};
 
@@ -95,4 +95,34 @@ fn next(style: JumpStyle) -> JumpStyle {
         JumpStyle::ReleaseCutsRise => JumpStyle::Fixed,
         JumpStyle::Fixed => JumpStyle::SetBeforeTakeOff,
     }
+}
+
+/// The development line for `body`'s trial in `world`, if it differs from what `reported`
+/// last held; `reported` then holds it. `None` if it is unchanged or `body` isn't a creature.
+pub(crate) fn report(
+    world: &World,
+    body: EntityId,
+    reported: &mut Option<Trial>,
+) -> Option<Update> {
+    let trial = world.trial_of(body)?;
+    if *reported == Some(trial) {
+        return None;
+    }
+    *reported = Some(trial);
+    Some(Update::Development(line(trial)))
+}
+
+/// How `trial` reads on screen, with the key that changes each part.
+fn line(trial: Trial) -> String {
+    let style = match trial.jump {
+        JumpStyle::SetBeforeTakeOff => "set before take-off",
+        JumpStyle::ReleaseCutsRise => "release cuts the rise",
+        JumpStyle::Fixed => "fixed",
+    };
+    let on = |yes: bool| if yes { "on" } else { "off" };
+    format!(
+        "Jump: {style} [F5] · air steering {} [F6] · weighted {} [F7]",
+        on(trial.air_steering > 0.0),
+        on(trial.weighted)
+    )
 }
