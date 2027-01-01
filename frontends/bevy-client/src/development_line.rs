@@ -30,3 +30,7 @@ fn setup(mut commands: Commands) {
         },
     ));
 }
+
+#[cfg(test)]
+#[path = "development_line.tests.rs"]
+mod tests;
