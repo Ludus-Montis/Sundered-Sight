@@ -627,6 +627,11 @@ Being settled one question at a time, from the open list below.
    its subjects were (guard: the build, muscle and fat sliders); splits that look wrong in
    play (guard: a test that they sum back); lengths misread between joint centres and
    segment ends (guard: a test that the character stands 1.8 m with its hips near 0.93 m).
+13. **Anatomy in a headless crate of its own** (owner, 2027-01-01, choice A; Decision 0184-15):
+   `crates/anatomy` holds the plan, the body, the solver and the values a body gives, on
+   `quantities` and `form` alone; the plain shape and pose data sits in `form`, so `view`
+   and `api` carry a body without the solver; `game-sim` keeps a body per creature and reads
+   everything from it. *Risks:* in Decision 0184-15's premortem.
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
