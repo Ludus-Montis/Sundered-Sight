@@ -14,6 +14,8 @@ pub(crate) struct Told {
     pub(crate) look: Option<Direction>,
     /// The last `Command::Move`, or `None` since a `Command::Stop`.
     pub(crate) moving: Option<Direction>,
+    /// The last `Command::Run`.
+    pub(crate) running: bool,
 }
 
 /// What the line shows, rounded as it is shown, so it is sent again only when that changes.
@@ -28,6 +30,7 @@ pub(crate) struct Reported {
     facing: i64,
     look: Option<i64>,
     moving: Option<i64>,
+    running: bool,
 }
 
 /// The development line for `body` in `world`, naming `build` if it is named, with what the
@@ -50,6 +53,7 @@ pub(crate) fn report(
         facing: compass(motion.facing),
         look: told.look.map(compass),
         moving: told.moving.map(compass),
+        running: told.running,
     };
     if *reported == Some(now) {
         return None;
@@ -98,12 +102,13 @@ fn line(now: Reported, build: Option<&str>) -> String {
     let on = |yes: bool| if yes { "on" } else { "off" };
     let [x, y, z] = now.at.map(metres);
     format!(
-        "Build {} · at ({x}, {y}, {z})\nfacing {}° · look {} · moving {}\nJump: {style} [F5] · \
+        "Build {} · at ({x}, {y}, {z})\nfacing {}° · look {} · moving {}{}\nJump: {style} [F5] · \
          air steering {} [F6] · weighted {} [F7] · speed {}.{} m/s",
         build.unwrap_or("local"),
         now.facing,
         bearing(now.look),
         bearing(now.moving),
+        if now.running { " · running" } else { "" },
         on(trial.air_steering > 0.0),
         on(trial.weighted),
         now.speed / 10,

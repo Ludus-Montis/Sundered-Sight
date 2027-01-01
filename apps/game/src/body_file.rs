@@ -88,6 +88,7 @@ fn body(character: &CharacterFile) -> Result<Physique, FileError> {
         },
         walking_speed: Speed::from_metres_per_second(character.walking_speed)
             .map_err(|error| invalid("the character's walking speed", error))?,
+        running_speed: running_speed(character)?,
         strength: Force::from_newtons(character.strength)
             .map_err(|error| invalid("the character's strength", error))?,
         turn_rate: TurnRate::from_turns_per_second(character.turn_rate)
@@ -132,4 +133,17 @@ fn acuity(what: &str, bands: f64) -> Result<Acuity, FileError> {
     )]
     let whole = bands as u16;
     NonZeroU16::new(whole).map(Acuity::new).ok_or_else(refused)
+}
+
+/// The character's running speed, if it is a speed no slower than its walk (spec 0184, 4.1
+/// point 14).
+fn running_speed(character: &CharacterFile) -> Result<Speed, FileError> {
+    let (run, walk) = (character.running_speed, character.walking_speed);
+    if run < walk {
+        return Err(FileError::Invalid(format!(
+            "the character's running speed: {run} m/s is slower than its walk, {walk} m/s"
+        )));
+    }
+    Speed::from_metres_per_second(run)
+        .map_err(|error| invalid("the character's running speed", error))
 }

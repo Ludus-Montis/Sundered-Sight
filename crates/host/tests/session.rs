@@ -109,6 +109,7 @@ fn physique() -> Physique {
             mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
         },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
         // Strong enough to reach walking speed within a tick: walking as before (spec 0184, 4.1).
         strength: Force::from_newtons(1e9).expect("test value is a force"),
         turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
@@ -814,4 +815,25 @@ fn the_development_line_shows_the_facing_the_look_and_the_move() {
     for shown in ["facing 90°", "look 90°", "moving 90°"] {
         assert!(turned.contains(shown), "{turned:?} shows {shown:?}");
     }
+}
+
+// Spec 0184, 4.1 point 14: the run.
+
+#[test]
+fn running_walks_the_character_further() {
+    let walked = {
+        let mut session = real_session();
+        let before = shown(&mut session);
+        session.command(east());
+        play(&mut session, SECOND);
+        shown(&mut session).0 - before.0
+    };
+    let mut session = real_session();
+    let before = shown(&mut session);
+    session.command(Command::Run(true));
+    session.command(east());
+    play(&mut session, SECOND);
+    let ran = shown(&mut session).0 - before.0;
+
+    assert!(ran > walked + 0.5, "ran {ran} m against {walked} m");
 }

@@ -18,6 +18,7 @@ fn body() -> Physique {
             mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
         },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
         strength: Force::from_newtons(500.0).expect("test value is a force"),
         turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
         senses: std::collections::BTreeMap::new(),

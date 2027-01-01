@@ -61,16 +61,15 @@ pub(super) fn turned(facing: Direction, towards: Direction, physique: &Physique)
 }
 
 /// `velocity` after one tick of the legs on the ground: its horizontal part brought towards
-/// walking along `towards` (or standing, with none) at `share` of the walking speed, by at
-/// most strength over mass for a tick, or at once unweighted (the trial, point 3); its
-/// vertical part kept.
+/// going along `towards` (or standing, with none) at `pace` metres a second, by at most
+/// strength over mass for a tick, or at once unweighted (the trial, point 3); its vertical
+/// part kept.
 pub(super) fn walked(
     velocity: Velocity,
-    (towards, share): (Option<Direction>, f64),
+    (towards, pace): (Option<Direction>, f64),
     physique: &Physique,
     weighted: bool,
 ) -> Velocity {
-    let pace = physique.walking_speed.metres_per_second() * share;
     let aim = towards.map_or((0.0, 0.0), |d| (d.x() * pace, d.y() * pace));
     let reach = if weighted {
         physique.strength.newtons() / physique.capsule.mass.kilograms() * tick_seconds()

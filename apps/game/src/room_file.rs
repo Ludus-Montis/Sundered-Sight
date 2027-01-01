@@ -45,6 +45,8 @@ pub(crate) struct CharacterFile {
     pub(crate) start: String,
     pub(crate) height: f64,
     pub(crate) walking_speed: f64,
+    /// How fast it runs, in metres a second, no slower than its walk (spec 0184, 4.1 point 14).
+    pub(crate) running_speed: f64,
     pub(crate) radius: f64,
     /// Its mass in kilograms, above zero (spec 0184, 4.1 point 8).
     pub(crate) mass: f64,

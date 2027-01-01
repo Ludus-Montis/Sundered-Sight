@@ -37,6 +37,7 @@ const SPACING: f64 = 0.25;
 const MASS: f64 = 80.0;
 const STRENGTH: f64 = 500.0;
 const WALK: f64 = 1.5;
+const RUN: f64 = 3.0;
 
 fn materials() -> Materials {
     let substance = |hardness| Substance {
@@ -102,6 +103,7 @@ fn body(mass: f64) -> Physique {
             mass: Mass::from_kilograms(mass).expect("test value is a mass"),
         },
         walking_speed: Speed::from_metres_per_second(WALK).expect("test value is a speed"),
+        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
         strength: Force::from_newtons(STRENGTH).expect("test value is a force"),
         turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
         senses: [(SenseKind::Touch, acuity)].into_iter().collect(),
@@ -790,4 +792,63 @@ fn looking_for_an_unknown_creature_is_refused() {
         other.look(creature, direction(1.0, 0.0, 0.0)),
         Err(WorldError::UnknownEntity)
     );
+}
+
+// R6b: Running (point 14, owner 2027-01-01).
+
+fn run_at(world: &mut World, creature: EntityId, running: bool) {
+    world.run(creature, running).expect("the creature exists");
+}
+
+#[test]
+fn running_reaches_its_running_speed_by_the_same_strength() {
+    let (mut world, creature) = standing(floor(1.0));
+    run_at(&mut world, creature, true);
+    intend(&mut world, creature, Intent::Move(east()));
+
+    run(&mut world, 5);
+    let early = speed(&world, creature);
+    run(&mut world, 40);
+
+    assert!(
+        near(early, STRENGTH / MASS * 5.0 * TICK, 1e-9),
+        "speeding up by strength over mass: {early}"
+    );
+    assert!(
+        near(speed(&world, creature), RUN, 1e-9),
+        "at its running speed"
+    );
+}
+
+#[test]
+fn running_sideways_is_slower_by_the_walks_share() {
+    let (mut world, creature) = standing(floor(1.0));
+    look(&mut world, creature, 0.0, 1.0);
+    run_at(&mut world, creature, true);
+    intend(&mut world, creature, Intent::Move(east()));
+
+    run(&mut world, 60);
+
+    assert!(near(speed(&world, creature), RUN * SIDEWAYS_SHARE, 1e-9));
+}
+
+#[test]
+fn letting_go_of_the_run_walks_again() {
+    let (mut world, creature) = standing(floor(1.0));
+    run_at(&mut world, creature, true);
+    intend(&mut world, creature, Intent::Move(east()));
+    run(&mut world, 45);
+    run_at(&mut world, creature, false);
+
+    run(&mut world, 45);
+
+    assert!(near(speed(&world, creature), WALK, 1e-9));
+}
+
+#[test]
+fn running_for_an_unknown_creature_is_refused() {
+    let (_, creature) = standing(floor(1.0));
+    let mut other = World::new(floor(1.0), materials());
+
+    assert_eq!(other.run(creature, true), Err(WorldError::UnknownEntity));
 }

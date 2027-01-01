@@ -241,6 +241,12 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    F5 to F7 still change it. The simulation's own default stays point 2's, for its tests.
    `push` is 200 N·s, 2.5 m/s for 80 kg; still small against weighted legs, so 4.3's balance
    wants a harder knock (owner). THROWAWAY with the trial.
+14. **Shift runs** (owner, 2027-01-01: "movement does feel quite slow"; "build the run").
+   Held, either Shift sends `Command::Run(true)` (`World::run`): the legs bring the body to its
+   `running_speed` from content (3 m/s, a jog, for the character; no slower than its walk)
+   by the same strength over mass, and `SIDEWAYS_SHARE` and `BACKWARD_SHARE` slow it the same
+   way. A walking jump carries the run's speed. *Risks:* the trench trivial from a run (fine:
+   a practice area); one speed for every ground (guard: a gait and footing from 4.2 on).
 
 ### PRs
 Stacked, each one step reviewable in a sitting, red tests first on each `feature/` branch:
@@ -275,6 +281,7 @@ Stacked, each one step reviewable in a sitting, red tests first on each `feature
 | `World::spawn_creature` | Now needs only free space at `at` for the capsule; the creature falls from there. `SpawnError::NoRoom` if the capsule overlaps solid; `NoGround` goes |
 | `world::Trial`, `World::set_trial(&mut self, EntityId, Trial)`, `World::trial_of(&self, EntityId) -> Option<Trial>` | **THROWAWAY until the owner chooses (point 3):** `Trial { jump: JumpStyle, air_steering: f64, weighted: bool }`, `JumpStyle::{SetBeforeTakeOff, ReleaseCutsRise, Fixed}`; the default is `SetBeforeTakeOff`, no steering, weighted |
 | `world::GRAVITY` | 9.81 m/s² downward, the one place it is named |
+| `World::run(&mut self, EntityId, bool) -> Result<(), WorldError>`, `Physique::running_speed: Speed` | Point 14: run at the running speed, or walk again |
 | `World::look(&mut self, EntityId, Direction) -> Result<(), WorldError>` | Point 9: the creature faces the look's horizontal part from the next step, and walks any way at a share of its speed by the angle; `UnknownEntity` for an unknown id |
 | `World::reset_creature(&mut self, EntityId, WorldPosition) -> Result<(), WorldError>` | **THROWAWAY (point 12):** back at rest at the place, as if freshly spawned, body and trial kept; `UnknownEntity`, or `NoRoom` (new) if its body wouldn't fit |
 | `Physique::jump_clearance(&self) -> WorldDistance` | How high a full jump lifts its feet: the push over the mass, plus the tuck (point 10) |
@@ -390,6 +397,15 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - `Command::Face` turns the character to look, and it walks sideways slower.
   [`face_turns_the_character_to_look_and_walk_sideways_slower`]
 
+##### R6b: Running (`game-sim/tests/motion.rs`, `host/tests/session.rs`; point 14)
+- Told to run, a body speeds up by strength over mass to its running speed; sideways it runs
+  at `SIDEWAYS_SHARE` of it; let go, it walks again. [`running_reaches_its_running_speed_by_the_same_strength`,
+  `running_sideways_is_slower_by_the_walks_share`, `letting_go_of_the_run_walks_again`]
+- An unknown id is refused. [`running_for_an_unknown_creature_is_refused`]
+- `Command::Run` walks the character further in a second. [`running_walks_the_character_further`]
+- Either Shift runs (`bevy-client/src/keys.tests.rs`). [`either_shift_runs`]
+- Content refuses a run slower than the walk (`each_invalid_value_is_refused_with_its_file`).
+
 ##### R7: The jump (`game-sim/tests/jump.rs`)
 - A full hold from the ground lifts the feet the height push² / (2 g m²) gives plus the tuck,
   within a centimetre, and lands again. [`a_full_jump_lifts_the_feet_by_its_rise_and_its_tuck`]
@@ -495,5 +511,6 @@ feels.
   shown on the legs, as a crouch (owner, 2027-01-01).
 - **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141);
   hands put out before walking into a wall, by sight or first contact (owner, 2026-12-31;
-  #140, #141).
+  #140, #141); a low catch of a ledge as a stumble that regathers footing by the legs, not a
+  mantle, which is the arms' (owner, 2027-01-01; #201).
 - **4.4:** objects, the grip, the swing, and what hardness decides.

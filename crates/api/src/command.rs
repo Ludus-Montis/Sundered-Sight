@@ -10,6 +10,8 @@ pub enum Command {
     /// Look that way, as the player's camera looks: the character turns to face it, and moves
     /// any way, slower sideways and backwards (spec 0184, 4.1 point 9).
     Face(Direction),
+    /// Run rather than walk, or walk again (spec 0184, 4.1 point 14).
+    Run(bool),
     /// The press of a jump: holding it sets the push (spec 0184, 4.1 point 2).
     BeginJump,
     /// The release of a jump: it launches.
