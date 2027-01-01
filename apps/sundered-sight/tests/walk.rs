@@ -209,15 +209,29 @@ fn leg<'a>(legs: &'a [Leg], keys: &[&str], after: usize) -> &'a Leg {
         .unwrap_or_else(|| panic!("no leg {after} holding {keys:?}"))
 }
 
+/// How far the character walks in a tick, and its capsule's radius: its body's, from the
+/// repository's content (spec 0184, 4.2), no longer authored.
+fn travel_and_radius() -> (f64, f64) {
+    let content = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
+    let body = game::Content::load(&content)
+        .expect("the repository's content loads")
+        .into_parts()
+        .body;
+    (
+        body.walking_speed().metres_per_second() / TICKS_PER_SECOND as f64,
+        body.capsule_radius().metres(),
+    )
+}
+
 /// Short of a wall's face by the body's radius (spec 0130, 3b.2 R2), and no more than a tick's
 /// travel and a grid spacing besides (spec 0004 R7).
 fn against(wall: f64, at: f64) -> bool {
-    let (radius, tick, spacing) = (0.25, 0.05, 0.25);
+    let ((tick, radius), spacing) = (travel_and_radius(), 0.25);
     (wall - at).abs() <= radius + tick + spacing + TOLERANCE
 }
 
-/// Frames a weighted walk takes to come to rest: 80 kg on 500 N stops from walking speed in
-/// about a quarter of a second (spec 0184, 4.1 point 8).
+/// Frames a weighted walk takes to come to rest: 80 kg on about 500 N stops from walking speed
+/// in about a quarter of a second (spec 0184, 4.1 point 8).
 const SETTLING_FRAMES: usize = 10;
 
 #[test]
@@ -251,7 +265,8 @@ type AcrossAlong = fn((f64, f64)) -> (f64, f64);
 #[test]
 fn the_rooms_walk_is_seen_going_diagonally_and_sliding_along_walls() {
     let legs = replay_the_rooms_walk();
-    let (tick, slide) = (0.05, 0.05 * std::f64::consts::FRAC_1_SQRT_2);
+    let (tick, _) = travel_and_radius();
+    let slide = tick * std::f64::consts::FRAC_1_SQRT_2;
     // Each leg's keys, its wall, and which axis of a step crosses towards that wall.
     let walls: [([&str; 2], f64, AcrossAlong); 2] = [
         (["w", "a"], 1.0, |(x, y)| (x, y)),
