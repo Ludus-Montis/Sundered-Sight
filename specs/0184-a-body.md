@@ -502,6 +502,13 @@ The headless crates' and the client's tests pass, clippy is clean, and in
 and climbs out by the steps), is knocked back by I, J, K and M, and F5 to F7 change how it
 feels.
 
+**Done** (owner, 2027-01-01, after three rounds of play): points 1–8 as first settled, and
+points 9–14 from play (facing the camera, the knee-high step and tuck, the stub mantle, the
+reset, the starting trial and harder pushes, the run), with the fixes play found (R4a, R4b),
+in PRs #191–#211. Carried on: the head and strafing steps, and the charge on the legs (4.2);
+low catches as stumbles, and hands before a wall (4.3); the mantle proper (#201, 4.4);
+skill in jumping (#200); the free camera (#197).
+
 ## Open, settled at the start of each step
 - **4.1:** settled above.
 - **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
