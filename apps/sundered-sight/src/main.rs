@@ -18,13 +18,14 @@ fn main() -> ExitCode {
 }
 
 /// Reads the command line, builds the frontend it names and plays the game on it, from the
-/// content folder it names, or the one beside the executable, or `content/`.
+/// content folder it names, or the one beside the executable, or `content/`, with the character
+/// in the space it names or the content's own start.
 fn run() -> Result<(), Box<dyn Error>> {
     let launch = Launch::from_args(std::env::args())?;
     let frontend: Box<dyn Frontend> = match launch.frontend {
         FrontendName::Bevy => Box::new(BevyClient::from_args(launch.args)),
     };
     let content = game::content_dir(launch.content, std::env::current_exe().ok());
-    game::play(frontend, &content)?;
+    game::play_starting(frontend, &content, launch.start.as_deref())?;
     Ok(())
 }

@@ -23,7 +23,7 @@ use std::{
 };
 
 use form::SenseKind;
-use game::{Content, ContentError, ContentParts, content_dir};
+use game::{Content, ContentError, ContentParts, GameError, content_dir, session_starting};
 use game_sim::{
     materials::{Hardness, MaterialId, Materials, Substance},
     terrain::{Terrain, TerrainSample},
@@ -34,13 +34,15 @@ use quantities::{
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 
-/// Spec 0003's room as spec 0006 built it, `(min, max, material)`, then the chalk stretch.
-const ROOM: [([f64; 3], [f64; 3], &str); 9] = [
+/// Spec 0003's room as spec 0006 built it, `(min, max, material)`, then the chalk stretch; since
+/// spec 0184 (4.1 point 5) the dungeon's entry, its east wall opened by a 1.75 m door.
+const ROOM: [([f64; 3], [f64; 3], &str); 10] = [
     ([0.0, 0.0, -0.5], [10.0, 8.0, 0.0], "soil"),
     ([0.0, 0.0, 0.0], [10.0, 1.0, 2.0], "rock"),
     ([0.0, 7.0, 0.0], [10.0, 8.0, 2.0], "rock"),
     ([0.0, 1.0, 0.0], [1.0, 7.0, 2.0], "rock"),
-    ([9.0, 1.0, 0.0], [10.0, 7.0, 2.0], "rock"),
+    ([9.0, 1.0, 0.0], [10.0, 4.0, 2.0], "rock"),
+    ([9.0, 5.75, 0.0], [10.0, 7.0, 2.0], "rock"),
     ([6.0, 1.0, 0.0], [9.0, 4.0, 0.5], "rock"),
     ([7.0, 1.0, 0.0], [9.0, 2.0, 1.0], "rock"),
     ([2.0, 5.0, 0.0], [4.0, 6.0, 0.25], "soil"),
@@ -68,9 +70,10 @@ const MATERIALS: &str = r##"{
 const ROOM_FILE: &str = r#"{
   spacing: 0.25,
   fills: [{ min: [0.0, 0.0, -1.0], max: [4.0, 4.0, 0.0], material: "rock" }],
+  spaces: { entry: [1.0, 1.0, 0.0], far_side: [3.0, 3.0, 0.0] },
   character: {
-    spawn: [1.0, 1.0, 0.0], height: 1.8, step_height: 0.6, walking_speed: 1.5,
-    radius: 0.25, mass: 80.0, strength: 500.0, turn_rate: 1.0,
+    start: "entry", height: 1.8, step_height: 0.6, walking_speed: 1.5,
+    radius: 0.25, mass: 80.0, strength: 500.0, turn_rate: 1.0, air_steering: 0.3, push: 40.0,
     senses: { touch: { acuity: 4 }, sight: { acuity: 3 } },
   },
 }"#;
@@ -184,10 +187,10 @@ fn the_content_in_the_repository_loads() {
 }
 
 #[test]
-fn the_content_is_spec_0006s_room() {
+fn the_entry_is_spec_0006s_room_with_a_door() {
     let ContentParts {
         world,
-        spawn_point,
+        spaces,
         physique,
         ..
     } = parts();
@@ -195,13 +198,14 @@ fn the_content_is_spec_0006s_room() {
     let expected = expected_room(world.materials());
 
     assert_eq!(terrain.spacing(), distance(0.25));
-    assert_eq!(terrain.extent(), expected.extent(), "the room's extent");
-    let extent = expected.extent().expect("the room has an extent");
+    // Short of x = 10 m by two samples: a sample holds the distance to the nearest surface, so
+    // the trench room's walls beyond it change the entry's last samples.
+    let entry = WorldBounds::new(at([0.0, 0.0, -0.5]), at([9.5, 8.0, 2.0])).expect("ordered");
     assert!(
-        samples(terrain, extent) == samples(&expected, extent),
-        "every sample is the room's"
+        samples(terrain, entry) == samples(&expected, entry),
+        "every sample in the entry is the room's"
     );
-    assert_eq!(spawn_point, at([2.5, 2.5, 0.0]));
+    assert_eq!(spaces.get("entry"), Some(&at([2.5, 2.5, 0.0])));
     assert_eq!(
         physique,
         Physique {
@@ -354,7 +358,8 @@ fn json5_is_read() {
             .material_named("test_pack:chalk")
             .is_some()
     );
-    assert_eq!(parts.spawn_point, at([1.0, 1.0, 0.0]));
+    assert_eq!(parts.spaces.get("entry"), Some(&at([1.0, 1.0, 0.0])));
+    assert_eq!(parts.start, "entry");
 }
 
 // R3: Broken content is refused, each error naming its file.
@@ -438,8 +443,23 @@ fn invalid_rooms() -> [(&'static str, String, &'static str); 6] {
 }
 
 /// Spec 0184, 4.1 point 8: the body's mass, strength and turn rate.
-fn invalid_bodies() -> [(&'static str, String, &'static str); 3] {
+fn invalid_bodies() -> [(&'static str, String, &'static str); 6] {
     [
+        (
+            "unknown_start",
+            ROOM_FILE.replace("start: \"entry\"", "start: \"attic\""),
+            "attic",
+        ),
+        (
+            "negative_push",
+            ROOM_FILE.replace("push: 40.0", "push: -1.0"),
+            "push",
+        ),
+        (
+            "steering_beyond_the_walk",
+            ROOM_FILE.replace("air_steering: 0.3", "air_steering: 1.5"),
+            "air steering",
+        ),
         (
             "no_mass",
             ROOM_FILE.replace("mass: 80.0", "mass: 0.0"),
@@ -1182,4 +1202,131 @@ fn a_kind_may_give_one_sense_its_own_range() {
         (Some("slate".to_owned()), None),
         "what looks soft is slate"
     );
+}
+
+// --- Spec 0184, 4.1 R11: the dungeon ---
+
+#[test]
+fn the_dungeon_loads_with_its_spaces() {
+    let parts = parts();
+
+    let names: Vec<&str> = parts.spaces.keys().map(String::as_str).collect();
+    assert_eq!(names, ["entry", "exit", "guard_room", "store", "trench"]);
+    assert_eq!(parts.start, "entry");
+}
+
+/// Where the session first shows the character: its own presence in the first updates.
+fn first_shown(session: &mut Box<dyn api::Session>) -> WorldPosition {
+    session
+        .updates()
+        .into_iter()
+        .find_map(|update| match update {
+            api::Update::Add(view::Belief {
+                content:
+                    view::BeliefContent::Presence {
+                        location: view::BeliefLocation::At { at, .. },
+                        ..
+                    },
+                ..
+            }) => Some(at),
+            _ => None,
+        })
+        .expect("the character is shown")
+}
+
+#[test]
+fn the_character_starts_in_its_space() {
+    let content = repository_content();
+    let spaces = parts().spaces;
+
+    let mut by_default = session_starting(&content, None).expect("the session starts");
+    let mut in_the_store = session_starting(&content, Some("store")).expect("the session starts");
+
+    assert_eq!(Some(&first_shown(&mut by_default)), spaces.get("entry"));
+    assert_eq!(Some(&first_shown(&mut in_the_store)), spaces.get("store"));
+}
+
+#[test]
+fn an_unknown_start_is_refused() {
+    let refused = session_starting(&repository_content(), Some("attic"));
+
+    assert!(
+        matches!(refused, Err(GameError::UnknownStart(ref name)) if name == "attic"),
+        "refused, naming it"
+    );
+}
+
+/// The trench's near and far edges along x, at the trench space's y: where the floor's top
+/// first drops below it, and where it comes back.
+fn trench_edges(terrain: &Terrain, from: WorldPosition) -> (f64, f64) {
+    let top = |x: f64| {
+        terrain
+            .surfaces_at(coordinate(x), from.y)
+            .first()
+            .map_or(f64::NEG_INFINITY, |s| s.elevation.metres())
+    };
+    let steps = (0..400).map(|i| from.x.metres() + f64::from(i) * 0.05);
+    let near = steps
+        .clone()
+        .find(|&x| top(x) < -0.1)
+        .expect("a trench ahead");
+    let far = steps
+        .filter(|&x| x > near)
+        .find(|&x| top(x) > -0.1)
+        .expect("the trench ends");
+    (near, far)
+}
+
+/// The character run up east from the trench space, holding a jump for `hold` ticks so that
+/// it is released at the near edge; where it is two seconds later.
+fn jump_the_trench(hold: u32) -> (WorldPosition, (f64, f64)) {
+    let ContentParts {
+        mut world,
+        spaces,
+        physique,
+        ..
+    } = parts();
+    let start = *spaces.get("trench").expect("the dungeon has a trench");
+    let edges = trench_edges(world.terrain(), start);
+    let id = world
+        .spawn_creature(start, physique)
+        .expect("the space is free");
+    let east = quantities::spatial::Direction::from_components(1.0, 0.0, 0.0).expect("a way");
+    world
+        .set_intent(id, game_sim::intent::Intent::Move(east))
+        .expect("the creature exists");
+    let begin_at = edges.0 - 0.05 * f64::from(hold) - 0.02;
+    let mut begun = false;
+    for _ in 0..400 {
+        let x = world.position_of(id).expect("it exists").x.metres();
+        if !begun && x >= begin_at {
+            world.begin_jump(id).expect("it exists");
+            begun = true;
+        }
+        if begun && x >= edges.0 - 0.02 {
+            world.jump(id).expect("it exists");
+            break;
+        }
+        world.step();
+    }
+    world
+        .set_intent(id, game_sim::intent::Intent::Stop)
+        .expect("the creature exists");
+    for _ in 0..60 {
+        world.step();
+    }
+    (world.position_of(id).expect("it exists"), edges)
+}
+
+#[test]
+fn the_trench_is_cleared_by_a_full_jump() {
+    let (jumped, (_, far)) = jump_the_trench(8);
+    let (hopped, _) = jump_the_trench(0);
+
+    assert!(
+        jumped.x.metres() > far,
+        "cleared it: {jumped:?}, the far edge at {far}"
+    );
+    assert!(jumped.z.metres().abs() <= 1e-9, "on the floor beyond");
+    assert!(hopped.z.metres() < -0.5, "a hop falls in: {hopped:?}");
 }

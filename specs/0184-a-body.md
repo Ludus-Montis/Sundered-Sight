@@ -324,11 +324,14 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
   pushes its way. [`development_pushes_come_from_each_side_of_the_facing`]
 - The development toggles change the character's trial. [`development_toggles_change_the_trial`]
 
-##### R11: The dungeon (`game/tests/content.rs`, `walk.rs`)
+##### R11: The dungeon (`game/tests/content.rs`, `walk.rs`, `sundered-sight/tests/launch.rs`)
 - The repository's dungeon loads, with its five spaces and their starting points.
   [`the_dungeon_loads_with_its_spaces`]
 - The character starts at its `start` space, or the one `--start` names; an unknown space is
   refused, naming it. [`the_character_starts_in_its_space`, `an_unknown_start_is_refused`]
+- `--start <space>` is read from the command line, at most once, and not passed on.
+  [`a_starting_space_is_read_from_the_command_line`,
+  `a_missing_or_repeated_starting_space_is_an_error`]
 - In the dungeon, a full walking jump clears the trench and the weakest hop falls in, and the
   steps lead out. [`the_trench_is_cleared_by_a_full_jump`]
 - New content values are checked. (`each_invalid_value_is_refused_with_its_file`)

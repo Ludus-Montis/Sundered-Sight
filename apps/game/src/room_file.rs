@@ -1,25 +1,22 @@
 //! `room.json5`: the terrain's spacing and fills, and the character's place and body
 //! (Decision 0109-1).
 
-use form::SenseKind;
 use game_sim::{
     materials::Materials,
     terrain::{Terrain, TerrainError},
-    world::{Acuity, Capsule, Physique, SenseAbility},
+    world::Physique,
 };
-use quantities::{
-    motion::{Force, Mass, Speed, TurnRate},
-    spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
-};
+use host::Development;
+use quantities::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
 use serde::Deserialize;
-use std::{collections::BTreeMap, num::NonZeroU16};
+use std::collections::BTreeMap;
 
 use crate::{
+    body_file,
     categories::{self, Count, category},
     file_error::FileError,
     labelled,
     naming::reference,
-    sense_names::{by_sense, content_name},
 };
 
 #[derive(Deserialize)]
@@ -27,6 +24,8 @@ use crate::{
 struct RoomFile {
     spacing: f64,
     fills: Vec<FillFile>,
+    /// The dungeon's spaces by name, each with its starting point (spec 0184, 4.1 point 5).
+    spaces: BTreeMap<String, [f64; 3]>,
     character: CharacterFile,
 }
 
@@ -41,21 +40,27 @@ struct FillFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct CharacterFile {
-    spawn: [f64; 3],
-    height: f64,
-    step_height: f64,
-    walking_speed: f64,
-    radius: f64,
+pub(crate) struct CharacterFile {
+    /// The space it starts in, by name.
+    pub(crate) start: String,
+    pub(crate) height: f64,
+    pub(crate) step_height: f64,
+    pub(crate) walking_speed: f64,
+    pub(crate) radius: f64,
     /// Its mass in kilograms, above zero (spec 0184, 4.1 point 8).
-    mass: f64,
+    pub(crate) mass: f64,
     /// How hard its legs push, in newtons, not negative.
-    strength: f64,
+    pub(crate) strength: f64,
     /// How fast it turns, in turns a second, above zero (spec 0184, 4.1 point 7).
-    turn_rate: f64,
+    pub(crate) turn_rate: f64,
+    // THROWAWAY until 4.3's hits and the owner's choice of jump (spec 0184, 4.1 points 3, 4).
+    /// Steering in the air when the trial turns it on, a share of the walking speed, 0 to 1.
+    pub(crate) air_steering: f64,
+    /// The development keys' push, in newton-seconds, not negative.
+    pub(crate) push: f64,
     /// Its senses by name, each with its ability; a sense left out is one it lacks (Decision
     /// 0169-6).
-    senses: BTreeMap<String, SenseAbilityFile>,
+    pub(crate) senses: BTreeMap<String, SenseAbilityFile>,
     /// Its background by category: none knows no kind (spec 0130, 3b.3b settled point 3).
     #[serde(default, deserialize_with = "labelled::entries")]
     background: Vec<(String, GivenFile)>,
@@ -73,15 +78,20 @@ enum GivenFile {
 /// One of the character's senses, as a `SenseAbility` (Decision 0018-2).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SenseAbilityFile {
+pub(crate) struct SenseAbilityFile {
     /// How many bands it tells apart: a whole number, at least 1 (Decision 0130-3).
-    acuity: f64,
+    pub(crate) acuity: f64,
 }
 
 /// The room a file describes: its terrain, and where and as what the character starts.
 pub(crate) struct Room {
     pub(crate) terrain: Terrain,
-    pub(crate) spawn_point: WorldPosition,
+    /// Each space's starting point, by name.
+    pub(crate) spaces: BTreeMap<String, WorldPosition>,
+    /// The space the character starts in: one of `spaces`.
+    pub(crate) start: String,
+    /// What the development commands use (THROWAWAY, spec 0184, 4.1 points 3 and 4).
+    pub(crate) development: Development,
     pub(crate) physique: Physique,
     /// The character's background: each element's category and full label.
     pub(crate) background: Vec<(&'static str, String)>,
@@ -103,30 +113,28 @@ pub(crate) fn read(text: &str, pack: &str, materials: &Materials) -> Result<Room
     Ok(Room {
         terrain,
         background: background(pack, &character.background)?,
-        spawn_point: position("the character's spawn", character.spawn)?,
-        physique: physique(character)?,
+        spaces: spaces(&file.spaces, &character.start)?,
+        start: character.start.clone(),
+        development: body_file::development(character)?,
+        physique: body_file::physique(character)?,
     })
 }
 
-/// The character's body as `character` gives it: its capsule, how it walks and turns, and its
-/// senses, each value checked.
-fn physique(character: &CharacterFile) -> Result<Physique, FileError> {
-    Ok(Physique {
-        capsule: Capsule {
-            height: distance("the character's height", character.height)?,
-            radius: distance("the character's radius", character.radius)?,
-            step_height: distance("the character's step height", character.step_height)?,
-            mass: Mass::from_kilograms(character.mass)
-                .map_err(|error| invalid("the character's mass", error))?,
-        },
-        walking_speed: Speed::from_metres_per_second(character.walking_speed)
-            .map_err(|error| invalid("the character's walking speed", error))?,
-        strength: Force::from_newtons(character.strength)
-            .map_err(|error| invalid("the character's strength", error))?,
-        turn_rate: TurnRate::from_turns_per_second(character.turn_rate)
-            .map_err(|error| invalid("the character's turn rate", error))?,
-        senses: abilities(by_sense("the character's senses", &character.senses)?)?,
-    })
+/// Each space's starting point by name, checked, and `start` among them.
+fn spaces(
+    file: &BTreeMap<String, [f64; 3]>,
+    start: &str,
+) -> Result<BTreeMap<String, WorldPosition>, FileError> {
+    let spaces = file
+        .iter()
+        .map(|(name, at)| Ok((name.clone(), position(&format!("space {name}"), *at)?)))
+        .collect::<Result<BTreeMap<_, _>, FileError>>()?;
+    if !spaces.contains_key(start) {
+        return Err(FileError::Invalid(format!(
+            "the character's start {start:?} names no space"
+        )));
+    }
+    Ok(spaces)
 }
 
 /// Fills `terrain` as fill `number` says.
@@ -203,50 +211,12 @@ fn position(what: &str, [x, y, z]: [f64; 3]) -> Result<WorldPosition, FileError>
     ))
 }
 
-/// The character's ability in each sense `given`.
-fn abilities(
-    given: BTreeMap<SenseKind, &SenseAbilityFile>,
-) -> Result<BTreeMap<SenseKind, SenseAbility>, FileError> {
-    given
-        .into_iter()
-        .map(|(sense, file)| {
-            let what = format!("the character's {} acuity", content_name(sense));
-            Ok((
-                sense,
-                SenseAbility {
-                    acuity: acuity(&what, file.acuity)?,
-                },
-            ))
-        })
-        .collect()
-}
-
-/// An acuity of `bands` bands, if `bands` is a whole number from 1 to 65,535.
-fn acuity(what: &str, bands: f64) -> Result<Acuity, FileError> {
-    let refused = || {
-        FileError::Invalid(format!(
-            "{what}: {bands} isn't a whole number of bands from 1 to {}",
-            u16::MAX
-        ))
-    };
-    if bands.fract() != 0.0 || !(1.0..=f64::from(u16::MAX)).contains(&bands) {
-        return Err(refused());
-    }
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "a whole number from 1 to u16::MAX, checked above"
-    )]
-    let whole = bands as u16;
-    NonZeroU16::new(whole).map(Acuity::new).ok_or_else(refused)
-}
-
-fn distance(what: &str, metres: f64) -> Result<WorldDistance, FileError> {
+pub(crate) fn distance(what: &str, metres: f64) -> Result<WorldDistance, FileError> {
     WorldDistance::from_metres(metres).map_err(|error| invalid(what, error))
 }
 
 /// `what` is invalid, for the reason `error` gives. The units' errors have no `Display` yet
 /// (#66), so their debug form stands in.
-fn invalid(what: &str, error: impl std::fmt::Debug) -> FileError {
+pub(crate) fn invalid(what: &str, error: impl std::fmt::Debug) -> FileError {
     FileError::Invalid(format!("{what}: {error:?}"))
 }
