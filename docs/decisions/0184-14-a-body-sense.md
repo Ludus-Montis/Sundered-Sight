@@ -12,8 +12,10 @@
    acuity waits for a rule that reads it (a numb limb, a dazed character).
 2. **Perception holds it as the character's belief of its own body,** carried on the
    character's own presence belief. The shape goes with the belief; the pose, which changes
-   every tick, goes in an update of its own, of fixed size, written into a buffer that is
-   reused, so no allocation is made per tick for it.
+   every tick, goes in an update of its own. The simulation writes it each tick into a pose
+   it keeps and reuses, allocating nothing; the update to the client carries a copy, one
+   small allocation per moving body per frame. A pose has a turn per part, as many as the
+   body has, so bodies of any plan fit (#186).
 3. **The client draws that belief,** each part and element as a simple shape, in place of the
    capsule marker, and never reads the truth (Decision 0020-1; #53).
 4. **Third person is drawn from belief, not from a sight cone** (#85): the camera may look
@@ -38,7 +40,8 @@ wrong.
 ## Premortem
 Six months on, this has failed. Why?
 - **The pose update costs too much.** *Warning sign:* allocation or update time growing with
-  bodies. *Guard:* point 2's fixed-size pose and reused buffer, measured.
+  bodies. *Guard:* point 2's reused pose in the simulation; the client's copies measured, and
+  a pool for them if they show.
 - **A new sense churns the sense code.** *Warning sign:* the body sense touching code all
   over. *Guard:* one entry in `sense-kind` and its own rules (Decision 0169-6).
 - **Its accuracy is argued before anything needs it.** *Warning sign:* proprioceptive error

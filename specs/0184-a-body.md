@@ -570,8 +570,8 @@ the owner.
    0184-13's premortem.
 7. **The character knows its own body by a body sense** (owner, 2027-01-01, choice A;
    Decision 0184-14): proprioception joins the senses, exact for now; perception carries the
-   body on the character's presence belief, its shape with the belief and its pose as a
-   fixed-size update each tick; the client draws the parts in place of the capsule marker.
+   body on the character's presence belief, its shape with the belief and its pose as an
+   update of its own each frame, made each tick into a pose the simulation reuses; the client draws the parts in place of the capsule marker.
    Third person stays drawn from belief, not a sight cone (#85). How other senses show is
    #226. *Risks:* in Decision 0184-14's premortem.
 8. **The head follows the look, neck first, then the upper spine** (owner, 2027-01-01,
@@ -652,8 +652,9 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 4. **`anatomy`: the exact start**: standing, the gait in any direction, the look, the lean,
    the crouch and the tuck (R19, R21).
 5. **`anatomy`: the refinement** (R20, R21).
-6. **The simulation keeps a body,** and content gives it: de Leva's plan, its presets, and
-   the character's sliders in place of its authored values (R22, R23, R27).
+6. **The simulation keeps a body,** every creature's, and content gives it: de Leva's plan,
+   its presets, and the character's sliders in place of its authored values; `body-file`, the
+   plan's content format, and 4.1's tests moved onto the biped from content (R22, R23, R27).
 7. **The body sense,** perception and the pose update (R24, R25).
 8. **The client draws the figure** in place of the capsule marker (R26).
 
@@ -673,8 +674,8 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 | `Shape` | Plain data: `RoundCone { length, start_radius, end_radius }` (along the part, from its joint), `RoundBox { half_extents: [WorldDistance; 3], rounding }`, `Ellipsoid { radii: [WorldDistance; 3] }` |
 | `Element` | Plain data: `at: WorldDisplacement` and `turn: Rotation` in its part's frame, `shape: Shape` (an ellipsoid) |
 | `BodyPart` | Plain data: `parent: Option<PartId>`, `joint: WorldDisplacement` (where it hangs from its parent, in the parent's frame), `core: Shape`, `elements: Vec<Element>` |
-| `BodyShape` | `Clone`, `Debug`, `PartialEq`. `new(Vec<BodyPart>) -> Result<BodyShape, BodyShapeError>`: one root, first; every parent before its child; at most `MAX_PARTS` (64: the biped's 22, with room for #190's soft elements as jointed parts and for hands later). `parts(&self) -> &[BodyPart]`; `place(&self, &Pose) -> Placements`: where each part is, from its feet, in the body's frame |
-| `Pose` | `Copy`, `Debug`, `PartialEq`, of fixed size, a slot for each of up to `MAX_PARTS` parts, so it is copied each tick with no heap (Decision 0184-14 point 2; about 2 KB). `new(root: Placement, turns: &[Rotation]) -> Result<Pose, PoseError>`: a turn per part but the root, at most `MAX_PARTS`. `root`, `turn(PartId) -> Option<Rotation>`, `towards(&self, &Pose, f64) -> Pose` |
+| `BodyShape` | `Clone`, `Debug`, `PartialEq`. `new(Vec<BodyPart>) -> Result<BodyShape, BodyShapeError>`: one root, first; every parent before its child; any number of parts, so a dragon's tail and wings or an octopus's arms are chains of parts (#186). `parts(&self) -> &[BodyPart]`; `place(&self, &Pose) -> Placements`: where each part is, from its feet, in the body's frame |
+| `Pose` | `Clone`, `Debug`, `PartialEq`: the root's placement and a turn per part but the root, as many as its body has. `new(root: Placement, turns: Vec<Rotation>)`; `root`, `turn(PartId) -> Option<Rotation>`, `towards_into(&self, &Pose, f64, &mut Pose)`, a share of the way, written into a pose kept for it. Made each tick into a pose the solver keeps and reuses, so the simulation allocates nothing for it per tick; an update to the client carries a copy, one small allocation per moving body per frame (Decision 0184-14 point 2) |
 | `Placement` | Plain data: `at: WorldDisplacement`, `turn: Rotation` |
 | `Placements` | Each part's `Placement`, by `PartId`: `get(PartId) -> Option<Placement>`; `iter` |
 
@@ -694,10 +695,10 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 ##### `game_sim`
 | Item | Shape |
 |---|---|
-| `World::spawn_embodied(&mut self, WorldPosition, Body, senses) -> Result<EntityId, SpawnError>` | A creature with a body: its `Physique` from the body (Decision 0184-13), its pose made each step. `spawn_creature(at, Physique)` stays for a creature of capsule alone, as 4.1 built it, so the movement rules' tests keep testing movement from plain numbers, apart from any plan's |
-| `World::body_of(&self, EntityId) -> Option<&Body>`, `World::pose_of(&self, EntityId) -> Option<Pose>` | The creature's body and its intended pose after the last step; `None` for one of capsule alone. The actual pose equals it until 4.3 (Decision 0157-2 point 3) |
-| `Capsule` | Gains `step_height` back as a field, set from the body; `KNEE_SHARE` goes |
-| `Physique` | Gains `legs`, `tuck` and `mantle_reach` (`WorldDistance`); `LEG_SHARE`, `TUCK_SHARE` and `MANTLE_REACH_SHARE` go. `Physique::of(&Body, senses)` |
+| `World::spawn_creature(&mut self, WorldPosition, Body, senses) -> Result<EntityId, SpawnError>` | Every creature has a body (owner, 2027-01-01: each form its own body): its `Physique` made from it (Decision 0184-13), never authored, and its pose made each step. `SpawnError::NoRoom` as before |
+| `World::body_of(&self, EntityId) -> Option<&Body>`, `World::pose_of(&self, EntityId) -> Option<&Pose>` | The creature's body and its intended pose after the last step; `None` for an unknown id. The actual pose equals it until 4.3 (Decision 0157-2 point 3) |
+| `Capsule` | Made from the body: `height`, `radius`, `mass`, and `step_height` back as a field; `KNEE_SHARE` goes |
+| `Physique` | Made only from a body, `Physique::of(&Body, senses)`, read by `World::physique_of(EntityId)`; gains `legs`, `tuck` and `mantle_reach`. `LEG_SHARE`, `TUCK_SHARE` and `MANTLE_REACH_SHARE` go |
 | `World::charge_of(&self, EntityId) -> Option<f64>` | How far a held jump is charged, 0 to 1, for the pose |
 
 ##### `sense_kind`, `observation`, `senses`, `view`, `api`, `host`
@@ -718,6 +719,15 @@ moving in;
 each is checked, a slider out of its range refused naming it and the file.
 `each_invalid_value_is_refused_with_its_file` gains them.
 
+##### `body-file`
+A small crate of the plan's content format (Decision 0109-1: content is read outside the
+simulation): `body_file::plan(&str) -> Result<Plan, BodyFileError>`, from JSON5, used by
+`game` to read `content/base/body.json5`, and `body_file::biped(height, mass, sliders)`, the
+repository's own biped from that file, for the headless crates' tests as a dev-dependency.
+Every test body is the real biped from content, not an approximation (owner, 2027-01-01);
+`anatomy`'s rule tests alone build small plans in code, to test one rule apart from the
+human's numbers.
+
 ##### `bevy-client`
 The character's presence with `own_body` is drawn as one simple shape per part and element,
 placed by its latest pose, in place of the marker capsule; the camera follows it, and first
@@ -733,8 +743,8 @@ bodies.
 - An acceleration is the change of velocity over the time. [`acceleration_is_the_change_over_the_time`]
 
 ##### R15: A body's shape and pose (`form/tests/body.rs`)
-- A shape with its parents out of order, two roots, or more than 64 parts is refused.
-  [`a_body_shape_needs_its_parents_first`, `a_body_shape_has_one_root`, `a_body_shape_has_at_most_64_parts`]
+- A shape with its parents out of order, or two roots, is refused; one of many parts, such as
+  a long chain, is not. [`a_body_shape_needs_its_parents_first`, `a_body_shape_has_one_root`, `a_long_chain_is_a_body_shape`]
 - At rest every part hangs where its joint puts it; a turn at one joint moves that part and
   those below it, nothing else. [`at_rest_parts_hang_from_their_joints`, `a_turn_moves_only_what_hangs_below`]
 - A pose a share of the way to another turns each joint that share.
@@ -800,10 +810,8 @@ bodies.
   every pose stays inside the capsule. [`nothing_overlaps_in_any_gait`, `every_pose_stays_in_the_capsule`]
 
 ##### R22: The simulation keeps a body (`game-sim/tests/body.rs`)
-- An embodied creature's capsule and movement values are its body's.
-  [`an_embodied_creature_moves_as_its_body_gives`]
-- Each step gives it a pose; a creature of capsule alone has none.
-  [`each_step_poses_an_embodied_creature`, `a_capsule_alone_has_no_pose`]
+- A creature's capsule and movement values are its body's. [`a_creature_moves_as_its_body_gives`]
+- Each step gives it a pose. [`each_step_poses_a_creature`]
 - A push leans nothing in the pose that step. [`a_push_leans_nothing`]
 - A held jump's charge is readable, and shows in the pose. [`a_held_jump_charges`]
 
@@ -836,6 +844,8 @@ bodies.
 ##### R27: The dungeon plays as before (`game/tests/walk.rs`, `sundered-sight/tests/launch.rs`)
 - The room's walk, the trench's jump and fall, and the steps pass as in 4.1, with the
   body's values. (4.1's R11 tests, unchanged.)
+- 4.1's R2 to R10 tests pass on the biped from content, a heavier or weaker body made by its
+  build (mass, `MuscleQuality`) rather than authored values. (4.1's tests, their bodies moved.)
 
 ### Done when
 The headless crates' and the client's tests pass, clippy is clean, and in
