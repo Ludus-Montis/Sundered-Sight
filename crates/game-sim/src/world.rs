@@ -1,11 +1,16 @@
 //! The simulated game world and its entities.
 
 mod acuity;
+mod advance;
+mod airborne;
 mod body_contact;
 mod body_extent;
+mod capsule;
 mod contact;
 mod creature;
 mod entity_id;
+mod legs;
+mod motion;
 mod movement;
 mod physique;
 mod sense_ability;
@@ -18,8 +23,11 @@ use std::collections::BTreeMap;
 use sense_kind::SenseKind;
 
 pub use acuity::Acuity;
+pub use airborne::GRAVITY;
+pub use capsule::Capsule;
 pub use contact::{Contact, Contacts};
 pub use entity_id::EntityId;
+pub use motion::Motion;
 pub use physique::Physique;
 pub use sense_ability::SenseAbility;
 pub use spawn_error::SpawnError;
@@ -31,7 +39,8 @@ use super::{
     terrain::{Terrain, TerrainError},
 };
 use crate::{
-    spatial::{WorldBounds, WorldPosition},
+    motion::{Impulse, Velocity},
+    spatial::{Direction, WorldBounds, WorldPosition},
     time::{SimDuration, SimTime},
 };
 use body_extent::BodyExtent;
@@ -70,29 +79,52 @@ impl World {
             terrain, creatures, ..
         } = self;
         for creature in creatures.values_mut() {
-            let stride = movement::next_stride(terrain, creature);
-            creature.position = stride.position;
-            creature.contacts = Contacts {
-                underfoot: body_contact::underfoot(terrain, stride.position),
-                pressed: stride.pressed,
-            };
+            advance::advance(terrain, creature);
         }
 
         self.now = self.now + SimDuration::from_ticks(1);
     }
 
-    /// Returns the position of the creature with `id`, if it exists.
+    /// Returns the position of the creature with `id`, if it exists: where its feet are.
     pub fn position_of(&self, id: EntityId) -> Option<WorldPosition> {
-        self.creatures.get(&id).map(|creature| creature.position)
+        self.motion_of(id).map(|motion| motion.position)
     }
 
-    /// Spawns a creature standing on the highest terrain surface at `at`'s X/Y that is
-    /// within the creature's step height of `at`, above or below it.
+    /// How the capsule of the creature with `id` moves (Decision 0184-1): where it is, its
+    /// velocity, whether it stands on the ground, and its facing. `None` for an unknown id.
+    pub fn motion_of(&self, id: EntityId) -> Option<Motion> {
+        self.creatures.get(&id).map(|creature| creature.motion)
+    }
+
+    /// Pushes the creature with `id`: its velocity changes at once by `impulse` over its mass
+    /// (spec 0184, 4.1 point 4), and its legs then work it back to what it intends. A push
+    /// with an upward part lifts it off the ground.
     ///
     /// # Errors
     ///
-    /// - [`SpawnError::NoGround`] if no terrain surface at `at`'s X/Y is within
-    ///   `physique.step_height` of `at`.
+    /// - [`WorldError::UnknownEntity`] if no creature has `id`.
+    pub fn push(&mut self, id: EntityId, impulse: Impulse) -> Result<(), WorldError> {
+        let creature = self
+            .creatures
+            .get_mut(&id)
+            .ok_or(WorldError::UnknownEntity)?;
+        let motion = &mut creature.motion;
+        motion.velocity = motion
+            .velocity
+            .plus(impulse.over(creature.physique.capsule.mass));
+        if motion.velocity.z() > 0.0 {
+            motion.on_ground = false;
+        }
+        Ok(())
+    }
+
+    /// Spawns a creature with its feet at `at`, facing north (+y), if its body fits there. It
+    /// stands if `at` is on a surface, and otherwise falls from there (spec 0184, 4.1 point 1;
+    /// #57).
+    ///
+    /// # Errors
+    ///
+    /// - [`SpawnError::NoRoom`] if its body would overlap solid at `at`.
     /// - [`SpawnError::NoIdsLeft`] if the world has handed out every
     ///   [`EntityId`] it can: `u64::MAX` of them, as the last value is never handed
     ///   out (a known limit, far beyond any expected number of spawns).
@@ -101,18 +133,24 @@ impl World {
         at: WorldPosition,
         physique: Physique,
     ) -> Result<EntityId, SpawnError> {
-        let standing = world_footing::fit_at(&self.terrain, at, physique.extent())
-            .ok_or(SpawnError::NoGround)?;
-
+        if !world_footing::fits_free(&self.terrain, at, physique.capsule.extent()) {
+            return Err(SpawnError::NoRoom);
+        }
+        let north = Direction::from_components(0.0, 1.0, 0.0).map_err(|_| SpawnError::NoRoom)?;
         let creature_id = self.allocate_id().ok_or(SpawnError::NoIdsLeft)?;
         self.creatures.insert(
             creature_id,
             Creature {
-                position: standing,
+                motion: Motion {
+                    position: at,
+                    velocity: Velocity::ZERO,
+                    on_ground: world_footing::on_surface(&self.terrain, at),
+                    facing: north,
+                },
                 physique,
                 intent: Intent::Stop,
                 contacts: Contacts {
-                    underfoot: body_contact::underfoot(&self.terrain, standing),
+                    underfoot: body_contact::underfoot(&self.terrain, at),
                     pressed: None,
                 },
             },
@@ -141,7 +179,7 @@ impl World {
     pub fn creatures(&self) -> impl Iterator<Item = (EntityId, WorldPosition)> + '_ {
         self.creatures
             .iter()
-            .map(|(&id, creature)| (id, creature.position))
+            .map(|(&id, creature)| (id, creature.motion.position))
     }
 
     /// The world's terrain, read-only: what senses read it through (Decision 0108-4).

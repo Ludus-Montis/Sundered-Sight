@@ -19,10 +19,10 @@ use game_sim::materials::{
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{Acuity, Contact, EntityId, Physique, SenseAbility, World},
+    world::{Acuity, Capsule, Contact, EntityId, Physique, SenseAbility, World},
 };
 use quantities::{
-    motion::Speed,
+    motion::{Force, Mass, Speed, TurnRate},
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use sense_kind::SenseKind;
@@ -89,10 +89,16 @@ fn touch(bands: u16) -> SenseAbility {
 
 fn physique() -> Physique {
     Physique {
-        height: distance(HEIGHT),
-        step_height: distance(STEP_HEIGHT),
+        capsule: Capsule {
+            height: distance(HEIGHT),
+            radius: distance(RADIUS),
+            step_height: distance(STEP_HEIGHT),
+            mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
+        },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
-        radius: distance(RADIUS),
+        // Strong enough to reach walking speed within a tick: walking as before (spec 0184, 4.1).
+        strength: Force::from_newtons(1e9).expect("test value is a force"),
+        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
         senses: [(SenseKind::Touch, touch(4)), (SenseKind::Sight, touch(4))]
             .into_iter()
             .collect(),

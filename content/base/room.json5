@@ -23,13 +23,18 @@
   // The player's character: where it starts on the floor, and its body. It climbs the
   // 0.5 m steps with some margin and walks 1.5 m/s. It is 0.25 m round, as it is drawn, and
   // its touch and its sight each tell 4 bands apart, of every property they read. Its
-  // background teaches it rock, stone and earth (backgrounds.json5).
+  // background teaches it rock, stone and earth (backgrounds.json5). It weighs 80 kg and its
+  // legs push with 500 N, so it reaches its walking speed in about a quarter of a second, and
+  // it turns a whole turn a second (spec 0184, 4.1 points 7 and 8).
   character: {
     spawn: [2.5, 2.5, 0.0],
     height: 1.8,
     step_height: 0.6,
     walking_speed: 1.5,
     radius: 0.25,
+    mass: 80.0,
+    strength: 500.0,
+    turn_rate: 1.0,
     senses: { touch: { acuity: 4 }, sight: { acuity: 4 } },
     background: { upbringing: "debug" },
   },

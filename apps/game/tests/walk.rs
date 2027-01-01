@@ -130,6 +130,9 @@ fn a_wall_slides_the_character_along_it() {
 #[test]
 fn a_diagonal_walks_at_walking_speed() {
     let mut walker = Walker::in_the_room();
+    // Up to speed first: 80 kg on 500 N reaches 1.5 m/s in about a quarter of a second
+    // (spec 0184, 4.1 point 8).
+    walker.walk(1.0, 1.0, 10);
     let start = walker.at();
     let path = walker.walk(1.0, 1.0, 20);
     let end = path.last().copied().expect("it walked");

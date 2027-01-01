@@ -27,10 +27,10 @@ use game::{Content, ContentError, ContentParts, content_dir};
 use game_sim::{
     materials::{Hardness, MaterialId, Materials, Substance},
     terrain::{Terrain, TerrainSample},
-    world::{Acuity, Physique, SenseAbility},
+    world::{Acuity, Capsule, Physique, SenseAbility},
 };
 use quantities::{
-    motion::Speed,
+    motion::{Force, Mass, Speed, TurnRate},
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 
@@ -70,7 +70,8 @@ const ROOM_FILE: &str = r#"{
   fills: [{ min: [0.0, 0.0, -1.0], max: [4.0, 4.0, 0.0], material: "rock" }],
   character: {
     spawn: [1.0, 1.0, 0.0], height: 1.8, step_height: 0.6, walking_speed: 1.5,
-    radius: 0.25, senses: { touch: { acuity: 4 }, sight: { acuity: 3 } },
+    radius: 0.25, mass: 80.0, strength: 500.0, turn_rate: 1.0,
+    senses: { touch: { acuity: 4 }, sight: { acuity: 3 } },
   },
 }"#;
 
@@ -204,10 +205,15 @@ fn the_content_is_spec_0006s_room() {
     assert_eq!(
         physique,
         Physique {
-            height: distance(1.8),
-            step_height: distance(0.6),
+            capsule: Capsule {
+                height: distance(1.8),
+                radius: distance(0.25),
+                step_height: distance(0.6),
+                mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
+            },
             walking_speed: Speed::from_metres_per_second(1.5).expect("a speed"),
-            radius: distance(0.25),
+            strength: Force::from_newtons(500.0).expect("test value is a force"),
+            turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
             senses: [SenseKind::Touch, SenseKind::Sight]
                 .into_iter()
                 .map(|sense| (sense, of_acuity(4)))
@@ -431,6 +437,27 @@ fn invalid_rooms() -> [(&'static str, String, &'static str); 6] {
     ]
 }
 
+/// Spec 0184, 4.1 point 8: the body's mass, strength and turn rate.
+fn invalid_bodies() -> [(&'static str, String, &'static str); 3] {
+    [
+        (
+            "no_mass",
+            ROOM_FILE.replace("mass: 80.0", "mass: 0.0"),
+            "mass",
+        ),
+        (
+            "negative_strength",
+            ROOM_FILE.replace("strength: 500.0", "strength: -1.0"),
+            "strength",
+        ),
+        (
+            "no_turn_rate",
+            ROOM_FILE.replace("turn_rate: 1.0", "turn_rate: 0.0"),
+            "turn rate",
+        ),
+    ]
+}
+
 #[test]
 fn each_invalid_value_is_refused_with_its_file() {
     let in_materials = [
@@ -468,7 +495,7 @@ fn each_invalid_value_is_refused_with_its_file() {
         let dir = folder(&format!("invalid_{name}"), &materials, ROOM_FILE);
         assert_invalid(&refusal(&dir), "materials.json5", what);
     }
-    for (name, room, what) in invalid_rooms() {
+    for (name, room, what) in invalid_rooms().into_iter().chain(invalid_bodies()) {
         let dir = folder(&format!("invalid_{name}"), MATERIALS, &room);
         assert_invalid(&refusal(&dir), "room.json5", what);
     }

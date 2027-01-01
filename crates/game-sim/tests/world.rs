@@ -22,10 +22,10 @@ use game_sim::materials::{
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{Acuity, EntityId, Physique, SenseAbility, SpawnError, World, WorldError},
+    world::{Acuity, Capsule, EntityId, Physique, SenseAbility, SpawnError, World, WorldError},
 };
 use quantities::{
-    motion::Speed,
+    motion::{Force, Mass, Speed, TurnRate},
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
     time::{SimDuration, SimTime},
 };
@@ -100,12 +100,19 @@ fn direction(x: f64, y: f64, z: f64) -> Direction {
     Direction::from_components(x, y, z).expect("test value is a direction")
 }
 
+/// The body these tests walk: strong enough to reach its walking speed within its first tick
+/// (spec 0184, 4.1 point 8), so slice 2's and 3b's rules are tested as they were written.
 fn physique() -> Physique {
     Physique {
-        height: distance(1.8),
-        step_height: distance(0.5),
+        capsule: Capsule {
+            height: distance(1.8),
+            radius: distance(RADIUS),
+            step_height: distance(0.5),
+            mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
+        },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
-        radius: distance(RADIUS),
+        strength: Force::from_newtons(1e9).expect("test value is a force"),
+        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
         senses: [SenseKind::Touch, SenseKind::Sight]
             .into_iter()
             .map(|sense| (sense, acuity_of_four()))
@@ -225,28 +232,18 @@ fn each_step_advances_the_world_by_one_tick() {
     assert_eq!(world.now(), SimTime::START + SimDuration::from_ticks(3));
 }
 
-// R5: A creature spawns standing on the ground.
+// R5: A creature spawns in free space and falls onto the ground (spec 0184, 4.1 point 1; #57).
 
 #[test]
-fn a_creature_spawned_just_above_the_floor_stands_on_it() {
+fn a_creature_spawned_just_above_the_floor_falls_onto_it() {
     let mut world = World::new(floor(), materials());
 
     let creature = world
         .spawn_creature(at(1.0, -2.0, 0.3), physique())
-        .expect("the floor is within reach");
+        .expect("the space is free");
+    run(&mut world, 30);
 
     assert_near(position(&world, creature), (1.0, -2.0, 0.0));
-}
-
-#[test]
-fn a_creature_cannot_spawn_without_ground_within_reach() {
-    let mut world = World::new(floor(), materials());
-
-    let too_high = world.spawn_creature(at(0.0, 0.0, 2.0), physique());
-    let over_nothing = world.spawn_creature(at(50.0, 50.0, 0.0), physique());
-
-    assert_eq!(too_high, Err(SpawnError::NoGround));
-    assert_eq!(over_nothing, Err(SpawnError::NoGround));
 }
 
 #[test]
@@ -368,7 +365,7 @@ fn a_wall_higher_than_a_step_stops_a_creature() {
 }
 
 #[test]
-fn a_creature_never_walks_off_a_drop_deeper_than_a_step() {
+fn a_creature_walking_off_a_drop_deeper_than_a_step_falls() {
     let mut terrain = empty_terrain();
     fill(
         &mut terrain,
@@ -386,7 +383,10 @@ fn a_creature_never_walks_off_a_drop_deeper_than_a_step() {
 
     walk(&mut world, creature, east(), 100);
 
-    assert_stopped_at_the_feature(&world, creature);
+    // A drop deeper than a step is no longer refused: it falls (spec 0184, 4.1 point 1).
+    let (x, _, z) = position(&world, creature);
+    assert!(x > FEATURE_X, "it walked off, at {x} m");
+    assert_near((0.0, 0.0, z), (0.0, 0.0, -1.0));
 }
 
 #[test]
@@ -514,7 +514,7 @@ fn reason(error: &dyn std::error::Error) -> String {
 #[test]
 fn the_worlds_errors_say_why() {
     for (error, says) in [
-        (reason(&SpawnError::NoGround), "ground"),
+        (reason(&SpawnError::NoRoom), "room"),
         (reason(&SpawnError::NoIdsLeft), "ids"),
         (reason(&WorldError::UnknownEntity), "entity"),
     ] {
@@ -548,13 +548,16 @@ fn floor_with_gap(gap: f64) -> Terrain {
 fn world_with_body(terrain: Terrain, radius: f64) -> (World, EntityId) {
     let mut world = World::new(terrain, materials());
     let creature = world
-        .spawn_creature(
-            at(0.0, 0.0, 0.0),
+        .spawn_creature(at(0.0, 0.0, 0.0), {
+            let body = physique();
             Physique {
-                radius: distance(radius),
-                ..physique()
-            },
-        )
+                capsule: Capsule {
+                    radius: distance(radius),
+                    ..body.capsule
+                },
+                ..body
+            }
+        })
         .expect("the origin has ground");
     (world, creature)
 }
