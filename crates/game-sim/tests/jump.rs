@@ -13,6 +13,7 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use anatomy::{Body, Slider};
 use game_sim::materials::{
     Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
 };
@@ -20,11 +21,8 @@ use game_sim::{
     intent::Intent,
     terrain::Terrain,
     world::{
-        Acuity, EntityId, GRAVITY, JumpStyle, Motion, Physique, SenseAbility, Trial,
-        World,
-        tuning::{
-            CLEARANCE_MARGIN, CUT, FULL_HOLD, HOP, MANTLE_TIME, PUSH_TIME,
-        },
+        Acuity, EntityId, GRAVITY, JumpStyle, Motion, Physique, SenseAbility, Trial, World,
+        tuning::{CLEARANCE_MARGIN, CUT, FULL_HOLD, HOP, MANTLE_TIME, PUSH_TIME},
     },
 };
 use quantities::{
@@ -32,7 +30,6 @@ use quantities::{
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use sense_kind::SenseKind;
-use anatomy::{Body, Slider};
 use std::{collections::BTreeMap, num::NonZeroU16};
 
 const MASS: f64 = 80.0;
@@ -673,7 +670,10 @@ fn unweighted_walking_is_instant() {
     world.step();
 
     let velocity = world.motion_of(creature).expect("exists").velocity;
-    assert!((velocity.x() - walk_speed()).abs() <= 1e-9, "at once: {velocity:?}");
+    assert!(
+        (velocity.x() - walk_speed()).abs() <= 1e-9,
+        "at once: {velocity:?}"
+    );
 }
 
 #[test]

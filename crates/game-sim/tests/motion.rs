@@ -12,6 +12,7 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use anatomy::{Body, Slider};
 use game_sim::materials::{
     Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
 };
@@ -19,8 +20,8 @@ use game_sim::{
     intent::Intent,
     terrain::Terrain,
     world::{
-        Acuity, EntityId, GRAVITY, Motion, Physique, SenseAbility, SpawnError, Trial,
-        World, WorldError,
+        Acuity, EntityId, GRAVITY, Motion, Physique, SenseAbility, SpawnError, Trial, World,
+        WorldError,
         tuning::{BACKWARD_SHARE, SIDEWAYS_SHARE},
     },
 };
@@ -29,7 +30,6 @@ use quantities::{
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use sense_kind::SenseKind;
-use anatomy::{Body, Slider};
 use std::{collections::BTreeMap, num::NonZeroU16};
 
 const TOLERANCE: f64 = 1e-9;
@@ -258,7 +258,11 @@ fn stopping_slows_by_the_same_push() {
     let after_one = speed(&world, creature);
     run(&mut world, 7);
 
-    assert!(near(after_one, walk_speed() - strength() / MASS * TICK, TOLERANCE));
+    assert!(near(
+        after_one,
+        walk_speed() - strength() / MASS * TICK,
+        TOLERANCE
+    ));
     assert!(near(speed(&world, creature), 0.0, TOLERANCE));
 }
 
@@ -773,12 +777,18 @@ fn a_body_walks_slower_sideways_and_backwards_than_ahead() {
     let sideways = settled_speed_looking_north(1.0, 0.0);
     let back = settled_speed_looking_north(0.0, -1.0);
 
-    assert!(near(ahead, walk_speed(), 1e-9), "ahead at walking speed: {ahead}");
+    assert!(
+        near(ahead, walk_speed(), 1e-9),
+        "ahead at walking speed: {ahead}"
+    );
     assert!(
         near(sideways, walk_speed() * SIDEWAYS_SHARE, 1e-9),
         "sideways: {sideways}"
     );
-    assert!(near(back, walk_speed() * BACKWARD_SHARE, 1e-9), "backwards: {back}");
+    assert!(
+        near(back, walk_speed() * BACKWARD_SHARE, 1e-9),
+        "backwards: {back}"
+    );
 }
 
 #[test]
@@ -844,7 +854,11 @@ fn running_sideways_is_slower_by_the_walks_share() {
 
     run(&mut world, 60);
 
-    assert!(near(speed(&world, creature), run_speed() * SIDEWAYS_SHARE, 1e-9));
+    assert!(near(
+        speed(&world, creature),
+        run_speed() * SIDEWAYS_SHARE,
+        1e-9
+    ));
 }
 
 #[test]

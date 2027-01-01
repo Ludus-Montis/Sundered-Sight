@@ -20,11 +20,11 @@ use game_sim::{
     terrain::Terrain,
     world::{Acuity, EntityId, Physique, SenseAbility, World},
 };
-use sense_kind::SenseKind;
 use quantities::{
     motion::{Impulse, Mass},
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
+use sense_kind::SenseKind;
 
 fn distance(metres: f64) -> WorldDistance {
     WorldDistance::from_metres(metres).expect("test value is a distance")

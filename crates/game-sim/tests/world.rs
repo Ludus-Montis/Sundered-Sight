@@ -18,6 +18,7 @@
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use anatomy::{Body, Slider};
 use game_sim::materials::{
     Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
 };
@@ -32,7 +33,6 @@ use quantities::{
     time::{SimDuration, SimTime},
 };
 use sense_kind::SenseKind;
-use anatomy::{Body, Slider};
 use std::{collections::BTreeMap, num::NonZeroU16};
 
 /// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2).
@@ -200,8 +200,7 @@ fn floor_with_block(end_x: f64, bottom: f64, top: f64) -> Terrain {
 /// A world on `terrain`, with one creature spawned at the origin.
 fn world_with_creature(terrain: Terrain) -> (World, EntityId) {
     let mut world = World::new(terrain, materials());
-    let creature = spawn(&mut world, at(0.0, 0.0, 0.0), body())
-        .expect("the origin has ground");
+    let creature = spawn(&mut world, at(0.0, 0.0, 0.0), body()).expect("the origin has ground");
     (world, creature)
 }
 
@@ -269,8 +268,7 @@ fn each_step_advances_the_world_by_one_tick() {
 fn a_creature_spawned_just_above_the_floor_falls_onto_it() {
     let mut world = World::new(floor(), materials());
 
-    let creature = spawn(&mut world, at(1.0, -2.0, 0.3), body())
-        .expect("the space is free");
+    let creature = spawn(&mut world, at(1.0, -2.0, 0.3), body()).expect("the space is free");
     run(&mut world, 30);
 
     assert_near(position(&world, creature), (1.0, -2.0, 0.0));
@@ -290,8 +288,7 @@ fn each_creature_gets_its_own_id() {
 /// one: ids are deterministic, so the one world's only id is the other's first.
 fn unknown_id_and_world() -> (EntityId, World) {
     let (mut other, _) = world_with_creature(floor());
-    let unknown = spawn(&mut other, at(1.0, 0.0, 0.0), body())
-        .expect("the floor is within reach");
+    let unknown = spawn(&mut other, at(1.0, 0.0, 0.0), body()).expect("the floor is within reach");
     let (world, _) = world_with_creature(floor());
     (unknown, world)
 }
@@ -481,8 +478,7 @@ fn the_same_intents_give_the_same_positions() {
 #[test]
 fn the_world_reports_every_creature_where_it_stands_in_id_order() {
     let (mut world, first) = world_with_creature(floor());
-    let second = spawn(&mut world, at(2.0, 1.0, 0.0), body())
-        .expect("the floor is within reach");
+    let second = spawn(&mut world, at(2.0, 1.0, 0.0), body()).expect("the floor is within reach");
     let stand = |creature| world.position_of(creature).expect("the creature exists");
 
     let reported: Vec<(EntityId, WorldPosition)> = world.creatures().collect();
@@ -502,8 +498,7 @@ fn an_empty_world_reports_no_creatures() {
 #[test]
 fn each_creature_has_its_own_number() {
     let (mut world, first) = world_with_creature(floor());
-    let second = spawn(&mut world, at(2.0, 1.0, 0.0), body())
-        .expect("the floor is within reach");
+    let second = spawn(&mut world, at(2.0, 1.0, 0.0), body()).expect("the floor is within reach");
 
     assert_eq!(first.number(), first.number());
     assert_ne!(first.number(), second.number());
@@ -556,7 +551,12 @@ fn the_worlds_errors_say_why() {
 /// the gap tests take the biped's own width).
 fn floor_with_gap(gap: f64) -> Terrain {
     let mut terrain = Terrain::new(distance(0.25)).expect("test spacing is valid");
-    fill(&mut terrain, (-10.0, -10.0, -1.0), (10.0, 10.0, 0.0), soil());
+    fill(
+        &mut terrain,
+        (-10.0, -10.0, -1.0),
+        (10.0, 10.0, 0.0),
+        soil(),
+    );
     let half = gap / 2.0;
     fill(
         &mut terrain,
@@ -576,8 +576,8 @@ fn floor_with_gap(gap: f64) -> Terrain {
 /// A world on `terrain` with one creature at the origin, the biped with `sliders`.
 fn world_with_body(terrain: Terrain, sliders: &[(Slider, f64)]) -> (World, EntityId) {
     let mut world = World::new(terrain, materials());
-    let creature = spawn(&mut world, at(0.0, 0.0, 0.0), body_with(sliders))
-        .expect("the origin has ground");
+    let creature =
+        spawn(&mut world, at(0.0, 0.0, 0.0), body_with(sliders)).expect("the origin has ground");
     (world, creature)
 }
 
@@ -616,8 +616,15 @@ fn a_gap_as_wide_as_the_body_is_walked_through() {
 fn a_gap_narrower_than_the_body_blocks() {
     // A broad-shouldered biped, wider than a gap of 0.5 m.
     let broad = [(Slider::ShoulderWidth, 1.4)];
-    let wide = Physique::of(&body_with(&broad), senses()).capsule.radius.metres();
-    assert!(2.0 * wide > 0.5, "the broad body is wider than the gap: {}", 2.0 * wide);
+    let wide = Physique::of(&body_with(&broad), senses())
+        .capsule
+        .radius
+        .metres();
+    assert!(
+        2.0 * wide > 0.5,
+        "the broad body is wider than the gap: {}",
+        2.0 * wide
+    );
     let (mut world, creature) = world_with_body(floor_with_gap(0.5), &broad);
 
     walk(&mut world, creature, east(), 100);

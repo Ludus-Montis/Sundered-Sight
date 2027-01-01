@@ -22,6 +22,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use anatomy::{Role, Side, Slider};
 use form::SenseKind;
 use game::{Content, ContentError, ContentParts, GameError, content_dir, session_starting};
 use game_sim::{
@@ -29,7 +30,6 @@ use game_sim::{
     terrain::{Terrain, TerrainSample},
     world::{Acuity, Physique, SenseAbility, tuning::CLEARANCE_MARGIN},
 };
-use anatomy::{Role, Side, Slider};
 use quantities::{
     motion::Mass,
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
@@ -612,10 +612,7 @@ fn a_character_may_have_any_sense_there_is() {
     let dir = folder("a_character_may_have_any_sense", MATERIALS, &room);
 
     let senses = Content::load(&dir).expect("loads").into_parts().senses;
-    assert_eq!(
-        senses.get(&SenseKind::Echolocation),
-        Some(&of_acuity(2))
-    );
+    assert_eq!(senses.get(&SenseKind::Echolocation), Some(&of_acuity(2)));
 }
 
 #[test]
@@ -1568,13 +1565,22 @@ fn within(actual: f64, expected: f64, share: f64) -> bool {
 fn the_character_moves_as_it_did() {
     let body = parts().body;
     assert!((body.height().metres() - 1.8).abs() <= 1e-9, "stands 1.8 m");
-    assert!(within(body.leg_length().metres(), 0.93, 0.05), "hips near 0.93 m");
-    assert!(within(body.capsule_radius().metres(), 0.24, 0.1), "about 0.24 m round");
+    assert!(
+        within(body.leg_length().metres(), 0.93, 0.05),
+        "hips near 0.93 m"
+    );
+    assert!(
+        within(body.capsule_radius().metres(), 0.24, 0.1),
+        "about 0.24 m round"
+    );
     let walking = body.walking_speed().metres_per_second();
     let running = body.running_speed().metres_per_second();
     assert!(within(walking, 1.5, 0.05), "walks about 1.5 m/s: {walking}");
     assert!(within(running, 3.0, 0.05), "runs about 3 m/s: {running}");
-    assert!(within(body.strength().newtons(), 500.0, 0.05), "pushes about 500 N");
+    assert!(
+        within(body.strength().newtons(), 500.0, 0.05),
+        "pushes about 500 N"
+    );
     assert!(
         within(body.turn_rate().turns_per_second(), 1.0, 0.05),
         "turns about once a second"
@@ -1655,18 +1661,24 @@ fn both_presets_build() {
     let plan = parts().body_plan;
     let mass = Mass::from_kilograms(70.0).expect("a mass");
     let (male, female) = (
-        plan.build("male", distance(1.7), mass, &[]).expect("male builds"),
-        plan.build("female", distance(1.7), mass, &[]).expect("female builds"),
+        plan.build("male", distance(1.7), mass, &[])
+            .expect("male builds"),
+        plan.build("female", distance(1.7), mass, &[])
+            .expect("female builds"),
     );
     let share = |body: &anatomy::Body, role| {
-        body.mass_of(body.part(role).expect("a part")).expect("weighed").kilograms() / 70.0
+        body.mass_of(body.part(role).expect("a part"))
+            .expect("weighed")
+            .kilograms()
+            / 70.0
     };
     assert!(
         share(&female, Role::Pelvis) > share(&male, Role::Pelvis),
         "the female preset's pelvis carries more of its mass"
     );
     assert!(
-        plan.build("male", distance(1.7), mass, &[(Slider::LegMuscle, 9.0)]).is_err(),
+        plan.build("male", distance(1.7), mass, &[(Slider::LegMuscle, 9.0)])
+            .is_err(),
         "a slider out of its range is refused"
     );
 }
