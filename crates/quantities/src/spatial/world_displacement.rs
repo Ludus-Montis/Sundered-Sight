@@ -14,6 +14,13 @@ pub struct WorldDisplacement {
 }
 
 impl WorldDisplacement {
+    /// No offset at all.
+    pub const ZERO: WorldDisplacement = WorldDisplacement {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
+
     /// Create a displacement of `x`, `y` and `z` metres along each axis.
     ///
     /// # Errors
