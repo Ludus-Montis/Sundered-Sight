@@ -78,3 +78,12 @@ pub const MOVING: f64 = 0.05;
 pub const SETTLED: f64 = 0.02;
 /// How fast the pelvis rises back to its height, in m/s; it lowers at once.
 pub const PELVIS_RISE: f64 = 0.5;
+/// How many rounds the whole-body refinement runs towards balance each tick (Decision
+/// 0184-11 point 5).
+pub const REFINING_ROUNDS: usize = 4;
+/// How far each round leans the body per metre of imbalance, in radians: half the way a
+/// trunk's lean moves its balance, so it stays near the start.
+pub const BALANCE_GAIN: f64 = 2.0;
+/// How far, in metres, the balance point may stray before the refinement answers it: the
+/// legs' own swing moves the centre of mass about this much.
+pub const BALANCE_SLACK: f64 = 0.03;

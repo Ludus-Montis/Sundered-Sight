@@ -540,7 +540,15 @@ the owner.
    2027-01-01; Decision 0184-11): one seam, targets in and pose out; a closed-form start
    (legs to planned feet, spine and neck by shares, arms clear of the hips, key poses), then
    a fixed number of rounds towards balance, hands and look, with planted feet and limits
-   as hard bounds; the refinement can be turned off per body. *Risks:* in Decision 0184-11's
+   as hard bounds; the refinement can be turned off per body. As built in PR 5: balance is
+   its goal until 4.4 brings the hands (the start already holds the head on the look). Each
+   round leans the trunk (the pelvis its share, point 10's machinery) to bring the balance
+   point, the centre of mass carried down along gravity and the legs' acceleration, over the
+   capsule's axis as the rest pose's balance stands over its ankles, with 3 cm of slack so
+   the legs' swing rocks nothing, and never past the 10° the capsule holds (point 5). The
+   gait steps once a tick and every round solves the legs to the same feet; a last pass
+   holds every joint but the thighs' and shins' (which carry the planted feet) to its range,
+   a foot tilting about its ankle, which stays put. *Risks:* in Decision 0184-11's
    premortem.
 4. **Surface elements give the physical body its outer shape** (owner, 2027-01-01, choice B;
    Decision 0184-12): eighteen rigid elements fixed on parts (chest, upper back, belly, seat,
@@ -705,7 +713,7 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 | `Moving` | Plain data, the solver's input, filled by `game-sim` (Decision 0184-15 point 2): `at: WorldPosition`, where the capsule's feet are; `velocity`; `acceleration` (from the legs only, never a push); `facing`; `look: Option<Direction>`; `on_ground`; `running`; `charge: Option<f64>` (the jump's, 0 to 1); `rising: Option<f64>` (the tuck's share in the air) |
 | `Ground` | A trait `game-sim` implements from its terrain: `ground_under(&self, WorldPosition) -> Option<WorldCoordinate>`, the ground's top under a planned foot |
 | `Poser` | One creature's pose over time: `Poser::new(&Body)`; `next(&mut self, &Body, &Moving, &impl Ground, SimDuration) -> &Pose`, the intended pose this tick, in the world's axes from the capsule's feet, written into a pose it keeps (no allocation per tick); carried from tick to tick: its gait's feet, the smoothed lean, the head's turn towards the look and the pelvis's height (which rises at a rate), each tick's pose made afresh from them. `planted(&self) -> [Option<WorldPosition>; 2]`: where each foot's ankle is planted, left then right. From PR 5: `refining(bool)`, the whole-body rounds on or off (Decision 0184-11 point 4), on by default |
-| `tuning` | The constants behind the values and the pose, public: among them `HEAD_TURN_RATE: TurnRate` (the head's own rate, point 8), `LEAN_SHARE` (0.3, point 10), `LEAN_MOST` (10°), and the gait's cadence, stride and step lift |
+| `tuning` | The constants behind the values and the pose, public: among them `HEAD_TURN_RATE: TurnRate` (the head's own rate, point 8), `LEAN_SHARE` (0.3, point 10), `LEAN_MOST` (10°), the gait's cadence, stride and step lift, and the refinement's `REFINING_ROUNDS` (4), `BALANCE_GAIN` and `BALANCE_SLACK` |
 
 ##### `game_sim`
 | Item | Shape |
@@ -822,7 +830,8 @@ compile the client, so its red is seen in CI.
 - The head takes the look up to the neck's limits, then the upper spine a share; it turns no
   faster than its rate. [`the_head_follows_the_look_within_the_neck`, `the_head_turns_at_its_rate`]
 - Speeding up leans the body forward by the share of arctan(a/g), into a turn towards its
-  centre, and not at all at a steady speed. [`speeding_up_leans_forward`, `a_turn_leans_in`, `a_steady_walk_doesnt_lean`]
+  centre (the exact start's lean, measured with the refinement off; the refinement leans
+  further for balance, R20), and not at all at a steady speed. [`speeding_up_leans_forward`, `a_turn_leans_in`, `a_steady_walk_doesnt_lean`]
 - A held jump's crouch deepens with the charge, to the flesh-limited depth at full, and in
   the air the feet lift by the tuck. [`the_crouch_deepens_with_the_charge`, `the_tuck_lifts_the_feet`]
 - A step up and down the dungeon's 0.5 m steps plants each foot on the ground under it.

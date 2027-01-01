@@ -84,6 +84,23 @@ pub fn run(
     run_with(body, ground, ticks, None, input)
 }
 
+/// What the capsule does this tick, as `asked`, at `at`, its velocity changing `from` `to`.
+fn moving(asked: &Input, at: WorldPosition, (from, to): (Velocity, Velocity)) -> Moving {
+    Moving {
+        at,
+        velocity: to,
+        acceleration: Acceleration::between(from, to, tick()).expect("a tick is time"),
+        facing: north(),
+        look: asked
+            .look
+            .map(|(east, north)| Direction::from_components(east, north, 0.0).expect("test look")),
+        on_ground: !asked.airborne,
+        running: asked.running,
+        charge: asked.charge,
+        rising: asked.rising,
+    }
+}
+
 /// As `run`, with the whole-body refinement turned on or off, or left at its default (`None`).
 pub fn run_with(
     body: &Body,
@@ -111,20 +128,7 @@ pub fn run_with(
             if !asked.airborne {
                 at.z = ground.ground_under(at).expect("there is ground");
             }
-            let moving = Moving {
-                at,
-                velocity,
-                acceleration: Acceleration::between(before, velocity, tick())
-                    .expect("a tick is time"),
-                facing: north(),
-                look: asked.look.map(|(east, north)| {
-                    Direction::from_components(east, north, 0.0).expect("test look")
-                }),
-                on_ground: !asked.airborne,
-                running: asked.running,
-                charge: asked.charge,
-                rising: asked.rising,
-            };
+            let moving = moving(&asked, at, (before, velocity));
             before = velocity;
             let pose = poser.next(body, &moving, ground, tick()).clone();
             Tick {
