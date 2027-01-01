@@ -233,3 +233,12 @@ fn an_element_near_zero_all_but_vanishes() {
         }
     }
 }
+
+// R16: a body sees from its head (spec 0184, 4.2 point 8): its shape's eyes are on the head.
+
+#[test]
+fn a_body_sees_from_its_head() {
+    let body = body();
+    let (part, _) = body.shape().eyes().expect("a body with a head has eyes");
+    assert_eq!(part, support::part(&body, Role::Head));
+}
