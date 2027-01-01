@@ -10,6 +10,8 @@
 )]
 #![allow(dead_code, reason = "each test file uses some of the support")]
 
+pub mod gait;
+
 use anatomy::{
     Body, Build, CoreKind, Dimension, ElementKind, JointLimits, Limited, Plan, PlanElement,
     PlanPart, Role, Side, Slider, SliderRange, SliderUse,
