@@ -567,6 +567,12 @@ Being settled one question at a time, from the open list below.
    to turning. Muscle quality is a slider of its own, so strength isn't read off looks alone.
    Constants in `tuning.rs` keep today's character at today's values. *Risks:* in Decision
    0184-13's premortem.
+7. **The character knows its own body by a body sense** (owner, 2027-01-01, choice A;
+   Decision 0184-14): proprioception joins the senses, exact for now; perception carries the
+   body on the character's presence belief, its shape with the belief and its pose as a
+   fixed-size update each tick; the client draws the parts in place of the capsule marker.
+   Third person stays drawn from belief, not a sight cone (#85). How other senses show is
+   #226. *Risks:* in Decision 0184-14's premortem.
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
