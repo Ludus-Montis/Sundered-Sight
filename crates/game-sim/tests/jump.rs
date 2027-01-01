@@ -22,8 +22,8 @@ use game_sim::{
         Acuity, Capsule, EntityId, GRAVITY, JumpStyle, Motion, Physique, SenseAbility, Trial,
         World,
         tuning::{
-            CLEARANCE_MARGIN, FULL_HOLD, KNEE_SHARE, LEG_SHARE, MANTLE_REACH_SHARE, MANTLE_TIME,
-            PUSH_TIME, TUCK_SHARE,
+            CLEARANCE_MARGIN, CUT, FULL_HOLD, HOP, KNEE_SHARE, LEG_SHARE, MANTLE_REACH_SHARE,
+            MANTLE_TIME, PUSH_TIME, TUCK_SHARE,
         },
     },
 };
@@ -675,4 +675,99 @@ fn the_trial_starts_as_the_settled_jump() {
             weighted: true,
         }
     );
+}
+
+// Answers to #193's mutants: the jump's arithmetic and its guards, exactly.
+
+fn vertical_speed(world: &World, creature: EntityId) -> f64 {
+    motion(world, creature).velocity.z()
+}
+
+#[test]
+fn a_half_hold_launches_with_the_share_between_a_hop_and_the_full_push() {
+    let (mut world, creature) = standing();
+    world.begin_jump(creature).expect("the creature exists");
+    for _ in 0..FULL_HOLD / 2 {
+        world.step();
+    }
+
+    world.jump(creature).expect("the creature exists");
+
+    let share = HOP + (1.0 - HOP) * 0.5;
+    let expected = STRENGTH * PUSH_TIME.seconds() * share / MASS;
+    let rise = vertical_speed(&world, creature);
+    assert!(
+        (rise - expected).abs() < 1e-9,
+        "launched at {rise} m/s, not {expected}"
+    );
+}
+
+fn releasing_style() -> (World, EntityId) {
+    let (mut world, creature) = standing();
+    trying(
+        &mut world,
+        creature,
+        Trial {
+            jump: JumpStyle::ReleaseCutsRise,
+            ..Trial::default()
+        },
+    );
+    world.begin_jump(creature).expect("the creature exists");
+    (world, creature)
+}
+
+#[test]
+fn a_release_cuts_a_rise_once() {
+    let (mut world, creature) = releasing_style();
+    world.step();
+    let rising = vertical_speed(&world, creature);
+
+    world.jump(creature).expect("the creature exists");
+    let cut = vertical_speed(&world, creature);
+    world.jump(creature).expect("the creature exists");
+
+    assert!(
+        (cut - rising * CUT).abs() < 1e-9,
+        "cut to {CUT} of {rising}: {cut}"
+    );
+    assert!(
+        (vertical_speed(&world, creature) - cut).abs() < 1e-12,
+        "a second release cuts nothing"
+    );
+}
+
+#[test]
+fn a_release_after_the_peak_cuts_nothing() {
+    let (mut world, creature) = releasing_style();
+    while vertical_speed(&world, creature) > 0.0 {
+        world.step();
+    }
+    world.step();
+    let falling = vertical_speed(&world, creature);
+
+    world.jump(creature).expect("the creature exists");
+
+    assert!(falling < 0.0);
+    assert!(
+        (vertical_speed(&world, creature) - falling).abs() < 1e-12,
+        "the fall kept"
+    );
+}
+
+#[test]
+fn the_trial_is_kept_by_creature() {
+    let (mut world, creature) = standing();
+    let other = World::new(floor(), materials());
+    let tried = Trial {
+        jump: JumpStyle::Fixed,
+        air_steering: 0.25,
+        weighted: false,
+    };
+
+    let before = world.trial_of(creature);
+    trying(&mut world, creature, tried);
+
+    assert_eq!(before, Some(Trial::default()));
+    assert_eq!(world.trial_of(creature), Some(tried));
+    assert_eq!(other.trial_of(creature), None, "no creature, no trial");
 }
