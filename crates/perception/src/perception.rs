@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use form::{Feature, PlaceForm, RegionIndex, SampledVolume, SenseKind};
+use form::{Feature, PlaceForm, Pose, RegionIndex, SampledVolume, SenseKind};
 use observation::{Noticed, Observation};
 use quantities::time::SimTime;
 use view::{Belief, BeliefContent, BeliefId};
@@ -52,6 +52,10 @@ pub struct Perception {
     /// Each patch's belief, the look it met and what was made out, to read it again when a
     /// kind is learned (spec 0130, 3b.3b settled point 10).
     held_patches: Vec<HeldPatch>,
+    /// The character's own body's latest pose, felt by its body sense, its belief, and when it
+    /// was felt (Decision 0184-14): beside the belief, never in it, so a frontend is sent it as
+    /// an update of its own.
+    own_pose: Option<(BeliefId, Pose, SimTime)>,
     /// The number the next belief formed will get.
     next: u64,
 }
@@ -108,8 +112,32 @@ impl Perception {
                 };
                 self.match_look(made, observation.when);
             }
+            Noticed::Body { pose, .. } => self.feel_pose(pose, observation.when),
             Noticed::Contact { .. } => {}
         }
+    }
+
+    /// The character's own body's latest pose, and the belief it belongs to, if it has felt
+    /// its body.
+    pub fn own_pose(&self) -> Option<(BeliefId, &Pose)> {
+        self.own_pose.as_ref().map(|(id, pose, _)| (*id, pose))
+    }
+
+    /// Holds `pose`, felt `when`, as the own body's, unless a later one is held.
+    ///
+    /// Cost: a copy of the pose, one small allocation, when it is newer.
+    fn feel_pose(&mut self, pose: &Pose, when: SimTime) {
+        let Some(&id) = self.beliefs_by_evidence.get(&Evidence::OwnBody) else {
+            return;
+        };
+        if self
+            .own_pose
+            .as_ref()
+            .is_some_and(|(_, _, held)| *held > when)
+        {
+            return;
+        }
+        self.own_pose = Some((id, pose.clone(), when));
     }
 
     /// Every belief the character holds, in `BeliefId` order, which is the order they were

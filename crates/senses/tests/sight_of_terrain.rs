@@ -199,7 +199,7 @@ fn places(observations: &[Observation]) -> Vec<Arc<SampledVolume>> {
         .iter()
         .filter_map(|o| match &o.noticed {
             Noticed::Place(PlaceForm::Region(volume)) => Some(Arc::clone(volume)),
-            Noticed::Presence { .. } | Noticed::Contact { .. } => None,
+            Noticed::Presence { .. } | Noticed::Contact { .. } | Noticed::Body { .. } => None,
         })
         .collect()
 }
@@ -338,8 +338,9 @@ fn the_first_look_sees_every_region_of_the_terrain() {
     );
     assert_eq!(regions(&seen).len(), 12);
     assert!(
-        matches!(seen.first(), Some(o) if matches!(o.noticed, Noticed::Presence { .. })),
-        "presences come first"
+        seen.iter()
+            .all(|o| !matches!(o.noticed, Noticed::Presence { .. })),
+        "alone, it sees no presence: its own body is its body sense's (spec 0184, 4.2 R24)"
     );
 }
 

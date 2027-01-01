@@ -8,6 +8,8 @@ publish = false
 
 # Decision 0020-1: the API depends on no game crate, so a frontend can't reach the truth.
 [dependencies]
+# Decision 0184-15: a pose update carries form's plain pose.
+form = { path = "../form" }
 quantities = { path = "../quantities" }
 view = { path = "../view" }
 

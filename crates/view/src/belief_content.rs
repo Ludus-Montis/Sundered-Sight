@@ -1,4 +1,6 @@
-use form::{Feature, PlaceForm};
+use std::sync::Arc;
+
+use form::{BodyShape, Feature, PlaceForm};
 
 use crate::{BeliefLocation, Reading};
 
@@ -14,6 +16,10 @@ pub enum BeliefContent {
         /// What was made out of it: its look, read through the `Look` belief with these
         /// features, as a place's look is (Decision 0169-3). Empty while nothing is made out.
         features: Vec<Feature>,
+        /// The character's own body, felt by its body sense (Decision 0184-14): the shape of
+        /// its parts, shared; its pose comes as an update of its own. `None` for any other
+        /// presence.
+        own_body: Option<Arc<BodyShape>>,
     },
     /// A part of space, in the form it was seen: a terrain region's volume, shared rather
     /// than copied.

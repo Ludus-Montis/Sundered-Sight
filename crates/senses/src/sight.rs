@@ -5,9 +5,9 @@ use game_sim::world::{EntityId, World};
 use observation::{Noticed, PerceivedPosition, SenseKind};
 use quantities::spatial::WorldDistance;
 
-/// One observer's eyes: it reports every creature in the room, the observer included,
-/// where it stands (spec 0006, 3a.2), then the terrain's regions when they are new to it
-/// (3a.4).
+/// One observer's eyes: it reports every creature in the room but its observer, where it
+/// stands (spec 0006, 3a.2; spec 0184, 4.2 R24: the observer's own body is its body sense's),
+/// then the terrain's regions when they are new to it (3a.4).
 ///
 /// It reads the world without changing it, and numbers the creatures it sees by first
 /// sighting, so each keeps one presence number for this observer while it exists.
@@ -41,6 +41,7 @@ impl Sight {
     fn presences(&mut self, world: &World) -> Vec<Noticed> {
         world
             .creatures()
+            .filter(|&(entity, _)| entity != self.observer)
             .map(|(entity, at)| Noticed::Presence {
                 number: self.tracker.number_for(entity),
                 position: PerceivedPosition::At {

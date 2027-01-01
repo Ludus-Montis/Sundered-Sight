@@ -19,6 +19,7 @@ fn moved(id: u64, x: f64) -> Belief {
                 precision: WorldDistance::ZERO,
             },
             features: Vec::new(),
+            own_body: None,
         },
     }
 }

@@ -185,6 +185,9 @@ pub(crate) fn draw(
                     text.0.clone_from(&line);
                 }
             }
+            // The character's figure is drawn from its pose in spec 0184's PR 8 (R26); until
+            // then its capsule marker stands for it.
+            Update::Pose { .. } => {}
         }
     }
 }

@@ -18,7 +18,9 @@
 #![expect(
     clippy::expect_used,
     clippy::panic,
-    reason = "test helpers fail the test on invalid fixtures, or on a belief or observation of the wrong kind"
+    clippy::indexing_slicing,
+    reason = "test helpers fail the test on invalid fixtures, or on a belief or observation of the wrong kind; \
+              counts are asserted before indexing"
 )]
 
 use game_sim::materials::{
@@ -427,11 +429,11 @@ fn the_first_updates_add_the_character_where_it_stands() {
 
     let updates = session.updates();
 
-    assert!(
-        updates
-            .iter()
-            .all(|update| matches!(update, Update::Add(_) | Update::Development(_)))
-    );
+    assert!(updates.iter().all(|update| matches!(
+        update,
+        // The character's first pose comes with it (spec 0184, 4.2 R25).
+        Update::Add(_) | Update::Development(_) | Update::Pose { .. }
+    )));
     let added = presences(&updates);
     assert_eq!(added.len(), 1);
     assert_eq!(placed(&added[0]), (stands, WorldDistance::ZERO));
@@ -482,11 +484,11 @@ fn every_creature_in_the_room_is_reported() {
 
     let updates = session.updates();
 
-    assert!(
-        updates
-            .iter()
-            .all(|update| matches!(update, Update::Add(_) | Update::Development(_)))
-    );
+    assert!(updates.iter().all(|update| matches!(
+        update,
+        // The character's first pose comes with it (spec 0184, 4.2 R25).
+        Update::Add(_) | Update::Development(_) | Update::Pose { .. }
+    )));
     let added = presences(&updates);
     assert_eq!(added.len(), 2);
     for position in expected {

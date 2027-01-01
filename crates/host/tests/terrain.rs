@@ -135,7 +135,7 @@ fn east() -> Command {
 fn belief(update: &Update) -> Option<&Belief> {
     match update {
         Update::Add(belief) | Update::Change(belief) => Some(belief),
-        Update::Remove(_) | Update::Development(_) => None,
+        Update::Remove(_) | Update::Development(_) | Update::Pose { .. } => None,
     }
 }
 

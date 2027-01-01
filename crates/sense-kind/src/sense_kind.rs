@@ -12,11 +12,19 @@ pub enum SenseKind {
     /// it yet; it stands for a second sense in perception's tests (#169 fix 5), and a sense
     /// reports it once a step settles one (#179).
     Echolocation,
+    /// Feeling one's own body: where its parts are and how it is posed (Decision 0184-14).
+    /// Every creature has it, needing no ability of its own; exact for now.
+    Body,
 }
 
 impl SenseKind {
     /// Every sense, in order.
-    pub const ALL: [SenseKind; 3] = [SenseKind::Sight, SenseKind::Touch, SenseKind::Echolocation];
+    pub const ALL: [SenseKind; 4] = [
+        SenseKind::Sight,
+        SenseKind::Touch,
+        SenseKind::Echolocation,
+        SenseKind::Body,
+    ];
 }
 
 #[cfg(test)]

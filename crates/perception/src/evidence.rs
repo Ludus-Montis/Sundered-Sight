@@ -12,10 +12,14 @@ pub(crate) enum Evidence {
     Presence(SensedPresence),
     /// A terrain region, by its index: the same place whichever sense reports it.
     Region(RegionIndex),
+    /// The character's own body, felt by its body sense: one for the character (Decision
+    /// 0184-14).
+    OwnBody,
 }
 
 impl Evidence {
-    /// What `observation` is evidence of, if a belief is keyed by it: a presence or a place.
+    /// What `observation` is evidence of, if a belief is keyed by it: a presence, a place or
+    /// the character's own body.
     /// `None` for a contact, which perception judges by where it is instead (Decision 0130-3).
     pub(crate) fn of(observation: &Observation) -> Option<Self> {
         match &observation.noticed {
@@ -24,6 +28,7 @@ impl Evidence {
                 *number,
             ))),
             Noticed::Place(PlaceForm::Region(volume)) => Some(Self::Region(volume.region())),
+            Noticed::Body { .. } => Some(Self::OwnBody),
             Noticed::Contact { .. } => None,
         }
     }
