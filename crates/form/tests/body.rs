@@ -38,10 +38,15 @@ fn limb(length: f64) -> Shape {
     }
 }
 
+fn down() -> Direction {
+    Direction::from_components(0.0, 0.0, -1.0).expect("down is a direction")
+}
+
 fn part(parent: Option<usize>, joint: WorldDisplacement) -> BodyPart {
     BodyPart {
         parent: parent.map(part_id),
         joint,
+        along: down(),
         core: limb(0.4),
         elements: Vec::new(),
     }
@@ -58,6 +63,7 @@ fn legs() -> BodyShape {
         BodyPart {
             parent: None,
             joint: offset(0.0, 0.0, 0.0),
+            along: Direction::from_components(0.0, 0.0, 1.0).expect("up is a direction"),
             core: Shape::RoundBox {
                 half_extents: [metres(0.15), metres(0.1), metres(0.1)],
                 rounding: metres(0.03),
