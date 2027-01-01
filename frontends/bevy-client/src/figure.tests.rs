@@ -24,6 +24,14 @@ fn feet(x: f64, y: f64, z: f64) -> WorldPosition {
     WorldPosition::new(c(x), c(y), c(z))
 }
 
+fn up() -> Direction {
+    Direction::from_components(0.0, 0.0, 1.0).expect("up is a direction")
+}
+
+fn down() -> Direction {
+    Direction::from_components(0.0, 0.0, -1.0).expect("down is a direction")
+}
+
 fn limb(length: f64) -> Shape {
     Shape::RoundCone {
         length: metres(length),
@@ -37,6 +45,7 @@ fn legs() -> BodyShape {
         BodyPart {
             parent: None,
             joint: offset(0.0, 0.0, 0.0),
+            along: up(),
             core: Shape::RoundBox {
                 half_extents: [metres(0.15), metres(0.1), metres(0.1)],
                 rounding: metres(0.03),
@@ -46,6 +55,7 @@ fn legs() -> BodyShape {
         BodyPart {
             parent: Some(PartId::new(0)),
             joint: offset(0.1, 0.0, 0.0),
+            along: down(),
             core: limb(0.4),
             elements: vec![Element {
                 at: offset(0.0, -0.05, -0.2),
@@ -58,6 +68,7 @@ fn legs() -> BodyShape {
         BodyPart {
             parent: Some(PartId::new(1)),
             joint: offset(0.0, 0.0, -0.45),
+            along: down(),
             core: limb(0.4),
             elements: Vec::new(),
         },

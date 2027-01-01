@@ -777,7 +777,13 @@ person sits at its shape's eyes. Other presences keep their marker until a sense
 bodies. Crate-private, tested beside it: `figure::pieces(WorldPosition, &BodyShape, &Pose) ->
 Vec<Piece>`, one per core and element, each a `PieceShape` with its place and turn in Bevy's
 axes; `figure::eyes(WorldPosition, &BodyShape, &Pose) -> Option<Vec3>`. Cloud sessions can't
-compile the client, so its red is seen in CI.
+compile the client, so its red is seen in CI. As built in PR 8: a core's piece stands at its
+part's joint and its mesh runs along the part (a frustum for a cone, a box, a stretched sphere
+for an element); `draw` holds the latest pose each figure was sent (`Posed`), and
+`pose_figures`, after it, places the figure's pieces and its `Eyes`, so a figure drawn this
+frame is placed by the pose that came with it. Only the character's figure is `Character`, which
+the camera follows; every presence is `Standing`, which a change moves.
+`OrbitCamera::eye_and_aim` takes the figure's eyes, first person sitting there when it has them.
 
 ### Requirements and acceptance criteria
 ##### R14: Angles and turns (`quantities/tests/rotation.rs`)
