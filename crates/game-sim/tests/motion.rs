@@ -19,8 +19,8 @@ use game_sim::{
     intent::Intent,
     terrain::Terrain,
     world::{
-        Acuity, Capsule, EntityId, GRAVITY, Motion, Physique, SenseAbility, SpawnError, World,
-        WorldError,
+        Acuity, Capsule, EntityId, GRAVITY, Motion, Physique, SenseAbility, SpawnError, Trial,
+        World, WorldError,
     },
 };
 use quantities::{
@@ -317,6 +317,102 @@ fn a_landed_body_feels_the_ground_underfoot() {
 
     let contacts = world.contacts_of(creature).expect("the creature exists");
     assert!(contacts.underfoot.is_some(), "the floor is underfoot");
+}
+
+// R4a: In the air the whole body collides (found in play, 2027-01-01: falling through a step,
+// stuck in the trench's side, stuck on a wall mid-jump).
+
+/// Whether a body standing at `x` with the character's radius is clear of a face at `face`,
+/// approached from below x.
+fn short_of(face: f64, x: f64) -> bool {
+    x <= face - 0.25 + TOLERANCE
+}
+
+#[test]
+fn a_body_in_the_air_is_stopped_by_a_step_it_meets_below_its_top() {
+    let mut terrain = floor(1.0);
+    fill(&mut terrain, (2.0, -3.0, 0.0), (4.0, 3.0, 0.5));
+    let (mut world, creature) = spawned(terrain, at(1.6, 0.0, 0.3), MASS);
+
+    push(&mut world, creature, 300.0, 0.0, 0.0);
+    let mut lowest_over_the_step = f64::INFINITY;
+    for _ in 0..30 {
+        world.step();
+        let position = motion(&world, creature).position;
+        if position.x.metres() > 2.0 - 0.25 + TOLERANCE {
+            lowest_over_the_step = lowest_over_the_step.min(position.z.metres());
+        }
+    }
+    let landed = motion(&world, creature);
+
+    assert!(
+        lowest_over_the_step >= 0.5 - TOLERANCE,
+        "never inside the step: as low as {lowest_over_the_step} m past its face"
+    );
+    assert!(
+        short_of(2.0, landed.position.x.metres()),
+        "stopped at its side: {:?}",
+        landed.position
+    );
+    assert!(near(landed.position.z.metres(), 0.0, TOLERANCE) && landed.on_ground);
+}
+
+#[test]
+fn a_body_falling_into_a_trench_lands_clear_of_its_sides_and_walks_along_it() {
+    let mut terrain = Terrain::new(distance(SPACING)).expect("test spacing is valid");
+    fill(&mut terrain, (-10.0, -10.0, -2.0), (0.0, 10.0, 0.0));
+    fill(&mut terrain, (0.0, -10.0, -2.0), (0.75, 10.0, -1.25));
+    fill(&mut terrain, (0.75, -10.0, -2.0), (10.0, 10.0, 0.0));
+    let (mut world, creature) = spawned(terrain, at(-1.0, 0.0, 0.0), MASS);
+    intend(&mut world, creature, Intent::Move(east()));
+
+    run(&mut world, 60);
+    let landed = motion(&world, creature);
+    intend(&mut world, creature, Intent::Move(direction(0.0, 1.0, 0.0)));
+    run(&mut world, 30);
+    let walked = motion(&world, creature);
+
+    assert!(near(landed.position.z.metres(), -1.25, TOLERANCE) && landed.on_ground);
+    assert!(
+        short_of(0.75, landed.position.x.metres()),
+        "clear of the far side: {:?}",
+        landed.position
+    );
+    assert!(
+        walked.position.y.metres() - landed.position.y.metres() > 0.5,
+        "it walks along the trench: from {:?} to {:?}",
+        landed.position,
+        walked.position
+    );
+}
+
+#[test]
+fn a_body_steering_into_a_wall_in_the_air_slides_along_it() {
+    let mut terrain = floor(1.0);
+    fill(&mut terrain, (2.0, -5.0, 0.0), (3.0, 5.0, 5.0));
+    let (mut world, creature) = spawned(terrain, at(1.7, 0.0, 3.0), MASS);
+    world
+        .set_trial(
+            creature,
+            Trial {
+                air_steering: 0.3,
+                ..Trial::default()
+            },
+        )
+        .expect("the creature exists");
+    intend(&mut world, creature, Intent::Move(direction(1.0, 1.0, 0.0)));
+
+    push(&mut world, creature, 120.0, 120.0, 0.0);
+    run(&mut world, 15);
+    let slid = motion(&world, creature);
+
+    assert!(!slid.on_ground, "still in the air");
+    assert!(short_of(2.0, slid.position.x.metres()), "outside the wall");
+    assert!(
+        slid.position.y.metres() > 0.3,
+        "slid along it: {:?}",
+        slid.position
+    );
 }
 
 // R5: Pushes.
