@@ -521,7 +521,8 @@ motion and makes an intended pose from it, never moving the capsule (Decision 01
 parts give the capsule its size and mass, and the client is told the pose.
 
 ### Settled at its start (owner, 2027-01-01)
-Being settled one question at a time, from the open list below.
+Settled one question at a time, from the open list below, with mocks on a canvas shared with
+the owner.
 
 1. **A biped of 22 parts on 21 joints** (owner, 2027-01-01, choice C; Decision 0184-9): the
    pelvis, abdomen, lower and upper chest; a neck and the head; each side a collarbone, upper
@@ -633,17 +634,215 @@ Being settled one question at a time, from the open list below.
    and `api` carry a body without the solver; `game-sim` keeps a body per creature and reads
    everything from it. *Risks:* in Decision 0184-15's premortem.
 
+
+### Who writes what
+As for the slice (above): the agent writes this section, the red tests and the code, and
+walks the owner through each step with the code shown.
+
+### PRs
+Stacked on this spec's PR, each one step reviewable in a sitting, red tests first on each
+`feature/` branch. The owner merges them bottom-up, each into `main` once its base has merged.
+1. **Angles and turns** in `quantities`: `Angle`, `Rotation`, `Acceleration` (R14).
+2. **A body's shape and pose** as plain data in `form` (R15).
+3. **`anatomy`: the plan and a body** from its height, mass and sliders; parts, elements,
+   masses, flesh limits, and the values a body gives; the crate registered as headless
+   (R16 to R18).
+4. **`anatomy`: the exact start**: standing, the gait in any direction, the look, the lean,
+   the crouch and the tuck (R19, R21).
+5. **`anatomy`: the refinement** (R20, R21).
+6. **The simulation keeps a body,** and content gives it: de Leva's plan, its presets, and
+   the character's sliders in place of its authored values (R22, R23, R27).
+7. **The body sense,** perception and the pose update (R24, R25).
+8. **The client draws the figure** in place of the capsule marker (R26).
+
+### Public API the tests assume
+
+##### `quantities`
+| Item | Shape |
+|---|---|
+| `spatial::Angle` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`: radians, finite. `from_radians(f64)`, `from_degrees(f64) -> Result<Angle, AngleError>`; `radians`, `degrees`; `ZERO`; `scaled_by(f64)`, `plus`, `less` |
+| `spatial::Rotation` | `Copy`, `Debug`, `PartialEq`: a unit quaternion, kept unit by its constructors. `IDENTITY`; `about(Direction, Angle)`; `then(self, Rotation) -> Rotation` (this, then that); `inverse`; `apply(self, WorldDisplacement) -> WorldDisplacement`; `angle_to(self, Rotation) -> Angle`; `towards(self, Rotation, f64) -> Rotation`, a share of the way (for frames between ticks). Its trigonometry through `libm` (Decision 0184-4) |
+| `motion::Acceleration` | `Copy`, `Debug`, `PartialEq`: a vector in m/s². `between(Velocity, Velocity, SimDuration) -> Acceleration`; `x`, `y`, `z`; `horizontal`; `ZERO` |
+
+##### `form`: a body's shape and pose (Decision 0184-15 point 3)
+| Item | Shape |
+|---|---|
+| `PartId` | `Copy`, `Debug`, `Eq`, `Ord`: a part's place in its body, parents before children |
+| `Shape` | Plain data: `RoundCone { length, start_radius, end_radius }` (along the part, from its joint), `RoundBox { half_extents: [WorldDistance; 3], rounding }`, `Ellipsoid { radii: [WorldDistance; 3] }` |
+| `Element` | Plain data: `at: WorldDisplacement` and `turn: Rotation` in its part's frame, `shape: Shape` (an ellipsoid) |
+| `BodyPart` | Plain data: `parent: Option<PartId>`, `joint: WorldDisplacement` (where it hangs from its parent, in the parent's frame), `core: Shape`, `elements: Vec<Element>` |
+| `BodyShape` | `Clone`, `Debug`, `PartialEq`. `new(Vec<BodyPart>) -> Result<BodyShape, BodyShapeError>`: one root, first; every parent before its child; at most `MAX_PARTS` (32). `parts(&self) -> &[BodyPart]`; `place(&self, &Pose) -> Placements`: where each part is, from its feet, in the body's frame |
+| `Pose` | `Copy`, `Debug`, `PartialEq`, of fixed size (no heap: Decision 0184-14 point 2). `new(root: Placement, turns: &[Rotation]) -> Result<Pose, PoseError>`: a turn per part but the root, at most `MAX_PARTS`. `root`, `turn(PartId) -> Option<Rotation>`, `towards(&self, &Pose, f64) -> Pose` |
+| `Placement` | Plain data: `at: WorldDisplacement`, `turn: Rotation` |
+| `Placements` | Each part's `Placement`, by `PartId`: `get(PartId) -> Option<Placement>`; `iter` |
+
+##### `anatomy` (Decision 0184-15)
+| Item | Shape |
+|---|---|
+| `Plan` | The structure of a body plan (Decision 0184-10): `Plan::new(PlanParts) -> Result<Plan, PlanError>`, from plain data content fills (`PlanPart`: name, parent, de Leva's length, mass and centre-of-mass shares, core shape, joint limits, the share a joint follows a neighbour by, its elements and the sliders sizing them; `SliderRange` per slider). A joint whose limit alone decides, with no flesh to meet, says so; a plan that leaves a joint neither is refused (`PlanError::UncoveredJoint`) |
+| `Build` | Plain data: `height: WorldDistance`, `mass: Mass`, `sliders: BTreeMap<Slider, f64>` (unnamed sliders at 1) |
+| `Slider` | The sliders, one enum (Decisions 0184-10, 0184-12, 0184-13): `ShoulderWidth`, `HipWidth`, `WaistWidth`, `WaistHeight`, `LegLength`, `KneeHeight`, `ArmLength`, `ChestDepth`, `ChestSize`, `ChestSpread`, `ChestHeight`, `ChestProjection`, `BellySize`, `BellyHeight`, `SeatSize`, `SeatWidth`, `SeatProjection`, `UpperBack`, `ArmMuscle`, `ArmFat`, `LegMuscle`, `LegFat`, `MuscleQuality` |
+| `Body` | `Plan::build(&self, &Build) -> Result<Body, BuildError>`; `BuildError::OutOfRange { slider, value, range }`. `shape(&self) -> &Arc<BodyShape>`; `mass_of(PartId) -> Mass` (summing to the build's mass); `range_of(PartId) -> JointRange` (its limits, narrowed where its flesh meets); `rest(&self) -> Pose` |
+| The values a body gives (Decision 0184-13) | On `Body`: `height`, `capsule_radius`, `step_height` (the knee's height), `leg_length` (the hip's), `tuck` (how far the tuck pose lifts the feet), `mantle_reach` (the upper chest's height), `strength: Force`, `walking_speed`, `running_speed: Speed`, `turn_rate: TurnRate`. The constants behind them in `anatomy::tuning` |
+| `Moving` | Plain data, the solver's input, filled by `game-sim` (Decision 0184-15 point 2): `velocity`, `acceleration` (from the legs only, never a push), `facing`, `look: Option<Direction>`, `on_ground`, `running`, `charge: Option<f64>` (the jump's, 0 to 1), `rising: Option<f64>` (the tuck's share in the air) |
+| `Ground` | A trait `game-sim` implements from its terrain: `height_at(x, y) -> Option<WorldCoordinate>`, the ground's top under a planned foot |
+| `Poser` | One creature's pose over time: `Poser::new(&Body)`; `next(&mut self, &Body, &Moving, &impl Ground, SimDuration) -> Pose`, the intended pose this tick; its gait's planted feet carried from tick to tick, nothing else. `refining(bool)`: the whole-body rounds on or off (Decision 0184-11 point 4), on by default. `planted(&self) -> [Option<WorldPosition>; 2]`: where each foot is planted, for tests |
+| `overlaps(&Body, &Pose) -> Vec<(PartId, PartId)>` | The shapes that overlap beyond the tolerance, neighbours' cores excepted (want 8); empty for a good pose |
+
+##### `game_sim`
+| Item | Shape |
+|---|---|
+| `World::spawn_embodied(&mut self, WorldPosition, Body, senses) -> Result<EntityId, SpawnError>` | A creature with a body: its `Physique` from the body (Decision 0184-13), its pose made each step. `spawn_creature(at, Physique)` stays for a creature of capsule alone, as 4.1 built it, for the movement rules' tests |
+| `World::body_of(&self, EntityId) -> Option<&Body>`, `World::pose_of(&self, EntityId) -> Option<Pose>` | The creature's body and its intended pose after the last step; `None` for one of capsule alone. The actual pose equals it until 4.3 (Decision 0157-2 point 3) |
+| `Capsule` | Gains `step_height` back as a field, set from the body; `KNEE_SHARE` goes |
+| `Physique` | Gains `legs`, `tuck` and `mantle_reach` (`WorldDistance`); `LEG_SHARE`, `TUCK_SHARE` and `MANTLE_REACH_SHARE` go. `Physique::of(&Body, senses)` |
+| `World::charge_of(&self, EntityId) -> Option<f64>` | How far a held jump is charged, 0 to 1, for the pose |
+
+##### `sense_kind`, `observation`, `senses`, `view`, `api`, `host`
+| Item | Shape |
+|---|---|
+| `SenseKind::Body` | The body sense (Decision 0184-14), in `ALL` |
+| `Noticed::Body { shape: Arc<BodyShape>, pose: Pose, position: PerceivedPosition }` | What the body sense makes out: its observer's own body, exactly |
+| `senses::BodySense` | `BodySense::new(EntityId)`: notices its observer's body each tick, and nobody else's. Sight no longer reports its own observer (spec 0006 3a.2's THROWAWAY ends) |
+| `BeliefContent::Presence` | Gains `own_body: Option<Arc<BodyShape>>`: the character's own body, felt by its body sense; `None` for any other presence |
+| `Update::Pose { id: BeliefId, pose: Pose }` | Sent each frame the pose differs from the last shown; the host's frames between ticks turn each joint a share of the way (`Pose::towards`) |
+
+##### `game` and the content
+`content/base/body.json5` holds the biped's plan: its parts, joints, limits, elements and
+sliders, de Leva's shares with the splits noted, and the two presets (`male`, `female`). The
+character in `room.json5` loses `radius`, `strength`, `turn_rate`, `walking_speed` and
+`running_speed`, and gives `body: { preset, height, mass, sliders }`, its height and mass
+moving in;
+each is checked, a slider out of its range refused naming it and the file.
+`each_invalid_value_is_refused_with_its_file` gains them.
+
+##### `bevy-client`
+The character's presence with `own_body` is drawn as one simple shape per part and element,
+placed by its latest pose, in place of the marker capsule; the camera follows it, and first
+person sits at the head's eyes. Other presences keep their marker until a sense gives their
+bodies.
+
+### Requirements and acceptance criteria
+##### R14: Angles and turns (`quantities/tests/rotation.rs`)
+- An angle refuses what isn't finite; degrees and radians agree. [`an_angle_is_finite`, `degrees_and_radians_agree`]
+- A turn about an axis turns a displacement as the right hand does; a turn then its inverse
+  is none; turning a share of the way lands between, at the ends on each.
+  [`a_turn_turns_by_the_right_hand`, `a_turn_then_its_inverse_is_none`, `a_share_of_the_way_lies_between`]
+- An acceleration is the change of velocity over the time. [`acceleration_is_the_change_over_the_time`]
+
+##### R15: A body's shape and pose (`form/tests/body.rs`)
+- A shape with its parents out of order, two roots, or more than 32 parts is refused.
+  [`a_body_shape_needs_its_parents_first`, `a_body_shape_has_one_root`, `a_body_shape_has_at_most_32_parts`]
+- At rest every part hangs where its joint puts it; a turn at one joint moves that part and
+  those below it, nothing else. [`at_rest_parts_hang_from_their_joints`, `a_turn_moves_only_what_hangs_below`]
+- A pose a share of the way to another turns each joint that share.
+  [`a_pose_between_two_turns_each_joint_between`]
+
+##### R16: A plan and a body (`anatomy/tests/body.rs`)
+- A body's parts' masses sum to its mass. [`the_parts_weigh_what_the_body_does`]
+- At rest it stands its height, from the soles to the top of the head.
+  [`at_rest_a_body_stands_its_height`]
+- Left and right mirror each other. [`left_and_right_mirror`]
+- A slider outside its range is refused, naming it. [`a_slider_out_of_its_range_is_refused`]
+- Fat adds mass and size but no strength; muscle quality adds strength but no mass or size.
+  [`fat_weighs_but_doesnt_push`, `muscle_quality_pushes_but_doesnt_weigh`]
+- An element near zero all but vanishes. [`an_element_near_zero_all_but_vanishes`]
+- A plan that leaves a joint neither flesh-limited nor marked as its limit's alone is
+  refused. [`a_plan_covers_every_joint`]
+
+##### R17: Flesh limits (`anatomy/tests/flesh.rs`; Decision 0184-12 point 5)
+- A knee bends until calf meets thigh back, and less on a more muscular leg.
+  [`a_knee_bends_until_calf_meets_thigh`, `more_leg_muscle_bends_the_knee_less`]
+- At every joint's limit either flesh meets, or the plan marks it as the limit's alone.
+  [`every_joint_is_limited_by_flesh_or_its_own_limit`]
+- No two shapes overlap at rest, neighbours' cores excepted. [`nothing_overlaps_at_rest`]
+
+##### R18: The values a body gives (`anatomy/tests/movement.rs`; Decision 0184-13)
+- The step height is the knee's height, the legs the hip's. [`the_step_is_the_knee`, `the_legs_are_the_hip`]
+- Walking is √(¼·g·L) and running √(g·L) for leg length L.
+  [`walking_and_running_come_from_the_legs`]
+- Strength follows the legs' muscle times its quality; a body twice as heavy in fat is no
+  stronger. [`strength_follows_muscle_and_its_quality`]
+- The turn rate falls as the body's resistance to turning grows. [`a_body_harder_to_turn_turns_slower`]
+- The capsule's radius holds the standing figure with its arm swing.
+  [`the_capsule_holds_the_standing_figure`]
+
+##### R19: The exact start (`anatomy/tests/pose.rs`)
+- Standing still, the pose doesn't change from tick to tick, feet flat, hips over them (want 1).
+  [`standing_still_holds_still`]
+- Walking, a planted foot doesn't move until it lifts, and every placement lies within 98%
+  of the leg's reach. [`a_planted_foot_stays_put`, `every_step_is_within_reach`]
+- Stopping ends on a closing step, both feet planted. [`stopping_closes_the_feet`]
+- Sideways the feet never cross; backwards the strides are shorter than forwards at the same
+  speed. [`sideways_the_feet_never_cross`, `backwards_strides_are_shorter`]
+- The head takes the look up to the neck's limits, then the upper spine a share; it turns no
+  faster than its rate. [`the_head_follows_the_look_within_the_neck`, `the_head_turns_at_its_rate`]
+- Speeding up leans the body forward by the share of arctan(a/g), into a turn towards its
+  centre, and not at all at a steady speed. [`speeding_up_leans_forward`, `a_turn_leans_in`, `a_steady_walk_doesnt_lean`]
+- A held jump's crouch deepens with the charge, to the flesh-limited depth at full, and in
+  the air the feet lift by the tuck. [`the_crouch_deepens_with_the_charge`, `the_tuck_lifts_the_feet`]
+- A step up and down the dungeon's 0.5 m steps plants each foot on the ground under it.
+  [`steps_plant_each_foot_on_its_ground`]
+
+##### R20: The refinement (`anatomy/tests/refine.rs`; Decision 0184-11)
+- Turned off, the pose is the exact start's. [`without_the_refinement_the_pose_is_the_start`]
+- Turned on, planted feet stay exactly where the start put them, and every joint within its
+  range. [`the_refinement_keeps_planted_feet`, `the_refinement_keeps_every_joint_in_range`]
+- Speeding up, the refined pose's centre of mass is nearer its balance point than the start's.
+  [`the_refinement_balances_better`]
+- The same input gives the same pose, and a pose depends on this tick's input and the
+  planted feet only. [`the_same_input_gives_the_same_pose`]
+
+##### R21: Nothing passes through (`anatomy/tests/overlap.rs`; want 8)
+- Through a walk, a run, a strafe each way, the crouch and the tuck, nothing overlaps, and
+  every pose stays inside the capsule. [`nothing_overlaps_in_any_gait`, `every_pose_stays_in_the_capsule`]
+
+##### R22: The simulation keeps a body (`game-sim/tests/body.rs`)
+- An embodied creature's capsule and movement values are its body's.
+  [`an_embodied_creature_moves_as_its_body_gives`]
+- Each step gives it a pose; a creature of capsule alone has none.
+  [`each_step_poses_an_embodied_creature`, `a_capsule_alone_has_no_pose`]
+- A push leans nothing in the pose that step. [`a_push_leans_nothing`]
+- A held jump's charge is readable, and shows in the pose. [`a_held_jump_charges`]
+
+##### R23: The content (`game/tests/content.rs`)
+- The character stands 1.8 m, its hips near 0.93 m, its capsule about 0.24 m round, and it
+  derives 1.5 m/s walking, 3.0 m/s running, about 500 N and about a turn a second, within 5%.
+  [`the_character_moves_as_it_did`]
+- Its step is at least the dungeon's 0.5 m, and a full jump clears it by the margin (4.1
+  point 10). [`the_character_still_takes_the_steps`]
+- The plan's splits sum back to de Leva's segments. [`the_splits_sum_back`]
+- Both presets build, and a slider out of range is refused with its file.
+  [`both_presets_build`, `each_invalid_value_is_refused_with_its_file`]
+
+##### R24: The body sense (`senses/tests/body_sense.rs`)
+- It notices its observer's own body, shape and pose exactly, and nobody else's.
+  [`the_body_sense_feels_its_own_body`, `the_body_sense_feels_no_one_else`]
+- Sight no longer reports its own observer. [`sight_doesnt_see_its_observer`]
+
+##### R25: Perception and updates (`host/tests/session.rs`)
+- The character's presence belief carries its own body. [`the_character_knows_its_own_body`]
+- A pose update comes each frame the pose changes, none while it holds still, and frames
+  between ticks lie between the ticks' poses. [`the_pose_is_sent_as_it_changes`, `frames_pose_between_ticks`]
+
+##### R26: The figure drawn (`bevy-client/src/figure.tests.rs`)
+- A presence with its own body is drawn as one shape per part and element, placed by the
+  pose; the marker capsule goes. [`the_figure_has_a_shape_per_part_and_element`]
+- The camera follows the figure, and first person sits at the head's eyes.
+  [`first_person_sits_at_the_eyes`]
+
+##### R27: The dungeon plays as before (`game/tests/walk.rs`, `sundered-sight/tests/launch.rs`)
+- The room's walk, the trench's jump and fall, and the steps pass as in 4.1, with the
+  body's values. (4.1's R11 tests, unchanged.)
+
+### Done when
+The headless crates' and the client's tests pass, clippy is clean, and in
+`cargo run -p sundered-sight` a jointed figure stands still without trembling, walks, runs,
+strafes and backs up with planted feet, leans into starts and turns, looks round with its
+head, crouches as a jump charges and tucks in the air, in place of the capsule.
 ## Open, settled at the start of each step
 - **4.1:** settled above.
-- **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
-  extent (#57); leaning into turns and with speed, from facing's turn rate (owner,
-  2026-12-31); the head following the camera's look within the neck's range, and the gait
-  stepping sideways and back for point 9's strafing (owner, 2027-01-01); a jump's charge
-  shown on the legs, as a crouch (owner, 2027-01-01); and what the parts then give in
-  place of today's content values and stand-in shares (owner, 2027-01-01): height and
-  radius, mass and its spread, the legs' strength, the turn rate, the step height (the knee,
-  `KNEE_SHARE`), the legs and the tuck (`LEG_SHARE`, `TUCK_SHARE`), the mantle's reach
-  (`MANTLE_REACH_SHARE`), and the walking and running speeds.
+- **4.2:** settled above.
 - **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141);
   hands put out before walking into a wall, by sight or first contact (owner, 2026-12-31;
   #140, #141); a low catch of a ledge as a stumble that regathers footing by the legs, not a
