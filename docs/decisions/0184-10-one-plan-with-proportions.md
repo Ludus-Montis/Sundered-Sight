@@ -14,7 +14,7 @@
    height (the thigh against the shin), arm length and chest depth. Its flesh, on the surface
    elements (Decision 0184-12): the chest's size, spread, height and projection; the belly's
    size and height; the seat's size, width and projection; the upper back; and muscle and fat
-   for the arms and for the legs. The parts' sizes and masses follow from them. Finer shaping
+   for the arms and for the legs, with the muscle's quality (Decision 0184-13). The parts' sizes and masses follow from them. Finer shaping
    that changes no volume to speak of (nipples, dimples, folds, smoothing, style) is the drawn
    rig's, within the physical surface's tolerance (point 5).
 3. **Each proportion has a range,** and content refuses a body outside it. The parts' masses

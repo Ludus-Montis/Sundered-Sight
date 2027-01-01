@@ -559,6 +559,14 @@ Being settled one question at a time, from the open list below.
    owner's canvas. *Risks:* a lean or reach leaving the circle (guard: a test that the walk's
    and lean's poses stay inside it); the radius jumping with the sliders (guard: tested
    against the dungeon's 2 m doors across their ranges).
+6. **Every movement value comes from the parts** (owner, 2027-01-01, choice A; Decision
+   0184-13): the step height from the knee, the legs from the hip, the tuck from the tuck
+   pose within the flesh's limits, the mantle's reach from the upper chest, mass and its
+   spread from the parts, strength from the legs' muscle times its quality, speeds from leg
+   length (the Froude number), and the turn rate from strength against the body's resistance
+   to turning. Muscle quality is a slider of its own, so strength isn't read off looks alone.
+   Constants in `tuning.rs` keep today's character at today's values. *Risks:* in Decision
+   0184-13's premortem.
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
