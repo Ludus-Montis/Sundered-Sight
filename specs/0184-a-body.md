@@ -614,6 +614,15 @@ Being settled one question at a time, from the open list below.
    development line's THROWAWAY markers goes with it. *Risks:* a shallow crouch on a strong
    heavy body (true of the body; 4.3's powered legs tie push to crouch); arms leaving the
    capsule (guard: point 5's test covers the crouch).
+12. **The plan's default shares come from de Leva (1996)** (owner, 2027-01-01, choice A):
+   each segment's length, mass and centre of mass as shares of height and mass, with its
+   male and female values as the two presets (Decision 0184-10 point 4), its upper, middle
+   and lower trunk matching the chest, abdomen and pelvis. The parts it lacks (the neck, the
+   collarbones, the toes, the chest's two halves) are splits of its segments, written in
+   content with their source, and summing back to them. *Risks:* every preset athletic, as
+   its subjects were (guard: the build, muscle and fat sliders); splits that look wrong in
+   play (guard: a test that they sum back); lengths misread between joint centres and
+   segment ends (guard: a test that the character stands 1.8 m with its hips near 0.93 m).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
