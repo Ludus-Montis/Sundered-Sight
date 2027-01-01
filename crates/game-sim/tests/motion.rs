@@ -259,6 +259,34 @@ fn a_heavier_body_is_slower_to_start() {
     ));
 }
 
+#[test]
+fn stepping_down_beside_a_lip_brushes_clear_of_it() {
+    // A floor at 0 m west of x 0; east of it an upper step at -0.25 m north of y 1 m and a
+    // lower one at -0.75 m south of it. Standing on the upper step, the body's rim reaches over
+    // the floor's lip, a step there; a step down, the same lip is a wall beside it (found in
+    // play, 2027-01-01: the trench's stairs, at (13.65, 6.00, -0.25) walking 226°).
+    let mut terrain = Terrain::new(distance(SPACING)).expect("test spacing is valid");
+    fill(&mut terrain, (-5.0, -5.0, -1.0), (0.0, 5.0, 0.0));
+    fill(&mut terrain, (0.0, 1.0, -1.0), (5.0, 5.0, -0.25));
+    fill(&mut terrain, (0.0, -5.0, -1.0), (5.0, 1.0, -0.75));
+    let (mut world, creature) = spawned(terrain, at(0.4, 1.2, -0.25), MASS);
+    let south_west = direction(-1.0, -1.0, 0.0);
+    world
+        .look(creature, south_west)
+        .expect("the creature exists");
+    intend(&mut world, creature, Intent::Move(south_west));
+
+    run(&mut world, 60);
+    let walked = motion(&world, creature).position;
+
+    assert!(
+        near(walked.z.metres(), -0.75, TOLERANCE),
+        "down on the lower step: {walked:?}"
+    );
+    assert!(walked.y.metres() < 0.5, "and on south: {walked:?}");
+    assert!(short_of(0.0, -walked.x.metres()) || walked.x.metres() >= 0.25 - TOLERANCE);
+}
+
 // R4: Falls.
 
 #[test]
