@@ -643,3 +643,22 @@ fn the_session_shows_the_trial_as_a_development_line() {
         assert!(changed.contains(shown), "{changed:?} shows {shown:?}");
     }
 }
+
+#[test]
+fn the_development_line_shows_the_characters_speed() {
+    let mut session = real_session();
+    let standing = development_lines(&session.updates());
+
+    session.command(east());
+    play(&mut session, SECOND);
+    let walking = development_lines(&session.updates());
+
+    assert!(
+        standing.iter().any(|line| line.contains("speed 0.0 m/s")),
+        "standing still: {standing:?}"
+    );
+    assert!(
+        walking.last().is_some_and(|line| line.contains("speed 1.5 m/s")),
+        "at walking speed: {walking:?}"
+    );
+}
