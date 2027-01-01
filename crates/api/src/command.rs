@@ -7,4 +7,38 @@ pub enum Command {
     Move(Direction),
     /// Stop trying to move.
     Stop,
+    /// The press of a jump: holding it sets the push (spec 0184, 4.1 point 2).
+    BeginJump,
+    /// The release of a jump: it launches.
+    Jump,
+    /// A development command, to try things out while playing.
+    Develop(Develop),
+}
+
+// THROWAWAY until 4.3's hits and the owner's choice of jump (spec 0184, 4.1 points 3 and 4):
+// pushes come from hits then, and the trial's toggles go once its choices are made.
+/// A command for trying things out while playing: never part of the game.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Develop {
+    /// Push the character from that side of where it faces, at the session's strength.
+    Push(Side),
+    /// Try the next style of jump.
+    CycleJumpStyle,
+    /// Turn steering in the air on or off.
+    ToggleAirSteering,
+    /// Turn weighted walking on or off.
+    ToggleWeighted,
+}
+
+/// A side of the character, by where it faces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// Ahead of it: a push from here moves it back.
+    Front,
+    /// To its left: a push from here moves it to its right.
+    Left,
+    /// To its right.
+    Right,
+    /// Behind it: a push from here moves it forward.
+    Behind,
 }

@@ -11,7 +11,7 @@ mod frontend_error;
 mod session;
 mod update;
 
-pub use command::Command;
+pub use command::{Command, Develop, Side};
 pub use frontend::Frontend;
 pub use frontend_error::FrontendError;
 pub use session::Session;

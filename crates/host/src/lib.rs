@@ -4,6 +4,7 @@
 
 mod actor;
 mod clock;
+mod development;
 mod interpolator;
 mod keyframe_pair;
 mod keyframes;
@@ -13,6 +14,7 @@ mod shown;
 
 use std::time::Duration;
 
+pub use development::Development;
 pub use play_session::PlaySession;
 
 use actor::Actor;

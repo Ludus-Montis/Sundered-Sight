@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::{Actor, Clock, Interpolator, Shown};
+use super::{Actor, Clock, Development, Interpolator, Shown, development};
 use api::{Command, Session, Update};
 use game_sim::{
     intent::Intent,
@@ -17,6 +17,8 @@ pub struct PlaySession {
     clock: Clock,
     interpolator: Interpolator,
     shown: Shown,
+    /// What the development commands use (THROWAWAY, spec 0184, 4.1 points 3 and 4).
+    development: Development,
 }
 
 impl PlaySession {
@@ -36,9 +38,20 @@ impl PlaySession {
             clock: Clock::default(),
             interpolator: Interpolator::default(),
             shown: Shown::default(),
+            development: Development::default(),
         };
         session.sense()?; // UnknownEntity if `character` isn't a creature (R5)
         Ok(session)
+    }
+
+    // THROWAWAY until 4.3's hits and the owner's choice of jump (spec 0184, 4.1 points 3, 4).
+    /// This session, its development commands using `development`.
+    #[must_use]
+    pub fn developing_with(self, development: Development) -> Self {
+        Self {
+            development,
+            ..self
+        }
     }
 
     /// One tick's sensing: the character senses the world, and the interpolator records
@@ -52,13 +65,17 @@ impl PlaySession {
 
 impl Session for PlaySession {
     fn command(&mut self, command: Command) {
-        let intent = match command {
-            Command::Move(direction) => Intent::Move(direction),
-            Command::Stop => Intent::Stop,
+        let body = self.character.body();
+        let world = &mut self.world;
+        // None of these can fail while the character keeps its body, a creature `new` checked;
+        // what a session does once that link can break (death, possession) is #27 and #30.
+        let _ = match command {
+            Command::Move(direction) => self.character.intend(world, Intent::Move(direction)),
+            Command::Stop => self.character.intend(world, Intent::Stop),
+            Command::BeginJump => world.begin_jump(body),
+            Command::Jump => world.jump(body),
+            Command::Develop(command) => development::apply(world, body, self.development, command),
         };
-        // Can't fail while the character keeps its body, a creature `new` checked; what a
-        // session does once that link can break (death, possession) is #27 and #30.
-        let _ = self.character.intend(&mut self.world, intent);
     }
 
     fn advance(&mut self, elapsed: Duration) {

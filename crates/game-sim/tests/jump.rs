@@ -1,0 +1,448 @@
+//! Spec 0184, 4.1 R7 and R9: the jump (`specs/0184-a-body.md`): its push set by how long it is
+//! held, committed in the air, needing the ground or a moment after leaving it; and the
+//! trial's other styles, steering in the air and unweighted walking (THROWAWAY until the owner
+//! chooses, point 3).
+//!
+//! Written before the implementation. A soil floor with its top at 0 m spans x and y from -10 m
+//! to 10 m, on a 0.25 m grid. The body is the character's: 1.8 m tall, 0.25 m round, stepping
+//! 0.5 m, 80 kg, 500 N, walking at 1.5 m/s. Its full push is its strength for half a second,
+//! 250 N·s: 3.125 m/s, about 0.5 m high.
+#![expect(
+    clippy::expect_used,
+    reason = "test helpers fail the test on invalid fixtures"
+)]
+
+use game_sim::materials::{
+    Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
+};
+use game_sim::{
+    intent::Intent,
+    terrain::Terrain,
+    world::{Acuity, Capsule, EntityId, GRAVITY, JumpStyle, Physique, SenseAbility, Trial, World},
+};
+use quantities::{
+    motion::{Force, Mass, Speed, TurnRate},
+    spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
+};
+use sense_kind::SenseKind;
+use std::num::NonZeroU16;
+
+const MASS: f64 = 80.0;
+const STRENGTH: f64 = 500.0;
+/// The full push lasts half a second of the legs' strength.
+const PUSH_SECONDS: f64 = 0.5;
+/// Ticks of holding that reach the full push: a quarter of a second, rounded up.
+const FULL_HOLD: u32 = 8;
+/// Where the trench begins along x, and how wide it is (spec 0184, 4.1 point 5).
+const EDGE: f64 = 2.0;
+const TRENCH: f64 = 0.75;
+
+fn materials() -> Materials {
+    let substance = |hardness| Substance {
+        hardness: Hardness::from_scale(hardness).expect("test hardness is on the scale"),
+        roughness: Fraction::new(0.5).expect("test fraction lies from 0 to 1"),
+        coarseness: Fraction::new(0.5).expect("test fraction lies from 0 to 1"),
+        slipperiness: Fraction::new(0.2).expect("test fraction lies from 0 to 1"),
+    };
+    Materials::new(
+        vec![(
+            "earth".to_owned(),
+            Appearance {
+                colour: SrgbColour {
+                    red: 0x9e,
+                    green: 0x6b,
+                    blue: 0x3d,
+                },
+                substance: substance(1.0),
+            },
+        )],
+        vec![(
+            "soil".to_owned(),
+            MaterialEntry {
+                substance: substance(1.0),
+                appearance: "earth".to_owned(),
+            },
+        )],
+    )
+    .expect("the test materials are valid")
+}
+
+fn soil() -> MaterialId {
+    materials()
+        .material_named("soil")
+        .expect("the test materials have soil")
+}
+
+fn at(x: f64, y: f64, z: f64) -> WorldPosition {
+    let c = |m| WorldCoordinate::from_metres(m).expect("test value is a coordinate");
+    WorldPosition::new(c(x), c(y), c(z))
+}
+
+fn distance(metres: f64) -> WorldDistance {
+    WorldDistance::from_metres(metres).expect("test value is a distance")
+}
+
+fn east() -> Direction {
+    Direction::from_components(1.0, 0.0, 0.0).expect("test value is a direction")
+}
+
+fn body(mass: f64) -> Physique {
+    let acuity = SenseAbility {
+        acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+    };
+    Physique {
+        capsule: Capsule {
+            height: distance(1.8),
+            radius: distance(0.25),
+            step_height: distance(0.5),
+            mass: Mass::from_kilograms(mass).expect("test value is a mass"),
+        },
+        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
+        strength: Force::from_newtons(STRENGTH).expect("test value is a force"),
+        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
+        senses: [(SenseKind::Touch, acuity)].into_iter().collect(),
+    }
+}
+
+fn fill(terrain: &mut Terrain, min: (f64, f64, f64), max: (f64, f64, f64)) {
+    let region = WorldBounds::new(at(min.0, min.1, min.2), at(max.0, max.1, max.2))
+        .expect("test bounds are ordered");
+    terrain
+        .fill(region, soil())
+        .expect("test fills have volume");
+}
+
+fn floor() -> Terrain {
+    let mut terrain = Terrain::new(distance(0.25)).expect("test spacing is valid");
+    fill(&mut terrain, (-10.0, -10.0, -1.0), (10.0, 10.0, 0.0));
+    terrain
+}
+
+/// The floor with a trench across it from `EDGE`, `TRENCH` wide and 1.25 m deep.
+fn trench() -> Terrain {
+    let mut terrain = Terrain::new(distance(0.25)).expect("test spacing is valid");
+    fill(&mut terrain, (-10.0, -10.0, -2.0), (EDGE, 10.0, 0.0));
+    fill(
+        &mut terrain,
+        (EDGE, -10.0, -2.0),
+        (EDGE + TRENCH, 10.0, -1.25),
+    );
+    fill(
+        &mut terrain,
+        (EDGE + TRENCH, -10.0, -2.0),
+        (10.0, 10.0, 0.0),
+    );
+    terrain
+}
+
+fn world_on(terrain: Terrain, at_: WorldPosition, mass: f64) -> (World, EntityId) {
+    let mut world = World::new(terrain, materials());
+    let creature = world
+        .spawn_creature(at_, body(mass))
+        .expect("the test spawns in free space");
+    (world, creature)
+}
+
+fn standing() -> (World, EntityId) {
+    world_on(floor(), at(0.0, 0.0, 0.0), MASS)
+}
+
+fn height(world: &World, creature: EntityId) -> f64 {
+    world
+        .motion_of(creature)
+        .expect("the creature exists")
+        .position
+        .z
+        .metres()
+}
+
+/// Holds a jump for `ticks`, releases it, and returns the highest the feet rose.
+fn jump_held(world: &mut World, creature: EntityId, ticks: u32) -> f64 {
+    world.begin_jump(creature).expect("the creature exists");
+    for _ in 0..ticks {
+        world.step();
+    }
+    world.jump(creature).expect("the creature exists");
+    peak(world, creature)
+}
+
+/// Steps two seconds and returns the highest the feet rose meanwhile.
+fn peak(world: &mut World, creature: EntityId) -> f64 {
+    let mut highest = height(world, creature);
+    for _ in 0..60 {
+        world.step();
+        highest = highest.max(height(world, creature));
+    }
+    highest
+}
+
+fn full_height(mass: f64) -> f64 {
+    let push = STRENGTH * PUSH_SECONDS;
+    push * push / (2.0 * GRAVITY * mass * mass)
+}
+
+// R7: The jump.
+
+#[test]
+fn a_full_jump_rises_by_its_push_over_its_mass() {
+    let (mut world, creature) = standing();
+
+    let rose = jump_held(&mut world, creature, FULL_HOLD);
+
+    assert!((rose - full_height(MASS)).abs() <= 0.01, "rose {rose} m");
+    assert!(height(&world, creature).abs() <= 1e-9, "and landed");
+}
+
+#[test]
+fn a_longer_hold_jumps_higher_up_to_the_full_push() {
+    let rise = |ticks| {
+        let (mut world, creature) = standing();
+        jump_held(&mut world, creature, ticks)
+    };
+
+    let (tap, half, full, longer) = (rise(0), rise(4), rise(FULL_HOLD), rise(20));
+
+    assert!(tap > 0.0, "a tap hops");
+    assert!(tap < half && half < full, "{tap} < {half} < {full}");
+    assert!(
+        (longer - full).abs() <= 1e-9,
+        "no higher than the full push"
+    );
+}
+
+#[test]
+fn a_heavier_body_jumps_lower() {
+    let (mut world, creature) = world_on(floor(), at(0.0, 0.0, 0.0), 2.0 * MASS);
+
+    let rose = jump_held(&mut world, creature, FULL_HOLD);
+
+    assert!(
+        (rose - full_height(2.0 * MASS)).abs() <= 0.01,
+        "rose {rose} m"
+    );
+}
+
+/// Walks east from well short of the trench, holding the jump for `hold` ticks so that it is
+/// released at the edge, and returns where the body ends up two seconds later.
+fn run_up_and_jump(hold: u32) -> WorldPosition {
+    let (mut world, creature) = world_on(trench(), at(0.0, 0.0, 0.0), MASS);
+    world
+        .set_intent(creature, Intent::Move(east()))
+        .expect("the creature exists");
+    let travel = 1.5 / 30.0;
+    let begin_at = EDGE - travel * f64::from(hold) - 0.02;
+    let mut begun = false;
+    for _ in 0..200 {
+        let x = world.position_of(creature).expect("exists").x.metres();
+        if !begun && x >= begin_at {
+            world.begin_jump(creature).expect("the creature exists");
+            begun = true;
+        }
+        if begun && x >= EDGE - 0.02 {
+            world.jump(creature).expect("the creature exists");
+            break;
+        }
+        world.step();
+    }
+    world
+        .set_intent(creature, Intent::Stop)
+        .expect("the creature exists");
+    for _ in 0..60 {
+        world.step();
+    }
+    world.position_of(creature).expect("the creature exists")
+}
+
+#[test]
+fn a_walking_jump_clears_the_trench_and_a_hop_does_not() {
+    let jumped = run_up_and_jump(FULL_HOLD);
+    let hopped = run_up_and_jump(0);
+
+    assert!(
+        jumped.x.metres() > EDGE + TRENCH,
+        "cleared it, at {jumped:?}"
+    );
+    assert!(jumped.z.metres().abs() <= 1e-9, "on the far side");
+    assert!(
+        (hopped.z.metres() + 1.25).abs() <= 1e-9,
+        "a hop falls in: {hopped:?}"
+    );
+}
+
+#[test]
+fn a_jump_needs_the_ground_or_a_moment_after() {
+    let (mut in_the_air, creature) = world_on(floor(), at(0.0, 0.0, 3.0), MASS);
+    in_the_air.step();
+    let rose = jump_held(&mut in_the_air, creature, FULL_HOLD);
+    assert!(rose < 3.0, "a jump in mid-air does nothing");
+
+    let (mut at_the_edge, walker) = world_on(trench(), at(EDGE - 0.03, 0.0, 0.0), MASS);
+    at_the_edge
+        .set_intent(walker, Intent::Move(east()))
+        .expect("the creature exists");
+    at_the_edge.begin_jump(walker).expect("the creature exists");
+    while at_the_edge.motion_of(walker).expect("exists").on_ground {
+        at_the_edge.step();
+    }
+    at_the_edge.step();
+    at_the_edge.jump(walker).expect("the creature exists");
+    let velocity = at_the_edge.motion_of(walker).expect("exists").velocity;
+    assert!(velocity.z() > 0.0, "just past the edge it still jumps");
+}
+
+#[test]
+fn a_ceiling_stops_a_jump() {
+    let mut terrain = floor();
+    fill(&mut terrain, (-10.0, -10.0, 2.0), (10.0, 10.0, 2.5));
+    let (mut world, creature) = world_on(terrain, at(0.0, 0.0, 0.0), MASS);
+
+    let rose = jump_held(&mut world, creature, FULL_HOLD);
+
+    assert!(
+        rose <= 0.2 + 1e-9,
+        "its head stopped at the ceiling: rose {rose} m"
+    );
+}
+
+#[test]
+fn a_jump_is_committed_in_the_air() {
+    let (mut world, creature) = standing();
+    world.begin_jump(creature).expect("the creature exists");
+    world.jump(creature).expect("the creature exists");
+    world
+        .set_intent(creature, Intent::Move(east()))
+        .expect("the creature exists");
+
+    for _ in 0..5 {
+        world.step();
+    }
+
+    let motion = world.motion_of(creature).expect("the creature exists");
+    assert!(!motion.on_ground, "still in the air");
+    assert!(motion.velocity.x().abs() <= 1e-12, "no steering");
+}
+
+// R9: The trial's styles (THROWAWAY until the owner chooses, point 3).
+
+fn trying(world: &mut World, creature: EntityId, trial: Trial) {
+    world
+        .set_trial(creature, trial)
+        .expect("the creature exists");
+}
+
+#[test]
+fn the_release_style_cuts_the_rise() {
+    let (mut full, one) = standing();
+    trying(
+        &mut full,
+        one,
+        Trial {
+            jump: JumpStyle::ReleaseCutsRise,
+            ..Trial::default()
+        },
+    );
+    full.begin_jump(one).expect("the creature exists");
+    let held = peak(&mut full, one);
+
+    let (mut cut, other) = standing();
+    trying(
+        &mut cut,
+        other,
+        Trial {
+            jump: JumpStyle::ReleaseCutsRise,
+            ..Trial::default()
+        },
+    );
+    let released = jump_held(&mut cut, other, 3);
+
+    assert!(
+        (held - full_height(MASS)).abs() <= 0.01,
+        "held, the full jump"
+    );
+    assert!(
+        released < held - 0.05,
+        "released early, lower: {released} m"
+    );
+}
+
+#[test]
+fn the_fixed_style_jumps_at_the_press() {
+    let (mut world, creature) = standing();
+    trying(
+        &mut world,
+        creature,
+        Trial {
+            jump: JumpStyle::Fixed,
+            ..Trial::default()
+        },
+    );
+
+    world.begin_jump(creature).expect("the creature exists");
+    let rose = peak(&mut world, creature);
+
+    assert!((rose - full_height(MASS)).abs() <= 0.01, "rose {rose} m");
+}
+
+#[test]
+fn steering_in_the_air_follows_the_move_at_its_share() {
+    let (mut world, creature) = standing();
+    trying(
+        &mut world,
+        creature,
+        Trial {
+            air_steering: 0.3,
+            ..Trial::default()
+        },
+    );
+    world.begin_jump(creature).expect("the creature exists");
+    for _ in 0..FULL_HOLD {
+        world.step();
+    }
+    world.jump(creature).expect("the creature exists");
+    world
+        .set_intent(creature, Intent::Move(east()))
+        .expect("the creature exists");
+
+    for _ in 0..12 {
+        world.step();
+    }
+
+    let velocity = world.motion_of(creature).expect("exists").velocity;
+    assert!(
+        (velocity.x() - 0.3 * 1.5).abs() <= 1e-9,
+        "at its share: {velocity:?}"
+    );
+}
+
+#[test]
+fn unweighted_walking_is_instant() {
+    let (mut world, creature) = standing();
+    trying(
+        &mut world,
+        creature,
+        Trial {
+            weighted: false,
+            ..Trial::default()
+        },
+    );
+    world
+        .set_intent(creature, Intent::Move(east()))
+        .expect("the creature exists");
+
+    world.step();
+
+    let velocity = world.motion_of(creature).expect("exists").velocity;
+    assert!((velocity.x() - 1.5).abs() <= 1e-9, "at once: {velocity:?}");
+}
+
+#[test]
+fn the_trial_starts_as_the_settled_jump() {
+    assert_eq!(
+        Trial::default(),
+        Trial {
+            jump: JumpStyle::SetBeforeTakeOff,
+            air_steering: 0.0,
+            weighted: true,
+        }
+    );
+}

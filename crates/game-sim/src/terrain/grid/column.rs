@@ -88,11 +88,14 @@ impl<'t> Column<'t> {
         let (high, t_high) = self.grid.locate(up_to);
         let open_at_top =
             !Grid::lerp(self.density(high), self.density(high + 1), t_high).is_solid();
+        // Within one grid cell no stored height lies inside the range: the top decides. An
+        // inverted range would panic, so it is never asked for.
         open_at_top
-            && self
-                .heights
-                .range(low + 1..=high)
-                .all(|&z| !self.density(z).is_solid())
+            && (low >= high
+                || self
+                    .heights
+                    .range(low + 1..=high)
+                    .all(|&z| !self.density(z).is_solid()))
     }
 
     /// The column's density at grid height `z`.

@@ -130,9 +130,11 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    distance field (#88) is the alternative then).
 2. **A jump's push is set before take-off, and committed in the air** (owner, 2026-12-31,
    choice C2). A new `Command::Jump` (Space), carried out once, only from the ground. Holding
-   it sets the push, from a hop to the full push over about 0.25 s; releasing launches. The
-   take-off speed is the push over the mass (point 8): about 0.5 m high, 3.1 m/s, for the
-   character unloaded. No steering in the air; the horizontal speed carries on.
+   it sets the push, from a hop (0.4 of the full push) to the full push over eight ticks, about
+   0.25 s; releasing launches. The full push is the legs' strength for half a second (500 N:
+   250 N·s), and the take-off speed is the push over the mass (point 8): 3.1 m/s, about 0.5 m
+   high, for the character unloaded. Released within two ticks of leaving the ground, it still
+   counts. No steering in the air; the horizontal speed carries on.
    Standing, the hold shows as a crouch (4.2's pose); moving, there is no separate crouch: the
    walk carries on, the last stride lowers, and release launches at once. A jump just after an
    edge still counts for a tick or two. *Risks:* jumps feeling late (guard: a tap hops within a tick or two; the full hold stays
@@ -156,7 +158,8 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    pushes need a part in 4.3 (guard: the call gains a part; it still names the creature).
 5. **The dungeon is a linear chain of box-filled rooms, a bespoke test area** (owner,
    2026-12-31, choice A; its design is for later). Entry (today's room, its chalk stretch
-   kept), trench (0.9 m wide, 1.2 m deep, across the room, steps out at one end), store (two
+   kept), trench (0.75 m wide, 1.25 m deep, across the room, steps out at one end; 0.9 m at
+   first, narrowed when its test showed a full walking jump clears 0.9 m by only 6 cm), store (two
    plinths for 4.4's weapons), guard room (open floor for slice 5), exit (blocked by a chalk
    wall, #105), joined by corridors 2 m wide and 2.5 m high: about 50 m by 10 m. Each space
    names a starting point in content, and `--start <space>` starts the character there, so
@@ -218,14 +221,15 @@ Stacked, each one step reviewable in a sitting, red tests first on each `feature
 | `World::push(&mut self, EntityId, Impulse) -> Result<(), WorldError>` | A push on the creature: its velocity changes by the impulse over its mass at once; `UnknownEntity` for an unknown id |
 | `World::begin_jump(&mut self, EntityId)`, `World::jump(&mut self, EntityId)` | Each `-> Result<(), WorldError>`: the press and the release of a jump (point 2). A release with no press, or off the ground past the grace ticks, does nothing |
 | `World::spawn_creature` | Now needs only free space at `at` for the capsule; the creature falls from there. `SpawnError::NoRoom` if the capsule overlaps solid; `NoGround` goes |
-| `world::Trial`, `World::set_trial(&mut self, EntityId, Trial)` | **THROWAWAY until the owner chooses (point 3):** `Trial { jump: JumpStyle, air_steering: f64, weighted: bool }`, `JumpStyle::{SetBeforeTakeOff, ReleaseCutsRise, Fixed}`; the default is `SetBeforeTakeOff`, no steering, weighted |
+| `world::Trial`, `World::set_trial(&mut self, EntityId, Trial)`, `World::trial_of(&self, EntityId) -> Option<Trial>` | **THROWAWAY until the owner chooses (point 3):** `Trial { jump: JumpStyle, air_steering: f64, weighted: bool }`, `JumpStyle::{SetBeforeTakeOff, ReleaseCutsRise, Fixed}`; the default is `SetBeforeTakeOff`, no steering, weighted |
 | `world::GRAVITY` | 9.81 m/s² downward, the one place it is named |
 
 ##### `api` and `host`
 | Item | Shape |
 |---|---|
 | `Command::BeginJump`, `Command::Jump` | The jump's press and release |
-| `Command::Develop(Develop)` | **THROWAWAY until 4.3's hits and the owner's choices:** `Develop::Push(From)`, `From::{Front, Left, Right, Behind}`, a push on the character from that side of its facing at the strength content gives; `Develop::CycleJumpStyle`, `ToggleAirSteering`, `ToggleWeighted` |
+| `Command::Develop(Develop)` | **THROWAWAY until 4.3's hits and the owner's choices:** `Develop::Push(Side)`, `Side::{Front, Left, Right, Behind}` (not `From`, which would hide Rust's own trait), a push on the character from that side of its facing; `Develop::CycleJumpStyle`, `ToggleAirSteering`, `ToggleWeighted` |
+| `host::Development`, `PlaySession::developing_with(Development)` | **THROWAWAY, as above:** the push's size (N·s, default 40) and the share steering in the air gives when on (default 0.3); `game` sets them from content |
 | `PlaySession::command` | Maps each to the world's calls for the character |
 
 ##### `game` and the content
@@ -292,9 +296,11 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - A tap rises less; a longer hold, up to the full time, more.
   [`a_longer_hold_jumps_higher_up_to_the_full_push`]
 - A heavier body jumps lower with the same strength. [`a_heavier_body_jumps_lower`]
-- A walking jump carries its horizontal speed and clears a 0.9 m gap; the weakest hop doesn't.
+- A walking jump carries its horizontal speed and clears the 0.75 m trench; the weakest hop
+  doesn't.
   [`a_walking_jump_clears_the_trench_and_a_hop_does_not`]
-- In the air, a jump does nothing; just past an edge, within two ticks, it still counts.
+- In the air, a jump does nothing; released just past an edge, within two ticks, it still
+  counts.
   [`a_jump_needs_the_ground_or_a_moment_after`]
 - A ceiling stops the rise. [`a_ceiling_stops_a_jump`]
 - With no steering, the intended move in the air changes nothing.

@@ -2,7 +2,7 @@
 //! the ground or through the air, then what its body meets. `World::step` calls only
 //! [`advance`]: the swap point for the movement model (spec 0004's seams).
 
-use super::{Contacts, Creature, Motion, Terrain, airborne, body_contact, legs, movement};
+use super::{Contacts, Creature, Motion, Terrain, airborne, body_contact, jumping, legs, movement};
 
 /// One tick for `creature`: it turns towards where it means to go, its legs work on its
 /// velocity, and it moves; then its contacts are what its body meets where it ends up.
@@ -11,7 +11,12 @@ pub(super) fn advance(terrain: &Terrain, creature: &mut Creature) {
     let physique = &creature.physique;
     let before = creature.motion;
     let facing = towards.map_or(before.facing, |t| legs::turned(before.facing, t, physique));
-    let velocity = legs::walked(before.velocity, towards, physique, before.on_ground);
+    let velocity = if before.on_ground {
+        legs::walked(before.velocity, towards, physique, creature.trial.weighted)
+    } else {
+        let steering = (creature.jump.takeoff, creature.trial.air_steering);
+        legs::steered(before.velocity, towards, physique, steering)
+    };
     let extent = physique.capsule.extent();
     let (position, velocity, on_ground, pressed) = if before.on_ground && velocity.z() <= 0.0 {
         let grounded = velocity.horizontal();
@@ -39,4 +44,5 @@ pub(super) fn advance(terrain: &Terrain, creature: &mut Creature) {
         underfoot: body_contact::underfoot(terrain, position),
         pressed: pressed.map(|p| p.contact),
     };
+    jumping::tick(creature);
 }
