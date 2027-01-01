@@ -17,8 +17,11 @@
    for the arms and for the legs, with the muscle's quality (Decision 0184-13). The parts' sizes and masses follow from them. Finer shaping
    that changes no volume to speak of (nipples, dimples, folds, smoothing, style) is the drawn
    rig's, within the physical surface's tolerance (point 5).
-3. **Each proportion has a range,** and content refuses a body outside it. The parts' masses
-   are re-normalised to the body's mass, so they always sum to it.
+3. **Each proportion has a range,** and content refuses a body outside it. The plan's defaults
+   (de Leva's table, spec 0184 4.2 point 12) are the realistic body, every slider at 1; a
+   range may reach well past human for fantasy bodies (owner, 2027-01-01), while human
+   presets keep to the realistic band. The parts' masses are re-normalised to the body's
+   mass, so they always sum to it.
 4. **Presets are content, never rules.** A male and a female default are two sets of these
    numbers; nothing in the simulation reads a sex or a preset's name (Decision 0184-7 point
    4: differences are body data, never labels).

@@ -619,7 +619,11 @@ Being settled one question at a time, from the open list below.
    male and female values as the two presets (Decision 0184-10 point 4), its upper, middle
    and lower trunk matching the chest, abdomen and pelvis. The parts it lacks (the neck, the
    collarbones, the toes, the chest's two halves) are splits of its segments, written in
-   content with their source, and summing back to them. *Risks:* every preset athletic, as
+   content with their source, and summing back to them. The table is the realistic default,
+   every slider at 1; a slider's range in content may reach well past human (owner: "our
+   scales able to sit outside"), human presets keeping to the realistic band and fantasy
+   bodies going beyond it, held by the tests across the ranges (speeds within bounds, no
+   overlapping parts, clearing the body's own step). *Risks:* every preset athletic, as
    its subjects were (guard: the build, muscle and fat sliders); splits that look wrong in
    play (guard: a test that they sum back); lengths misread between joint centres and
    segment ends (guard: a test that the character stands 1.8 m with its hips near 0.93 m).
