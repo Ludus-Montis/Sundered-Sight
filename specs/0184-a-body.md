@@ -582,6 +582,15 @@ Being settled one question at a time, from the open list below.
    #84's gaze (owner: "eventually C"). *Risks:* a twisted torso while strafing (guard: the
    spine's share small); first person inside the chest or skull at the pitch limits (guard:
    the camera at the eyes, the neck's pitch limits from content).
+9. **The gait plans steps in any direction** (owner, 2027-01-01, choice A): each foot's next
+   placement planned from the velocity relative to the facing, one planner for forward,
+   sideways, back and every diagonal (Decision 0184-7). Sideways is a side-step, the leading
+   foot out and the other closing, never crossing; backwards, shorter strides landing toes
+   first; on diagonals the hips turn part of the way towards the move, within the spine's
+   twist, and further at running speed sideways, into a crossover run. *Risks:* a crab-like
+   side-step (guard: its key poses, the hips' rise and sway); feet crossing (guard: a
+   hip-width apart, the no-overlap test); a hitch as direction changes (guard: Decision
+   0184-7 point 3, the next placement replaced).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
