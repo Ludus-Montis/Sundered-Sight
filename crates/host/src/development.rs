@@ -107,27 +107,36 @@ fn next(style: JumpStyle) -> JumpStyle {
     }
 }
 
-/// What the development line shows: the trial, and the speed in tenths of a metre a second.
-pub(crate) type Reported = (Trial, i64);
+/// What the development line shows: the trial, the speed in tenths of a metre a second, and
+/// where the feet are, in whole centimetres.
+pub(crate) type Reported = (Trial, i64, [i64; 3]);
 
-/// The development line for `body` in `world`, if what it shows differs from what `reported`
-/// last held; `reported` then holds it. `None` if it is unchanged or `body` isn't a creature.
+/// The development line for `body` in `world`, below `build`'s name if there is one, if what
+/// it shows differs from what `reported` last held; `reported` then holds it. `None` if it is
+/// unchanged or `body` isn't a creature.
 ///
 /// Cost: two lookups by id each call, O(log n); the line is worded, one small allocation,
-/// only when the trial or the speed to a tenth changes.
+/// when the trial, the speed to a tenth or the position to a centimetre changes: each tick
+/// while the character moves (THROWAWAY).
 pub(crate) fn report(
     world: &World,
-    body: EntityId,
+    (body, build): (EntityId, Option<&str>),
     reported: &mut Option<Reported>,
 ) -> Option<Update> {
     let trial = world.trial_of(body)?;
-    let speed = world.motion_of(body)?.velocity.speed().metres_per_second();
-    let now = (trial, tenths(speed));
+    let motion = world.motion_of(body)?;
+    let feet = motion.position;
+    let at = [feet.x, feet.y, feet.z].map(|c| hundredths(c.metres()));
+    let now = (
+        trial,
+        tenths(motion.velocity.speed().metres_per_second()),
+        at,
+    );
     if *reported == Some(now) {
         return None;
     }
     *reported = Some(now);
-    Some(Update::Development(line(now)))
+    Some(Update::Development(line(now, build)))
 }
 
 /// `metres_per_second` in whole tenths, rounded; a speed too great to count is counted as the
@@ -140,16 +149,36 @@ fn tenths(metres_per_second: f64) -> i64 {
     (metres_per_second * 10.0).round() as i64
 }
 
-/// How `(trial, speed)` reads on screen, with the key that changes each part of the trial.
-fn line((trial, speed): Reported) -> String {
+/// `metres` in whole hundredths, rounded.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the world's coordinates in centimetres are far inside i64"
+)]
+fn hundredths(metres: f64) -> i64 {
+    (metres * 100.0).round() as i64
+}
+
+/// `centimetres` as metres to two places.
+fn metres(centimetres: i64) -> String {
+    let sign = if centimetres < 0 { "-" } else { "" };
+    let whole = centimetres.unsigned_abs();
+    format!("{sign}{}.{:02}", whole / 100, whole % 100)
+}
+
+/// How `(trial, speed, at)` reads on screen: the build and where the feet are, then the trial
+/// with the key that changes each part, and the speed.
+fn line((trial, speed, at): Reported, build: Option<&str>) -> String {
     let style = match trial.jump {
         JumpStyle::SetBeforeTakeOff => "set before take-off",
         JumpStyle::ReleaseCutsRise => "release cuts the rise",
         JumpStyle::Fixed => "fixed",
     };
     let on = |yes: bool| if yes { "on" } else { "off" };
+    let [x, y, z] = at.map(metres);
     format!(
-        "Jump: {style} [F5] · air steering {} [F6] · weighted {} [F7] · speed {}.{} m/s",
+        "Build {} · at ({x}, {y}, {z})\nJump: {style} [F5] · air steering {} [F6] · weighted {} \
+         [F7] · speed {}.{} m/s",
+        build.unwrap_or("local"),
         on(trial.air_steering > 0.0),
         on(trial.weighted),
         speed / 10,

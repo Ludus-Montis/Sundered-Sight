@@ -25,6 +25,8 @@ pub struct PlaySession {
     /// Where the character's feet were as the session began: where a reset puts it back
     /// (THROWAWAY, spec 0184, 4.1 point 12).
     start: WorldPosition,
+    /// The build being played, for the development line, if it is named (THROWAWAY, R13).
+    build: Option<String>,
 }
 
 impl PlaySession {
@@ -50,6 +52,7 @@ impl PlaySession {
             development: Development::default(),
             reported: None,
             start,
+            build: None,
         };
         session.sense()?; // UnknownEntity if `character` isn't a creature (R5)
         Ok(session)
@@ -65,6 +68,16 @@ impl PlaySession {
             .set_trial(self.character.body(), development.trial);
         Self {
             development,
+            ..self
+        }
+    }
+
+    // THROWAWAY with the development line (spec 0184, 4.1 R13).
+    /// This session, its development line naming the build `label`.
+    #[must_use]
+    pub fn built(self, label: String) -> Self {
+        Self {
+            build: Some(label),
             ..self
         }
     }
@@ -108,7 +121,12 @@ impl Session for PlaySession {
             .shown
             .instruct(self.interpolator.between(self.clock.progress()));
         let body = self.character.body();
-        updates.extend(development::report(&self.world, body, &mut self.reported));
+        let build = self.build.as_deref();
+        updates.extend(development::report(
+            &self.world,
+            (body, build),
+            &mut self.reported,
+        ));
         updates
     }
 }

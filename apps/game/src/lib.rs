@@ -24,7 +24,7 @@ mod sense_names;
 use std::path::Path;
 
 pub use content::{Content, ContentParts};
-pub use content_dir::content_dir;
+pub use content_dir::{build_beside, content_dir};
 pub use content_error::ContentError;
 pub use game_error::GameError;
 
@@ -102,5 +102,9 @@ pub fn session_starting(
     let session = PlaySession::new(world, character, knowledge)
         .map_err(GameError::Session)?
         .developing_with(development);
+    let session = match build_beside(content) {
+        Some(build) => session.built(build),
+        None => session,
+    };
     Ok(Box::new(session))
 }

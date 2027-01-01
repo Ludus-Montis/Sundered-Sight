@@ -461,6 +461,13 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
   [`the_session_shows_the_trial_as_a_development_line`]
 - It shows the character's speed to a tenth of a metre a second, sent again when that changes
   (owner, 2027-01-01). [`the_development_line_shows_the_characters_speed`]
+- Above the trial, it names the build played and where the character's feet are, to a
+  centimetre (owner, 2027-01-01: to report where play goes wrong). A release's zip holds
+  `BUILD.txt` beside `content/`, the version and branch (`ci/release/package.py`); the game
+  reads it (`game::build_beside`), and run from the repository the build is `local`.
+  [`the_development_line_shows_the_build_and_the_characters_position`,
+  `the_development_line_follows_the_character`, `the_build_is_read_from_beside_the_content`,
+  `test_a_build_file_names_the_version_and_branch_for_the_game_to_show`]
 
 ### Done when
 The headless crates' and the client's tests pass, clippy is clean, and in
