@@ -12,6 +12,7 @@
 //! character's own belief: presences, never places. Terrain is tested in `terrain.rs`.
 //!
 //! Spec 0184, 4.1 R10: the jump's commands and the development commands reach the world.
+//! Spec 0184, 4.1 R13: the session shows the trial as a development line.
 #![expect(
     clippy::expect_used,
     clippy::panic,
@@ -179,6 +180,7 @@ impl Watched {
                 Update::Remove(id) => {
                     self.drawn.remove(id);
                 }
+                Update::Development(_) => {}
             }
         }
         updates
@@ -378,7 +380,7 @@ fn the_first_updates_add_the_character_where_it_stands() {
     assert!(
         updates
             .iter()
-            .all(|update| matches!(update, Update::Add(_)))
+            .all(|update| matches!(update, Update::Add(_) | Update::Development(_)))
     );
     let added = presences(&updates);
     assert_eq!(added.len(), 1);
@@ -428,7 +430,7 @@ fn every_creature_in_the_room_is_reported() {
     assert!(
         updates
             .iter()
-            .all(|update| matches!(update, Update::Add(_)))
+            .all(|update| matches!(update, Update::Add(_) | Update::Development(_)))
     );
     let added = presences(&updates);
     assert_eq!(added.len(), 2);
@@ -598,4 +600,46 @@ fn development_toggles_change_the_trial() {
         after.0 - before.0 > went.0 - start.0 + 0.05,
         "unweighted walking went further in the same time"
     );
+}
+
+// --- Spec 0184, 4.1 R13: the trial shown as a development line ---
+
+/// The development lines among `updates`.
+fn development_lines(updates: &[Update]) -> Vec<String> {
+    updates
+        .iter()
+        .filter_map(|update| match update {
+            Update::Development(line) => Some(line.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_session_shows_the_trial_as_a_development_line() {
+    let mut session = real_session();
+
+    let first = development_lines(&session.updates());
+    let again = development_lines(&session.updates());
+    session.command(Command::Develop(Develop::CycleJumpStyle));
+    session.command(Command::Develop(Develop::ToggleAirSteering));
+    session.command(Command::Develop(Develop::ToggleWeighted));
+    let changed = development_lines(&session.updates());
+
+    let [first] = first.as_slice() else {
+        panic!("one line from the start, not {first:?}");
+    };
+    for shown in ["set before take-off", "air steering off", "weighted on"] {
+        assert!(first.contains(shown), "{first:?} shows {shown:?}");
+    }
+    assert!(
+        again.is_empty(),
+        "shown again only once it changes: {again:?}"
+    );
+    let [changed] = changed.as_slice() else {
+        panic!("one line for the changes, not {changed:?}");
+    };
+    for shown in ["release cuts the rise", "air steering on", "weighted off"] {
+        assert!(changed.contains(shown), "{changed:?} shows {shown:?}");
+    }
 }
