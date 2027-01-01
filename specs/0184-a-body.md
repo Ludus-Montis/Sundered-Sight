@@ -97,6 +97,8 @@ for the player and for creatures alike.
 | 4. A hit to the arm can make that hand drop what it holds, which falls as its own object and can be picked up again | 4.4 |
 | 5. An impulse beyond the body's stability ragdolls it, and it can get up | 4.3 |
 | 6. The same hits give the same result | every step |
+| 7. A body is always drawn clothed, at least in a base layer (owner, 2027-01-01; #222) | When the drawn body gains a mesh |
+| 8. No part of a body passes through another, in any pose (owner, 2027-01-01) | 4.2 (intended pose), 4.3 (actual pose) |
 
 ## Open, settled up front
 The roadmap and Decision 0157-2's Consequences leave these for this spec, before 4.1 and 4.2
@@ -538,6 +540,14 @@ Being settled one question at a time, from the open list below.
    (legs to planned feet, spine and neck by shares, arms clear of the hips, key poses), then
    a fixed number of rounds towards balance, hands and look, with planted feet and limits
    as hard bounds; the refinement can be turned off per body. *Risks:* in Decision 0184-11's
+   premortem.
+4. **Surface elements give the physical body its outer shape** (owner, 2027-01-01, choice B;
+   Decision 0184-12): eleven rigid elements fixed on parts (chest, belly, seat, shoulder,
+   thigh, calf), each sized by a ranged proportion, colliding and adding mass. They collide
+   with everything but their own part, so a joint bends only until flesh meets (no calf
+   through thigh in a crouch). The client is told the shape once and the pose each tick, its
+   rig within a tolerance of the physical surface. Soft elements wait for #190, worn layers
+   for #222, bones, organs and joints as targets for #223. *Risks:* in Decision 0184-12's
    premortem.
 
 ## Open, settled at the start of each step
