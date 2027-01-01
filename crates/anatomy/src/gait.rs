@@ -3,14 +3,9 @@
 //! slides. Forward, a foot lands half a stride ahead; sideways the leading foot steps out and
 //! the other closes to its hip, never crossing; backwards the steps are quicker and shorter.
 
-use quantities::spatial::{WorldCoordinate, WorldPosition};
-
 use crate::{
-    Ground,
-    rig::Leg,
-    tuning::{
-        BACK_STEP, CADENCE, GRAVITY, MOVING, SETTLED, SHORTEST_STEP, SIDE_STEP, STEP_LIFT, STRIDE,
-    },
+    stepping::Stepping,
+    tuning::{MOVING, SETTLED, SHORTEST_STEP, STEP_LIFT},
     vector::Vector,
 };
 
@@ -36,108 +31,6 @@ pub(crate) struct Placed {
     pub(crate) at: Vector,
     pub(crate) heading: f64,
     pub(crate) planted: bool,
-}
-
-/// What the feet are stepped by this tick.
-pub(crate) struct Stepping<'a> {
-    pub(crate) legs: &'a [Leg; 2],
-    /// The capsule's feet, in the world.
-    pub(crate) at: Vector,
-    /// The horizontal velocity, east and north.
-    pub(crate) velocity: [f64; 2],
-    /// The way the hips face, radians east of north.
-    pub(crate) heading: f64,
-    pub(crate) ground: &'a dyn Ground,
-}
-
-impl Stepping<'_> {
-    /// Forward and right of the hips.
-    fn axes(&self) -> ([f64; 2], [f64; 2]) {
-        let (sine, cosine) = (libm::sin(self.heading), libm::cos(self.heading));
-        ([sine, cosine], [cosine, -sine])
-    }
-
-    /// The velocity forward of the hips and to their right.
-    fn relative(&self) -> (f64, f64) {
-        let ([fx, fy], [rx, ry]) = self.axes();
-        let [vx, vy] = self.velocity;
-        (vx * fx + vy * fy, vx * rx + vy * ry)
-    }
-
-    fn speed(&self) -> f64 {
-        let [east, north] = self.velocity;
-        east.hypot(north)
-    }
-
-    /// The leg's length: the shorter hip to ankle at rest.
-    fn leg(&self) -> f64 {
-        self.legs.iter().map(Leg::longest).fold(f64::MAX, f64::min)
-    }
-
-    /// How long one swing lasts, in seconds: quicker as it speeds up, quicker backwards, and
-    /// short enough that a stride stays within the leg's reach.
-    fn step_time(&self) -> f64 {
-        let (leg, speed) = (self.leg(), self.speed());
-        let mut time = (leg / GRAVITY).sqrt() * CADENCE / (1.0 + speed / (GRAVITY * leg).sqrt());
-        let (forward, right) = self.relative();
-        if forward < 0.0 {
-            time *= BACK_STEP;
-        }
-        if right.abs() * time > SIDE_STEP * leg {
-            time = SIDE_STEP * leg / right.abs();
-        }
-        if forward.abs() * time / 2.0 > STRIDE * leg {
-            time = 2.0 * STRIDE * leg / forward.abs();
-        }
-        time.max(SHORTEST_STEP)
-    }
-
-    /// How long foot `side`, planted at `at`, can bear the body before its hip passes a stride
-    /// beyond it, in seconds: the first step from standing is quicker, a half step.
-    fn bearable(&self, side: usize, leg: &Leg, at: Vector) -> f64 {
-        let [hx, hy, _] = self.target(side, leg, 0.0, 0.0);
-        let ([ax, ay, _], [vx, vy]) = (at, self.velocity);
-        let (dx, dy, stride) = (ax - hx, ay - hy, STRIDE * self.leg());
-        let (a, b, c) = (
-            vx * vx + vy * vy,
-            dx * vx + dy * vy,
-            dx * dx + dy * dy - stride * stride,
-        );
-        if a < 1e-12 {
-            return f64::MAX;
-        }
-        let root = b * b - a * c;
-        if root < 0.0 {
-            0.0
-        } else {
-            (b + root.sqrt()) / a
-        }
-    }
-
-    /// Where foot `side` (0 left, 1 right) lands if it lands `remaining` seconds from now.
-    fn target(&self, side: usize, leg: &Leg, remaining: f64, time: f64) -> Vector {
-        let ([fx, fy], [rx, ry]) = self.axes();
-        let (forward, right) = self.relative();
-        let leads = (side == 0 && right < 0.0) || (side == 1 && right > 0.0);
-        let out = if leads { right * time } else { 0.0 };
-        let (across, ahead) = (leg.stance[0] + out, leg.stance[1] + forward * time / 2.0);
-        let ([x, y, z], [vx, vy]) = (self.at, self.velocity);
-        let (east, north) = (
-            x + vx * remaining + rx * across + fx * ahead,
-            y + vy * remaining + ry * across + fy * ahead,
-        );
-        let ground = ground_at(self.ground, east, north).unwrap_or(z);
-        [east, north, ground + leg.ankle_height]
-    }
-}
-
-fn ground_at(ground: &dyn Ground, east: f64, north: f64) -> Option<f64> {
-    let (east, north) = (
-        WorldCoordinate::from_metres(east).ok()?,
-        WorldCoordinate::from_metres(north).ok()?,
-    );
-    let probe = WorldPosition::new(east, north, WorldCoordinate::from_metres(0.0).ok()?);
-    ground.ground_under(probe).map(WorldCoordinate::metres)
 }
 
 /// Both feet, from tick to tick.
@@ -219,7 +112,7 @@ impl Gait {
                 }),
                 Some(leg),
             ) => {
-                let [x, y, _] = stepping.target(side, leg, time, time);
+                let [x, y] = stepping.spot(side, leg, time, time);
                 (ax - x).hypot(ay - y)
             }
             _ => 0.0,

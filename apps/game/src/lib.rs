@@ -4,8 +4,8 @@
 //! `sundered-sight`.
 
 mod backgrounds_file;
-mod body_file;
 mod categories;
+mod character_file;
 mod content;
 mod content_dir;
 mod content_error;
@@ -86,9 +86,11 @@ pub fn session_starting(
         mut world,
         spaces,
         start: own,
-        physique,
+        body,
+        senses,
         knowledge,
         development,
+        ..
     } = Content::load(content)
         .map_err(GameError::Content)?
         .into_parts();
@@ -97,7 +99,7 @@ pub fn session_starting(
         .get(name)
         .ok_or_else(|| GameError::UnknownStart(name.to_owned()))?;
     let character = world
-        .spawn_creature(at, physique)
+        .spawn_creature(at, body, senses)
         .map_err(GameError::Spawn)?;
     let session = PlaySession::new(world, character, knowledge)
         .map_err(GameError::Session)?

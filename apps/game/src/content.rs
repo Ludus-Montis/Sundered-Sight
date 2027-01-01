@@ -1,8 +1,11 @@
 use std::path::Path;
 
+use anatomy::Body;
+use body_file::{BodyFileError, BodyPlan};
+use form::SenseKind;
 use game_sim::{
     materials::{Materials, MaterialsError},
-    world::{Physique, World},
+    world::{SenseAbility, World},
 };
 use host::Development;
 use perception::Knowledge;
@@ -10,8 +13,9 @@ use quantities::spatial::WorldPosition;
 use std::collections::BTreeMap;
 
 use crate::{
-    ContentError,
-    content_file::read_if_present,
+    ContentError, character_file,
+    content_file::{read, read_if_present},
+    file_error::FileError,
     knowing, materials_file,
     naming::pack_of,
     pack::{self, Pack},
@@ -22,6 +26,8 @@ use crate::{
 const MATERIALS: &str = "materials.json5";
 /// A pack's room file; exactly one pack has one.
 const ROOM: &str = "room.json5";
+/// The body plan, beside the room in the pack that gives it (spec 0184, 4.2).
+const BODY: &str = "body.json5";
 
 /// The game's content, read and checked (Decision 0109-1): the world it is played in, and
 /// where and as what the character starts, knowing what.
@@ -29,7 +35,9 @@ pub struct Content {
     world: World,
     spaces: BTreeMap<String, WorldPosition>,
     start: String,
-    physique: Physique,
+    body: Body,
+    senses: BTreeMap<SenseKind, SenseAbility>,
+    body_plan: BodyPlan,
     knowledge: Knowledge,
     development: Development,
 }
@@ -42,8 +50,12 @@ pub struct ContentParts {
     pub spaces: BTreeMap<String, WorldPosition>,
     /// The space the character starts in, unless the launch names another: one of `spaces`.
     pub start: String,
-    /// The character's body.
-    pub physique: Physique,
+    /// The character's body, built from the plan (spec 0184, 4.2).
+    pub body: Body,
+    /// The character's senses, each with its ability.
+    pub senses: BTreeMap<SenseKind, SenseAbility>,
+    /// The body plan the character's body is built from, with its presets.
+    pub body_plan: BodyPlan,
     /// The kinds the character knows, from its background (Decision 0130-5).
     pub knowledge: Knowledge,
     /// What the development commands use (THROWAWAY, spec 0184, 4.1 points 3 and 4).
@@ -64,11 +76,21 @@ impl Content {
         let materials = materials_of(&packs, dir)?;
         let (room, room_file) = room_of(&packs, dir, &materials)?;
         let knowledge = knowing::knowledge(&packs, dir, &room.background, &room_file)?;
+        let pack = room_file.parent().unwrap_or(dir);
+        let body_plan = read(pack, BODY, |text| {
+            body_file::plan(text).map_err(|error| match error {
+                BodyFileError::Format(message) => FileError::Parse(message),
+                other => FileError::Invalid(other.to_string()),
+            })
+        })?;
+        let body = read(pack, ROOM, |_| character_file::body(&body_plan, &room.body))?;
         Ok(Content {
             world: World::new(room.terrain, materials),
             spaces: room.spaces,
             start: room.start,
-            physique: room.physique,
+            body,
+            senses: room.senses,
+            body_plan,
             knowledge,
             development: room.development,
         })
@@ -80,7 +102,9 @@ impl Content {
             world: self.world,
             spaces: self.spaces,
             start: self.start,
-            physique: self.physique,
+            body: self.body,
+            senses: self.senses,
+            body_plan: self.body_plan,
             knowledge: self.knowledge,
             development: self.development,
         }

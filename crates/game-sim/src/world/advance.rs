@@ -6,13 +6,17 @@ use super::{
     Contacts, Creature, Motion, Terrain, airborne, body_contact, body_contact::Pressing, jumping,
     legs, mantle, movement,
 };
-use crate::{motion::Velocity, spatial::WorldPosition};
+use crate::{
+    motion::{Acceleration, Velocity},
+    spatial::{Direction, WorldPosition},
+};
 
 /// One tick for `creature`: a climb under way takes it; otherwise it turns towards where it
 /// means to go, its legs work on its velocity, and it moves, catching a ledge it meets in the
 /// air (point 11); then its contacts are what its body meets where it ends up.
 pub(super) fn advance(terrain: &Terrain, creature: &mut Creature) {
     if mantle::climb(creature) {
+        strode(creature, None);
         return;
     }
     let towards = legs::intended(&creature.intent);
@@ -25,18 +29,7 @@ pub(super) fn advance(terrain: &Terrain, creature: &mut Creature) {
         (Some(_), Some(towards)) => legs::pace_share(facing, towards),
         _ => 1.0,
     };
-    let velocity = if before.on_ground {
-        let speed = if creature.running {
-            physique.running_speed
-        } else {
-            physique.walking_speed
-        };
-        let walk = (towards, speed.metres_per_second() * share);
-        legs::walked(before.velocity, walk, physique, creature.trial.weighted)
-    } else {
-        let steering = (creature.jump.takeoff, creature.trial.air_steering);
-        legs::steered(before.velocity, towards, physique, steering)
-    };
+    let (velocity, striding) = worked(creature, before, (towards, share));
     let (position, velocity, on_ground, pressed) = moved(terrain, creature, before, velocity);
     creature.motion = Motion {
         position,
@@ -53,6 +46,53 @@ pub(super) fn advance(terrain: &Terrain, creature: &mut Creature) {
         mantle::catch(terrain, creature, pressing);
     }
     jumping::tick(terrain, creature);
+    strode(creature, striding);
+}
+
+/// How the legs work on `before`'s velocity towards `towards` at `share` of their pace: on the
+/// ground they walk it, and what they would make of the velocity they alone gave it, never
+/// pushed; in the air they steer it, and give nothing of their own.
+fn worked(
+    creature: &Creature,
+    before: Motion,
+    (towards, share): (Option<Direction>, f64),
+) -> (Velocity, Option<Velocity>) {
+    let physique = &creature.physique;
+    if before.on_ground {
+        let speed = if creature.running {
+            physique.running_speed
+        } else {
+            physique.walking_speed
+        };
+        let walk = (towards, speed.metres_per_second() * share);
+        let weighted = creature.trial.weighted;
+        (
+            legs::walked(before.velocity, walk, physique, weighted),
+            Some(legs::walked(creature.striding, walk, physique, weighted)),
+        )
+    } else {
+        let steering = (creature.jump.takeoff, creature.trial.air_steering);
+        (
+            legs::steered(before.velocity, towards, physique, steering),
+            None,
+        )
+    }
+}
+
+/// The legs' own velocity after this step, and how they changed it: `striding` on the ground;
+/// off it, or climbing, the body's own velocity, unchanged by the legs (spec 0184, 4.2 point
+/// 10: a push leans nothing).
+fn strode(creature: &mut Creature, striding: Option<Velocity>) {
+    let (next, striven) = match striding {
+        Some(next) => (
+            next,
+            Acceleration::between(creature.striding, next, legs::one_tick())
+                .unwrap_or(Acceleration::ZERO),
+        ),
+        None => (creature.motion.velocity.horizontal(), Acceleration::ZERO),
+    };
+    creature.striding = next;
+    creature.striven = striven;
 }
 
 /// Where one tick at `velocity` takes `creature` from `before`: along the ground, or through

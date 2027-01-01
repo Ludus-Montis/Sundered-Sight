@@ -24,8 +24,9 @@ use quantities::spatial::{Direction, WorldCoordinate, WorldPosition};
 
 const TOLERANCE: f64 = 1e-9;
 
-/// How far a tick walks, in metres.
-const TICK_TRAVEL: f64 = 0.05;
+/// The most the character walks in a tick: R23's fastest walk, 1.5 m/s and 5% (spec 0184,
+/// 4.2), for 1/30 s.
+const MOST_TICK_TRAVEL: f64 = 1.575 / 30.0;
 
 /// The character in `game`'s world, walked a tick at a time.
 struct Walker {
@@ -54,6 +55,15 @@ impl Walker {
     }
 
     /// Where the character is, in metres from the world's origin.
+    /// How far the character walks in a tick: its body's walking speed for 1/30 s.
+    fn tick_travel(&self) -> f64 {
+        let physique = self
+            .world
+            .physique_of(self.me)
+            .expect("the character exists");
+        physique.walking_speed.metres_per_second() / 30.0
+    }
+
     fn at(&self) -> (f64, f64, f64) {
         let zero = WorldCoordinate::from_metres(0.0).expect("zero is in the world");
         let origin = WorldPosition::new(zero, zero, zero);
@@ -82,7 +92,7 @@ impl Walker {
 
 /// No further from a wall's face than a tick's travel and a grid spacing (spec 0004 R7).
 fn against(face: f64, at: f64) -> bool {
-    (face - at).abs() <= TICK_TRAVEL + 0.25 + TOLERANCE
+    (face - at).abs() <= MOST_TICK_TRAVEL + 0.25 + TOLERANCE
 }
 
 /// The heights a path stood at, in millimetres, each once per stretch at it.
@@ -132,7 +142,7 @@ fn a_wall_slides_the_character_along_it() {
 #[test]
 fn a_diagonal_walks_at_walking_speed() {
     let mut walker = Walker::in_the_room();
-    // Up to speed first: 80 kg on 500 N reaches 1.5 m/s in about a quarter of a second
+    // Up to speed first: 80 kg on about 500 N reaches its walk in about a quarter of a second
     // (spec 0184, 4.1 point 8).
     walker.walk(1.0, 1.0, 10);
     let start = walker.at();
@@ -142,7 +152,7 @@ fn a_diagonal_walks_at_walking_speed() {
     assert!((dx - dy).abs() < TOLERANCE, "it moved ({dx}, {dy})");
     let distance = dx.hypot(dy);
     assert!(
-        (distance - TICK_TRAVEL * 20.0).abs() < TOLERANCE,
+        (distance - walker.tick_travel() * 20.0).abs() < TOLERANCE,
         "it walked {distance} m in 20 ticks"
     );
 }

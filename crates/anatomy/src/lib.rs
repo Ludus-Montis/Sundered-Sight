@@ -29,6 +29,7 @@ mod roles;
 mod sizing;
 mod sliders;
 mod stance;
+mod stepping;
 mod trunk;
 pub mod tuning;
 mod turns;

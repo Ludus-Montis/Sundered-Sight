@@ -40,7 +40,7 @@ ALLOWED = {
     "view": {"quantities", "form"},
     # Decision 0184-15: every creature has a body; its tests read the biped through body-file.
     "game-sim": {"quantities", "sense-kind", "form", "anatomy", "body-file"},
-    "senses": {"quantities", "observation", "form", "game-sim"},
+    "senses": {"quantities", "observation", "form", "game-sim", "body-file"},
     "perception": {"quantities", "observation", "view", "form"},
     "api": {"quantities", "view"},
     "host": HEADLESS,

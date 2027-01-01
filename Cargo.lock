@@ -3271,7 +3271,9 @@ dependencies = [
 name = "host"
 version = "0.1.0"
 dependencies = [
+ "anatomy",
  "api",
+ "body-file",
  "form",
  "game-sim",
  "libm",
@@ -5188,6 +5190,7 @@ version = "0.1.0"
 name = "senses"
 version = "0.1.0"
 dependencies = [
+ "body-file",
  "form",
  "game-sim",
  "observation",

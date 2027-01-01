@@ -339,7 +339,7 @@ fn an_intent_lasts_until_it_is_replaced() {
         .expect("the creature exists");
     run(&mut world, 10);
 
-    assert_near(position(&world, creature), (0.5, 0.0, 0.0));
+    assert_near(position(&world, creature), (10.0 * tick_travel(), 0.0, 0.0));
 }
 
 #[test]
@@ -368,7 +368,10 @@ fn a_creature_walks_up_a_low_step_and_stands_on_it() {
 
     walk(&mut world, creature, east(), 80);
 
-    assert_near(position(&world, creature), (4.0, 0.0, 0.25));
+    assert_near(
+        position(&world, creature),
+        (80.0 * tick_travel(), 0.0, 0.25),
+    );
 }
 
 #[test]
@@ -430,7 +433,7 @@ fn a_creature_walks_under_a_ceiling_higher_than_itself() {
 
     walk(&mut world, creature, east(), 80);
 
-    assert_near(position(&world, creature), (4.0, 0.0, 0.0));
+    assert_near(position(&world, creature), (80.0 * tick_travel(), 0.0, 0.0));
 }
 
 #[test]

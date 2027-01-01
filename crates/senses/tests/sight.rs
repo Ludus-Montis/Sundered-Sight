@@ -20,11 +20,11 @@ use std::num::NonZeroU16;
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{Acuity, Capsule, EntityId, Physique, SenseAbility, World, WorldError},
+    world::{Acuity, EntityId, SenseAbility, SpawnError, Trial, World, WorldError},
 };
 use observation::{Noticed, Observation, PerceivedPosition, PresenceNumber, SenseKind};
 use quantities::{
-    motion::{Force, Mass, Speed, TurnRate},
+    motion::Mass,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use senses::{Sense, Sight, observer_of};
@@ -84,30 +84,45 @@ fn distance(metres: f64) -> WorldDistance {
     WorldDistance::from_metres(metres).expect("test value is a distance")
 }
 
-fn physique() -> Physique {
-    Physique {
-        capsule: Capsule {
-            height: distance(1.8),
-            radius: distance(0.25),
-            mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
-        },
-        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
-        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
-        // Strong enough to reach walking speed within a tick: walking as before (spec 0184, 4.1).
-        strength: Force::from_newtons(1e9).expect("test value is a force"),
-        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
-        senses: [observation::SenseKind::Touch, observation::SenseKind::Sight]
-            .into_iter()
-            .map(|sense| {
-                (
-                    sense,
-                    SenseAbility {
-                        acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
-                    },
-                )
-            })
-            .collect(),
-    }
+fn senses() -> std::collections::BTreeMap<observation::SenseKind, SenseAbility> {
+    [observation::SenseKind::Touch, observation::SenseKind::Sight]
+        .into_iter()
+        .map(|sense| {
+            (
+                sense,
+                SenseAbility {
+                    acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
+                },
+            )
+        })
+        .collect()
+}
+
+/// Spawns the repository's biped from content at `at`, 1.8 m tall and 80 kg, sensing with
+/// `senses`, walking unweighted, at once, as these rules were written before weight (spec 0184,
+/// 4.2; THROWAWAY with the trial).
+fn unweighted(
+    world: &mut World,
+    at: WorldPosition,
+    senses: std::collections::BTreeMap<observation::SenseKind, SenseAbility>,
+) -> Result<EntityId, SpawnError> {
+    let body = body_file::biped(
+        WorldDistance::from_metres(1.8).expect("test value is a distance"),
+        Mass::from_kilograms(80.0).expect("test value is a mass"),
+        &[],
+    )
+    .expect("the repository's biped builds");
+    let id = world.spawn_creature(at, body, senses)?;
+    world
+        .set_trial(
+            id,
+            Trial {
+                weighted: false,
+                ..Trial::default()
+            },
+        )
+        .expect("the creature exists");
+    Ok(id)
 }
 
 /// A world with a soil floor from -10 m to 10 m on x and y, its top at 0 m.
@@ -123,9 +138,7 @@ fn floor_world() -> World {
 
 /// Spawns a creature standing on the floor at `x`, `y`.
 fn spawn(world: &mut World, x: f64, y: f64) -> EntityId {
-    world
-        .spawn_creature(at(x, y, 0.0), physique())
-        .expect("the floor is within reach")
+    unweighted(world, at(x, y, 0.0), senses()).expect("the floor is within reach")
 }
 
 fn walk(world: &mut World, id: EntityId, x: f64, y: f64) {

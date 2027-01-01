@@ -1,15 +1,17 @@
 //! The character's body and development settings in `room.json5`, checked (Decision 0109-1;
 //! spec 0184, 4.1).
 
+use anatomy::Body;
+use body_file::BodyPlan;
 use form::SenseKind;
-use game_sim::world::{Acuity, Capsule, JumpStyle, Physique, SenseAbility, Trial};
+use game_sim::world::{Acuity, JumpStyle, SenseAbility, Trial};
 use host::Development;
-use quantities::motion::{Force, Mass, Speed, TurnRate};
+use quantities::motion::Mass;
 use std::{collections::BTreeMap, num::NonZeroU16};
 
 use crate::{
     file_error::FileError,
-    room_file::{CharacterFile, SenseAbilityFile, TrialFile, distance, invalid},
+    room_file::{BodyFile, CharacterFile, SenseAbilityFile, TrialFile, distance, invalid},
     sense_names::{by_sense, content_name},
 };
 
@@ -54,26 +56,33 @@ fn trial(file: &TrialFile, steering: f64) -> Result<Trial, FileError> {
     })
 }
 
-/// The character's body as `character` gives it: its capsule, how it walks and turns, and its
-/// senses, each value checked on its own. A body too weak to jump its own step loads: it moves
-/// less freely (spec 0184, 4.1 point 10).
-pub(crate) fn physique(character: &CharacterFile) -> Result<Physique, FileError> {
-    Ok(Physique {
-        capsule: Capsule {
-            height: distance("the character's height", character.height)?,
-            radius: distance("the character's radius", character.radius)?,
-            mass: Mass::from_kilograms(character.mass)
-                .map_err(|error| invalid("the character's mass", error))?,
-        },
-        walking_speed: Speed::from_metres_per_second(character.walking_speed)
-            .map_err(|error| invalid("the character's walking speed", error))?,
-        running_speed: running_speed(character)?,
-        strength: Force::from_newtons(character.strength)
-            .map_err(|error| invalid("the character's strength", error))?,
-        turn_rate: TurnRate::from_turns_per_second(character.turn_rate)
-            .map_err(|error| invalid("the character's turn rate", error))?,
-        senses: abilities(by_sense("the character's senses", &character.senses)?)?,
-    })
+/// The character's senses, each with its ability, as `character` gives them.
+pub(crate) fn senses(
+    character: &CharacterFile,
+) -> Result<BTreeMap<SenseKind, SenseAbility>, FileError> {
+    abilities(by_sense("the character's senses", &character.senses)?)
+}
+
+/// The character's body, built from `plan` as `file` says: its preset, height, mass and sliders,
+/// each checked and a slider refused by its name. A body too weak to jump its own step loads:
+/// it moves less freely (spec 0184, 4.1 point 10).
+pub(crate) fn body(plan: &BodyPlan, file: &BodyFile) -> Result<Body, FileError> {
+    let height = distance("the character's height", file.height)?;
+    let mass =
+        Mass::from_kilograms(file.mass).map_err(|error| invalid("the character's mass", error))?;
+    let sliders = file
+        .sliders
+        .iter()
+        .map(|(name, &value)| {
+            body_file::slider_named(name)
+                .map(|slider| (slider, value))
+                .ok_or_else(|| {
+                    FileError::Invalid(format!("the character's sliders: {name} isn't a slider"))
+                })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    plan.build(&file.preset, height, mass, &sliders)
+        .map_err(|error| FileError::Invalid(format!("the character's body: {error}")))
 }
 
 /// The character's ability in each sense `given`.
@@ -112,17 +121,4 @@ fn acuity(what: &str, bands: f64) -> Result<Acuity, FileError> {
     )]
     let whole = bands as u16;
     NonZeroU16::new(whole).map(Acuity::new).ok_or_else(refused)
-}
-
-/// The character's running speed, if it is a speed no slower than its walk (spec 0184, 4.1
-/// point 14).
-fn running_speed(character: &CharacterFile) -> Result<Speed, FileError> {
-    let (run, walk) = (character.running_speed, character.walking_speed);
-    if run < walk {
-        return Err(FileError::Invalid(format!(
-            "the character's running speed: {run} m/s is slower than its walk, {walk} m/s"
-        )));
-    }
-    Speed::from_metres_per_second(run)
-        .map_err(|error| invalid("the character's running speed", error))
 }

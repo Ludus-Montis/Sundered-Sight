@@ -18,6 +18,11 @@ quantities = { path = "../quantities" }
 senses = { path = "../senses" }
 view = { path = "../view" }
 
+# Spec 0184, 4.2: tests spawn the repository's own biped from content.
+[dev-dependencies]
+anatomy = { path = "../anatomy" }
+body-file = { path = "../body-file" }
+
 # A headless crate: game-sim's rules (Decision 0080). No panics, deterministic.
 # Tests are exempt from the panic lints through clippy.toml.
 [lints.rust]
