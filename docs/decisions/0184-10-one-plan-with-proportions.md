@@ -9,9 +9,14 @@
    joints (Decision 0184-9), each joint's limits, and each part's default share of the
    body's height and mass, from a human measurement table. It is content, one for the biped
    (other plans, #186).
-2. **A body gives its height and mass, and a few named proportions,** each a multiplier on
-   the plan's defaults: shoulder width, hip width, leg length, arm length, chest depth, and
-   build (how the mass spreads). The parts' sizes and masses follow from them.
+2. **A body gives its height and mass, and named sliders,** each a multiplier on the plan's
+   defaults. Its frame: shoulder width, hip width, waist width and height, leg length, knee
+   height (the thigh against the shin), arm length and chest depth. Its flesh, on the surface
+   elements (Decision 0184-12): the chest's size, spread, height and projection; the belly's
+   size and height; the seat's size, width and projection; the upper back; and muscle and fat
+   for the arms and for the legs. The parts' sizes and masses follow from them. Finer shaping
+   that changes no volume to speak of (nipples, dimples, folds, smoothing, style) is the drawn
+   rig's, within the physical surface's tolerance (point 5).
 3. **Each proportion has a range,** and content refuses a body outside it. The parts' masses
    are re-normalised to the body's mass, so they always sum to it.
 4. **Presets are content, never rules.** A male and a female default are two sets of these

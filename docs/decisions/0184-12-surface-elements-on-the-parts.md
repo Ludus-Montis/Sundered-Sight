@@ -8,16 +8,30 @@
 1. **The physical body is layered from the inside out** (owner, 2027-01-01): each part's core
    shape, a tapered rounded shape or a box, sized from the proportions; surface elements
    fixed on parts; worn layers later (#222); the client's drawn rig over all of it.
-2. **Eleven surface elements, of six kinds** (owner, choice B: limb elements now), each
-   fixed to one part:
+2. **Eighteen surface elements, of ten kinds** (owner, choice B: limb elements now, and
+   flesh on both sides of every joint that bends far), each fixed to one part:
    - chest, left and right, on the upper chest (pectorals or breasts: one element, sized);
+   - upper back, on the upper chest (the trapezius: what the head meets tilted back);
    - belly, on the abdomen;
    - seat, left and right, on the pelvis;
    - shoulder, left and right, on the upper arm (the deltoid);
-   - thigh, left and right, on the thigh (its back and inner bulk);
+   - upper arm, left and right, on the upper arm in front (the biceps);
+   - forearm, left and right, on the forearm in front (its flexors);
+   - thigh front, left and right, on the thigh (the quadriceps);
+   - thigh back, left and right, on the thigh (the hamstrings and inner thigh);
    - calf, left and right, on the shin.
-3. **Each is sized by a proportion with a range,** added to Decision 0184-10's: chest
-   fullness, belly, seat, and each limb's muscle. Near zero, an element all but vanishes.
+   What meets at each joint: elbow, biceps and forearm; hip bending, thigh front and belly;
+   hip stretching back, seat and thigh back; legs together, one thigh back and the other;
+   knee, calf and thigh back; arm across the body, biceps and chest; neck bent, the head and
+   the upper chest, which are not neighbours; neck tilted back, the head and the upper back.
+   The wrist, ankle, toes and spine are limited by their joints alone. A test checks that at
+   every joint's limit either flesh meets or the limit alone is meant to decide.
+3. **Each is sized by sliders with ranges,** beside Decision 0184-10's (its point 2 lists
+   them all): the chest's size, spread, height and projection; the belly's size and height;
+   the seat's size, width and projection; the upper back; and muscle and fat for the arms
+   and for the legs, shared out over their elements. Muscle and fat both add size and mass;
+   only muscle adds strength, and fat is what will give (#190). Near zero, an element all but
+   vanishes.
 4. **In 4.2 an element is rigid:** it moves with its part, collides, and adds its mass to its
    part, moving the part's centre of mass. It has no joint, so the body stays 22 parts on 21
    joints. Later an element can become soft, a small body on a spring that gives and moves
@@ -62,7 +76,7 @@ Six months on, this has failed. Why?
   element kind added in content.
 - **Fixed elements feel hard.** A chest against a wall stops dead, like bone. *Warning sign:*
   4.3's contacts looking wrong. *Then:* #190.
-- **Too many sliders:** 14 proportions or so. *Warning sign:* bodies hard to author.
+- **Too many sliders:** some 24. *Warning sign:* bodies hard to author.
   *Guard:* presets as starting points.
 
 ## Consequences

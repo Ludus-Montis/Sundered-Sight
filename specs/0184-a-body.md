@@ -531,8 +531,8 @@ Being settled one question at a time, from the open list below.
    premortem.
 2. **One body plan, with each body's proportions** (owner, 2027-01-01, choice C; Decision
    0184-10): the plan holds the parts, joints, limits and default shares from a human
-   measurement table; a body gives its height, mass and a few ranged proportions (shoulder
-   and hip width, leg and arm length, chest depth, build). Male and female presets are
+   measurement table; a body gives its height, mass and ranged sliders for its frame and its
+   flesh (some 24; Decision 0184-10 lists them), muscle and fat apart. Male and female presets are
    numbers in content, never read as labels. A drawn rig of many more bones is the client's,
    over the parts. *Risks:* in Decision 0184-10's premortem.
 3. **The pose is a whole-body solve, started each tick from an exact one** (owner,
@@ -542,13 +542,23 @@ Being settled one question at a time, from the open list below.
    as hard bounds; the refinement can be turned off per body. *Risks:* in Decision 0184-11's
    premortem.
 4. **Surface elements give the physical body its outer shape** (owner, 2027-01-01, choice B;
-   Decision 0184-12): eleven rigid elements fixed on parts (chest, belly, seat, shoulder,
-   thigh, calf), each sized by a ranged proportion, colliding and adding mass. They collide
+   Decision 0184-12): eighteen rigid elements fixed on parts (chest, upper back, belly, seat,
+   shoulder, upper arm, forearm, thigh front and back, calf), flesh on both sides of every
+   joint that bends far, sized by ranged sliders, colliding and adding mass. They collide
    with everything but their own part, so a joint bends only until flesh meets (no calf
    through thigh in a crouch). The client is told the shape once and the pose each tick, its
    rig within a tolerance of the physical surface. Soft elements wait for #190, worn layers
    for #222, bones, organs and joints as targets for #223. *Risks:* in Decision 0184-12's
    premortem.
+5. **The capsule is round, round the whole standing figure, until 4.3** (owner, 2027-01-01,
+   choice A; #57): the standing height, and a radius round the standing footprint with the
+   arm swing and the shoulders (about 0.24 m for the character), worked out once per body.
+   Pressing against walls and turning sideways through gaps come with 4.3's parts colliding
+   for themselves. A rounded footprint that turns with the facing (C) was set aside: it
+   reworks 4.1's collision for what 4.3 replaces. Mocks of both and of 4.3's are on the
+   owner's canvas. *Risks:* a lean or reach leaving the circle (guard: a test that the walk's
+   and lean's poses stay inside it); the radius jumping with the sliders (guard: tested
+   against the dungeon's 2 m doors across their ranges).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
@@ -564,5 +574,7 @@ Being settled one question at a time, from the open list below.
 - **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141);
   hands put out before walking into a wall, by sight or first contact (owner, 2026-12-31;
   #140, #141); a low catch of a ledge as a stumble that regathers footing by the legs, not a
-  mantle, which is the arms' (owner, 2027-01-01; #201).
+  mantle, which is the arms' (owner, 2027-01-01; #201); the carried body shrinking to the
+  trunk once the parts collide, so a body presses against walls with its parts and turns
+  sideways through gaps, soft flesh giving further (#190) (owner, 2027-01-01).
 - **4.4:** objects, the grip, the swing, and what hardness decides.
