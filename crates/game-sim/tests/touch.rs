@@ -3,15 +3,17 @@
 //! (`specs/0130-the-stone-thats-soft.md`, Decision 0130-3).
 //!
 //! Written before the implementation. A soil floor with its top at 0 m spans x and y from
-//! -10 m to 10 m, on a grid of 0.25 m. The creature starts at the origin, 1.8 m tall, 0.25 m
-//! round, stepping up to 0.5 m and walking 1.5 m/s: 0.05 m a tick, with a touch of 4 bands. Each test puts its
-//! feature from x = 2 m, ahead of it along +x.
+//! -10 m to 10 m, on a grid of 0.25 m. The creature starts at the origin: the repository's biped
+//! from content, 1.8 m tall, its radius, step and walking speed its body's (spec 0184, 4.2),
+//! walking unweighted, at once, as these rules were written before weight; with a touch of 4
+//! bands. Each test puts its feature from x = 2 m, ahead of it along +x.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
-use std::num::NonZeroU16;
+use anatomy::Body;
+use std::{collections::BTreeMap, num::NonZeroU16};
 
 use game_sim::materials::{
     Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
@@ -19,19 +21,16 @@ use game_sim::materials::{
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{Acuity, Capsule, Contact, EntityId, Physique, SenseAbility, World},
+    world::{Acuity, Contact, EntityId, Physique, SenseAbility, Trial, World},
 };
 use quantities::{
-    motion::{Force, Mass, Speed, TurnRate},
+    motion::Mass,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use sense_kind::SenseKind;
 
 const SPACING: f64 = 0.25;
-const RADIUS: f64 = 0.25;
-const STEP_HEIGHT: f64 = 0.5;
 const HEIGHT: f64 = 1.8;
-const TICK_TRAVEL: f64 = 0.05;
 const FEATURE_X: f64 = 2.0;
 const TOLERANCE: f64 = 1e-9;
 
@@ -87,22 +86,55 @@ fn touch(bands: u16) -> SenseAbility {
     }
 }
 
+fn body() -> Body {
+    body_file::biped(
+        distance(HEIGHT),
+        Mass::from_kilograms(80.0).expect("test value is a mass"),
+        &[],
+    )
+    .expect("the repository's biped builds")
+}
+
+fn senses() -> BTreeMap<SenseKind, SenseAbility> {
+    [(SenseKind::Touch, touch(4)), (SenseKind::Sight, touch(4))]
+        .into_iter()
+        .collect()
+}
+
+/// What the biped moves by (spec 0184, 4.2: from its body).
 fn physique() -> Physique {
-    Physique {
-        capsule: Capsule {
-            height: distance(HEIGHT),
-            radius: distance(RADIUS),
-            mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
-        },
-        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
-        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
-        // Strong enough to reach walking speed within a tick: walking as before (spec 0184, 4.1).
-        strength: Force::from_newtons(1e9).expect("test value is a force"),
-        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
-        senses: [(SenseKind::Touch, touch(4)), (SenseKind::Sight, touch(4))]
-            .into_iter()
-            .collect(),
-    }
+    Physique::of(&body(), senses())
+}
+
+/// How far the creature walks in a tick: its walking speed for 1/30 s.
+fn tick_travel() -> f64 {
+    physique().walking_speed.metres_per_second() / 30.0
+}
+
+fn radius() -> f64 {
+    physique().capsule.radius.metres()
+}
+
+fn step_height() -> f64 {
+    physique().capsule.step_height.metres()
+}
+
+// THROWAWAY with the trial (spec 0184, 4.1 point 3): these rules were written for walking at
+// once; the trial's unweighted walking keeps them so.
+fn spawn(world: &mut World, at: WorldPosition) -> EntityId {
+    let creature = world
+        .spawn_creature(at, body(), senses())
+        .expect("the test spawns in free space");
+    world
+        .set_trial(
+            creature,
+            Trial {
+                weighted: false,
+                ..Trial::default()
+            },
+        )
+        .expect("the creature exists");
+    creature
 }
 
 fn fill(terrain: &mut Terrain, min: (f64, f64, f64), max: (f64, f64, f64), label: &str) {
@@ -139,9 +171,7 @@ fn floor_with_wall() -> Terrain {
 
 fn world_with_creature(terrain: Terrain) -> (World, EntityId) {
     let mut world = World::new(terrain, materials());
-    let creature = world
-        .spawn_creature(at(0.0, 0.0, 0.0), physique())
-        .expect("the origin has ground");
+    let creature = spawn(&mut world, at(0.0, 0.0, 0.0));
     (world, creature)
 }
 
@@ -173,9 +203,7 @@ fn pressed(world: &World, creature: EntityId) -> Option<Contact> {
 /// an id this world never issued.
 fn unknown_id_and_world() -> (EntityId, World) {
     let (mut other, _) = world_with_creature(floor_to(10.0));
-    let unknown = other
-        .spawn_creature(at(1.0, 0.0, 0.0), physique())
-        .expect("the floor is within reach");
+    let unknown = spawn(&mut other, at(1.0, 0.0, 0.0));
     let (world, _) = world_with_creature(floor_to(10.0));
     (unknown, world)
 }
@@ -233,12 +261,12 @@ fn walking_into_a_wall_presses_against_it() {
     let across =
         (contact.at.x.metres() - feet.x.metres()).hypot(contact.at.y.metres() - feet.y.metres());
     assert!(
-        across <= RADIUS + TICK_TRAVEL + TOLERANCE,
+        across <= radius() + tick_travel() + TOLERANCE,
         "the contact is at the body's surface: {across} m from its centre"
     );
     let up = contact.at.z.metres() - feet.z.metres();
     assert!(
-        (STEP_HEIGHT - TOLERANCE..=HEIGHT + TOLERANCE).contains(&up),
+        (step_height() - TOLERANCE..=HEIGHT + TOLERANCE).contains(&up),
         "the contact is between step height and head height: {up} m up"
     );
     let still = world.contacts_of(creature).expect("the creature exists");
@@ -320,7 +348,7 @@ fn a_sliding_body_stays_pressed() {
     let first = felt_along.first().copied().unwrap_or_default();
     let last = felt_along.last().copied().unwrap_or_default();
     assert!(
-        last - first > 10.0 * TICK_TRAVEL * 0.5,
+        last - first > 10.0 * tick_travel() * 0.5,
         "the pressed point moves along the wall with the body: from y = {first} to {last} m"
     );
 }

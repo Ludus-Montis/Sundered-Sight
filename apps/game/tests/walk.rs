@@ -40,14 +40,15 @@ impl Walker {
         let ContentParts {
             mut world,
             spaces,
-            physique,
+            body,
+            senses,
             ..
         } = Content::load(&content)
             .expect("the repository's content loads")
             .into_parts();
         let entry = *spaces.get("entry").expect("the dungeon has an entry");
         let me = world
-            .spawn_creature(entry, physique)
+            .spawn_creature(entry, body, senses)
             .expect("the character spawns on the floor");
         Self { world, me }
     }

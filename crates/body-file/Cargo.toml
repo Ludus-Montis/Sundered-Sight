@@ -1,0 +1,38 @@
+[package]
+name = "body-file"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "The body plan's content format: reads content/base/body.json5 into anatomy's plan, for the game and the headless crates' tests."
+publish = false
+
+# Spec 0184, 4.2: content is read outside the simulation (Decision 0109-1). `game` reads the
+# plan through this crate; the headless crates' tests read the repository's own biped
+# through it, as a dev-dependency only (ci/crate_boundaries.py's DEV_ONLY_FOR).
+[dependencies]
+anatomy = { path = "../anatomy" }
+quantities = { path = "../quantities" }
+json5 = "1.3"
+serde = { version = "1", features = ["derive"] }
+
+# Read at start; held to the headless crates' rules (Decision 0080): no panics.
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+must_use_candidate = "allow"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+float_cmp = "deny"
+disallowed_types = "deny"
+# At most 40 lines per function (clippy.toml; Decision 0006).
+too_many_lines = "deny"

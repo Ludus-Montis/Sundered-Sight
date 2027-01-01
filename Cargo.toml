@@ -2,6 +2,7 @@
 members = [
   "crates/game-sim",
   "crates/anatomy",
+  "crates/body-file",
   "crates/observation",
   "crates/quantities",
   "crates/sense-kind",

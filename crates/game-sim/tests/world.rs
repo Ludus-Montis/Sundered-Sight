@@ -5,12 +5,14 @@
 //! Written before the implementation. Every terrain here has a soil floor with its top at
 //! 0 m, spanning x and y from -10 m to 10 m, with a grid spacing of 0.5 m. The creature
 //! starts at the origin and walks along +x, where each test puts its feature from x = 2 m.
-//! The creature is 1.8 m tall, steps up to 0.5 m, and walks at 1.5 m/s: 0.05 m a tick.
+//! The creature is the repository's biped from content, 1.8 m tall, stepping its knee height
+//! and walking at its body's speed (spec 0184, 4.2); it walks unweighted, at once, as these
+//! rules were written before weight (THROWAWAY with the trial, spec 0184 4.1 point 3).
 //! Positions are compared within `TOLERANCE`, except in the determinism test.
 //!
-//! Spec 0130, 3b.2 R2: the body has a radius, 0.25 m here (Decision 0130-3), so it stops
-//! a radius short of a wall; the gap tests use a wider body, so their gaps are well above the
-//! grid spacing.
+//! Spec 0130, 3b.2 R2: the body has a radius, its body's (Decision 0130-3), so it stops a
+//! radius short of a wall; the gap tests take the body's own width, a broad-shouldered one's
+//! to block.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -22,15 +24,16 @@ use game_sim::materials::{
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{Acuity, Capsule, EntityId, Physique, SenseAbility, SpawnError, World, WorldError},
+    world::{Acuity, EntityId, Physique, SenseAbility, SpawnError, Trial, World, WorldError},
 };
 use quantities::{
-    motion::{Force, Mass, Speed, TurnRate},
+    motion::Mass,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
     time::{SimDuration, SimTime},
 };
 use sense_kind::SenseKind;
-use std::num::NonZeroU16;
+use anatomy::{Body, Slider};
+use std::{collections::BTreeMap, num::NonZeroU16};
 
 /// The materials these tests fill with, soil and rock, from one table (spec 0130, 3b.1 R2).
 fn materials() -> Materials {
@@ -77,12 +80,8 @@ fn rock() -> MaterialId {
 
 const TOLERANCE: f64 = 1e-9;
 const SPACING: f64 = 0.5;
-/// How far the creature walks in one tick: 1.5 m/s for 1/30 s.
-const TICK_TRAVEL: f64 = 0.05;
 /// Where each test's feature (step, wall, ledge, ceiling) begins.
 const FEATURE_X: f64 = 2.0;
-/// The body's radius: it never comes nearer a wall than this.
-const RADIUS: f64 = 0.25;
 
 fn coordinate(metres: f64) -> WorldCoordinate {
     WorldCoordinate::from_metres(metres).expect("test value is a coordinate")
@@ -100,24 +99,57 @@ fn direction(x: f64, y: f64, z: f64) -> Direction {
     Direction::from_components(x, y, z).expect("test value is a direction")
 }
 
-/// The body these tests walk: strong enough to reach its walking speed within its first tick
-/// (spec 0184, 4.1 point 8), so slice 2's and 3b's rules are tested as they were written.
+/// The repository's biped from content, with `sliders`.
+fn body_with(sliders: &[(Slider, f64)]) -> Body {
+    body_file::biped(
+        distance(1.8),
+        Mass::from_kilograms(80.0).expect("test value is a mass"),
+        sliders,
+    )
+    .expect("the repository's biped builds")
+}
+
+fn body() -> Body {
+    body_with(&[])
+}
+
+fn senses() -> BTreeMap<SenseKind, SenseAbility> {
+    [SenseKind::Touch, SenseKind::Sight]
+        .into_iter()
+        .map(|sense| (sense, acuity_of_four()))
+        .collect()
+}
+
+/// What the biped moves by (spec 0184, 4.2: from its body).
 fn physique() -> Physique {
-    Physique {
-        capsule: Capsule {
-            height: distance(1.8),
-            radius: distance(RADIUS),
-            mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
-        },
-        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
-        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
-        strength: Force::from_newtons(1e9).expect("test value is a force"),
-        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
-        senses: [SenseKind::Touch, SenseKind::Sight]
-            .into_iter()
-            .map(|sense| (sense, acuity_of_four()))
-            .collect(),
-    }
+    Physique::of(&body(), senses())
+}
+
+/// How far the creature walks in one tick: its walking speed for 1/30 s.
+fn tick_travel() -> f64 {
+    physique().walking_speed.metres_per_second() / 30.0
+}
+
+/// The body's radius: it never comes nearer a wall than this.
+fn radius() -> f64 {
+    physique().capsule.radius.metres()
+}
+
+// THROWAWAY with the trial (spec 0184, 4.1 point 3): these rules were written for walking at
+// once; the trial's unweighted walking keeps them so.
+/// Spawns `body` at `at` in `world`, walking unweighted.
+fn spawn(world: &mut World, at: WorldPosition, body: Body) -> Result<EntityId, SpawnError> {
+    let creature = world.spawn_creature(at, body, senses())?;
+    world
+        .set_trial(
+            creature,
+            Trial {
+                weighted: false,
+                ..Trial::default()
+            },
+        )
+        .expect("the creature exists");
+    Ok(creature)
 }
 
 fn acuity_of_four() -> SenseAbility {
@@ -168,8 +200,7 @@ fn floor_with_block(end_x: f64, bottom: f64, top: f64) -> Terrain {
 /// A world on `terrain`, with one creature spawned at the origin.
 fn world_with_creature(terrain: Terrain) -> (World, EntityId) {
     let mut world = World::new(terrain, materials());
-    let creature = world
-        .spawn_creature(at(0.0, 0.0, 0.0), physique())
+    let creature = spawn(&mut world, at(0.0, 0.0, 0.0), body())
         .expect("the origin has ground");
     (world, creature)
 }
@@ -203,7 +234,7 @@ fn assert_near(actual: (f64, f64, f64), expected: (f64, f64, f64)) {
 /// than one tick's travel plus one grid spacing, where the feature's edge rounds off.
 fn assert_stopped_at_the_feature(world: &World, creature: EntityId) {
     let (x, y, z) = position(world, creature);
-    let nearest = FEATURE_X - TICK_TRAVEL - SPACING;
+    let nearest = FEATURE_X - tick_travel() - SPACING;
 
     assert!(
         (nearest..=FEATURE_X + TOLERANCE).contains(&x),
@@ -238,8 +269,7 @@ fn each_step_advances_the_world_by_one_tick() {
 fn a_creature_spawned_just_above_the_floor_falls_onto_it() {
     let mut world = World::new(floor(), materials());
 
-    let creature = world
-        .spawn_creature(at(1.0, -2.0, 0.3), physique())
+    let creature = spawn(&mut world, at(1.0, -2.0, 0.3), body())
         .expect("the space is free");
     run(&mut world, 30);
 
@@ -250,8 +280,8 @@ fn a_creature_spawned_just_above_the_floor_falls_onto_it() {
 fn each_creature_gets_its_own_id() {
     let mut world = World::new(floor(), materials());
 
-    let first = world.spawn_creature(at(0.0, 0.0, 0.0), physique());
-    let second = world.spawn_creature(at(1.0, 0.0, 0.0), physique());
+    let first = spawn(&mut world, at(0.0, 0.0, 0.0), body());
+    let second = spawn(&mut world, at(1.0, 0.0, 0.0), body());
 
     assert_ne!(first, second);
 }
@@ -260,8 +290,7 @@ fn each_creature_gets_its_own_id() {
 /// one: ids are deterministic, so the one world's only id is the other's first.
 fn unknown_id_and_world() -> (EntityId, World) {
     let (mut other, _) = world_with_creature(floor());
-    let unknown = other
-        .spawn_creature(at(1.0, 0.0, 0.0), physique())
+    let unknown = spawn(&mut other, at(1.0, 0.0, 0.0), body())
         .expect("the floor is within reach");
     let (world, _) = world_with_creature(floor());
     (unknown, world)
@@ -291,7 +320,7 @@ fn a_walking_creature_moves_at_its_walking_speed() {
 
     walk(&mut world, creature, east(), 30);
 
-    assert_near(position(&world, creature), (1.5, 0.0, 0.0));
+    assert_near(position(&world, creature), (30.0 * tick_travel(), 0.0, 0.0));
 }
 
 #[test]
@@ -322,7 +351,7 @@ fn only_the_horizontal_part_of_a_direction_moves_a_creature() {
 
     walk(&mut world, creature, direction(0.6, 0.0, 0.8), 30);
 
-    assert_near(position(&world, creature), (1.5, 0.0, 0.0));
+    assert_near(position(&world, creature), (30.0 * tick_travel(), 0.0, 0.0));
 }
 
 #[test]
@@ -452,8 +481,7 @@ fn the_same_intents_give_the_same_positions() {
 #[test]
 fn the_world_reports_every_creature_where_it_stands_in_id_order() {
     let (mut world, first) = world_with_creature(floor());
-    let second = world
-        .spawn_creature(at(2.0, 1.0, 0.0), physique())
+    let second = spawn(&mut world, at(2.0, 1.0, 0.0), body())
         .expect("the floor is within reach");
     let stand = |creature| world.position_of(creature).expect("the creature exists");
 
@@ -474,8 +502,7 @@ fn an_empty_world_reports_no_creatures() {
 #[test]
 fn each_creature_has_its_own_number() {
     let (mut world, first) = world_with_creature(floor());
-    let second = world
-        .spawn_creature(at(2.0, 1.0, 0.0), physique())
+    let second = spawn(&mut world, at(2.0, 1.0, 0.0), body())
         .expect("the floor is within reach");
 
     assert_eq!(first.number(), first.number());
@@ -525,9 +552,11 @@ fn the_worlds_errors_say_why() {
 // Spec 0130, 3b.2 R2: the body has a radius.
 
 /// The floor with a rock wall 2 m high across the path from x = 2 m to 3 m, open for `gap`
-/// metres either side of y = 0.
+/// metres about y = 0, on a 0.25 m grid so a gap narrower than a body is on it (spec 0184, 4.2:
+/// the gap tests take the biped's own width).
 fn floor_with_gap(gap: f64) -> Terrain {
-    let mut terrain = floor();
+    let mut terrain = Terrain::new(distance(0.25)).expect("test spacing is valid");
+    fill(&mut terrain, (-10.0, -10.0, -1.0), (10.0, 10.0, 0.0), soil());
     let half = gap / 2.0;
     fill(
         &mut terrain,
@@ -544,20 +573,10 @@ fn floor_with_gap(gap: f64) -> Terrain {
     terrain
 }
 
-/// A world on `terrain` with one creature at the origin, `radius` round.
-fn world_with_body(terrain: Terrain, radius: f64) -> (World, EntityId) {
+/// A world on `terrain` with one creature at the origin, the biped with `sliders`.
+fn world_with_body(terrain: Terrain, sliders: &[(Slider, f64)]) -> (World, EntityId) {
     let mut world = World::new(terrain, materials());
-    let creature = world
-        .spawn_creature(at(0.0, 0.0, 0.0), {
-            let body = physique();
-            Physique {
-                capsule: Capsule {
-                    radius: distance(radius),
-                    ..body.capsule
-                },
-                ..body
-            }
-        })
+    let creature = spawn(&mut world, at(0.0, 0.0, 0.0), body_with(sliders))
         .expect("the origin has ground");
     (world, creature)
 }
@@ -569,8 +588,8 @@ fn the_body_stops_at_a_wall_by_its_radius() {
     walk(&mut world, creature, east(), 100);
 
     let (x, y, z) = position(&world, creature);
-    let farthest = FEATURE_X - RADIUS;
-    let nearest = farthest - TICK_TRAVEL - SPACING;
+    let farthest = FEATURE_X - radius();
+    let nearest = farthest - tick_travel() - SPACING;
     assert!(
         (nearest..=farthest + TOLERANCE).contains(&x),
         "expected its centre to stop between {nearest} and {farthest} m, stopped at {x} m"
@@ -580,8 +599,9 @@ fn the_body_stops_at_a_wall_by_its_radius() {
 
 #[test]
 fn a_gap_as_wide_as_the_body_is_walked_through() {
-    // A body 1.2 m across, through a gap of 2 m.
-    let (mut world, creature) = world_with_body(floor_with_gap(2.0), 0.6);
+    // The biped, well under 1 m across, through a gap of 1 m.
+    assert!(2.0 * radius() < 1.0, "the body is narrower than the gap");
+    let (mut world, creature) = world_with_body(floor_with_gap(1.0), &[]);
 
     walk(&mut world, creature, east(), 100);
 
@@ -594,8 +614,11 @@ fn a_gap_as_wide_as_the_body_is_walked_through() {
 
 #[test]
 fn a_gap_narrower_than_the_body_blocks() {
-    // A body 1.2 m across, at a gap of 1 m.
-    let (mut world, creature) = world_with_body(floor_with_gap(1.0), 0.6);
+    // A broad-shouldered biped, wider than a gap of 0.5 m.
+    let broad = [(Slider::ShoulderWidth, 1.4)];
+    let wide = Physique::of(&body_with(&broad), senses()).capsule.radius.metres();
+    assert!(2.0 * wide > 0.5, "the broad body is wider than the gap: {}", 2.0 * wide);
+    let (mut world, creature) = world_with_body(floor_with_gap(0.5), &broad);
 
     walk(&mut world, creature, east(), 100);
 
@@ -626,12 +649,9 @@ fn a_creature_lacks_a_sense_its_physique_does_not_give() {
     assert_eq!(world.ability(creature, SenseKind::Echolocation), None);
 
     let mut world = World::new(floor(), materials());
-    let blind = Physique {
-        senses: [(SenseKind::Touch, acuity_of_four())].into_iter().collect(),
-        ..physique()
-    };
+    let touch_only = [(SenseKind::Touch, acuity_of_four())].into_iter().collect();
     let creature = world
-        .spawn_creature(at(0.0, 0.0, 0.0), blind)
+        .spawn_creature(at(0.0, 0.0, 0.0), body(), touch_only)
         .expect("the origin has ground");
     assert_eq!(world.ability(creature, SenseKind::Sight), None);
     assert_eq!(
@@ -657,8 +677,8 @@ fn floor_with_long_wall() -> Terrain {
 /// The nearest the body's centre may come to the wall at x = 2 m, and the farthest back it
 /// may stop: a tick's travel and a grid spacing short of that.
 fn against_the_wall() -> std::ops::RangeInclusive<f64> {
-    let farthest = FEATURE_X - RADIUS;
-    farthest - TICK_TRAVEL - SPACING..=farthest + TOLERANCE
+    let farthest = FEATURE_X - radius();
+    farthest - tick_travel() - SPACING..=farthest + TOLERANCE
 }
 
 #[test]
@@ -676,7 +696,7 @@ fn walking_at_an_angle_slides_along_a_wall() {
         world.step();
         let (x, _, _) = position(&world, creature);
         assert!(
-            x <= FEATURE_X - RADIUS + TOLERANCE,
+            x <= FEATURE_X - radius() + TOLERANCE,
             "never nearer the wall than its radius: x = {x} m"
         );
     }
@@ -686,7 +706,7 @@ fn walking_at_an_angle_slides_along_a_wall() {
         "still at the wall, x = {x} m"
     );
     let along = after - before;
-    let expected = f64::from(ticks) * TICK_TRAVEL * std::f64::consts::FRAC_1_SQRT_2;
+    let expected = f64::from(ticks) * tick_travel() * std::f64::consts::FRAC_1_SQRT_2;
     assert!(
         (along - expected).abs() <= expected * 0.1,
         "slid {along} m along the wall in {ticks} ticks, expected about {expected} m"

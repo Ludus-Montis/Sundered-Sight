@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-HEADLESS = {"quantities", "sense-kind", "form", "anatomy", "observation", "view", "game-sim", "senses", "perception", "api"}
+HEADLESS = {"quantities", "sense-kind", "form", "anatomy", "body-file", "observation", "view", "game-sim", "senses", "perception", "api"}
 
 # The workspace crates each workspace crate may depend on (Decisions 0020-1, 0086-1, 0095-2, 0108-3, 0112-2, 0169-6).
 ALLOWED = {
@@ -29,6 +29,8 @@ ALLOWED = {
     "form": {"quantities", "sense-kind"},
     # Decision 0184-15: a body, on quantities and form alone, never the simulation.
     "anatomy": {"quantities", "form"},
+    # Spec 0184, 4.2: the plan's content format, read outside the simulation (Decision 0109-1).
+    "body-file": {"quantities", "form", "anatomy"},
     # Spec 0006 3a.6: the meshers' benchmark terrain, from what is seen alone. Test and
     # benchmark support: a crate may name it only as a dev-dependency.
     "mesh-cases": {"quantities", "form"},
@@ -36,7 +38,8 @@ ALLOWED = {
     "surface": {"quantities", "form", "mesh-cases"},
     "observation": {"quantities", "form"},
     "view": {"quantities", "form"},
-    "game-sim": {"quantities", "sense-kind"},
+    # Decision 0184-15: every creature has a body; its tests read the biped through body-file.
+    "game-sim": {"quantities", "sense-kind", "form", "anatomy", "body-file"},
     "senses": {"quantities", "observation", "form", "game-sim"},
     "perception": {"quantities", "observation", "view", "form"},
     "api": {"quantities", "view"},
@@ -54,6 +57,15 @@ TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
 
 # Test and benchmark support: never part of what a crate builds into the game.
 DEV_ONLY = {"mesh-cases"}
+
+# Crates one crate may use only in its tests, though others build them in: the headless
+# crates' tests read the biped from content through `body-file`, but the simulation never
+# sees a content format (Decision 0109-1; spec 0184, 4.2).
+DEV_ONLY_FOR = {
+    "game-sim": {"body-file"},
+    "senses": {"body-file"},
+    "host": {"body-file"},
+}
 
 
 def manifest(folder):
@@ -81,9 +93,11 @@ def path_dependencies(folder, names_by_folder, tables=TABLES):
     return found
 
 
-def problems(root, allowed, dev_only=DEV_ONLY):
+def problems(root, allowed, dev_only=DEV_ONLY, dev_only_for=None):
     """One line per crate missing from `allowed`, per dependency it doesn't allow, and per
-    `dev_only` crate it builds with outside its dev-dependencies."""
+    `dev_only` crate, or crate `dev_only_for` keeps to its tests, that it builds with outside
+    its dev-dependencies."""
+    dev_only_for = DEV_ONLY_FOR if dev_only_for is None else dev_only_for
     root = Path(root)
     crates = members(root)
     names_by_folder = {folder.resolve(): name for name, folder in crates.items()}
@@ -95,7 +109,7 @@ def problems(root, allowed, dev_only=DEV_ONLY):
         for dependency in sorted(path_dependencies(folder, names_by_folder) - allowed[name]):
             found.append(f"{name} may not depend on {dependency}")
         built = path_dependencies(folder, names_by_folder, ("dependencies", "build-dependencies"))
-        for dependency in sorted(built & dev_only):
+        for dependency in sorted(built & (dev_only | dev_only_for.get(name, set()))):
             found.append(f"{name} may use {dependency} only as a dev-dependency")
     return found
 

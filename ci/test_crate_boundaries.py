@@ -81,6 +81,26 @@ class Boundaries(unittest.TestCase):
 
             self.assertEqual(found, [])
 
+    def test_a_crate_may_keep_another_to_its_tests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Workspace(tmp).crate("format").crate("sim", ["format"])
+
+            found = crate_boundaries.problems(
+                workspace.root, {"format": set(), "sim": {"format"}}, set(), {"sim": {"format"}})
+
+            self.assertEqual(found, ["sim may use format only as a dev-dependency"])
+
+    def test_a_crate_kept_to_anothers_tests_is_free_elsewhere(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = (Workspace(tmp).crate("format").crate("sim", dev_depends_on=["format"])
+                         .crate("game", ["format"]))
+
+            found = crate_boundaries.problems(
+                workspace.root, {"format": set(), "sim": {"format"}, "game": {"format"}},
+                set(), {"sim": {"format"}})
+
+            self.assertEqual(found, [])
+
     def test_an_unlisted_crate_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Workspace(tmp).crate("units").crate("newcomer")

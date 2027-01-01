@@ -4,9 +4,10 @@
 //! chooses, point 3).
 //!
 //! Written before the implementation. A soil floor with its top at 0 m spans x and y from -10 m
-//! to 10 m, on a 0.25 m grid. The body is the character's: 1.8 m tall, 0.25 m round, stepping
-//! its knee height, 80 kg, 500 N, walking at 1.5 m/s. Its full push is its strength for half a
-//! second, 250 N·s: 3.125 m/s, about 0.5 m high; its legs tuck in the air besides (point 10).
+//! to 10 m, on a 0.25 m grid. The body is the repository's biped from content, 1.8 m tall and
+//! 80 kg, stepping its knee height, its strength, speeds, tuck and reach its body's (spec 0184,
+//! 4.2). Its full push is its strength for half a second; its legs tuck in the air besides
+//! (point 10).
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -19,23 +20,22 @@ use game_sim::{
     intent::Intent,
     terrain::Terrain,
     world::{
-        Acuity, Capsule, EntityId, GRAVITY, JumpStyle, Motion, Physique, SenseAbility, Trial,
+        Acuity, EntityId, GRAVITY, JumpStyle, Motion, Physique, SenseAbility, Trial,
         World,
         tuning::{
-            CLEARANCE_MARGIN, CUT, FULL_HOLD, HOP, KNEE_SHARE, LEG_SHARE, MANTLE_REACH_SHARE,
-            MANTLE_TIME, PUSH_TIME, TUCK_SHARE,
+            CLEARANCE_MARGIN, CUT, FULL_HOLD, HOP, MANTLE_TIME, PUSH_TIME,
         },
     },
 };
 use quantities::{
-    motion::{Force, Mass, Speed, TurnRate},
+    motion::Mass,
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use sense_kind::SenseKind;
-use std::num::NonZeroU16;
+use anatomy::{Body, Slider};
+use std::{collections::BTreeMap, num::NonZeroU16};
 
 const MASS: f64 = 80.0;
-const STRENGTH: f64 = 500.0;
 /// Where the trench begins along x, and how wide it is (spec 0184, 4.1 point 5).
 const EDGE: f64 = 2.0;
 const TRENCH: f64 = 1.0;
@@ -89,22 +89,35 @@ fn east() -> Direction {
     Direction::from_components(1.0, 0.0, 0.0).expect("test value is a direction")
 }
 
-fn body(mass: f64) -> Physique {
+/// The repository's biped from content at `mass`, as strong at any mass: the muscle a heavier
+/// one gains is offset by its quality, so a heavier body jumps lower (spec 0184, 4.1 R7).
+fn body(mass: f64) -> Body {
+    body_file::biped(
+        distance(1.8),
+        Mass::from_kilograms(mass).expect("test value is a mass"),
+        &[(Slider::MuscleQuality, MASS / mass)],
+    )
+    .expect("the repository's biped builds")
+}
+
+fn senses() -> BTreeMap<SenseKind, SenseAbility> {
     let acuity = SenseAbility {
         acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
     };
-    Physique {
-        capsule: Capsule {
-            height: distance(1.8),
-            radius: distance(0.25),
-            mass: Mass::from_kilograms(mass).expect("test value is a mass"),
-        },
-        walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
-        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
-        strength: Force::from_newtons(STRENGTH).expect("test value is a force"),
-        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
-        senses: [(SenseKind::Touch, acuity)].into_iter().collect(),
-    }
+    [(SenseKind::Touch, acuity)].into_iter().collect()
+}
+
+/// What the biped at `mass` moves and jumps by (spec 0184, 4.2: from its body).
+fn physique(mass: f64) -> Physique {
+    Physique::of(&body(mass), senses())
+}
+
+fn strength() -> f64 {
+    physique(MASS).strength.newtons()
+}
+
+fn walk_speed() -> f64 {
+    physique(MASS).walking_speed.metres_per_second()
 }
 
 fn fill(terrain: &mut Terrain, min: (f64, f64, f64), max: (f64, f64, f64)) {
@@ -141,7 +154,7 @@ fn trench() -> Terrain {
 fn world_on(terrain: Terrain, at_: WorldPosition, mass: f64) -> (World, EntityId) {
     let mut world = World::new(terrain, materials());
     let creature = world
-        .spawn_creature(at_, body(mass))
+        .spawn_creature(at_, body(mass), senses())
         .expect("the test spawns in free space");
     (world, creature)
 }
@@ -185,13 +198,13 @@ fn peak(world: &mut World, creature: EntityId) -> f64 {
 
 /// How high a full push lifts the body's centre.
 fn full_rise(mass: f64) -> f64 {
-    let push = STRENGTH * PUSH_TIME.seconds();
+    let push = strength() * PUSH_TIME.seconds();
     push * push / (2.0 * GRAVITY * mass * mass)
 }
 
 /// How far a full jump's legs tuck: a share of the legs, a share of the height.
 fn full_tuck() -> f64 {
-    TUCK_SHARE * LEG_SHARE * 1.8
+    physique(MASS).tuck.metres()
 }
 
 /// How high a full jump lifts the feet: the centre's rise and the tuck (point 10).
@@ -203,20 +216,18 @@ fn full_height(mass: f64) -> f64 {
 
 #[test]
 fn the_step_height_is_the_knee_height() {
-    let capsule = body(MASS).capsule;
+    let step = physique(MASS).capsule.step_height;
 
-    let step = capsule.step_height().metres();
-
-    assert!((step - KNEE_SHARE * 1.8).abs() <= 1e-12, "steps {step} m");
+    assert_eq!(step, body(MASS).step_height(), "steps its knee height");
 }
 
 #[test]
 fn the_clearance_is_the_full_rise_and_the_tuck() {
-    let clearance = |mass| body(mass).jump_clearance().metres();
+    let clearance = |mass| physique(mass).jump_clearance().metres();
 
     assert!((clearance(MASS) - full_height(MASS)).abs() <= 1e-9);
     assert!(
-        clearance(MASS) >= CLEARANCE_MARGIN * body(MASS).capsule.step_height().metres(),
+        clearance(MASS) >= CLEARANCE_MARGIN * physique(MASS).capsule.step_height.metres(),
         "the character clears its step with the margin"
     );
     assert!(clearance(2.0 * MASS) < clearance(MASS), "heavier, lower");
@@ -254,7 +265,7 @@ fn jump_at_a_ledge(hold: u32) -> WorldPosition {
 
 #[test]
 fn a_full_jump_lands_on_a_ledge_above_its_step_height() {
-    let step = body(MASS).capsule.step_height().metres();
+    let step = physique(MASS).capsule.step_height.metres();
     assert!(
         LEDGE > step && LEDGE <= CLEARANCE_MARGIN * step,
         "the ledge is the test's"
@@ -329,7 +340,7 @@ fn run_up_and_jump_then(hold: u32, then: Intent) -> (WorldPosition, bool) {
     world
         .set_intent(creature, Intent::Move(east()))
         .expect("the creature exists");
-    let travel = 1.5 / 30.0;
+    let travel = walk_speed() / 30.0;
     let begin_at = EDGE - travel * f64::from(hold) - 0.02;
     let mut begun = false;
     for _ in 0..200 {
@@ -418,9 +429,9 @@ fn jump_at_a_block(top: f64, then: Intent) -> Vec<Motion> {
 
 #[test]
 fn a_jump_at_a_ledge_too_high_to_clear_catches_it_and_climbs_on() {
-    let reach = MANTLE_REACH_SHARE * 1.8;
+    let reach = physique(MASS).mantle_reach.metres();
     let ledge = 1.0;
-    assert!(ledge > body(MASS).jump_clearance().metres() && ledge < reach);
+    assert!(ledge > physique(MASS).jump_clearance().metres() && ledge < reach);
 
     let path = jump_at_a_block(ledge, Intent::Move(east()));
     let end = path.last().copied().expect("it moved");
@@ -639,7 +650,7 @@ fn steering_in_the_air_follows_the_move_at_its_share() {
 
     let velocity = world.motion_of(creature).expect("exists").velocity;
     assert!(
-        (velocity.x() - 0.3 * 1.5).abs() <= 1e-9,
+        (velocity.x() - 0.3 * walk_speed()).abs() <= 1e-9,
         "at its share: {velocity:?}"
     );
 }
@@ -662,7 +673,7 @@ fn unweighted_walking_is_instant() {
     world.step();
 
     let velocity = world.motion_of(creature).expect("exists").velocity;
-    assert!((velocity.x() - 1.5).abs() <= 1e-9, "at once: {velocity:?}");
+    assert!((velocity.x() - walk_speed()).abs() <= 1e-9, "at once: {velocity:?}");
 }
 
 #[test]
@@ -694,7 +705,7 @@ fn a_half_hold_launches_with_the_share_between_a_hop_and_the_full_push() {
     world.jump(creature).expect("the creature exists");
 
     let share = HOP + (1.0 - HOP) * 0.5;
-    let expected = STRENGTH * PUSH_TIME.seconds() * share / MASS;
+    let expected = strength() * PUSH_TIME.seconds() * share / MASS;
     let rise = vertical_speed(&world, creature);
     assert!(
         (rise - expected).abs() < 1e-9,
