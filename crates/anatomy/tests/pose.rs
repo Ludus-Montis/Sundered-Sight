@@ -17,7 +17,7 @@ mod support;
 use anatomy::{Role, Side, tuning};
 use support::{
     assert_close, body,
-    gait::{Flat, Input, Step, Tick, joint, run, side_index, tilt, turn, yaw},
+    gait::{Flat, Input, Step, Tick, joint, run, run_with, side_index, tilt, turn, yaw},
 };
 
 const FEET: [Side; 2] = [Side::Left, Side::Right];
@@ -250,7 +250,8 @@ fn the_head_turns_at_its_rate() {
     );
 }
 
-// R19: the body leans from the acceleration its legs produce (point 10).
+// R19: the body leans from the acceleration its legs produce (point 10). The exact start's
+// share, so measured with the refinement off: the refinement leans further for balance (R20).
 
 fn lean(acceleration: (f64, f64)) -> impl FnMut(usize) -> Input {
     move |index| {
@@ -273,7 +274,7 @@ fn expected_lean(acceleration: f64) -> f64 {
 #[test]
 fn speeding_up_leans_forward() {
     let body = body();
-    let ticks = run(&body, &Flat, 30, lean((0.0, 2.0)));
+    let ticks = run_with(&body, &Flat, 30, Some(false), lean((0.0, 2.0)));
     let (angle, (east, north)) = tilt(turn(&body, ticks.last().expect("ran"), Role::UpperChest));
     assert_close(angle, expected_lean(2.0), 1.0);
     assert!(north > 0.0 && north > east.abs(), "it leans forward");
@@ -282,7 +283,7 @@ fn speeding_up_leans_forward() {
 #[test]
 fn a_turn_leans_in() {
     let body = body();
-    let ticks = run(&body, &Flat, 30, lean((2.0, 0.0)));
+    let ticks = run_with(&body, &Flat, 30, Some(false), lean((2.0, 0.0)));
     let (angle, (east, north)) = tilt(turn(&body, ticks.last().expect("ran"), Role::UpperChest));
     assert_close(angle, expected_lean(2.0), 1.0);
     assert!(

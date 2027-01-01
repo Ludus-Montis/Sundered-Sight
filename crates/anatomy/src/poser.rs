@@ -1,5 +1,6 @@
 //! The intended pose over time (Decision 0184-11): an exact start each tick from the gait, the
-//! lean and the look. Its turns are written into a pose it keeps, so a tick allocates nothing.
+//! lean and the look, then a fixed number of rounds towards balance with the planted feet and
+//! every joint's range as hard bounds. Its turns are written into a pose it keeps.
 
 use form::{Placement, Pose};
 use quantities::{
@@ -10,43 +11,69 @@ use quantities::{
 use crate::{
     Body, Ground, Moving,
     gait::Gait,
+    refine::{Balancing, imbalance, rebalanced},
     rig::Rig,
-    stance::Stance,
+    stance::{Footing, Limbs, footing},
     trunk::Trunk,
-    tuning::{HIP_TURN, MOVING},
+    tuning::{HIP_TURN, MOVING, PELVIS_RISE, REFINING_ROUNDS},
     turns::{pelvis, resolve, want_trunk},
-    vector::{bearing, displacement},
+    vector::{Vector, bearing, displacement},
 };
 
 /// One creature's pose over time. What it carries from tick to tick: its gait's feet, its
-/// lean, its look and its pelvis's height; each tick's pose is made afresh from them.
+/// lean, its look and its pelvis's height; each tick's pose is made afresh from them, the
+/// refinement starting from this tick's exact start, never last tick's pose.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Poser {
     rig: Rig,
     gait: Gait,
     trunk: Trunk,
     height: Option<f64>,
+    /// Whether the whole-body rounds run after the exact start (Decision 0184-11 point 4).
+    refining: bool,
     pose: Pose,
-    /// Each part's turn from its parent, its turn in the world, and the world turn wanted of it.
+    root: Placement,
+    /// Each part's turn from its parent, its turn in the world, the world turn wanted of it,
+    /// and its joint's place: kept, so a tick allocates nothing.
     turns: Vec<Rotation>,
     world: Vec<Rotation>,
     wanted: Vec<Option<Rotation>>,
+    places: Vec<Vector>,
+}
+
+/// What this tick's posing holds to, however often it poses.
+struct Frame {
+    facing: f64,
+    hips: f64,
+    look: [f64; 2],
+    crouch: f64,
+    /// The highest the pelvis may be this tick: it rises at a rate.
+    ceiling: f64,
 }
 
 impl Poser {
     /// A poser for `body`, standing at rest.
     pub fn new(body: &Body) -> Poser {
         let parts = body.shape().parts().len();
+        let pose = body.rest();
         Poser {
             rig: body.rig(),
             gait: Gait::new(),
             trunk: Trunk::new(),
             height: None,
-            pose: body.rest(),
+            refining: true,
+            root: pose.root(),
+            pose,
             turns: vec![Rotation::IDENTITY; parts.saturating_sub(1)],
             world: vec![Rotation::IDENTITY; parts],
             wanted: vec![None; parts],
+            places: Vec::with_capacity(parts),
         }
+    }
+
+    /// Turns the whole-body refinement on or off, leaving the exact start; on by default.
+    pub fn refining(&mut self, on: bool) {
+        self.refining = on;
     }
 
     /// Where each foot's ankle is planted, left then right; `None` for a foot off the ground.
@@ -64,7 +91,8 @@ impl Poser {
 
     /// The intended pose this tick, `tick` long, for `body` moving as `moving` says over
     /// `ground`: in the world's axes, from the capsule's feet. A poser made for another body
-    /// starts afresh.
+    /// starts afresh. Costs the exact start and `REFINING_ROUNDS` posings, each linear in the
+    /// parts.
     pub fn next(
         &mut self,
         body: &Body,
@@ -81,47 +109,91 @@ impl Poser {
             _ => 0.0,
         };
         let lean = self.trunk.lean(moving, crouch, seconds);
-        let look = self.trunk.look(&self.rig, moving, seconds);
         let facing = bearing(moving.facing.x(), moving.facing.y());
-        let hips = facing + self.hip_turn(moving, facing);
-        let pelvis = pelvis(hips, lean);
-        self.wanted.fill(None);
-        self.turns.fill(Rotation::IDENTITY);
-        want_trunk(&self.rig, &mut self.wanted, (pelvis, facing), lean, look);
-        let mut stance = Stance {
-            rig: &self.rig,
-            gait: &mut self.gait,
-            wanted: &mut self.wanted,
-            turns: &mut self.turns,
+        let frame = Frame {
+            facing,
+            hips: facing + self.hip_turn(moving, facing),
+            look: self.trunk.look(&self.rig, moving, seconds),
+            crouch,
+            ceiling: self
+                .height
+                .map_or(f64::MAX, |height| height + PELVIS_RISE * seconds),
         };
-        let height = stance.legs(
+        let footing = footing(
+            &self.rig,
+            &mut self.gait,
             moving,
             ground,
-            (pelvis, hips),
-            (crouch, self.height),
-            seconds,
+            (frame.hips, seconds),
         );
+        let mut height = self.shape(&footing, &frame, lean, false);
+        if self.refining {
+            let acceleration = [moving.acceleration.x(), moving.acceleration.y()];
+            let lean = self.balance(&footing, &frame, (lean, height), acceleration);
+            height = self.shape(&footing, &frame, lean, true);
+        }
         self.height = Some(height);
-        self.write(pelvis, height)
+        if self.pose.set(self.root, &self.turns).is_err() {
+            self.pose = Pose::new(self.root, self.turns.clone());
+        }
+        &self.pose
     }
 
-    /// Writes this tick's turns into the pose it keeps, its pelvis `height` up and turned
-    /// `pelvis`.
-    fn write(&mut self, pelvis: Rotation, height: f64) -> &Pose {
+    /// The rounds towards balance on the ground: the lean moved each round to answer the
+    /// imbalance the last posing left, within the most the body leans. Returns the lean.
+    fn balance(
+        &mut self,
+        footing: &Footing,
+        frame: &Frame,
+        (mut lean, mut height): ([f64; 2], f64),
+        acceleration: [f64; 2],
+    ) -> [f64; 2] {
+        if !matches!(footing, Footing::Ground { .. }) {
+            return lean;
+        }
+        let balancing = Balancing { acceleration };
+        for _ in 0..REFINING_ROUNDS {
+            let places = (self.world.as_slice(), &mut self.places);
+            let [east, north] = imbalance(&self.rig, places, height, &balancing);
+            if east.hypot(north) < 1e-9 {
+                break;
+            }
+            lean = rebalanced(lean, [east, north]);
+            height = self.shape(footing, frame, lean, false);
+        }
+        lean
+    }
+
+    /// Poses every part for `lean`: the trunk and look, then the legs and arms on `footing`;
+    /// `within`, every joint the rig limits held to its range. Returns the pelvis's height.
+    fn shape(&mut self, footing: &Footing, frame: &Frame, lean: [f64; 2], within: bool) -> f64 {
+        let pelvis = pelvis(frame.hips, lean);
+        self.wanted.fill(None);
+        self.turns.fill(Rotation::IDENTITY);
+        want_trunk(
+            &self.rig,
+            &mut self.wanted,
+            (pelvis, frame.facing),
+            lean,
+            frame.look,
+        );
+        let height = Limbs {
+            rig: &self.rig,
+            wanted: &mut self.wanted,
+            turns: &mut self.turns,
+        }
+        .pose(footing, (pelvis, frame.hips), (frame.crouch, frame.ceiling));
         resolve(
             &self.rig,
             &self.wanted,
             (&mut self.turns, &mut self.world),
-            pelvis,
+            (pelvis, within),
         );
-        let root = Placement {
+        self.root = Placement {
             at: displacement([0.0, 0.0, height]),
             turn: pelvis,
         };
-        if self.pose.set(root, &self.turns).is_err() {
-            self.pose = Pose::new(root, self.turns.clone());
-        }
-        &self.pose
+        height
     }
 
     /// How far the hips turn from the facing towards a diagonal move, in radians: most at 45°,

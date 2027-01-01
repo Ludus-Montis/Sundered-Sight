@@ -2,9 +2,12 @@
 //! neck, head and arms by role, their joints and ranges, and where it stands at rest.
 
 use form::{BodyShape, PartId, Pose};
+use quantities::spatial::Rotation;
 
 use crate::{
     JointRange, Role, Side,
+    balance::{Points, centre, positions},
+    joints::Axes,
     tuning::LOOK_SPINE_SHARE,
     vector::{Vector, about, add, length, less, of, turned},
 };
@@ -69,6 +72,15 @@ pub(crate) struct Rig {
     pub(crate) spine_twist: f64,
     /// How far the head nods, down and up, in radians.
     pub(crate) nodding: (f64, f64),
+    /// Each part's joint in its parent's frame, and its masses.
+    pub(crate) joints: Vec<Vector>,
+    pub(crate) points: Vec<Points>,
+    /// Each joint's axes and range, for every joint but the thighs' and shins', which carry
+    /// the planted feet; `None` for those and the root.
+    pub(crate) limits: Vec<Option<(Axes, JointRange)>>,
+    /// Where the centre of mass stands at rest, east and north of the middle of the ankles,
+    /// which stand about the capsule's axis: the balance the refinement keeps.
+    pub(crate) poise: [f64; 2],
 }
 
 const SIDES: [Side; 2] = [Side::Left, Side::Right];
@@ -80,6 +92,7 @@ pub(crate) struct Parts<'a> {
     pub(crate) ranges: &'a [Option<JointRange>],
     pub(crate) bends: &'a [[f64; 3]],
     pub(crate) rest: &'a Pose,
+    pub(crate) points: &'a [Points],
 }
 
 impl Parts<'_> {
@@ -128,12 +141,17 @@ impl Rig {
         let range = |part: Option<PartId>| part.and_then(|part| body.range_of(part));
         let (neck_flex, head_flex) = (flex(range(neck)), flex(range(head)));
         let spine_twist: f64 = spine.iter().map(|&part| twist(range(Some(part)))).sum();
-        Rig {
+        let legs = legs(body);
+        let mut rig = Rig {
             parents: parts
                 .iter()
                 .map(|part| part.parent.map(PartId::index))
                 .collect(),
-            legs: legs(body),
+            limits: limits(body, legs.as_ref()),
+            legs,
+            joints: parts.iter().map(|part| of(part.joint)).collect(),
+            points: body.points.to_vec(),
+            poise: [0.0; 2],
             turning: twist(range(neck)) + twist(range(head)),
             spine_turning: spine_twist * LOOK_SPINE_SHARE,
             spine_twist,
@@ -143,8 +161,43 @@ impl Rig {
             head,
             arms: SIDES.map(|side| body.part(Role::UpperArm(side))),
             standing: body.rest.root().at.z_metres(),
-        }
+        };
+        rig.poise = poise(&rig);
+        rig
     }
+}
+
+/// The axes and range of every joint the refinement may hold to its range.
+fn limits(body: &Parts, legs: Option<&[Leg; 2]>) -> Vec<Option<(Axes, JointRange)>> {
+    let carrying: Vec<PartId> = legs
+        .into_iter()
+        .flatten()
+        .flat_map(|leg| [leg.thigh, leg.shin])
+        .collect();
+    body.shape
+        .parts()
+        .iter()
+        .enumerate()
+        .map(|(index, part)| {
+            let id = PartId::new(index);
+            let along = [part.along.x(), part.along.y(), part.along.z()];
+            let axes = Axes::of(along, body.bends_of(id))?;
+            (!carrying.contains(&id)).then_some((axes, body.range_of(id)?))
+        })
+        .collect()
+}
+
+/// The centre of mass at rest, east and north of the middle of the ankles.
+fn poise(rig: &Rig) -> [f64; 2] {
+    let Some(legs) = rig.legs.as_ref() else {
+        return [0.0; 2];
+    };
+    let world = vec![Rotation::IDENTITY; rig.parents.len()];
+    let mut at = Vec::new();
+    positions(rig, &world, [0.0, 0.0, rig.standing], &mut at);
+    let [x, y, _] = centre(&rig.points, at.into_iter().zip(world));
+    let [[lx, ly], [rx, ry]] = legs.each_ref().map(|leg| leg.stance);
+    [x - f64::midpoint(lx, rx), y - f64::midpoint(ly, ry)]
 }
 
 fn legs(body: &Parts) -> Option<[Leg; 2]> {

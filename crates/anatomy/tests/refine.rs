@@ -5,9 +5,10 @@
 //! harness in `support::gait`. Each tick the refinement starts from the exact pose and runs a
 //! fixed number of rounds towards balance, with planted feet and every joint's range as hard
 //! bounds. It can be turned off per body, and is on by default.
-#![expect(
+#![allow(
     clippy::expect_used,
-    reason = "test helpers fail the test on invalid fixtures"
+    clippy::cast_precision_loss,
+    reason = "test helpers fail the test on invalid fixtures; tick and foot counts are small"
 )]
 
 mod support;
