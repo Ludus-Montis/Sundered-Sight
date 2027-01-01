@@ -12,8 +12,8 @@ pub const LEG_SHARE: f64 = 0.5;
 /// rise, tucked fully at its peak.
 pub const TUCK_SHARE: f64 = 0.35;
 
-/// How many times its step height a healthy body's full jump must lift its feet: content
-/// refuses a body too weak for it (point 10). A hurt leg (4.3) may fall below it.
+/// How many times its step height the baseline character's full jump lifts its feet, as tested
+/// on the repository's content (point 10): a target to feel right, not every body's floor.
 pub const CLEARANCE_MARGIN: f64 = 1.25;
 
 /// How long the legs' strength acts in a full push, in seconds: 500 N over half a second is

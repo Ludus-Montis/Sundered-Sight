@@ -2,9 +2,7 @@
 //! spec 0184, 4.1).
 
 use form::SenseKind;
-use game_sim::world::{
-    Acuity, Capsule, JumpStyle, Physique, SenseAbility, Trial, tuning::CLEARANCE_MARGIN,
-};
+use game_sim::world::{Acuity, Capsule, JumpStyle, Physique, SenseAbility, Trial};
 use host::Development;
 use quantities::motion::{Force, Mass, Speed, TurnRate};
 use std::{collections::BTreeMap, num::NonZeroU16};
@@ -57,28 +55,9 @@ fn trial(file: &TrialFile, steering: f64) -> Result<Trial, FileError> {
 }
 
 /// The character's body as `character` gives it: its capsule, how it walks and turns, and its
-/// senses, each value checked.
+/// senses, each value checked on its own. A body too weak to jump its own step loads: it moves
+/// less freely (spec 0184, 4.1 point 10).
 pub(crate) fn physique(character: &CharacterFile) -> Result<Physique, FileError> {
-    strong_enough(body(character)?)
-}
-
-/// `physique`, if its full jump lifts its feet the margin above its step height (spec 0184, 4.1
-/// point 10): a weaker body couldn't jump onto a step it walks up.
-fn strong_enough(physique: Physique) -> Result<Physique, FileError> {
-    let clears = physique.jump_clearance().metres();
-    let needs = CLEARANCE_MARGIN * physique.capsule.step_height().metres();
-    if clears < needs {
-        return Err(FileError::Invalid(format!(
-            "the character's strength: {} N lifts its feet {clears:.2} m in a full jump, short of \
-             {needs:.2} m, {CLEARANCE_MARGIN} times its step height",
-            physique.strength.newtons()
-        )));
-    }
-    Ok(physique)
-}
-
-/// Each value of the character's body, checked on its own.
-fn body(character: &CharacterFile) -> Result<Physique, FileError> {
     Ok(Physique {
         capsule: Capsule {
             height: distance("the character's height", character.height)?,
