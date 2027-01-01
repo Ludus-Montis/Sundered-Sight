@@ -1330,3 +1330,39 @@ fn the_trench_is_cleared_by_a_full_jump() {
     assert!(jumped.z.metres().abs() <= 1e-9, "on the floor beyond");
     assert!(hopped.z.metres() < -0.5, "a hop falls in: {hopped:?}");
 }
+
+/// Spec 0184, 4.1 R11: a body that falls into the trench climbs out by its steps, north along
+/// it and then west onto the floor (found missing in play, 2027-01-01).
+#[test]
+fn the_trench_steps_lead_out() {
+    let ContentParts {
+        mut world,
+        spaces,
+        physique,
+        ..
+    } = parts();
+    let start = *spaces.get("trench").expect("the dungeon has a trench");
+    let (near, _) = trench_edges(world.terrain(), start);
+    let id = world
+        .spawn_creature(start, physique)
+        .expect("the space is free");
+    let way = |x, y| {
+        game_sim::intent::Intent::Move(
+            quantities::spatial::Direction::from_components(x, y, 0.0).expect("a way"),
+        )
+    };
+    for (intent, ticks) in [
+        (way(1.0, 0.0), 90),
+        (way(0.0, 1.0), 120),
+        (way(-1.0, 0.0), 60),
+    ] {
+        world.set_intent(id, intent).expect("the creature exists");
+        for _ in 0..ticks {
+            world.step();
+        }
+    }
+    let out = world.position_of(id).expect("it exists");
+
+    assert!(out.z.metres().abs() <= 1e-9, "on the floor: {out:?}");
+    assert!(out.x.metres() < near, "back west of the trench: {out:?}");
+}

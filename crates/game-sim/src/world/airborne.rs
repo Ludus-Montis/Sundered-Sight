@@ -5,11 +5,11 @@
 use super::{
     BodyExtent, Terrain,
     body_contact::{self, Pressing},
-    legs, world_footing,
+    legs, movement, world_footing,
 };
 use crate::{
     motion::Velocity,
-    spatial::{Direction, WorldCoordinate, WorldPosition},
+    spatial::{Direction, WorldCoordinate, WorldDisplacement, WorldDistance, WorldPosition},
 };
 
 /// The pull of gravity, downward, in metres per second squared: the one place it is named.
@@ -51,8 +51,9 @@ pub(super) fn air_stride(
     }
 }
 
-/// Where a tick's horizontal travel takes the body, and the wall that stopped it, if one did:
-/// a stopped body stays where it was across, its height unchanged.
+/// Where a tick's horizontal travel takes the body, and the wall it met, if it met one: its
+/// whole side collides, feet to head, and a body meeting a wall slides along it as on the
+/// ground, or stays where it was across if nothing is left of the move; its height unchanged.
 fn sideways(
     terrain: &Terrain,
     from: WorldPosition,
@@ -66,10 +67,55 @@ fn sideways(
     let Ok(ahead) = from.displaced_by(step) else {
         return (from, None);
     };
-    match body_contact::pressed_against(terrain, ahead, extent, heading) {
-        Some(pressing) => (from, Some(pressing)),
+    match blocking(terrain, ahead, extent, heading) {
+        Some(pressing) => {
+            let slid = slid(
+                terrain,
+                from,
+                extent,
+                (heading, step.x_metres().hypot(step.y_metres())),
+                pressing,
+            );
+            (slid.unwrap_or(from), Some(pressing))
+        }
         None => (ahead, None),
     }
+}
+
+/// Where the body goes sliding along what `pressing` met: its heading with the part into the
+/// solid taken out, at the share of its travel that part leaves. `None` if nothing is left of
+/// it, or the slide meets solid too.
+fn slid(
+    terrain: &Terrain,
+    from: WorldPosition,
+    extent: BodyExtent,
+    (heading, travel): (Direction, f64),
+    pressing: Pressing,
+) -> Option<WorldPosition> {
+    let (along, share) = movement::along_wall(heading, pressing.into?)?;
+    let distance = WorldDistance::from_metres(travel * share).ok()?;
+    let ahead = from
+        .displaced_by(WorldDisplacement::along(along, distance))
+        .ok()?;
+    blocking(terrain, ahead, extent, along)
+        .is_none()
+        .then_some(ahead)
+}
+
+/// What a body in the air at `ahead` meets that stops it moving along `heading`: solid its
+/// side meets, lying the way it moves. Solid lying behind it doesn't stop it, so a body whose
+/// edge hung over a drop as it walked off moves on clear of it.
+fn blocking(
+    terrain: &Terrain,
+    ahead: WorldPosition,
+    extent: BodyExtent,
+    heading: Direction,
+) -> Option<Pressing> {
+    body_contact::pressed_in_air(terrain, ahead, extent, heading).filter(|pressing| {
+        pressing
+            .into
+            .is_none_or(|into| into.x() * heading.x() + into.y() * heading.y() > 0.0)
+    })
 }
 
 /// The height after a tick's `drop` (negative falls), the vertical speed after it, and whether
