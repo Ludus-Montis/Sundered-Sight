@@ -19,8 +19,12 @@ use game_sim::{
     intent::Intent,
     terrain::Terrain,
     world::{
-        Acuity, Capsule, EntityId, GRAVITY, JumpStyle, Physique, SenseAbility, Trial, World,
-        tuning::{CLEARANCE_MARGIN, FULL_HOLD, KNEE_SHARE, LEG_SHARE, PUSH_SECONDS, TUCK_SHARE},
+        Acuity, Capsule, EntityId, GRAVITY, JumpStyle, Motion, Physique, SenseAbility, Trial,
+        World,
+        tuning::{
+            CLEARANCE_MARGIN, FULL_HOLD, KNEE_SHARE, LEG_SHARE, MANTLE_REACH_SHARE, MANTLE_SECONDS,
+            PUSH_SECONDS, TUCK_SHARE,
+        },
     },
 };
 use quantities::{
@@ -34,7 +38,7 @@ const MASS: f64 = 80.0;
 const STRENGTH: f64 = 500.0;
 /// Where the trench begins along x, and how wide it is (spec 0184, 4.1 point 5).
 const EDGE: f64 = 2.0;
-const TRENCH: f64 = 0.75;
+const TRENCH: f64 = 1.0;
 
 fn materials() -> Materials {
     let substance = |hardness| Substance {
@@ -143,6 +147,10 @@ fn world_on(terrain: Terrain, at_: WorldPosition, mass: f64) -> (World, EntityId
 
 fn standing() -> (World, EntityId) {
     world_on(floor(), at(0.0, 0.0, 0.0), MASS)
+}
+
+fn motion(world: &World, creature: EntityId) -> Motion {
+    world.motion_of(creature).expect("the creature exists")
 }
 
 fn height(world: &World, creature: EntityId) -> f64 {
@@ -308,8 +316,14 @@ fn a_heavier_body_jumps_lower() {
 }
 
 /// Walks east from well short of the trench, holding the jump for `hold` ticks so that it is
-/// released at the edge, and returns where the body ends up two seconds later.
+/// released at the edge, and returns where the body ends up two seconds later, having stopped
+/// meaning to move as it let go.
 fn run_up_and_jump(hold: u32) -> WorldPosition {
+    run_up_and_jump_then(hold, Intent::Stop).0
+}
+
+/// As `run_up_and_jump`, meaning `then` once it lets go; and whether it mantled meanwhile.
+fn run_up_and_jump_then(hold: u32, then: Intent) -> (WorldPosition, bool) {
     let (mut world, creature) = world_on(trench(), at(0.0, 0.0, 0.0), MASS);
     world
         .set_intent(creature, Intent::Move(east()))
@@ -330,12 +344,17 @@ fn run_up_and_jump(hold: u32) -> WorldPosition {
         world.step();
     }
     world
-        .set_intent(creature, Intent::Stop)
+        .set_intent(creature, then)
         .expect("the creature exists");
+    let mut mantled = false;
     for _ in 0..60 {
         world.step();
+        mantled |= motion(&world, creature).mantling;
     }
-    world.position_of(creature).expect("the creature exists")
+    (
+        world.position_of(creature).expect("the creature exists"),
+        mantled,
+    )
 }
 
 #[test]
@@ -351,6 +370,135 @@ fn a_walking_jump_clears_the_trench_and_a_hop_does_not() {
     assert!(
         (hopped.z.metres() + 1.25).abs() <= 1e-9,
         "a hop falls in: {hopped:?}"
+    );
+}
+
+// R7b: The mantle stub (point 11, owner 2027-01-01; THROWAWAY until 4.4's grip, #201).
+
+#[test]
+fn a_hop_held_towards_the_far_side_catches_its_edge_and_climbs_out() {
+    let (jumped, jump_mantled) = run_up_and_jump_then(FULL_HOLD, Intent::Move(east()));
+    let (hopped, mantled) = run_up_and_jump_then(0, Intent::Move(east()));
+
+    assert!(!jump_mantled, "a full jump clears it in flight");
+    assert!(jumped.x.metres() > EDGE + TRENCH && jumped.z.metres().abs() <= 1e-9);
+    assert!(mantled, "the hop caught the far edge");
+    assert!(
+        hopped.x.metres() > EDGE + TRENCH && hopped.z.metres().abs() <= 1e-9,
+        "and climbed out onto the far side: {hopped:?}"
+    );
+}
+
+/// The floor with a block across the way east from x 0.75 m to 9 m, its top at `top`; the body
+/// starts 0.75 m short of its face, walks at it holding a full jump for `FULL_HOLD` ticks, and
+/// means `then` as it lets go. Every tick's motion for three seconds after.
+fn jump_at_a_block(top: f64, then: Intent) -> Vec<Motion> {
+    let mut terrain = floor();
+    fill(&mut terrain, (0.75, -3.0, 0.0), (9.0, 3.0, top));
+    let (mut world, creature) = world_on(terrain, at(-0.25, 0.0, 0.0), MASS);
+    world
+        .set_intent(creature, Intent::Move(east()))
+        .expect("the creature exists");
+    world.begin_jump(creature).expect("the creature exists");
+    for _ in 0..FULL_HOLD {
+        world.step();
+    }
+    world.jump(creature).expect("the creature exists");
+    world
+        .set_intent(creature, then)
+        .expect("the creature exists");
+    (0..90)
+        .map(|_| {
+            world.step();
+            motion(&world, creature)
+        })
+        .collect()
+}
+
+#[test]
+fn a_jump_at_a_ledge_too_high_to_clear_catches_it_and_climbs_on() {
+    let reach = MANTLE_REACH_SHARE * 1.8;
+    let ledge = 1.0;
+    assert!(ledge > body(MASS).jump_clearance().metres() && ledge < reach);
+
+    let path = jump_at_a_block(ledge, Intent::Move(east()));
+    let end = path.last().copied().expect("it moved");
+    let climbing = path.iter().filter(|motion| motion.mantling).count();
+
+    assert!(
+        (end.position.z.metres() - ledge).abs() <= 1e-9 && end.on_ground,
+        "standing on the ledge: {end:?}"
+    );
+    assert!(!end.mantling, "done climbing");
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a climb of under a second is a few dozen ticks"
+    )]
+    let expected = (MANTLE_SECONDS * 30.0).round() as usize;
+    assert!(
+        climbing.abs_diff(expected) <= 1,
+        "the climb takes {MANTLE_SECONDS} s: {climbing} ticks, not {expected}"
+    );
+}
+
+#[test]
+fn a_mantle_takes_no_control() {
+    let path = jump_at_a_block(1.0, Intent::Move(east()));
+    let climbing: Vec<&Motion> = path.iter().filter(|motion| motion.mantling).collect();
+
+    assert!(!climbing.is_empty(), "it mantled");
+    assert!(
+        climbing
+            .windows(2)
+            .all(|pair| pair[1].position.z.metres() >= pair[0].position.z.metres()),
+        "it only rises while it climbs"
+    );
+}
+
+#[test]
+fn a_ledge_out_of_reach_is_not_caught() {
+    let path = jump_at_a_block(2.5, Intent::Move(east()));
+    let end = path.last().copied().expect("it moved");
+
+    assert!(path.iter().all(|motion| !motion.mantling));
+    assert!(
+        end.position.z.metres().abs() <= 1e-9,
+        "back on the floor: {end:?}"
+    );
+}
+
+#[test]
+fn a_ledge_is_caught_only_while_moving_towards_it() {
+    let path = jump_at_a_block(1.0, Intent::Stop);
+    let end = path.last().copied().expect("it moved");
+
+    assert!(path.iter().all(|motion| !motion.mantling));
+    assert!(
+        end.position.z.metres().abs() <= 1e-9,
+        "back on the floor: {end:?}"
+    );
+}
+
+#[test]
+fn walking_into_a_ledge_does_not_mantle() {
+    let mut terrain = floor();
+    fill(&mut terrain, (0.75, -3.0, 0.0), (3.0, 3.0, 1.0));
+    let (mut world, creature) = world_on(terrain, at(0.0, 0.0, 0.0), MASS);
+    world
+        .set_intent(creature, Intent::Move(east()))
+        .expect("the creature exists");
+
+    let mut mantled = false;
+    for _ in 0..90 {
+        world.step();
+        mantled |= motion(&world, creature).mantling;
+    }
+
+    assert!(!mantled);
+    assert!(
+        height(&world, creature).abs() <= 1e-9,
+        "at the ledge's foot"
     );
 }
 

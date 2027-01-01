@@ -11,6 +11,7 @@ mod creature;
 mod entity_id;
 mod jumping;
 mod legs;
+mod mantle;
 mod motion;
 mod movement;
 mod physique;
@@ -195,6 +196,7 @@ impl World {
                     velocity: Velocity::ZERO,
                     on_ground: world_footing::on_surface(&self.terrain, at),
                     facing: north,
+                    mantling: false,
                 },
                 physique,
                 intent: Intent::Stop,
@@ -204,6 +206,7 @@ impl World {
                 },
                 jump: jumping::Jump::default(),
                 trial: Trial::default(),
+                mantle: None,
             },
         );
 

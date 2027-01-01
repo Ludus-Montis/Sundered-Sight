@@ -14,4 +14,7 @@ pub struct Motion {
     pub on_ground: bool,
     /// Which way it faces: horizontal, and turned only towards a move it intends.
     pub facing: Direction,
+    /// Whether it is climbing onto a ledge it caught (spec 0184, 4.1 point 11), taking no
+    /// control meanwhile.
+    pub mantling: bool,
 }

@@ -364,6 +364,11 @@ fn a_body_falling_into_a_trench_lands_clear_of_its_sides_and_walks_along_it() {
     fill(&mut terrain, (0.75, -10.0, -2.0), (10.0, 10.0, 0.0));
     let (mut world, creature) = spawned(terrain, at(-1.0, 0.0, 0.0), MASS);
     intend(&mut world, creature, Intent::Move(east()));
+    // Walks off, then stops meaning to move, so it doesn't mantle out (point 11).
+    while motion(&world, creature).on_ground {
+        world.step();
+    }
+    intend(&mut world, creature, Intent::Stop);
 
     run(&mut world, 60);
     let landed = motion(&world, creature);

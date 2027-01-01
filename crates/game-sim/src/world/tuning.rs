@@ -27,3 +27,11 @@ pub const HOP: f64 = 0.4;
 pub const GRACE: u32 = 2;
 /// What a release keeps of a rise, in the style where it cuts it (THROWAWAY, point 3).
 pub const CUT: f64 = 0.4;
+
+// THROWAWAY until 4.4's grip (spec 0184, 4.1 point 11; #201): a real mantle's reach and pace
+// come from the arms, strength and skill then.
+/// How far above its feet a body in the air catches a ledge, as a share of its height: about
+/// chest height.
+pub const MANTLE_REACH_SHARE: f64 = 0.6;
+/// How long a mantle takes, from the catch to standing on the ledge, in seconds.
+pub const MANTLE_SECONDS: f64 = 0.8;
