@@ -527,6 +527,12 @@ Being settled one question at a time, from the open list below.
    skeleton, each a mass, a size and a collision shape; the list is content. Mocks of A (16),
    B (13) and C are on a canvas shared with the owner. *Risks:* in Decision 0184-9's
    premortem.
+2. **One body plan, with each body's proportions** (owner, 2027-01-01, choice C; Decision
+   0184-10): the plan holds the parts, joints, limits and default shares from a human
+   measurement table; a body gives its height, mass and a few ranged proportions (shoulder
+   and hip width, leg and arm length, chest depth, build). Male and female presets are
+   numbers in content, never read as labels. A drawn rig of many more bones is the client's,
+   over the parts. *Risks:* in Decision 0184-10's premortem.
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
