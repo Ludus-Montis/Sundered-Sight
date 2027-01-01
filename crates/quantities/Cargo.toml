@@ -7,6 +7,8 @@ description = "Units and spatial types shared by the simulation, perception and 
 publish = false
 
 [dependencies]
+# Decision 0184-4: turns' trigonometry, the same on every platform.
+libm = "0.2"
 
 # A headless crate: game-sim's rules (Decision 0080). No panics, deterministic.
 # Tests are exempt from the panic lints through clippy.toml.
