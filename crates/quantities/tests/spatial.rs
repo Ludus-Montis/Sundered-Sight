@@ -517,3 +517,20 @@ fn bounds_have_volume_only_when_thicker_than_zero_on_every_axis() {
         assert!(!flat.has_volume(), "{flat:?}");
     }
 }
+
+// Spec 0184, 4.1 point 10 (the review of #202): a body's lengths kept as distances, with no
+// way to go out of range.
+
+#[test]
+fn a_distance_less_another_stops_at_zero() {
+    assert_eq!(distance(1.75).less(distance(0.25)), distance(1.5));
+    assert_eq!(distance(0.25).less(distance(1.75)), WorldDistance::ZERO);
+}
+
+#[test]
+fn a_distance_scaled_by_a_share_stays_a_distance() {
+    assert_eq!(distance(2.0).scaled_by(0.25), distance(0.5));
+    assert_eq!(distance(2.0).scaled_by(-1.0), WorldDistance::ZERO, "no less than none");
+    assert_eq!(distance(2.0).scaled_by(f64::NAN), WorldDistance::ZERO, "nothing for no share");
+    assert_eq!(distance(2.0).scaled_by(f64::INFINITY), WorldDistance::MAX);
+}
