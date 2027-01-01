@@ -88,7 +88,6 @@
   character: {
     start: "entry",
     height: 1.8,
-    step_height: 0.6,
     walking_speed: 1.5,
     radius: 0.25,
     mass: 80.0,

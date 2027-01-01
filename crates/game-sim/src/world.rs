@@ -17,6 +17,7 @@ mod physique;
 mod sense_ability;
 mod spawn_error;
 mod trial;
+pub mod tuning;
 mod world_error;
 mod world_footing;
 
@@ -181,7 +182,7 @@ impl World {
         at: WorldPosition,
         physique: Physique,
     ) -> Result<EntityId, SpawnError> {
-        if !world_footing::fits_free(&self.terrain, at, physique.capsule.extent()) {
+        if !world_footing::fits_free(&self.terrain, at, physique.capsule.extent(0.0)) {
             return Err(SpawnError::NoRoom);
         }
         let north = Direction::from_components(0.0, 1.0, 0.0).map_err(|_| SpawnError::NoRoom)?;

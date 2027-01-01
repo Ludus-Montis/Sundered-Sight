@@ -2,8 +2,11 @@ use std::collections::BTreeMap;
 
 use sense_kind::SenseKind;
 
-use super::{Capsule, SenseAbility};
-use crate::motion::{Force, Speed, TurnRate};
+use super::{Capsule, SenseAbility, jumping};
+use crate::{
+    motion::{Force, Speed, TurnRate},
+    spatial::WorldDistance,
+};
 
 /// A creature's body, as movement and the senses use it.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,4 +23,12 @@ pub struct Physique {
     /// Its senses, each with its ability (Decisions 0018-2, 0169-6): a sense not here is one it
     /// lacks. One for the whole body until anatomy gives each sensing part its own (#141).
     pub senses: BTreeMap<SenseKind, SenseAbility>,
+}
+
+impl Physique {
+    /// How high its full jump lifts its feet: its centre's rise, the push over the mass, and
+    /// its legs' tuck (spec 0184, 4.1 point 10).
+    pub fn jump_clearance(&self) -> WorldDistance {
+        WorldDistance::from_metres(jumping::clearance(self)).unwrap_or(WorldDistance::ZERO)
+    }
 }

@@ -89,7 +89,6 @@ fn physique() -> Physique {
         capsule: Capsule {
             height: distance(1.8),
             radius: distance(0.25),
-            step_height: distance(0.5),
             mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
         },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
