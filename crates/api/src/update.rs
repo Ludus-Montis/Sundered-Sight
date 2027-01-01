@@ -10,4 +10,10 @@ pub enum Update {
     Change(Belief),
     /// Stop showing a belief: the character no longer holds it.
     Remove(BeliefId),
+    // THROWAWAY until the owner chooses the jump (spec 0184, 4.1 point 3; R13): the trial's
+    // toggles go then, and the charge is shown on the body's legs (4.2).
+    /// A line for the development status on screen: the trial's jump style and toggles, sent
+    /// from the start and again whenever they change. Never part of the game, and not a belief:
+    /// a frontend shows it as it is.
+    Development(String),
 }

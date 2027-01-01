@@ -12,6 +12,7 @@
 //! character's own belief: presences, never places. Terrain is tested in `terrain.rs`.
 //!
 //! Spec 0184, 4.1 R10: the jump's commands and the development commands reach the world.
+//! Spec 0184, 4.1 R13: the session shows the trial as a development line.
 #![expect(
     clippy::expect_used,
     clippy::panic,
@@ -179,6 +180,7 @@ impl Watched {
                 Update::Remove(id) => {
                     self.drawn.remove(id);
                 }
+                Update::Development(_) => {}
             }
         }
         updates
@@ -212,7 +214,7 @@ fn presences(updates: &[Update]) -> Vec<Belief> {
         .iter()
         .filter_map(|update| match update {
             Update::Add(belief) | Update::Change(belief) => Some(belief),
-            Update::Remove(_) => None,
+            Update::Remove(_) | Update::Development(_) => None,
         })
         .filter(|belief| is_presence(belief))
         .cloned()
@@ -378,7 +380,7 @@ fn the_first_updates_add_the_character_where_it_stands() {
     assert!(
         updates
             .iter()
-            .all(|update| matches!(update, Update::Add(_)))
+            .all(|update| matches!(update, Update::Add(_) | Update::Development(_)))
     );
     let added = presences(&updates);
     assert_eq!(added.len(), 1);
@@ -399,7 +401,11 @@ fn later_updates_change_the_same_belief() {
         let updates = session.updates();
 
         // Walking also feels new ground underfoot (spec 0130, 3b.2): those patches are added.
-        let (patches, changed): (Vec<&Update>, Vec<&Update>) = updates.iter().partition(|update| {
+        // The development line (spec 0184 R13) is no belief.
+        let beliefs = updates
+            .iter()
+            .filter(|update| !matches!(update, Update::Development(_)));
+        let (patches, changed): (Vec<&Update>, Vec<&Update>) = beliefs.partition(|update| {
             matches!(update, Update::Add(belief) if matches!(belief.content, BeliefContent::Patch { .. }))
         });
         assert!(
@@ -428,7 +434,7 @@ fn every_creature_in_the_room_is_reported() {
     assert!(
         updates
             .iter()
-            .all(|update| matches!(update, Update::Add(_)))
+            .all(|update| matches!(update, Update::Add(_) | Update::Development(_)))
     );
     let added = presences(&updates);
     assert_eq!(added.len(), 2);
@@ -597,5 +603,68 @@ fn development_toggles_change_the_trial() {
     assert!(
         after.0 - before.0 > went.0 - start.0 + 0.05,
         "unweighted walking went further in the same time"
+    );
+}
+
+// --- Spec 0184, 4.1 R13: the trial shown as a development line ---
+
+/// The development lines among `updates`.
+fn development_lines(updates: &[Update]) -> Vec<String> {
+    updates
+        .iter()
+        .filter_map(|update| match update {
+            Update::Development(line) => Some(line.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_session_shows_the_trial_as_a_development_line() {
+    let mut session = real_session();
+
+    let first = development_lines(&session.updates());
+    let again = development_lines(&session.updates());
+    session.command(Command::Develop(Develop::CycleJumpStyle));
+    session.command(Command::Develop(Develop::ToggleAirSteering));
+    session.command(Command::Develop(Develop::ToggleWeighted));
+    let changed = development_lines(&session.updates());
+
+    let [first] = first.as_slice() else {
+        panic!("one line from the start, not {first:?}");
+    };
+    for shown in ["set before take-off", "air steering off", "weighted on"] {
+        assert!(first.contains(shown), "{first:?} shows {shown:?}");
+    }
+    assert!(
+        again.is_empty(),
+        "shown again only once it changes: {again:?}"
+    );
+    let [changed] = changed.as_slice() else {
+        panic!("one line for the changes, not {changed:?}");
+    };
+    for shown in ["release cuts the rise", "air steering on", "weighted off"] {
+        assert!(changed.contains(shown), "{changed:?} shows {shown:?}");
+    }
+}
+
+#[test]
+fn the_development_line_shows_the_characters_speed() {
+    let mut session = real_session();
+    let standing = development_lines(&session.updates());
+
+    session.command(east());
+    play(&mut session, SECOND);
+    let walking = development_lines(&session.updates());
+
+    assert!(
+        standing.iter().any(|line| line.contains("speed 0.0 m/s")),
+        "standing still: {standing:?}"
+    );
+    assert!(
+        walking
+            .last()
+            .is_some_and(|line| line.contains("speed 1.5 m/s")),
+        "at walking speed: {walking:?}"
     );
 }

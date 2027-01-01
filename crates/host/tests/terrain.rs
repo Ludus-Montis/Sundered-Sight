@@ -148,7 +148,7 @@ fn east() -> Command {
 fn belief(update: &Update) -> Option<&Belief> {
     match update {
         Update::Add(belief) | Update::Change(belief) => Some(belief),
-        Update::Remove(_) => None,
+        Update::Remove(_) | Update::Development(_) => None,
     }
 }
 
@@ -195,7 +195,11 @@ fn colour(srgb: [u8; 3]) -> Vec<Feature> {
 fn the_first_updates_add_every_region_of_the_room() {
     let updates = session().updates();
 
-    assert!(updates.iter().all(|u| matches!(u, Update::Add(_))));
+    assert!(
+        updates
+            .iter()
+            .all(|u| matches!(u, Update::Add(_) | Update::Development(_)))
+    );
     let first = updates
         .first()
         .and_then(belief)

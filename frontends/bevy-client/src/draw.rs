@@ -12,6 +12,7 @@ use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 use crate::{
     axes::bevy_position,
     cue::{self, CueMesh},
+    development_line::DevelopmentLine,
     known::{Known, Pinged},
     pattern::{LookValues, Values},
     play::Game,
@@ -118,6 +119,12 @@ fn setup_assets(
 
 /// What `draw` keeps up to date besides what it draws: the readings the probe reads, and what
 /// a cue is drawn with.
+/// What `draw` moves or rewrites in place: the characters' markers, and the development line.
+type Shown<'w, 's> = (
+    Query<'w, 's, &'static mut Transform, With<Character>>,
+    Query<'w, 's, &'static mut Text, With<DevelopmentLine>>,
+);
+
 type Cueing<'w> = (
     ResMut<'w, Known>,
     Res<'w, CueMesh>,
@@ -126,7 +133,8 @@ type Cueing<'w> = (
 );
 
 // Every frame: does what the session's updates say, by belief id: draws a belief, moves a
-// presence's marker, redraws a place's mesh, or removes what was drawn; holds each reading for
+// presence's marker, redraws a place's mesh, or removes what was drawn, and shows the
+// development line (THROWAWAY, spec 0184 R13); holds each reading for
 // the probe, and cues a patch that stood out. A surface is drawn as it looks, so no reading
 // redraws it (Decision 0130-10). What is drawn comes only from the updates, never from the
 // world.
@@ -136,7 +144,7 @@ pub(crate) fn draw(
     mut drawn: ResMut<Drawn>,
     assets: Res<DrawAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut markers: Query<&mut Transform, With<Character>>,
+    (mut markers, mut development): Shown,
     (mut known, cue_mesh, mut materials, mut looks): Cueing,
 ) {
     for update in game.0.updates() {
@@ -172,6 +180,11 @@ pub(crate) fn draw(
                 BeliefContent::Patch { .. } | BeliefContent::Look { .. } => {}
             },
             Update::Remove(id) => despawn_all(&mut commands, drawn.0.remove(&id)),
+            Update::Development(line) => {
+                for mut text in &mut development {
+                    text.0.clone_from(&line);
+                }
+            }
         }
     }
 }

@@ -2,7 +2,7 @@
 // pushes come from hits then, and the trial's toggles go once its choices are made.
 //! The development commands: pushes from each side of the character, and the trial's toggles.
 
-use api::{Develop, Side};
+use api::{Develop, Side, Update};
 use game_sim::world::{EntityId, JumpStyle, Trial, World, WorldError};
 use quantities::{motion::Impulse, spatial::Direction};
 
@@ -95,4 +95,54 @@ fn next(style: JumpStyle) -> JumpStyle {
         JumpStyle::ReleaseCutsRise => JumpStyle::Fixed,
         JumpStyle::Fixed => JumpStyle::SetBeforeTakeOff,
     }
+}
+
+/// What the development line shows: the trial, and the speed in tenths of a metre a second.
+pub(crate) type Reported = (Trial, i64);
+
+/// The development line for `body` in `world`, if what it shows differs from what `reported`
+/// last held; `reported` then holds it. `None` if it is unchanged or `body` isn't a creature.
+///
+/// Cost: two lookups by id each call, O(log n); the line is worded, one small allocation,
+/// only when the trial or the speed to a tenth changes.
+pub(crate) fn report(
+    world: &World,
+    body: EntityId,
+    reported: &mut Option<Reported>,
+) -> Option<Update> {
+    let trial = world.trial_of(body)?;
+    let speed = world.motion_of(body)?.velocity.speed().metres_per_second();
+    let now = (trial, tenths(speed));
+    if *reported == Some(now) {
+        return None;
+    }
+    *reported = Some(now);
+    Some(Update::Development(line(now)))
+}
+
+/// `metres_per_second` in whole tenths, rounded; a speed too great to count is counted as the
+/// most there is.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a speed in tenths is far inside i64; `as` saturates beyond it"
+)]
+fn tenths(metres_per_second: f64) -> i64 {
+    (metres_per_second * 10.0).round() as i64
+}
+
+/// How `(trial, speed)` reads on screen, with the key that changes each part of the trial.
+fn line((trial, speed): Reported) -> String {
+    let style = match trial.jump {
+        JumpStyle::SetBeforeTakeOff => "set before take-off",
+        JumpStyle::ReleaseCutsRise => "release cuts the rise",
+        JumpStyle::Fixed => "fixed",
+    };
+    let on = |yes: bool| if yes { "on" } else { "off" };
+    format!(
+        "Jump: {style} [F5] · air steering {} [F6] · weighted {} [F7] · speed {}.{} m/s",
+        on(trial.air_steering > 0.0),
+        on(trial.weighted),
+        speed / 10,
+        speed % 10
+    )
 }

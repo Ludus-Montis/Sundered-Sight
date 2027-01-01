@@ -7,6 +7,7 @@ mod camera;
 pub mod capture;
 mod colour_name;
 mod cue;
+mod development_line;
 mod draw;
 mod face_colours;
 pub mod keys;
@@ -65,6 +66,7 @@ impl Frontend for BevyClient {
                 draw::DrawPlugin,
                 cue::CuePlugin,
                 probe::ProbePlugin,
+                development_line::DevelopmentLinePlugin,
             ))
             .add_systems(
                 Update,

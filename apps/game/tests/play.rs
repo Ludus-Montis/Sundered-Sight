@@ -82,7 +82,7 @@ impl Frontend for Fake {
 fn beliefs(updates: &[Update]) -> impl Iterator<Item = &Belief> {
     updates.iter().filter_map(|update| match update {
         Update::Add(belief) | Update::Change(belief) => Some(belief),
-        Update::Remove(_) => None,
+        Update::Remove(_) | Update::Development(_) => None,
     })
 }
 
@@ -110,7 +110,11 @@ fn the_frontend_is_given_the_room_and_the_character() {
     play(Box::new(Fake::quitting(&seen)), &content()).expect("the game plays and ends");
 
     let first = &seen.borrow().first;
-    assert!(first.iter().all(|update| matches!(update, Update::Add(_))));
+    assert!(
+        first
+            .iter()
+            .all(|update| matches!(update, Update::Add(_) | Update::Development(_)))
+    );
     let mut kinds = beliefs(first).map(|belief| &belief.content);
     assert!(
         matches!(kinds.next(), Some(BeliefContent::Presence { .. })),
@@ -413,6 +417,7 @@ fn held_after(seen: &Seen) -> Vec<Belief> {
             Update::Remove(id) => {
                 held.remove(id);
             }
+            Update::Development(_) => {}
         }
     }
     held.into_values().collect()
