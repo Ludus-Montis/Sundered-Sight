@@ -162,7 +162,7 @@ pub(crate) fn follow(
     mut characters: Marker,
     mut eyes: Query<&mut Transform, With<Camera3d>>,
 ) {
-    let Some((feet, mut visibility, eyes)) = characters.iter_mut().next() else {
+    let Some((feet, mut visibility, seeing)) = characters.iter_mut().next() else {
         return;
     };
     *visibility = if camera.is_first_person() {
@@ -170,7 +170,7 @@ pub(crate) fn follow(
     } else {
         Visibility::Inherited
     };
-    let (eye, aim) = camera.eye_and_aim(feet.translation, eyes.and_then(|eyes| eyes.0));
+    let (eye, aim) = camera.eye_and_aim(feet.translation, seeing.and_then(|seeing| seeing.0));
     for mut transform in &mut eyes {
         *transform = Transform::from_translation(eye).looking_at(aim, Vec3::Y);
     }
