@@ -31,9 +31,11 @@ use std::{
 use api::{Command, Develop, Session, Side, Update};
 use game_sim::{
     terrain::Terrain,
-    world::{Acuity, Capsule, EntityId, Physique, SenseAbility, World, WorldError},
+    world::{
+        Acuity, Capsule, EntityId, JumpStyle, Physique, SenseAbility, Trial, World, WorldError,
+    },
 };
-use host::{MAX_ADVANCE, PlaySession};
+use host::{Development, MAX_ADVANCE, PlaySession};
 use perception::Knowledge;
 use quantities::{
     motion::{Force, Mass, Speed, TurnRate},
@@ -686,5 +688,34 @@ fn a_development_reset_returns_the_character_to_where_it_began() {
     assert!(
         (back.0 - began.0).abs() < 1e-9 && (back.1 - began.1).abs() < 1e-9,
         "back where it began: {back:?}, not {began:?}"
+    );
+}
+
+// Spec 0184, 4.1 point 13: the trial the session starts in.
+
+#[test]
+fn a_session_developing_with_a_trial_starts_the_character_in_it() {
+    let mut world = floor_world();
+    let character = spawn(&mut world, 0.0, 0.0);
+    let trial = Trial {
+        jump: JumpStyle::ReleaseCutsRise,
+        air_steering: 0.3,
+        weighted: true,
+    };
+    let mut session = PlaySession::new(world, character, Knowledge::default())
+        .expect("the character is a creature")
+        .developing_with(Development {
+            trial,
+            ..Development::default()
+        });
+
+    let lines = development_lines(&session.updates());
+
+    let [line] = lines.as_slice() else {
+        panic!("one line from the start, not {lines:?}");
+    };
+    assert!(
+        line.contains("release cuts the rise") && line.contains("air steering on"),
+        "{line:?}"
     );
 }

@@ -56,9 +56,13 @@ impl PlaySession {
     }
 
     // THROWAWAY until 4.3's hits and the owner's choice of jump (spec 0184, 4.1 points 3, 4).
-    /// This session, its development commands using `development`.
+    /// This session, its development commands using `development`, the character in its trial.
     #[must_use]
-    pub fn developing_with(self, development: Development) -> Self {
+    pub fn developing_with(mut self, development: Development) -> Self {
+        // Can't fail while the character keeps its body, a creature `new` checked (#27, #30).
+        let _ = self
+            .world
+            .set_trial(self.character.body(), development.trial);
         Self {
             development,
             ..self

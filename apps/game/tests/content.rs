@@ -74,6 +74,7 @@ const ROOM_FILE: &str = r#"{
   character: {
     start: "entry", height: 1.8, walking_speed: 1.5,
     radius: 0.25, mass: 80.0, strength: 500.0, turn_rate: 1.0, air_steering: 0.3, push: 40.0,
+    trial: { jump: "fixed", air_steering: true, weighted: false },
     senses: { touch: { acuity: 4 }, sight: { acuity: 3 } },
   },
 }"#;
@@ -441,13 +442,19 @@ fn invalid_rooms() -> [(&'static str, String, &'static str); 6] {
     ]
 }
 
-/// Spec 0184, 4.1 point 8: the body's mass, strength and turn rate.
-fn invalid_bodies() -> [(&'static str, String, &'static str); 7] {
+/// Spec 0184, 4.1 points 4, 5 and 13: the start and the development settings.
+fn invalid_developments() -> [(&'static str, String, &'static str); 4] {
     [
         (
             "unknown_start",
             ROOM_FILE.replace("start: \"entry\"", "start: \"attic\""),
             "attic",
+        ),
+        // Spec 0184, 4.1 point 13: a jump style the trial doesn't have.
+        (
+            "unknown_jump_style",
+            ROOM_FILE.replace("jump: \"fixed\"", "jump: \"double\""),
+            "double",
         ),
         (
             "negative_push",
@@ -459,6 +466,12 @@ fn invalid_bodies() -> [(&'static str, String, &'static str); 7] {
             ROOM_FILE.replace("air_steering: 0.3", "air_steering: 1.5"),
             "air steering",
         ),
+    ]
+}
+
+/// Spec 0184, 4.1 points 8 and 10: the body's mass, strength and turn rate.
+fn invalid_bodies() -> [(&'static str, String, &'static str); 4] {
+    [
         (
             "no_mass",
             ROOM_FILE.replace("mass: 80.0", "mass: 0.0"),
@@ -521,7 +534,8 @@ fn each_invalid_value_is_refused_with_its_file() {
         let dir = folder(&format!("invalid_{name}"), &materials, ROOM_FILE);
         assert_invalid(&refusal(&dir), "materials.json5", what);
     }
-    for (name, room, what) in invalid_rooms().into_iter().chain(invalid_bodies()) {
+    let rooms = invalid_rooms().into_iter().chain(invalid_developments());
+    for (name, room, what) in rooms.chain(invalid_bodies()) {
         let dir = folder(&format!("invalid_{name}"), MATERIALS, &room);
         assert_invalid(&refusal(&dir), "room.json5", what);
     }
@@ -1250,6 +1264,30 @@ fn the_character_starts_in_its_space() {
 
     assert_eq!(Some(&first_shown(&mut by_default)), spaces.get("entry"));
     assert_eq!(Some(&first_shown(&mut in_the_store)), spaces.get("store"));
+}
+
+/// The first development line `session` shows.
+fn first_development_line(session: &mut Box<dyn api::Session>) -> String {
+    session
+        .updates()
+        .into_iter()
+        .find_map(|update| match update {
+            api::Update::Development(line) => Some(line),
+            _ => None,
+        })
+        .expect("the session shows a development line")
+}
+
+/// Spec 0184, 4.1 point 13: the owner's choice while playing, as the dungeon's content gives it.
+#[test]
+fn the_character_starts_with_its_trial() {
+    let mut session = session_starting(&repository_content(), None).expect("the session starts");
+
+    let line = first_development_line(&mut session);
+
+    for shown in ["release cuts the rise", "air steering on", "weighted on"] {
+        assert!(line.contains(shown), "{line:?} shows {shown:?}");
+    }
 }
 
 #[test]
