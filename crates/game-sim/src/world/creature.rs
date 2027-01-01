@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     motion::Velocity,
-    spatial::{Direction, WorldPosition},
+    spatial::{Direction, WorldDistance, WorldPosition},
 };
 
 /// One creature as the world keeps it.
@@ -37,7 +37,7 @@ impl Creature {
         physique: Physique,
         trial: Trial,
     ) -> Option<Self> {
-        if !world_footing::fits_free(terrain, at, physique.capsule.extent(0.0)) {
+        if !world_footing::fits_free(terrain, at, physique.capsule.extent(WorldDistance::ZERO)) {
             return None;
         }
         Some(Self {

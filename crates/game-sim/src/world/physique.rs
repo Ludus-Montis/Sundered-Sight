@@ -31,6 +31,6 @@ impl Physique {
     /// How high its full jump lifts its feet: its centre's rise, the push over the mass, and
     /// its legs' tuck (spec 0184, 4.1 point 10).
     pub fn jump_clearance(&self) -> WorldDistance {
-        WorldDistance::from_metres(jumping::clearance(self)).unwrap_or(WorldDistance::ZERO)
+        jumping::clearance(self)
     }
 }
