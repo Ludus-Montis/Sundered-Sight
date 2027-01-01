@@ -513,6 +513,14 @@ in PRs #191–#211. Carried on: the head and strafing steps, and the charge on t
 low catches as stumbles, and hands before a wall (4.3); the mantle proper (#201, 4.4);
 skill in jumping (#200); the free camera (#197).
 
+## 4.2 Anatomy
+A jointed figure that stands and walks in place of the capsule. Anatomy reads the capsule's
+motion and makes an intended pose from it, never moving the capsule (Decision 0184-1); the
+parts give the capsule its size and mass, and the client is told the pose.
+
+### Settled at its start (owner, 2027-01-01)
+Being settled one question at a time, from the open list below.
+
 ## Open, settled at the start of each step
 - **4.1:** settled above.
 - **4.2:** the parts, joints, limits and masses in content; the intended pose; the body's
