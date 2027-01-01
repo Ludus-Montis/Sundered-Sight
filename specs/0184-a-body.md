@@ -210,9 +210,11 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    legs up over its rise, fully at its peak (`TUCK_SHARE` 0.35 of legs `LEG_SHARE` 0.5 of the
    height, times the jump's share of the full push), and stretches them once down, where there
    is headroom. A full jump's feet rise by the push over the mass plus the tuck
-   (`Physique::jump_clearance`): 0.81 m for the character. Content refuses a body whose
-   clearance is under `CLEARANCE_MARGIN` (1.25) times its step height, naming its strength
-   (about 395 N for 80 kg at 1.8 m). Skill will scale the push and tuck (#200). The numbers
+   (`Physique::jump_clearance`): 0.81 m for the character. `CLEARANCE_MARGIN` (1.25) times its
+   step height is the baseline character's target, tested on the repository's content (about
+   395 N for 80 kg at 1.8 m is the least that meets it); it is not every body's floor, and a
+   weaker or hurt body loads and moves less freely (owner, 2027-01-01: "just the minimum to feel
+   OK", to tune; at first content refused weaker bodies). Skill will scale the push and tuck (#200). The numbers
    are in `game_sim::world::tuning`, with the jump's. *Risks:* shares wrong for other bodies
    (guard: throwaway until 4.2); a wanted body refused (guard: mantling, #201, not a looser
    margin); jumps too easy (guard: the tuck grows with the charge, the trench test).
@@ -429,7 +431,9 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - A full walking jump lands on a ledge above the step height, within the margin; a hop
   doesn't reach it. [`a_full_jump_lands_on_a_ledge_above_its_step_height`,
   `a_hop_does_not_reach_a_ledge_above_its_step_height`]
-- Content refuses a body too weak to clear its step (`each_invalid_value_is_refused_with_its_file`).
+- The repository's character clears its step with the margin, and a body too weak to jump its
+  step still loads. [`the_character_clears_its_step_with_the_margin`,
+  `a_body_too_weak_to_jump_its_step_loads`]
 
 ##### R7b: The mantle stub (`game-sim/tests/jump.rs`; point 11, THROWAWAY until 4.4)
 - A jump at a ledge too high to clear, within reach, catches it and stands on it after
