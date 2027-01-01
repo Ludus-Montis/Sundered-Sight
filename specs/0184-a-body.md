@@ -603,6 +603,17 @@ Being settled one question at a time, from the open list below.
    leans nothing: it is 4.3's balance to answer. *Risks:* a lurch at every start and stop
    (guard: the share and smoothing, tuned in play); a lean carrying parts out of the capsule
    (guard: point 5's test).
+11. **A jump's charge shows as a crouch that deepens with it** (owner, 2027-01-01, choice A;
+   4.1 point 2). Standing, the hips lower as the charge builds, to its share of the body's
+   deepest crouch, which its flesh sets (calf against thigh back, thigh front against belly,
+   Decision 0184-12): knees and hips bend, ankles flex, the trunk leans forward, the arms draw
+   back, most of the depth in the first ticks so a hop still dips. On release the legs
+   extend over the take-off and tuck by point 6's tuck pose. Moving, the last stride lowers
+   instead (4.1 point 2), as the next planned placement. It is pose only: the capsule keeps
+   its height (Decision 0184-1). The "charge is shown on the body's legs" clause of the
+   development line's THROWAWAY markers goes with it. *Risks:* a shallow crouch on a strong
+   heavy body (true of the body; 4.3's powered legs tie push to crouch); arms leaving the
+   capsule (guard: point 5's test covers the crouch).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
