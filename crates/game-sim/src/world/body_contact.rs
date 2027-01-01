@@ -17,6 +17,10 @@ const FAR: f64 = 0.382_683_432_365_089_8;
 /// The cosine and sine of an eighth of a turn.
 const HALF: f64 = std::f64::consts::FRAC_1_SQRT_2;
 
+/// How far ahead of a heading a point must lie, as the cosine from it, to stop a body in the
+/// air: beyond rounding, so a point square to the move lets it slide.
+const AHEAD: f64 = 1e-9;
+
 /// How long the sum of the solid points' directions must be to say which way the solid lies;
 /// shorter, they cancelled out.
 const CANCELLED: f64 = 1e-9;
@@ -76,18 +80,52 @@ pub(super) fn pressed_against(
     pressed_from(terrain, feet, extent, heading, extent.step_height.metres())
 }
 
-/// As [`pressed_against`], for a body in the air: its feet take no steps there, so its side
-/// meets solid from just above its feet (found in play, 2027-01-01: a body falling past a
-/// step's face sank into it).
+/// What stops a body in the air at `feet` moving along `heading`: its feet take no steps
+/// there, so its side meets solid from just above them. Only solid lying ahead of the move
+/// stops it, at any level: the lowest such level's points ahead, and the way into them. Solid
+/// beside or behind doesn't, so a body over an edge moves clear of it, and in a corner the wall
+/// it slides along doesn't hide the one ahead (found in play, 2027-01-01).
 ///
-/// Cost: as `pressed_against`, a few more levels: about 130 samples for the character.
-pub(super) fn pressed_in_air(
+/// Cost: 16 samples a level, a level every grid spacing from the feet to the head: about 130
+/// for the character, a constant; no allocation.
+pub(super) fn blocking_in_air(
     terrain: &Terrain,
     feet: WorldPosition,
     extent: BodyExtent,
     heading: Direction,
 ) -> Option<Pressing> {
-    pressed_from(terrain, feet, extent, heading, AIR_CLEARANCE)
+    let radius = extent.radius.metres();
+    levels(terrain, extent, AIR_CLEARANCE)
+        .find_map(|up| pressing_at(terrain, feet, (radius, up), heading, true))
+}
+
+/// The way out of the solid a body in the air at `feet` overlaps: away from every solid point
+/// round its edge, at every level. `None` if it overlaps none, or solid lies all round.
+///
+/// Cost: as `blocking_in_air`, every level; no allocation.
+pub(super) fn way_out_in_air(
+    terrain: &Terrain,
+    feet: WorldPosition,
+    extent: BodyExtent,
+) -> Option<Direction> {
+    let radius = extent.radius.metres();
+    let (x, y) = levels(terrain, extent, AIR_CLEARANCE)
+        .flat_map(|up| AROUND.iter().map(move |&point| (point, up)))
+        .filter(|&((x, y), up)| solid_at(terrain, feet, (x * radius, y * radius, up)).is_some())
+        .fold((0.0, 0.0), |(sx, sy), ((x, y), _)| (sx - x, sy - y));
+    (x.hypot(y) > CANCELLED)
+        .then(|| Direction::from_components(x, y, 0.0).ok())
+        .flatten()
+}
+
+/// Whether a body in the air at `feet` overlaps no solid round its edge.
+pub(super) fn clear_in_air(terrain: &Terrain, feet: WorldPosition, extent: BodyExtent) -> bool {
+    let radius = extent.radius.metres();
+    !levels(terrain, extent, AIR_CLEARANCE).any(|up| {
+        AROUND
+            .iter()
+            .any(|&(x, y)| solid_at(terrain, feet, (x * radius, y * radius, up)).is_some())
+    })
 }
 
 /// What the side of a body meets, from `low` above its feet up to its head.
@@ -98,31 +136,43 @@ fn pressed_from(
     heading: Direction,
     low: f64,
 ) -> Option<Pressing> {
+    let radius = extent.radius.metres();
+    levels(terrain, extent, low)
+        .find_map(|up| pressing_at(terrain, feet, (radius, up), heading, false))
+}
+
+/// The heights above the feet a body's side is probed at: from `low`, every grid spacing, and
+/// its head.
+fn levels(terrain: &Terrain, extent: BodyExtent, low: f64) -> impl Iterator<Item = f64> {
     let spacing = terrain.spacing().metres();
     let high = extent.height.metres();
-    let mut levels = (0_u32..)
-        .map(|level| low + f64::from(level) * spacing)
-        .take_while(|&up| up < high)
-        .chain(std::iter::once(high));
-    levels.find_map(|up| pressing_at(terrain, feet, (extent.radius.metres(), up), heading))
+    (0_u32..)
+        .map(move |level| low + f64::from(level) * spacing)
+        .take_while(move |&up| up < high)
+        .chain(std::iter::once(high))
 }
 
 /// What the points round the body's edge, `radius` out and `up` above `feet`, meet: the
 /// solid one most ahead along `heading`, and the way into the solid; `None` if none is solid.
+/// With `only_ahead`, points not lying ahead of the heading don't count.
 fn pressing_at(
     terrain: &Terrain,
     feet: WorldPosition,
     (radius, up): (f64, f64),
     heading: Direction,
+    only_ahead: bool,
 ) -> Option<Pressing> {
     let mut most_ahead: Option<(f64, Contact)> = None;
     let (mut into_x, mut into_y) = (0.0, 0.0);
     for &(x, y) in &AROUND {
+        let ahead = x * heading.x() + y * heading.y();
+        if only_ahead && ahead <= AHEAD {
+            continue;
+        }
         let Some(contact) = solid_at(terrain, feet, (x * radius, y * radius, up)) else {
             continue;
         };
         (into_x, into_y) = (into_x + x, into_y + y);
-        let ahead = x * heading.x() + y * heading.y();
         // The last of equals, as `max_by` gave before the way in was summed alongside.
         if most_ahead.is_none_or(|(best, _)| ahead >= best) {
             most_ahead = Some((ahead, contact));

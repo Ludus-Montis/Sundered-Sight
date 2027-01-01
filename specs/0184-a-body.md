@@ -341,6 +341,13 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
   doesn't stop it moving away. [`a_body_falling_into_a_trench_lands_clear_of_its_sides_and_walks_along_it`]
 - Steering into a wall in the air, it slides along the wall as on the ground.
   [`a_body_steering_into_a_wall_in_the_air_slides_along_it`]
+- Only solid lying ahead of a move stops it in the air, at any level, so in a corner the wall
+  it slides along never lets it into the other, even dropping past a lip beside it.
+  [`a_body_in_the_air_stays_clear_of_both_walls_of_a_corner`,
+  `a_body_falling_past_a_lip_beside_a_wall_stays_clear_of_the_wall`,
+  `a_jump_at_the_top_of_the_trench_stairs_stays_out_of_the_north_wall`]
+- A body dropping off an edge, its rim over the floor it left, is pushed clear of the edge's
+  side as it falls, and walks on once down. [`a_body_dropping_off_an_edge_is_pushed_clear_of_it`]
 
 ##### R5: Pushes (`game-sim/tests/motion.rs`)
 - A push changes the velocity by the impulse over the mass at once, and the legs slow it back

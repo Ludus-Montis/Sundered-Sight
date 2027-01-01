@@ -1415,3 +1415,41 @@ fn the_trench_steps_lead_out() {
     assert!(out.z.metres().abs() <= 1e-9, "on the floor: {out:?}");
     assert!(out.x.metres() < near, "back west of the trench: {out:?}");
 }
+
+/// Spec 0184, 4.1 R4a: a full jump north-east towards the top of the trench's stairs, in the
+/// owner's trial, drops past the floor's lip beside the north wall and stays out of the wall
+/// (found in play, 2027-01-01: it sank in and stuck).
+#[test]
+fn a_jump_at_the_top_of_the_trench_stairs_stays_out_of_the_north_wall() {
+    let ContentParts {
+        mut world,
+        physique,
+        development,
+        ..
+    } = parts();
+    let at = WorldPosition::new(coordinate(12.8), coordinate(5.96), coordinate(0.0));
+    let id = world
+        .spawn_creature(at, physique)
+        .expect("the floor is free");
+    world.set_trial(id, development.trial).expect("it exists");
+    let north_east = quantities::spatial::Direction::from_components(1.0, 1.0, 0.0).expect("a way");
+    world.look(id, north_east).expect("it exists");
+    world
+        .set_intent(id, game_sim::intent::Intent::Move(north_east))
+        .expect("it exists");
+
+    for tick in 0..60 {
+        if tick == 5 {
+            world.begin_jump(id).expect("it exists");
+        }
+        if tick == 13 {
+            world.jump(id).expect("it exists");
+        }
+        world.step();
+        let y = world.position_of(id).expect("it exists").y.metres();
+        assert!(
+            y <= 7.0 - 0.25 + 1e-9,
+            "tick {tick}: into the north wall at y {y}"
+        );
+    }
+}

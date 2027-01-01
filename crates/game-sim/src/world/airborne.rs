@@ -43,7 +43,7 @@ pub(super) fn air_stride(
     let falling = velocity.z() - GRAVITY * t;
     let (z, vz, landed) = vertical(terrain, across, extent, (drop, falling));
     AirStride {
-        position: WorldPosition::new(across.x, across.y, z),
+        position: clear_of(terrain, WorldPosition::new(across.x, across.y, z), extent),
         velocity: Velocity::from_metres_per_second(velocity.x(), velocity.y(), vz)
             .unwrap_or(Velocity::ZERO),
         landed,
@@ -67,7 +67,7 @@ fn sideways(
     let Ok(ahead) = from.displaced_by(step) else {
         return (from, None);
     };
-    match blocking(terrain, ahead, extent, heading) {
+    match body_contact::blocking_in_air(terrain, ahead, extent, heading) {
         Some(pressing) => {
             let slid = slid(
                 terrain,
@@ -97,25 +97,9 @@ fn slid(
     let ahead = from
         .displaced_by(WorldDisplacement::along(along, distance))
         .ok()?;
-    blocking(terrain, ahead, extent, along)
+    body_contact::blocking_in_air(terrain, ahead, extent, along)
         .is_none()
         .then_some(ahead)
-}
-
-/// What a body in the air at `ahead` meets that stops it moving along `heading`: solid its
-/// side meets, lying the way it moves. Solid lying behind it doesn't stop it, so a body whose
-/// edge hung over a drop as it walked off moves on clear of it.
-fn blocking(
-    terrain: &Terrain,
-    ahead: WorldPosition,
-    extent: BodyExtent,
-    heading: Direction,
-) -> Option<Pressing> {
-    body_contact::pressed_in_air(terrain, ahead, extent, heading).filter(|pressing| {
-        pressing
-            .into
-            .is_none_or(|into| into.x() * heading.x() + into.y() * heading.y() > 0.0)
-    })
 }
 
 /// The height after a tick's `drop` (negative falls), the vertical speed after it, and whether
@@ -151,4 +135,29 @@ fn headroom(terrain: &Terrain, feet: WorldPosition, extent: BodyExtent, by: f64)
         return false;
     };
     terrain.column(feet.x, feet.y).is_clear(from, to)
+}
+
+/// Steps a body in the air tries, at most, to push it clear of solid it dropped into.
+const CLEARING_STEPS: u32 = 8;
+
+/// `feet`, or, if a body there overlaps solid at its side, as it does dropping past the edge it
+/// walked off, the nearest of a few steps away from that solid, up to its radius, where it is
+/// clear: it slides off the edge rather than sinking into its side (found in play, 2027-01-01).
+/// Where no step clears it, `feet`.
+///
+/// Cost: one overlap probe, about 130 samples; only while overlapping, up to `CLEARING_STEPS`
+/// more; no allocation.
+fn clear_of(terrain: &Terrain, feet: WorldPosition, extent: BodyExtent) -> WorldPosition {
+    let Some(out) = body_contact::way_out_in_air(terrain, feet, extent) else {
+        return feet;
+    };
+    let step = extent.radius.metres() / f64::from(CLEARING_STEPS);
+    (1..=CLEARING_STEPS)
+        .filter_map(|k| {
+            let by = step * f64::from(k);
+            let away = WorldDisplacement::from_metres(out.x() * by, out.y() * by, 0.0).ok()?;
+            feet.displaced_by(away).ok()
+        })
+        .find(|&moved| body_contact::clear_in_air(terrain, moved, extent))
+        .unwrap_or(feet)
 }
