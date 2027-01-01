@@ -1,6 +1,9 @@
 use std::time::Duration;
 
-use super::{Actor, Clock, Development, Interpolator, Shown, development, development::Reported};
+use super::{
+    Actor, Clock, Development, Interpolator, Shown, development,
+    development_line::{self, Reported, Told},
+};
 use api::{Command, Session, Update};
 use game_sim::{
     intent::Intent,
@@ -27,6 +30,8 @@ pub struct PlaySession {
     start: WorldPosition,
     /// The build being played, for the development line, if it is named (THROWAWAY, R13).
     build: Option<String>,
+    /// The last look and move it was told, for the development line (THROWAWAY, R13).
+    told: Told,
 }
 
 impl PlaySession {
@@ -53,6 +58,7 @@ impl PlaySession {
             reported: None,
             start,
             build: None,
+            told: Told::default(),
         };
         session.sense()?; // UnknownEntity if `character` isn't a creature (R5)
         Ok(session)
@@ -94,6 +100,21 @@ impl PlaySession {
 impl Session for PlaySession {
     fn command(&mut self, command: Command) {
         let body = self.character.body();
+        self.told = match command {
+            Command::Move(direction) => Told {
+                moving: Some(direction),
+                ..self.told
+            },
+            Command::Stop => Told {
+                moving: None,
+                ..self.told
+            },
+            Command::Face(towards) => Told {
+                look: Some(towards),
+                ..self.told
+            },
+            _ => self.told,
+        };
         let world = &mut self.world;
         // None of these can fail while the character keeps its body, a creature `new` checked;
         // what a session does once that link can break (death, possession) is #27 and #30.
@@ -122,9 +143,10 @@ impl Session for PlaySession {
             .instruct(self.interpolator.between(self.clock.progress()));
         let body = self.character.body();
         let build = self.build.as_deref();
-        updates.extend(development::report(
+        let about = (body, build, self.told);
+        updates.extend(development_line::report(
             &self.world,
-            (body, build),
+            about,
             &mut self.reported,
         ));
         updates

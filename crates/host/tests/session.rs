@@ -789,3 +789,29 @@ fn the_development_line_follows_the_character() {
         "it moved on: {walked:?}"
     );
 }
+
+// Spec 0184, 4.1 R13: the development line shows the facing, and the look and the move the
+// session was told, as compass degrees: 0 north, 90 east.
+
+#[test]
+fn the_development_line_shows_the_facing_the_look_and_the_move() {
+    let mut session = real_session();
+    let first = development_lines(&session.updates());
+
+    session.command(Command::Face(
+        Direction::from_components(1.0, 0.0, 0.0).expect("test value is a direction"),
+    ));
+    session.command(east());
+    play(&mut session, SECOND);
+    let turned = development_lines(&session.updates());
+
+    let first = first.last().expect("a line from the start");
+    assert!(
+        first.contains("facing 0°") && first.contains("look none") && first.contains("moving none"),
+        "{first:?}"
+    );
+    let turned = turned.last().expect("a line after turning");
+    for shown in ["facing 90°", "look 90°", "moving 90°"] {
+        assert!(turned.contains(shown), "{turned:?} shows {shown:?}");
+    }
+}

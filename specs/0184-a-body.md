@@ -468,6 +468,11 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
   [`the_development_line_shows_the_build_and_the_characters_position`,
   `the_development_line_follows_the_character`, `the_build_is_read_from_beside_the_content`,
   `test_a_build_file_names_the_version_and_branch_for_the_game_to_show`]
+- Below that, which way the character faces and the last look and move the session was
+  told, as compass degrees (0 north, 90 east; `none` before any); and the client shows the
+  keys held, bottom left (owner, 2027-01-01: feedback to give when play goes wrong).
+  [`the_development_line_shows_the_facing_the_look_and_the_move`,
+  `held_keys_are_named_plainly_in_order`]
 
 ### Done when
 The headless crates' and the client's tests pass, clippy is clean, and in
