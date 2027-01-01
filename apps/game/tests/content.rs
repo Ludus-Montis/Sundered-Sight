@@ -72,7 +72,7 @@ const ROOM_FILE: &str = r#"{
   fills: [{ min: [0.0, 0.0, -1.0], max: [4.0, 4.0, 0.0], material: "rock" }],
   spaces: { entry: [1.0, 1.0, 0.0], far_side: [3.0, 3.0, 0.0] },
   character: {
-    start: "entry", height: 1.8, walking_speed: 1.5,
+    start: "entry", height: 1.8, walking_speed: 1.5, running_speed: 3.0,
     radius: 0.25, mass: 80.0, strength: 500.0, turn_rate: 1.0, air_steering: 0.3, push: 40.0,
     trial: { jump: "fixed", air_steering: true, weighted: false },
     senses: { touch: { acuity: 4 }, sight: { acuity: 3 } },
@@ -216,6 +216,7 @@ fn the_entry_is_spec_0006s_room_with_a_door() {
                 mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
             },
             walking_speed: Speed::from_metres_per_second(1.5).expect("a speed"),
+            running_speed: Speed::from_metres_per_second(3.0).expect("a speed"),
             strength: Force::from_newtons(500.0).expect("test value is a force"),
             turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
             senses: [SenseKind::Touch, SenseKind::Sight]
@@ -470,8 +471,14 @@ fn invalid_developments() -> [(&'static str, String, &'static str); 4] {
 }
 
 /// Spec 0184, 4.1 points 8 and 10: the body's mass, strength and turn rate.
-fn invalid_bodies() -> [(&'static str, String, &'static str); 4] {
+fn invalid_bodies() -> [(&'static str, String, &'static str); 5] {
     [
+        // Spec 0184, 4.1 point 14: a run no faster than the walk.
+        (
+            "running_slower_than_walking",
+            ROOM_FILE.replace("running_speed: 3.0", "running_speed: 1.0"),
+            "running speed",
+        ),
         (
             "no_mass",
             ROOM_FILE.replace("mass: 80.0", "mass: 0.0"),
