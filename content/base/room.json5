@@ -91,6 +91,8 @@
     start: "entry",
     height: 1.8,
     walking_speed: 1.5,
+    // Holding Shift, a jog (spec 0184, 4.1 point 14).
+    running_speed: 3.0,
     radius: 0.25,
     mass: 80.0,
     strength: 500.0,

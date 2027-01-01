@@ -23,6 +23,8 @@ pub(super) struct Creature {
     /// Where it was told to look, horizontal, if ever: it faces that way rather than its move
     /// (spec 0184, 4.1 point 9).
     pub(super) look: Option<Direction>,
+    /// Whether it was told to run rather than walk (spec 0184, 4.1 point 14).
+    pub(super) running: bool,
 }
 
 impl Creature {
@@ -56,6 +58,7 @@ impl Creature {
             trial,
             mantle: None,
             look: None,
+            running: false,
         })
     }
 }

@@ -113,6 +113,10 @@ impl Session for PlaySession {
                 look: Some(towards),
                 ..self.told
             },
+            Command::Run(running) => Told {
+                running,
+                ..self.told
+            },
             _ => self.told,
         };
         let world = &mut self.world;
@@ -122,6 +126,7 @@ impl Session for PlaySession {
             Command::Move(direction) => self.character.intend(world, Intent::Move(direction)),
             Command::Stop => self.character.intend(world, Intent::Stop),
             Command::Face(towards) => world.look(body, towards),
+            Command::Run(running) => world.run(body, running),
             Command::BeginJump => world.begin_jump(body),
             Command::Jump => world.jump(body),
             Command::Develop(command) => {

@@ -27,6 +27,11 @@ pub fn command_from(keys: &ButtonInput<KeyCode>, facing: Direction) -> Command {
     Direction::from_components(east, north, 0.0).map_or(Command::Stop, Command::Move)
 }
 
+/// Whether the held keys run: either Shift (spec 0184, 4.1 point 14).
+pub fn running_from(keys: &ButtonInput<KeyCode>) -> bool {
+    keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight])
+}
+
 /// The commands the keys that changed this frame give, each once: Space down begins a jump and
 /// Space up launches it (spec 0184, 4.1 point 2); I, J, K and M push the character from its
 /// front, left, right and behind, F5, F6 and F7 change its trial (4.1 point 3), and R puts it

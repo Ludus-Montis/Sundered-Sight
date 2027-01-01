@@ -26,7 +26,12 @@ pub(super) fn advance(terrain: &Terrain, creature: &mut Creature) {
         _ => 1.0,
     };
     let velocity = if before.on_ground {
-        let walk = (towards, share);
+        let speed = if creature.running {
+            physique.running_speed
+        } else {
+            physique.walking_speed
+        };
+        let walk = (towards, speed.metres_per_second() * share);
         legs::walked(before.velocity, walk, physique, creature.trial.weighted)
     } else {
         let steering = (creature.jump.takeoff, creature.trial.air_steering);

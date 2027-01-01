@@ -15,6 +15,8 @@ pub struct Physique {
     pub capsule: Capsule,
     /// How fast it walks.
     pub walking_speed: Speed,
+    /// How fast it runs, when told to (spec 0184, 4.1 point 14): no slower than its walk.
+    pub running_speed: Speed,
     /// How hard its legs push (spec 0184, 4.1 point 8): with its mass, how quickly it speeds
     /// up, slows down and recovers from a push.
     pub strength: Force,
