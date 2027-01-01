@@ -349,6 +349,12 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - A body dropping off an edge, its rim over the floor it left, is pushed clear of the edge's
   side as it falls, and walks on once down. [`a_body_dropping_off_an_edge_is_pushed_clear_of_it`]
 
+##### R4b: Stepping down beside a lip (`game-sim/tests/motion.rs`, `game/tests/content.rs`; found in play, 2027-01-01)
+- A body whose rim reached over a lip as a step, stepping down to where that lip is a wall
+  beside it, brushes clear of it, up to its radius, and goes on along it; walking straight at a
+  wall still stops still. [`stepping_down_beside_a_lip_brushes_clear_of_it`,
+  `walking_down_the_trench_stairs_beside_its_side_goes_on_down`]
+
 ##### R5: Pushes (`game-sim/tests/motion.rs`)
 - A push changes the velocity by the impulse over the mass at once, and the legs slow it back
   to what the creature intends by their strength. [`a_push_moves_a_body_and_its_legs_stop_it`]
