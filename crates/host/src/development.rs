@@ -4,7 +4,10 @@
 
 use api::{Develop, Side, Update};
 use game_sim::world::{EntityId, JumpStyle, Trial, World, WorldError};
-use quantities::{motion::Impulse, spatial::Direction};
+use quantities::{
+    motion::Impulse,
+    spatial::{Direction, WorldPosition},
+};
 
 /// What the development commands use: how hard a push is, and the share of the walking speed
 /// steering in the air gives when it is turned on.
@@ -26,13 +29,15 @@ impl Default for Development {
     }
 }
 
-/// Carries out `command` on the creature `body` in `world`, as `development` says.
+/// Carries out `command` on the creature `body` in `world`, as `development` says; a reset
+/// puts it back at `start`.
 ///
 /// # Errors
 /// - [`WorldError::UnknownEntity`] if `body` isn't a creature in `world`.
+/// - [`WorldError::NoRoom`] if a reset finds no room at `start`.
 pub(crate) fn apply(
     world: &mut World,
-    body: EntityId,
+    (body, start): (EntityId, WorldPosition),
     development: Development,
     command: Develop,
 ) -> Result<(), WorldError> {
@@ -66,6 +71,7 @@ pub(crate) fn apply(
                 ..trial
             },
         ),
+        Develop::Reset => world.reset_creature(body, start),
         Develop::ToggleWeighted => world.set_trial(
             body,
             Trial {

@@ -29,7 +29,8 @@ pub fn command_from(keys: &ButtonInput<KeyCode>, facing: Direction) -> Command {
 
 /// The commands the keys that changed this frame give, each once: Space down begins a jump and
 /// Space up launches it (spec 0184, 4.1 point 2); I, J, K and M push the character from its
-/// front, left, right and behind, and F5, F6 and F7 change its trial (4.1 point 3). Keys that
+/// front, left, right and behind, F5, F6 and F7 change its trial (4.1 point 3), and R puts it
+/// back where it began (point 12). Keys that
 /// went down together come in no set order. Costs nothing per frame beyond the keys that
 /// changed; allocates nothing.
 pub fn presses_from(keys: &ButtonInput<KeyCode>) -> impl Iterator<Item = Command> + '_ {
@@ -51,6 +52,7 @@ fn pressed(key: KeyCode) -> Option<Command> {
         KeyCode::F5 => Develop::CycleJumpStyle,
         KeyCode::F6 => Develop::ToggleAirSteering,
         KeyCode::F7 => Develop::ToggleWeighted,
+        KeyCode::KeyR => Develop::Reset,
         _ => return None,
     };
     Some(Command::Develop(develop))

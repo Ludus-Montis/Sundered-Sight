@@ -223,6 +223,12 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    a short hop held on catches the far edge. *Risks:* everything under reach climbable (fine
    for a practice area; the reach is a constant); lost control in a mistimed catch (guard: only
    while moving towards the ledge); 4.4 fitted around the stub (guard: one entry point).
+12. **R resets the character** (owner, 2027-01-01: "a reset key would come in handy"; the
+   reset key only, no automatic return from a fall out of the world). A development command,
+   `Develop::Reset`, puts the character back where the session began, at rest, facing north,
+   its trial kept (`World::reset_creature`; `WorldError::NoRoom` if its body wouldn't fit).
+   THROWAWAY with the development commands. *Risks:* pressed by accident (guard: away from
+   WASD and Space); kept as a cheat (guard: the throwaway marker).
 
 ### PRs
 Stacked, each one step reviewable in a sitting, red tests first on each `feature/` branch:
@@ -257,6 +263,7 @@ Stacked, each one step reviewable in a sitting, red tests first on each `feature
 | `World::spawn_creature` | Now needs only free space at `at` for the capsule; the creature falls from there. `SpawnError::NoRoom` if the capsule overlaps solid; `NoGround` goes |
 | `world::Trial`, `World::set_trial(&mut self, EntityId, Trial)`, `World::trial_of(&self, EntityId) -> Option<Trial>` | **THROWAWAY until the owner chooses (point 3):** `Trial { jump: JumpStyle, air_steering: f64, weighted: bool }`, `JumpStyle::{SetBeforeTakeOff, ReleaseCutsRise, Fixed}`; the default is `SetBeforeTakeOff`, no steering, weighted |
 | `world::GRAVITY` | 9.81 m/s² downward, the one place it is named |
+| `World::reset_creature(&mut self, EntityId, WorldPosition) -> Result<(), WorldError>` | **THROWAWAY (point 12):** back at rest at the place, as if freshly spawned, body and trial kept; `UnknownEntity`, or `NoRoom` (new) if its body wouldn't fit |
 | `Physique::jump_clearance(&self) -> WorldDistance` | How high a full jump lifts its feet: the push over the mass, plus the tuck (point 10) |
 | `world::tuning` | The tuning constants, public: `KNEE_SHARE`, `LEG_SHARE`, `TUCK_SHARE`, `CLEARANCE_MARGIN`, `PUSH_SECONDS`, `FULL_HOLD`, `HOP`, `GRACE`, `CUT`, `MANTLE_REACH_SHARE`, `MANTLE_SECONDS` |
 
@@ -331,6 +338,13 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - A push off the ground carries on through the air. [`a_push_in_the_air_carries_on`]
 - An unknown id is refused. [`pushing_an_unknown_creature_is_refused`]
 
+##### R5a: A reset (`game-sim/tests/motion.rs`, `host/tests/session.rs`; point 12)
+- A reset puts a body at rest where asked, facing north, meaning no move; into solid, or of
+  no creature, it is refused. [`a_reset_puts_a_body_at_rest_where_asked`,
+  `a_reset_into_solid_or_of_no_one_is_refused`]
+- `Develop::Reset` returns the character to where the session began.
+  [`a_development_reset_returns_the_character_to_where_it_began`]
+
 ##### R6: Facing (`game-sim/tests/motion.rs`)
 - Facing turns towards an intended move at the turn rate, not at once: reversing takes half a
   second at a turn a second. [`facing_turns_towards_the_move_at_its_rate`]
@@ -403,7 +417,7 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 
 ##### R12: The keys (`bevy-client/src/keys.tests.rs`)
 - Space down is `BeginJump`, Space up `Jump`; I, J, K and M are development pushes from the
-  front, left, right and behind; F5, F6 and F7 the trial's toggles.
+  front, left, right and behind; F5, F6 and F7 the trial's toggles; R the reset (point 12).
   [`the_jump_and_development_keys_map_to_commands`]
 
 ##### R13: The development line (`host/tests/session.rs`) (THROWAWAY until the owner chooses the jump)

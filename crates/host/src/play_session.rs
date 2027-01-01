@@ -7,6 +7,7 @@ use game_sim::{
     world::{EntityId, World, WorldError},
 };
 use perception::Knowledge;
+use quantities::spatial::WorldPosition;
 
 /// One player's session: the world, the character the player drives, real time, and what
 /// the frontend has been shown (Decisions 0020-2, 0095-3, 0095-5).
@@ -21,6 +22,9 @@ pub struct PlaySession {
     development: Development,
     /// What the development line last showed, if anything (THROWAWAY, R13).
     reported: Option<Reported>,
+    /// Where the character's feet were as the session began: where a reset puts it back
+    /// (THROWAWAY, spec 0184, 4.1 point 12).
+    start: WorldPosition,
 }
 
 impl PlaySession {
@@ -34,6 +38,9 @@ impl PlaySession {
         character: EntityId,
         knowledge: Knowledge,
     ) -> Result<Self, WorldError> {
+        let start = world
+            .position_of(character)
+            .ok_or(WorldError::UnknownEntity)?; // R5, as `sense` below
         let mut session = Self {
             world,
             character: Actor::new(character, knowledge),
@@ -42,6 +49,7 @@ impl PlaySession {
             shown: Shown::default(),
             development: Development::default(),
             reported: None,
+            start,
         };
         session.sense()?; // UnknownEntity if `character` isn't a creature (R5)
         Ok(session)
@@ -77,7 +85,9 @@ impl Session for PlaySession {
             Command::Stop => self.character.intend(world, Intent::Stop),
             Command::BeginJump => world.begin_jump(body),
             Command::Jump => world.jump(body),
-            Command::Develop(command) => development::apply(world, body, self.development, command),
+            Command::Develop(command) => {
+                development::apply(world, (body, self.start), self.development, command)
+            }
         };
     }
 

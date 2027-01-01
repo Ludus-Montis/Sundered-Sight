@@ -28,6 +28,8 @@ pub enum Develop {
     ToggleAirSteering,
     /// Turn weighted walking on or off.
     ToggleWeighted,
+    /// Put the character back where the session began, at rest (spec 0184, 4.1 point 12).
+    Reset,
 }
 
 /// A side of the character, by where it faces.

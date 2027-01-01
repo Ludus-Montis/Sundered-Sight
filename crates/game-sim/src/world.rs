@@ -44,8 +44,8 @@ use super::{
     terrain::{Terrain, TerrainError},
 };
 use crate::{
-    motion::{Impulse, Velocity},
-    spatial::{Direction, WorldBounds, WorldPosition},
+    motion::Impulse,
+    spatial::{WorldBounds, WorldPosition},
     time::{SimDuration, SimTime},
 };
 use body_extent::BodyExtent;
@@ -183,34 +183,29 @@ impl World {
         at: WorldPosition,
         physique: Physique,
     ) -> Result<EntityId, SpawnError> {
-        if !world_footing::fits_free(&self.terrain, at, physique.capsule.extent(0.0)) {
-            return Err(SpawnError::NoRoom);
-        }
-        let north = Direction::from_components(0.0, 1.0, 0.0).map_err(|_| SpawnError::NoRoom)?;
+        let creature = Creature::fresh(&self.terrain, at, physique, Trial::default())
+            .ok_or(SpawnError::NoRoom)?;
         let creature_id = self.allocate_id().ok_or(SpawnError::NoIdsLeft)?;
-        self.creatures.insert(
-            creature_id,
-            Creature {
-                motion: Motion {
-                    position: at,
-                    velocity: Velocity::ZERO,
-                    on_ground: world_footing::on_surface(&self.terrain, at),
-                    facing: north,
-                    mantling: false,
-                },
-                physique,
-                intent: Intent::Stop,
-                contacts: Contacts {
-                    underfoot: body_contact::underfoot(&self.terrain, at),
-                    pressed: None,
-                },
-                jump: jumping::Jump::default(),
-                trial: Trial::default(),
-                mantle: None,
-            },
-        );
-
+        self.creatures.insert(creature_id, creature);
         Ok(creature_id)
+    }
+
+    // THROWAWAY with the development commands (spec 0184, 4.1 point 12): a respawn rule of the
+    // game's own replaces it, if one is wanted.
+    /// Puts the creature with `id` back at `at` as if freshly spawned there: at rest, facing
+    /// north, meaning no move, its body and trial kept.
+    ///
+    /// # Errors
+    ///
+    /// - [`WorldError::UnknownEntity`] if no creature has `id`.
+    /// - [`WorldError::NoRoom`] if its body would overlap solid at `at`; it stays as it was.
+    pub fn reset_creature(&mut self, id: EntityId, at: WorldPosition) -> Result<(), WorldError> {
+        let creature = self.creature_mut(id)?;
+        let (physique, trial) = (creature.physique.clone(), creature.trial);
+        let fresh =
+            Creature::fresh(&self.terrain, at, physique, trial).ok_or(WorldError::NoRoom)?;
+        *self.creature_mut(id)? = fresh;
+        Ok(())
     }
 
     /// What the body of the creature with `id` met on the last step, or when it was spawned:
