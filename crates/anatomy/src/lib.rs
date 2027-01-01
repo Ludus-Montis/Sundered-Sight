@@ -7,11 +7,14 @@
 //! solver's plain input and reads what a body gives.
 
 mod assemble;
+mod balance;
 mod balls;
 mod body;
 mod build;
+mod building;
 mod flesh;
 mod gait;
+mod joints;
 mod legs;
 mod moving;
 mod pieces;
@@ -20,6 +23,7 @@ mod plan_error;
 mod plan_part;
 mod poser;
 mod posing;
+mod refine;
 mod rig;
 mod roles;
 mod sizing;

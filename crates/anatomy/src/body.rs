@@ -3,18 +3,18 @@ use std::sync::Arc;
 use form::{BodyShape, BodyShapeError, PartId, Pose};
 use quantities::{
     motion::{Force, Mass, Speed, TurnRate},
-    spatial::{Angle, WorldDistance},
+    spatial::{Angle, WorldDisplacement, WorldDistance},
 };
 
 use crate::{
-    Build, BuildError, ElementKind, Extent, Piece, Plan, Role,
-    assemble::{rest, scaled, shape},
-    flesh::range,
+    BuildError, ElementKind, Extent, Piece, Role,
+    balance::{Points, centre},
+    joints::Axes,
     pieces::{extent, may_meet, overlapping, placed},
     posing::flexed,
     rig::{Parts, Rig},
-    sizing::{SizedPart, check_sliders, sized},
-    values::{Valued, Values},
+    values::Values,
+    vector::{displacement, of},
 };
 
 /// A joint's range about its three axes, each the least and most it turns: its plan's limits,
@@ -33,30 +33,32 @@ pub struct JointRange {
 /// shape, parts' masses, joints' ranges, rest pose, and the values it gives movement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Body {
-    shape: Arc<BodyShape>,
-    roles: Vec<Role>,
-    kinds: Vec<Vec<ElementKind>>,
-    masses: Vec<Mass>,
-    bends: Vec<[f64; 3]>,
-    ranges: Vec<Option<JointRange>>,
-    rest: Pose,
-    height: WorldDistance,
-    mass: Mass,
-    values: Values,
-    moves: Moves,
+    pub(crate) shape: Arc<BodyShape>,
+    pub(crate) roles: Vec<Role>,
+    pub(crate) kinds: Vec<Vec<ElementKind>>,
+    pub(crate) masses: Vec<Mass>,
+    pub(crate) bends: Vec<[f64; 3]>,
+    pub(crate) axes: Vec<Option<Axes>>,
+    pub(crate) points: Vec<Points>,
+    pub(crate) ranges: Vec<Option<JointRange>>,
+    pub(crate) rest: Pose,
+    pub(crate) height: WorldDistance,
+    pub(crate) mass: Mass,
+    pub(crate) values: Values,
+    pub(crate) moves: Moves,
 }
 
 /// What its legs give, checked once when it is built.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Moves {
-    strength: Force,
-    walking: Speed,
-    running: Speed,
-    turn_rate: TurnRate,
+pub(crate) struct Moves {
+    pub(crate) strength: Force,
+    pub(crate) walking: Speed,
+    pub(crate) running: Speed,
+    pub(crate) turn_rate: TurnRate,
 }
 
 impl Moves {
-    fn of(values: &Values) -> Result<Moves, BuildError> {
+    pub(crate) fn of(values: &Values) -> Result<Moves, BuildError> {
         Ok(Moves {
             strength: Force::from_newtons(values.strength).map_err(|_| BuildError::Unworkable)?,
             walking: Speed::from_metres_per_second(values.walking)
@@ -67,88 +69,6 @@ impl Moves {
                 .map_err(|_| BuildError::Unworkable)?,
         })
     }
-}
-
-impl Plan {
-    /// A body of this plan, built as `build` says.
-    ///
-    /// # Errors
-    /// - [`BuildError::OutOfRange`] if a slider is outside its range.
-    /// - [`BuildError::Unworkable`] if the sized parts make no body that stands.
-    pub fn build(&self, build: &Build) -> Result<Body, BuildError> {
-        check_sliders(self, build)?;
-        let raw = sized(self, build);
-        let (parts, root) = standing(&raw, build.height.metres()).ok_or(BuildError::Unworkable)?;
-        let shape = shape(&parts).ok_or(BuildError::Unworkable)?;
-        let kinds: Vec<Vec<ElementKind>> = parts
-            .iter()
-            .map(|part| part.elements.iter().map(|e| e.kind).collect())
-            .collect();
-        let rest = rest(parts.len(), root);
-        let ranges = ranges(&shape, &kinds, &rest, &parts);
-        let values = Valued {
-            shape: &shape,
-            kinds: &kinds,
-            rest: &rest,
-            parts: &parts,
-            ranges: &ranges,
-        }
-        .values(build.value(crate::Slider::MuscleQuality));
-        Ok(Body {
-            moves: Moves::of(&values)?,
-            masses: masses(&parts)?,
-            roles: parts.iter().map(|part| part.role).collect(),
-            bends: parts.iter().map(|part| part.bends_about).collect(),
-            shape: Arc::new(shape),
-            kinds,
-            ranges,
-            rest,
-            height: build.height,
-            mass: build.mass,
-            values,
-        })
-    }
-}
-
-/// `raw` scaled so the body stands its height exactly, soles at 0, and its root's height.
-fn standing(raw: &[SizedPart], height: f64) -> Option<(Vec<SizedPart>, f64)> {
-    let trial = shape(raw)?;
-    let kinds: Vec<Vec<ElementKind>> = raw
-        .iter()
-        .map(|part| part.elements.iter().map(|e| e.kind).collect())
-        .collect();
-    let reach = extent(&placed(&trial, &kinds, &rest(raw.len(), 0.0)).ok()?);
-    let (low, high) = (reach.lowest.z_metres(), reach.highest.z_metres());
-    let by = height / (high - low);
-    by.is_finite().then(|| (scaled(raw, by), -low * by))
-}
-
-fn ranges(
-    shape: &BodyShape,
-    kinds: &[Vec<ElementKind>],
-    rest: &Pose,
-    parts: &[SizedPart],
-) -> Vec<Option<JointRange>> {
-    parts
-        .iter()
-        .enumerate()
-        .map(|(index, part)| {
-            part.parent.map(|_| {
-                let joint = (part.limits, part.limited, part.bends_about);
-                range(shape, kinds, rest, PartId::new(index), joint)
-            })
-        })
-        .collect()
-}
-
-fn masses(parts: &[SizedPart]) -> Result<Vec<Mass>, BuildError> {
-    parts
-        .iter()
-        .map(|part| {
-            let kilograms = part.mass + part.elements.iter().map(|e| e.mass).sum::<f64>();
-            Mass::from_kilograms(kilograms).map_err(|_| BuildError::Unworkable)
-        })
-        .collect()
 }
 
 fn metres(value: f64) -> WorldDistance {
@@ -204,6 +124,7 @@ impl Body {
             ranges: &self.ranges,
             bends: &self.bends,
             rest: &self.rest,
+            points: &self.points,
         })
     }
 
@@ -224,6 +145,34 @@ impl Body {
         let mut pieces = placed(&self.shape, &self.kinds, pose)?;
         pieces.retain(|piece| parts.contains(&piece.piece.part));
         Ok(extent(&pieces))
+    }
+
+    /// The joints turned past their range in `pose`, flex, side or twist.
+    ///
+    /// # Errors
+    /// - [`BodyShapeError::PoseDoesNotFit`] for a pose of another body.
+    pub fn out_of_range(&self, pose: &Pose) -> Result<Vec<PartId>, BodyShapeError> {
+        self.shape.place(pose)?;
+        Ok((1..self.roles.len())
+            .map(PartId::new)
+            .filter(|&part| {
+                let axes = self.axes.get(part.index()).copied().flatten();
+                match (axes, self.range_of(part), pose.turn(part)) {
+                    (Some(axes), Some(range), Some(turn)) => !axes.holds(turn, &range),
+                    _ => false,
+                }
+            })
+            .collect())
+    }
+
+    /// Its centre of mass in `pose`, from its feet.
+    ///
+    /// # Errors
+    /// - [`BodyShapeError::PoseDoesNotFit`] for a pose of another body.
+    pub fn centre_of_mass(&self, pose: &Pose) -> Result<WorldDisplacement, BodyShapeError> {
+        let placed = self.shape.place(pose)?;
+        let at = placed.iter().map(|(_, at)| (of(at.at), at.turn));
+        Ok(displacement(centre(&self.points, at)))
     }
 
     /// The pieces that overlap in `pose`, neighbours' cores excepted (want 8).
