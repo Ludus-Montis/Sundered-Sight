@@ -4,9 +4,10 @@
 //! Written before the implementation, on the small made-up biped in `support`, moved by the
 //! harness in `support::gait`. Through every gait, the crouch and the tuck, no two shapes
 //! overlap (neighbours' cores excepted), and every pose stays inside the capsule.
-#![expect(
+#![allow(
     clippy::expect_used,
-    reason = "test helpers fail the test on invalid fixtures"
+    clippy::too_many_lines,
+    reason = "test helpers fail the test on invalid fixtures; ticks index short runs"
 )]
 
 mod support;

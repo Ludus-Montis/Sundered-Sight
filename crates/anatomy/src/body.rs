@@ -195,6 +195,14 @@ impl Body {
         flexed(pose, part, bends, flex)
     }
 
+    /// The axis `part`'s joint bends about, in its parent's frame.
+    pub(crate) fn bends_of(&self, part: PartId) -> [f64; 3] {
+        self.bends
+            .get(part.index())
+            .copied()
+            .unwrap_or([1.0, 0.0, 0.0])
+    }
+
     /// How far it reaches in `pose`.
     ///
     /// # Errors
