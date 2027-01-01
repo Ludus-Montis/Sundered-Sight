@@ -471,7 +471,7 @@ fn invalid_developments() -> [(&'static str, String, &'static str); 4] {
 }
 
 /// Spec 0184, 4.1 points 8 and 10: the body's mass, strength and turn rate.
-fn invalid_bodies() -> [(&'static str, String, &'static str); 5] {
+fn invalid_bodies() -> [(&'static str, String, &'static str); 4] {
     [
         // Spec 0184, 4.1 point 14: a run no faster than the walk.
         (
@@ -487,13 +487,6 @@ fn invalid_bodies() -> [(&'static str, String, &'static str); 5] {
         (
             "negative_strength",
             ROOM_FILE.replace("strength: 500.0", "strength: -1.0"),
-            "strength",
-        ),
-        // Spec 0184, 4.1 point 10: too weak for its full jump to clear its own step height with
-        // the margin (about 395 N for 80 kg at 1.8 m).
-        (
-            "too_weak_to_clear_its_step",
-            ROOM_FILE.replace("strength: 500.0", "strength: 300.0"),
             "strength",
         ),
         (
@@ -1510,4 +1503,50 @@ fn walking_down_the_trench_stairs_beside_its_side_goes_on_down() {
     let walked = world.position_of(id).expect("it exists");
 
     assert!(walked.y.metres() < 5.5, "on down the stairs: {walked:?}");
+}
+
+/// Spec 0184, 4.1 point 10 (owner, 2027-01-01): the margin is the baseline character's, not
+/// every body's. The repository's character clears its step height with it...
+#[test]
+fn the_character_clears_its_step_with_the_margin() {
+    let physique = parts().physique;
+
+    let clears = physique.jump_clearance().metres();
+    let needs = game_sim::world::tuning::CLEARANCE_MARGIN * physique.capsule.step_height().metres();
+
+    assert!(
+        clears >= needs,
+        "its full jump lifts its feet {clears} m, short of {needs} m"
+    );
+}
+
+/// ...and a body too weak to jump its own step still loads: a weak or hurt creature moves less
+/// freely, rather than not existing.
+#[test]
+fn a_body_too_weak_to_jump_its_step_loads() {
+    let folder = std::env::temp_dir().join(format!("sundered-weak-{}", std::process::id()));
+    let pack = folder.join("base");
+    std::fs::create_dir_all(&pack).expect("a temporary folder");
+    for entry in std::fs::read_dir(repository_content().join("base")).expect("the base pack") {
+        let entry = entry.expect("an entry");
+        std::fs::copy(entry.path(), pack.join(entry.file_name())).expect("copied");
+    }
+    for file in std::fs::read_dir(repository_content()).expect("the content") {
+        let file = file.expect("an entry");
+        if file.path().is_file() {
+            std::fs::copy(file.path(), folder.join(file.file_name())).expect("copied");
+        }
+    }
+    let room = std::fs::read_to_string(pack.join("room.json5")).expect("the room");
+    std::fs::write(
+        pack.join("room.json5"),
+        room.replace("strength: 500.0", "strength: 300.0"),
+    )
+    .expect("written");
+
+    let loaded = Content::load(&folder);
+    std::fs::remove_dir_all(&folder).expect("tidied");
+
+    let physique = loaded.expect("a weak body loads").into_parts().physique;
+    assert!(physique.jump_clearance().metres() < physique.capsule.step_height().metres() * 1.25);
 }
