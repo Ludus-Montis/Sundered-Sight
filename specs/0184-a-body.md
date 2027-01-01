@@ -97,7 +97,7 @@ for the player and for creatures alike.
 | 4. A hit to the arm can make that hand drop what it holds, which falls as its own object and can be picked up again | 4.4 |
 | 5. An impulse beyond the body's stability ragdolls it, and it can get up | 4.3 |
 | 6. The same hits give the same result | every step |
-| 7. A body is always drawn clothed, at least in a base layer (owner, 2027-01-01; #222) | When the drawn body gains a mesh |
+| 7. A non-graphic setting draws every body in at least a base layer; otherwise clothing is items worn, and a body can be drawn unclothed and anatomically whole (owner, 2027-01-01; #222) | When the drawn body gains a mesh |
 | 8. No part of a body passes through another, in any pose (owner, 2027-01-01) | 4.2 (intended pose), 4.3 (actual pose) |
 
 ## Open, settled up front
