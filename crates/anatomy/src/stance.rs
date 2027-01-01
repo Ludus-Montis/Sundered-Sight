@@ -9,15 +9,71 @@ use crate::{
     gait::{Gait, Placed, Stepping},
     legs::{heights, reach},
     rig::{Leg, Rig},
-    tuning::{ARM_GAIT, ARM_SWING, MOST_REACH, MOVING, PELVIS_RISE},
+    tuning::{ARM_GAIT, ARM_SWING, MOST_REACH, MOVING},
     turns::{relative, want, want_arm},
     vector::{Vector, about, add, dot, heading, less, turned},
 };
 
-/// What the legs write into: the poser's rig, gait and turns, borrowed for a tick.
-pub(crate) struct Stance<'a> {
+/// How the feet stand this tick, from the gait's step.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Footing {
+    /// A body without two legs: it stands at rest.
+    Legless,
+    /// Off the ground, tucked by `rising`'s share.
+    Air { rising: f64 },
+    /// On the ground: each foot in the world, the capsule's feet, and the share of a leg's
+    /// length it reaches at most.
+    Ground {
+        feet: [Placed; 2],
+        at: Vector,
+        share: f64,
+    },
+}
+
+/// This tick's step of the gait, `seconds` long, the hips facing `hips`: taken once a tick,
+/// however often the legs are then posed.
+pub(crate) fn footing(
+    rig: &Rig,
+    gait: &mut Gait,
+    moving: &Moving,
+    ground: &impl Ground,
+    (hips, seconds): (f64, f64),
+) -> Footing {
+    let Some(legs) = rig.legs.as_ref() else {
+        return Footing::Legless;
+    };
+    if !moving.on_ground {
+        gait.lift_all();
+        return Footing::Air {
+            rising: moving.rising.unwrap_or(0.0).clamp(0.0, 1.0),
+        };
+    }
+    let at = [
+        moving.at.x.metres(),
+        moving.at.y.metres(),
+        moving.at.z.metres(),
+    ];
+    let velocity = [moving.velocity.x(), moving.velocity.y()];
+    let stepping = Stepping {
+        legs,
+        at,
+        velocity,
+        heading: hips,
+        ground,
+    };
+    let feet = gait.step(&stepping, seconds);
+    let [east, north] = velocity;
+    let share = if east.hypot(north) > MOVING || feet.iter().any(|foot| !foot.planted) {
+        MOST_REACH
+    } else {
+        1.0
+    };
+    Footing::Ground { feet, at, share }
+}
+
+/// What the legs and arms write into: the poser's rig and turns, borrowed for a posing.
+pub(crate) struct Limbs<'a> {
     pub(crate) rig: &'a Rig,
-    pub(crate) gait: &'a mut Gait,
     pub(crate) wanted: &'a mut [Option<Rotation>],
     pub(crate) turns: &'a mut [Rotation],
 }
@@ -27,48 +83,26 @@ fn forward(hips: f64) -> Vector {
     [libm::sin(hips), libm::cos(hips), 0.0]
 }
 
-impl Stance<'_> {
-    /// Poses the legs and arms this tick; returns the pelvis's height above the capsule's feet.
-    pub(crate) fn legs(
+impl Limbs<'_> {
+    /// Poses the legs and arms on `footing`, the pelvis turned `pelvis` and the hips facing
+    /// `hips`, crouched by `crouch`, the pelvis no higher than `ceiling`; returns the pelvis's
+    /// height above the capsule's feet.
+    pub(crate) fn pose(
         &mut self,
-        moving: &Moving,
-        ground: &impl Ground,
+        footing: &Footing,
         (pelvis, hips): (Rotation, f64),
-        (crouch, before): (f64, Option<f64>),
-        seconds: f64,
+        (crouch, ceiling): (f64, f64),
     ) -> f64 {
         let rig = self.rig;
-        let Some(legs) = rig.legs.as_ref() else {
+        let (Some(legs), Footing::Ground { feet, at, share }) = (rig.legs.as_ref(), footing) else {
+            if let (Some(legs), Footing::Air { rising }) = (rig.legs.as_ref(), footing) {
+                self.tuck(legs, *rising, hips);
+            }
             return rig.standing;
         };
-        if !moving.on_ground {
-            self.gait.lift_all();
-            self.tuck(legs, moving.rising.unwrap_or(0.0), hips);
-            return rig.standing;
-        }
-        let at = [
-            moving.at.x.metres(),
-            moving.at.y.metres(),
-            moving.at.z.metres(),
-        ];
-        let stepping = Stepping {
-            legs,
-            at,
-            velocity: [moving.velocity.x(), moving.velocity.y()],
-            heading: hips,
-            ground,
-        };
-        let feet = self.gait.step(&stepping, seconds);
-        let moved = moving.velocity.x().hypot(moving.velocity.y()) > MOVING;
         let wanted = rig.standing - crouch * (rig.standing - crouched(legs, pelvis));
-        let wanted = before.map_or(wanted, |before| wanted.min(before + PELVIS_RISE * seconds));
-        let share = if moved || feet.iter().any(|foot| !foot.planted) {
-            MOST_REACH
-        } else {
-            1.0
-        };
-        let height = held(legs, &feet, at, pelvis, wanted, share);
-        self.solve(legs, &feet, (at, pelvis, hips), (height, share, crouch));
+        let height = held(legs, feet, *at, pelvis, wanted.min(ceiling), *share);
+        self.solve(legs, feet, (*at, pelvis, hips), (height, *share, crouch));
         height
     }
 
@@ -97,7 +131,6 @@ impl Stance<'_> {
     /// In the air: the thighs raised by half the knees' most and the knees bent to it, by
     /// the rise's `share` (the pose `Body::tuck` measures); the arms hanging.
     fn tuck(&mut self, legs: &[Leg; 2], share: f64, hips: f64) {
-        let share = share.clamp(0.0, 1.0);
         for (side, leg) in legs.iter().enumerate() {
             let knee = leg.bend.1;
             let thigh = (knee / 2.0).min(leg.hip_bend.1) * share;

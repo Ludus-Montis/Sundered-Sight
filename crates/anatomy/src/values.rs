@@ -7,6 +7,7 @@ use quantities::spatial::Angle;
 
 use crate::{
     ElementKind, JointRange, Role,
+    balance::points,
     pieces::{extent, placed},
     posing::flexed,
     rig::{Parts, Rig},
@@ -120,6 +121,7 @@ impl Valued<'_> {
             ranges: self.ranges,
             bends: &bends,
             rest: self.rest,
+            points: &points(self.parts),
         });
         let most = LEAN_MOST.to_radians();
         let leans = [
