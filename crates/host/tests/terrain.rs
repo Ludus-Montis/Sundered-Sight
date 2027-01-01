@@ -185,7 +185,11 @@ fn the_first_updates_add_every_region_of_the_room() {
     assert!(
         updates
             .iter()
-            .all(|u| matches!(u, Update::Add(_) | Update::Development(_)))
+            // The character's first pose comes with it (spec 0184, 4.2 R25).
+            .all(|u| matches!(
+                u,
+                Update::Add(_) | Update::Development(_) | Update::Pose { .. }
+            ))
     );
     let first = updates
         .first()
