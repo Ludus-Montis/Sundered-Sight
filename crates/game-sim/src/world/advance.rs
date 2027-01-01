@@ -17,7 +17,7 @@ pub(super) fn advance(terrain: &Terrain, creature: &mut Creature) {
         let steering = (creature.jump.takeoff, creature.trial.air_steering);
         legs::steered(before.velocity, towards, physique, steering)
     };
-    let extent = physique.capsule.extent();
+    let extent = physique.capsule.extent(creature.jump.tuck);
     let (position, velocity, on_ground, pressed) = if before.on_ground && velocity.z() <= 0.0 {
         let grounded = velocity.horizontal();
         let travel = grounded.displacement_in(legs::one_tick());
@@ -44,5 +44,5 @@ pub(super) fn advance(terrain: &Terrain, creature: &mut Creature) {
         underfoot: body_contact::underfoot(terrain, position),
         pressed: pressed.map(|p| p.contact),
     };
-    jumping::tick(creature);
+    jumping::tick(terrain, creature);
 }

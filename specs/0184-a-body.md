@@ -190,6 +190,28 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    and strength tuned in play, F7 to compare); numbers drifting from human (guard: start from
    80 kg and about 500 N, and a test that walking reaches speed within a set time).
 
+### Settled in play (owner, 2027-01-01)
+9. **The body faces the camera, in first and third person alike** (owner, 2027-01-01: parity
+   between the views; strafing natural in first person). Facing turns towards the camera's
+   look at the turn rate; the body moves any way, slower sideways and backwards; the head
+   follows the look within the neck's range (4.2). No free look: a free camera is a debug and
+   cutscene tool (#197). Supersedes point 7's "towards the intended move". Not yet built.
+   *Risks:* weight lost as the camera leads (guard: the turn rate, tuned); slow sideways and
+   back moves (guard: their speeds, tuned); 4.2's gait must step sideways and back.
+10. **The step height is the knee's, and a jump clears it with a margin** (owner, 2027-01-01:
+   "step height should be determined by our anatomy, jump height ideally at least that";
+   above it is mantling, #201). Until 4.2's anatomy, the capsule's step height is a share of
+   its height (`KNEE_SHARE`, 0.28: 0.504 m for 1.8 m), no longer authored. A jump tucks the
+   legs up over its rise, fully at its peak (`TUCK_SHARE` 0.35 of legs `LEG_SHARE` 0.5 of the
+   height, times the jump's share of the full push), and stretches them once down, where there
+   is headroom. A full jump's feet rise by the push over the mass plus the tuck
+   (`Physique::jump_clearance`): 0.81 m for the character. Content refuses a body whose
+   clearance is under `CLEARANCE_MARGIN` (1.25) times its step height, naming its strength
+   (about 395 N for 80 kg at 1.8 m). Skill will scale the push and tuck (#200). The numbers
+   are in `game_sim::world::tuning`, with the jump's. *Risks:* shares wrong for other bodies
+   (guard: throwaway until 4.2); a wanted body refused (guard: mantling, #201, not a looser
+   margin); jumps too easy (guard: the tuck grows with the charge, the trench test).
+
 ### PRs
 Stacked, each one step reviewable in a sitting, red tests first on each `feature/` branch:
 1. **Quantities:** mass, force, impulse, velocity and turn rate (R1).
@@ -214,7 +236,7 @@ Stacked, each one step reviewable in a sitting, red tests first on each `feature
 ##### `game_sim`
 | Item | Shape |
 |---|---|
-| `world::Capsule` | `Copy`, `Debug`, `PartialEq`; public fields `height`, `radius`, `step_height: WorldDistance`, `mass: Mass` (Decision 0184-1). Its size moves here from `Physique` |
+| `world::Capsule` | `Copy`, `Debug`, `PartialEq`; public fields `height`, `radius`, `mass: Mass` (Decision 0184-1). Its size moves here from `Physique`. `step_height(&self) -> WorldDistance`: its knee height, a share of its height (point 10) |
 | `Physique` | Public fields `capsule: Capsule`, `walking_speed: Speed`, `strength: Force` (the legs' push), `turn_rate: TurnRate`, `senses` |
 | `world::Motion` | `Copy`, `Debug`, `PartialEq`; public fields `position: WorldPosition`, `velocity: Velocity`, `on_ground: bool`, `facing: Direction` (horizontal) |
 | `World::motion_of(&self, EntityId) -> Option<Motion>` | Where the creature's capsule is and how it moves; `None` for an unknown id. `position_of` stays, as `motion_of`'s position |
@@ -223,6 +245,8 @@ Stacked, each one step reviewable in a sitting, red tests first on each `feature
 | `World::spawn_creature` | Now needs only free space at `at` for the capsule; the creature falls from there. `SpawnError::NoRoom` if the capsule overlaps solid; `NoGround` goes |
 | `world::Trial`, `World::set_trial(&mut self, EntityId, Trial)`, `World::trial_of(&self, EntityId) -> Option<Trial>` | **THROWAWAY until the owner chooses (point 3):** `Trial { jump: JumpStyle, air_steering: f64, weighted: bool }`, `JumpStyle::{SetBeforeTakeOff, ReleaseCutsRise, Fixed}`; the default is `SetBeforeTakeOff`, no steering, weighted |
 | `world::GRAVITY` | 9.81 m/s² downward, the one place it is named |
+| `Physique::jump_clearance(&self) -> WorldDistance` | How high a full jump lifts its feet: the push over the mass, plus the tuck (point 10) |
+| `world::tuning` | The tuning constants, public: `KNEE_SHARE`, `LEG_SHARE`, `TUCK_SHARE`, `CLEARANCE_MARGIN`, `PUSH_SECONDS`, `FULL_HOLD`, `HOP`, `GRACE`, `CUT` |
 
 ##### `api` and `host`
 | Item | Shape |
@@ -237,8 +261,9 @@ Stacked, each one step reviewable in a sitting, red tests first on each `feature
 a starting point per space. The `character` loses `spawn` and gains `start` (a space, default
 `entry`), `mass` (kg), `strength` (N), `turn_rate` (turns a second), `air_steering` (a share of
 the walking speed, for the trial) and `push` (N·s, the development keys' strength); its
-`height`, `radius` and `step_height` make its capsule. Each is checked
-(`each_invalid_value_is_refused_with_its_file` gains them). `--start <space>` overrides
+`height` and `radius` make its capsule; it no longer authors `step_height` (point 10). Each
+is checked (`each_invalid_value_is_refused_with_its_file` gains them, and a body too weak to
+clear its step height). `--start <space>` overrides
 `start`; an unknown space is refused at launch, naming it.
 
 ### Requirements and acceptance criteria
@@ -300,8 +325,8 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - Stopping, or a push, leaves facing as it was. [`facing_stays_when_stopped_or_pushed`]
 
 ##### R7: The jump (`game-sim/tests/jump.rs`)
-- A full hold from the ground rises the height push² / (2 g m²) gives, within a centimetre,
-  and lands again. [`a_full_jump_rises_by_its_push_over_its_mass`]
+- A full hold from the ground lifts the feet the height push² / (2 g m²) gives plus the tuck,
+  within a centimetre, and lands again. [`a_full_jump_lifts_the_feet_by_its_rise_and_its_tuck`]
 - A tap rises less; a longer hold, up to the full time, more.
   [`a_longer_hold_jumps_higher_up_to_the_full_push`]
 - A heavier body jumps lower with the same strength. [`a_heavier_body_jumps_lower`]
@@ -311,9 +336,18 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - In the air, a jump does nothing; released just past an edge, within two ticks, it still
   counts.
   [`a_jump_needs_the_ground_or_a_moment_after`]
-- A ceiling stops the rise. [`a_ceiling_stops_a_jump`]
+- A ceiling stops the head's rise; the legs still tuck beneath it. [`a_ceiling_stops_a_jump`]
 - With no steering, the intended move in the air changes nothing.
   [`a_jump_is_committed_in_the_air`]
+
+##### R7a: The step height and the tuck (`game-sim/tests/jump.rs`; point 10)
+- The step height is `KNEE_SHARE` of the height. [`the_step_height_is_the_knee_height`]
+- The clearance is the full rise and the tuck, lower for a heavier body, and the character's
+  clears its step with the margin. [`the_clearance_is_the_full_rise_and_the_tuck`]
+- A full walking jump lands on a ledge above the step height, within the margin; a hop
+  doesn't reach it. [`a_full_jump_lands_on_a_ledge_above_its_step_height`,
+  `a_hop_does_not_reach_a_ledge_above_its_step_height`]
+- Content refuses a body too weak to clear its step (`each_invalid_value_is_refused_with_its_file`).
 
 ##### R8: Spawning and touch keep working (`game-sim/tests/touch.rs`, `world.rs`)
 - 3b's touch tests pass with spawning into free space.

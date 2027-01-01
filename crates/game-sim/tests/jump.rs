@@ -213,33 +213,55 @@ fn the_clearance_is_the_full_rise_and_the_tuck() {
     assert!(clearance(2.0 * MASS) < clearance(MASS), "heavier, lower");
 }
 
-/// Jumps at a block as high as the body's step, a little ahead, holding for `hold` ticks
-/// while walking at it, and returns where the body is two seconds after the release.
-fn jump_at_a_step(hold: u32) -> WorldPosition {
-    let mut terrain = floor();
-    let step = KNEE_SHARE * 1.8;
-    fill(&mut terrain, (0.75, -3.0, 0.0), (3.0, 3.0, step));
-    let (mut world, creature) = world_on(terrain, at(0.0, 0.0, 0.0), MASS);
+/// The top of a ledge the margin above the body's step height, rounded down to the 0.125 m
+/// grid it is filled on: too high to step onto, low enough that a full jump must clear it.
+const LEDGE: f64 = 0.625;
+
+/// Jumps at the ledge, starting 0.75 m short of its face, walking at it while holding for
+/// `hold` ticks, then stopping as it releases; returns where the body is two seconds after. A
+/// full jump's feet are above the ledge from about 0.2 s to 0.5 s after the release, so it
+/// must leave the ground 0.3 m to 0.75 m short of the face: here about 0.5 m.
+fn jump_at_a_ledge(hold: u32) -> WorldPosition {
+    let mut terrain = Terrain::new(distance(0.125)).expect("test spacing is valid");
+    fill(&mut terrain, (-10.0, -10.0, -1.0), (10.0, 10.0, 0.0));
+    fill(&mut terrain, (0.75, -3.0, 0.0), (3.0, 3.0, LEDGE));
+    let (mut world, creature) = world_on(terrain, at(-0.25, 0.0, 0.0), MASS);
     world
         .set_intent(creature, Intent::Move(east()))
         .expect("the creature exists");
-    jump_held(&mut world, creature, hold);
+    world.begin_jump(creature).expect("the creature exists");
+    for _ in 0..hold {
+        world.step();
+    }
+    world.jump(creature).expect("the creature exists");
+    world
+        .set_intent(creature, Intent::Stop)
+        .expect("the creature exists");
+    for _ in 0..60 {
+        world.step();
+    }
     world.position_of(creature).expect("the creature exists")
 }
 
 #[test]
-fn a_full_jump_lands_on_a_step_of_its_step_height() {
-    let landed = jump_at_a_step(FULL_HOLD);
+fn a_full_jump_lands_on_a_ledge_above_its_step_height() {
+    let step = body(MASS).capsule.step_height().metres();
+    assert!(
+        LEDGE > step && LEDGE <= CLEARANCE_MARGIN * step,
+        "the ledge is the test's"
+    );
+
+    let landed = jump_at_a_ledge(FULL_HOLD);
 
     assert!(
-        (landed.z.metres() - KNEE_SHARE * 1.8).abs() <= 1e-9 && landed.x.metres() > 0.75,
-        "on top of the step: {landed:?}"
+        (landed.z.metres() - LEDGE).abs() <= 1e-9 && landed.x.metres() > 0.75,
+        "on top of the ledge: {landed:?}"
     );
 }
 
 #[test]
-fn a_hop_does_not_reach_a_step_of_its_step_height() {
-    let landed = jump_at_a_step(0);
+fn a_hop_does_not_reach_a_ledge_above_its_step_height() {
+    let landed = jump_at_a_ledge(0);
 
     assert!(landed.z.metres().abs() <= 1e-9, "at its foot: {landed:?}");
 }
@@ -361,9 +383,10 @@ fn a_ceiling_stops_a_jump() {
 
     let rose = jump_held(&mut world, creature, FULL_HOLD);
 
+    // The head stops 0.2 m up; the legs still tuck beneath it (point 10).
     assert!(
-        rose <= 0.2 + 1e-9,
-        "its head stopped at the ceiling: rose {rose} m"
+        rose <= 0.2 + full_tuck() + 1e-9,
+        "its head stopped at the ceiling: its feet rose {rose} m"
     );
 }
 

@@ -44,7 +44,6 @@ pub(crate) struct CharacterFile {
     /// The space it starts in, by name.
     pub(crate) start: String,
     pub(crate) height: f64,
-    pub(crate) step_height: f64,
     pub(crate) walking_speed: f64,
     pub(crate) radius: f64,
     /// Its mass in kilograms, above zero (spec 0184, 4.1 point 8).
