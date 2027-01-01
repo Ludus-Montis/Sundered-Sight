@@ -664,8 +664,8 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 | Item | Shape |
 |---|---|
 | `spatial::Angle` | `Copy`, `Debug`, `PartialEq`, `PartialOrd`: radians, finite. `from_radians(f64)`, `from_degrees(f64) -> Result<Angle, AngleError>`; `radians`, `degrees`; `ZERO`; `scaled_by(f64)`, `plus`, `less` |
-| `spatial::Rotation` | `Copy`, `Debug`, `PartialEq`: a unit quaternion, kept unit by its constructors. `IDENTITY`; `about(Direction, Angle)`; `then(self, Rotation) -> Rotation` (this, then that); `inverse`; `apply(self, WorldDisplacement) -> WorldDisplacement`; `angle_to(self, Rotation) -> Angle`; `towards(self, Rotation, f64) -> Rotation`, a share of the way (for frames between ticks). Its trigonometry through `libm` (Decision 0184-4) |
-| `motion::Acceleration` | `Copy`, `Debug`, `PartialEq`: a vector in m/s². `between(Velocity, Velocity, SimDuration) -> Acceleration`; `x`, `y`, `z`; `horizontal`; `ZERO` |
+| `spatial::Rotation` | `Copy`, `Debug`, `PartialEq`: a unit quaternion, kept unit by its constructors. `IDENTITY`; `about(Direction, Angle)`; `then(self, Rotation) -> Rotation` (this, then that); `inverse`; `apply(self, WorldDisplacement) -> WorldDisplacement`; `angle_to(self, Rotation) -> Angle`; `towards(self, Rotation, f64) -> Rotation`, a share of the way (for frames between ticks), the share held to 0 to 1. Its trigonometry through `libm` (Decision 0184-4) |
+| `motion::Acceleration` | `Copy`, `Debug`, `PartialEq`: a vector in m/s². `between(Velocity, Velocity, SimDuration) -> Result<Acceleration, AccelerationError>`, `NoTime` for no time; `x`, `y`, `z`; `horizontal`; `ZERO` |
 
 ##### `form`: a body's shape and pose (Decision 0184-15 point 3)
 | Item | Shape |
@@ -738,9 +738,11 @@ bodies.
 ##### R14: Angles and turns (`quantities/tests/rotation.rs`)
 - An angle refuses what isn't finite; degrees and radians agree. [`an_angle_is_finite`, `degrees_and_radians_agree`]
 - A turn about an axis turns a displacement as the right hand does; a turn then its inverse
-  is none; turning a share of the way lands between, at the ends on each.
-  [`a_turn_turns_by_the_right_hand`, `a_turn_then_its_inverse_is_none`, `a_share_of_the_way_lies_between`]
-- An acceleration is the change of velocity over the time. [`acceleration_is_the_change_over_the_time`]
+  is none; turns compose in order and keep lengths however often composed; the angle between
+  two turns is measured either way; turning a share of the way lands between, at the ends on
+  each. [`a_turn_turns_by_the_right_hand`, `a_turn_then_its_inverse_is_none`, `turns_compose_in_order`, `a_turn_keeps_lengths_however_often_it_is_composed`, `angle_to_measures_the_turn_between`, `a_share_of_the_way_lies_between`]
+- An acceleration is the change of velocity over the time, and needs some time.
+  [`acceleration_is_the_change_over_the_time`, `acceleration_needs_time`]
 
 ##### R15: A body's shape and pose (`form/tests/body.rs`)
 - A shape with its parents out of order, or two roots, is refused; one of many parts, such as
