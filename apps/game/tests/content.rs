@@ -1473,3 +1473,34 @@ fn the_build_is_read_from_beside_the_content() {
         "none in the repository"
     );
 }
+
+/// Spec 0184, 4.1 R4: walking south-west (226°) down the trench's stairs beside its west side,
+/// from where the owner walked it, goes on down (found in play, 2027-01-01: it stopped at
+/// (13.65, 6.00, -0.25)).
+#[test]
+fn walking_down_the_trench_stairs_beside_its_side_goes_on_down() {
+    let ContentParts {
+        mut world,
+        physique,
+        development,
+        ..
+    } = parts();
+    let at = WorldPosition::new(coordinate(14.29), coordinate(6.59), coordinate(-0.25));
+    let id = world
+        .spawn_creature(at, physique)
+        .expect("the step is free");
+    world.set_trial(id, development.trial).expect("it exists");
+    let (x, y) = (226.0_f64.to_radians().sin(), 226.0_f64.to_radians().cos());
+    let way = quantities::spatial::Direction::from_components(x, y, 0.0).expect("a way");
+    world.look(id, way).expect("it exists");
+    world
+        .set_intent(id, game_sim::intent::Intent::Move(way))
+        .expect("it exists");
+
+    for _ in 0..60 {
+        world.step();
+    }
+    let walked = world.position_of(id).expect("it exists");
+
+    assert!(walked.y.metres() < 5.5, "on down the stairs: {walked:?}");
+}
