@@ -744,3 +744,48 @@ fn face_turns_the_character_to_look_and_walk_sideways_slower() {
         "looking north it walks east slower: {sideways} m against {ahead} m"
     );
 }
+
+// Spec 0184, 4.1 R13: the development line shows the build and where the character is.
+
+#[test]
+fn the_development_line_shows_the_build_and_the_characters_position() {
+    let mut world = floor_world();
+    let character = spawn(&mut world, 1.5, -2.0);
+    let mut session = PlaySession::new(world, character, Knowledge::default())
+        .expect("the character is a creature")
+        .built("pr9-abc1234 fix/air-corners".to_owned());
+
+    let lines = development_lines(&session.updates());
+
+    let [line] = lines.as_slice() else {
+        panic!("one line from the start, not {lines:?}");
+    };
+    assert!(
+        line.contains("Build pr9-abc1234 fix/air-corners"),
+        "{line:?}"
+    );
+    assert!(line.contains("at (1.50, -2.00, 0.00)"), "{line:?}");
+}
+
+#[test]
+fn the_development_line_follows_the_character() {
+    let mut session = real_session();
+    let first = development_lines(&session.updates());
+
+    session.command(east());
+    play(&mut session, SECOND);
+    let walked = development_lines(&session.updates());
+
+    assert!(
+        first
+            .iter()
+            .any(|line| line.contains("at (0.00, 0.00, 0.00)")),
+        "{first:?}"
+    );
+    assert!(
+        walked
+            .last()
+            .is_some_and(|line| !line.contains("at (0.00,")),
+        "it moved on: {walked:?}"
+    );
+}

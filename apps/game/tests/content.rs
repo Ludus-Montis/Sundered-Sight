@@ -1453,3 +1453,23 @@ fn a_jump_at_the_top_of_the_trench_stairs_stays_out_of_the_north_wall() {
         );
     }
 }
+
+/// Spec 0184, 4.1 R13: a release's zip holds `BUILD.txt` beside `content/`, naming the build;
+/// the game reads it to show. Run from the repository, there is none.
+#[test]
+fn the_build_is_read_from_beside_the_content() {
+    let folder = std::env::temp_dir().join(format!("sundered-build-{}", std::process::id()));
+    let content = folder.join("content");
+    std::fs::create_dir_all(&content).expect("a temporary folder");
+    std::fs::write(folder.join("BUILD.txt"), "pr9-abc1234 fix/air-corners\n").expect("written");
+
+    let read = game::build_beside(&content);
+    std::fs::remove_dir_all(&folder).expect("tidied");
+
+    assert_eq!(read.as_deref(), Some("pr9-abc1234 fix/air-corners"));
+    assert_eq!(
+        game::build_beside(&repository_content()),
+        None,
+        "none in the repository"
+    );
+}
