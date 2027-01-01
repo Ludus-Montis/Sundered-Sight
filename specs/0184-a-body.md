@@ -276,6 +276,15 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - Its contacts are as on the ground once landed: the solid underfoot.
   [`a_landed_body_feels_the_ground_underfoot`]
 
+##### R4a: In the air the whole body collides (`game-sim/tests/motion.rs`; found in play, 2027-01-01)
+- A body in the air meets solid from just above its feet, not from its step height: meeting a
+  step below its top, it stops at the step's side and never sinks into it.
+  [`a_body_in_the_air_is_stopped_by_a_step_it_meets_below_its_top`]
+- Falling into a trench, it lands clear of both sides and walks along it; solid behind it
+  doesn't stop it moving away. [`a_body_falling_into_a_trench_lands_clear_of_its_sides_and_walks_along_it`]
+- Steering into a wall in the air, it slides along the wall as on the ground.
+  [`a_body_steering_into_a_wall_in_the_air_slides_along_it`]
+
 ##### R5: Pushes (`game-sim/tests/motion.rs`)
 - A push changes the velocity by the impulse over the mass at once, and the legs slow it back
   to what the creature intends by their strength. [`a_push_moves_a_body_and_its_legs_stop_it`]
@@ -333,7 +342,7 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
   [`a_starting_space_is_read_from_the_command_line`,
   `a_missing_or_repeated_starting_space_is_an_error`]
 - In the dungeon, a full walking jump clears the trench and the weakest hop falls in, and the
-  steps lead out. [`the_trench_is_cleared_by_a_full_jump`]
+  steps lead out. [`the_trench_is_cleared_by_a_full_jump`, `the_trench_steps_lead_out`]
 - New content values are checked. (`each_invalid_value_is_refused_with_its_file`)
 
 ##### R12: The keys (`bevy-client/src/keys.tests.rs`)

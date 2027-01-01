@@ -108,7 +108,7 @@ fn heading_of(travel: WorldDisplacement) -> Option<(Direction, WorldDistance)> {
 /// Which way, and at what share of the travel, `heading` slides along a wall lying `into`: the
 /// heading with its part into the wall taken out. `None` if all but nothing is left, as when
 /// it walked straight at the wall.
-fn along_wall(heading: Direction, into: Direction) -> Option<(Direction, f64)> {
+pub(super) fn along_wall(heading: Direction, into: Direction) -> Option<(Direction, f64)> {
     let across = (heading.x() * into.x() + heading.y() * into.y()).max(0.0);
     let (x, y) = (
         heading.x() - across * into.x(),

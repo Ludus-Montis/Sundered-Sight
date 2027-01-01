@@ -6,6 +6,9 @@ use crate::spatial::{Direction, WorldDisplacement, WorldDistance, WorldPosition}
 
 /// How far below the feet the ground underfoot is met.
 const BELOW_FEET: f64 = 0.05;
+/// How far above its feet a body in the air meets solid: clear of a floor it is just above,
+/// and well under any step.
+const AIR_CLEARANCE: f64 = 0.01;
 
 /// The cosine of a sixteenth of a turn (22.5 degrees).
 const NEAR: f64 = 0.923_879_532_511_286_7;
@@ -59,7 +62,8 @@ pub(super) struct Pressing {
 
 /// What the side of a body with `extent`, standing at `feet`, meets: round its edge, from its
 /// step height up to its head, the lowest level that meets any solid, and at that level the
-/// point most ahead along `heading`. `None` if its side is clear.
+/// point most ahead along `heading`. `None` if its side is clear. Solid below the step height
+/// is a step its feet take, not a wall.
 ///
 /// Cost: 16 terrain samples a level, a level every grid spacing from step height to head:
 /// for the character, about 100 samples per move, a constant; no allocation.
@@ -69,8 +73,33 @@ pub(super) fn pressed_against(
     extent: BodyExtent,
     heading: Direction,
 ) -> Option<Pressing> {
+    pressed_from(terrain, feet, extent, heading, extent.step_height.metres())
+}
+
+/// As [`pressed_against`], for a body in the air: its feet take no steps there, so its side
+/// meets solid from just above its feet (found in play, 2027-01-01: a body falling past a
+/// step's face sank into it).
+///
+/// Cost: as `pressed_against`, a few more levels: about 130 samples for the character.
+pub(super) fn pressed_in_air(
+    terrain: &Terrain,
+    feet: WorldPosition,
+    extent: BodyExtent,
+    heading: Direction,
+) -> Option<Pressing> {
+    pressed_from(terrain, feet, extent, heading, AIR_CLEARANCE)
+}
+
+/// What the side of a body meets, from `low` above its feet up to its head.
+fn pressed_from(
+    terrain: &Terrain,
+    feet: WorldPosition,
+    extent: BodyExtent,
+    heading: Direction,
+    low: f64,
+) -> Option<Pressing> {
     let spacing = terrain.spacing().metres();
-    let (low, high) = (extent.step_height.metres(), extent.height.metres());
+    let high = extent.height.metres();
     let mut levels = (0_u32..)
         .map(|level| low + f64::from(level) * spacing)
         .take_while(|&up| up < high)
