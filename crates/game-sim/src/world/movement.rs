@@ -51,7 +51,7 @@ pub(super) fn ground_stride(
     match body_contact::pressed_against(terrain, standing, extent, heading) {
         Some(pressing) => GroundStride {
             position: slid(terrain, from, extent, (heading, distance), pressing)
-                .or_else(|| brushed(terrain, (from, standing), extent, heading, pressing))
+                .or_else(|| brushed(terrain, standing, extent, heading, pressing))
                 .unwrap_or(from),
             pressed: Some(pressing),
             walked_off: false,
@@ -106,14 +106,14 @@ const BRUSHING_STEPS: u32 = 8;
 /// Where the body stands if it brushes clear of what `pressing` met at `standing`, as when a
 /// lip its rim reached over as a step is a wall beside it one step down (found in play,
 /// 2027-01-01): the nearest of a few steps away from it, up to its radius, with footing and its
-/// side clear, if that still goes on from `from` along the wall. `None` if none does, as when
-/// it walked straight at the wall, so a body against a wall never trembles.
+/// side clear. Only a move with a way along the wall brushes, so it always goes on along it;
+/// walking straight at a wall, it doesn't, and a body against a wall never trembles.
 ///
 /// Cost: up to `BRUSHING_STEPS` footing and side probes, only when the move and the slide were
 /// refused; no allocation.
 fn brushed(
     terrain: &Terrain,
-    (from, standing): (WorldPosition, WorldPosition),
+    standing: WorldPosition,
     extent: BodyExtent,
     heading: Direction,
     pressing: Pressing,
@@ -125,10 +125,9 @@ fn brushed(
         let by = step * f64::from(k);
         let away = WorldDisplacement::from_metres(-into.x() * by, -into.y() * by, 0.0).ok()?;
         let clear = world_footing::fit_at(terrain, standing.displaced_by(away).ok()?, extent)?;
-        let on = from.displacement_to(clear);
-        let goes_on = on.x_metres() * along.x() + on.y_metres() * along.y() > 0.0;
-        let free = body_contact::pressed_against(terrain, clear, extent, along).is_none();
-        (goes_on && free).then_some(clear)
+        body_contact::pressed_against(terrain, clear, extent, along)
+            .is_none()
+            .then_some(clear)
     })
 }
 

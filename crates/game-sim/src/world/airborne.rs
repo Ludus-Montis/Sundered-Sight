@@ -161,3 +161,7 @@ fn clear_of(terrain: &Terrain, feet: WorldPosition, extent: BodyExtent) -> World
         .find(|&moved| body_contact::clear_in_air(terrain, moved, extent))
         .unwrap_or(feet)
 }
+
+#[cfg(test)]
+#[path = "airborne.tests.rs"]
+mod tests;

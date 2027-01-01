@@ -155,6 +155,14 @@ struct Watched {
 }
 
 impl Watched {
+    /// Watches `session` as a frontend would.
+    fn of(session: PlaySession) -> Self {
+        Self {
+            session,
+            drawn: BTreeMap::new(),
+        }
+    }
+
     fn new(world: World, character: EntityId) -> Self {
         Self {
             session: PlaySession::new(world, character, Knowledge::default())
@@ -836,4 +844,119 @@ fn running_walks_the_character_further() {
     let ran = shown(&mut session).0 - before.0;
 
     assert!(ran > walked + 0.5, "ran {ran} m against {walked} m");
+}
+
+// Answers to #193's, #209's and #211's mutants in the host.
+
+#[test]
+fn development_pushes_come_from_the_sides_of_any_facing() {
+    // Facing north-east, a push from the front moves the character south-west, and one from
+    // its left moves it to its right, south-east.
+    let half = std::f64::consts::FRAC_1_SQRT_2;
+    for (side, way) in [(Side::Front, (-half, -half)), (Side::Left, (half, -half))] {
+        let mut session = real_session();
+        session.command(Command::Face(
+            Direction::from_components(1.0, 1.0, 0.0).expect("test value is a direction"),
+        ));
+        play(&mut session, SECOND);
+        let before = shown(&mut session);
+
+        session.command(Command::Develop(Develop::Push(side)));
+        play(&mut session, Duration::from_millis(500));
+
+        let after = shown(&mut session);
+        let (dx, dy) = (after.0 - before.0, after.1 - before.1);
+        assert!(
+            dx * way.0 + dy * way.1 > 0.005 && (dx * way.1 - dy * way.0).abs() < 1e-9,
+            "a push from {side:?} moved it by ({dx}, {dy}), not along {way:?}"
+        );
+    }
+}
+
+#[test]
+fn air_steering_toggles_on_and_off_again() {
+    let mut session = real_session();
+    let _ = session.updates();
+
+    session.command(Command::Develop(Develop::ToggleAirSteering));
+    let on = development_lines(&session.updates());
+    session.command(Command::Develop(Develop::ToggleAirSteering));
+    let off = development_lines(&session.updates());
+
+    assert!(
+        on.last()
+            .is_some_and(|line| line.contains("air steering on")),
+        "{on:?}"
+    );
+    assert!(
+        off.last()
+            .is_some_and(|line| line.contains("air steering off")),
+        "{off:?}"
+    );
+}
+
+#[test]
+fn a_session_pushes_with_the_size_it_develops_with() {
+    let pushed_by = |development: Development| {
+        let mut world = floor_world();
+        let character = world
+            .spawn_creature(
+                WorldPosition::new(coordinate(0.0), coordinate(0.0), coordinate(0.0)),
+                Physique {
+                    strength: Force::from_newtons(500.0).expect("test value is a force"),
+                    ..physique()
+                },
+            )
+            .expect("the floor is free");
+        let session = PlaySession::new(world, character, Knowledge::default())
+            .expect("the character is a creature")
+            .developing_with(development);
+        let mut watched = Watched::of(session);
+        let before = shown(&mut watched);
+        watched.command(Command::Develop(Develop::Push(Side::Behind)));
+        play(&mut watched, SECOND);
+        shown(&mut watched).1 - before.1
+    };
+
+    let light = pushed_by(Development {
+        push: 80.0,
+        ..Development::default()
+    });
+    let heavy = pushed_by(Development::default());
+
+    assert!(
+        light < heavy - 0.05,
+        "80 N·s went {light} m, the default {heavy} m"
+    );
+}
+
+#[test]
+fn the_development_line_says_when_the_move_stops_and_the_run_starts_and_ends() {
+    let mut session = real_session();
+    session.command(east());
+    let _ = session.updates();
+
+    session.command(Command::Stop);
+    let stopped = development_lines(&session.updates());
+    session.command(Command::Run(true));
+    let running = development_lines(&session.updates());
+    session.command(Command::Run(false));
+    let walking = development_lines(&session.updates());
+
+    assert!(
+        stopped
+            .last()
+            .is_some_and(|line| line.contains("moving none")),
+        "{stopped:?}"
+    );
+    assert!(
+        running
+            .last()
+            .is_some_and(|line| line.contains("· running")),
+        "{running:?}"
+    );
+    assert!(
+        walking.last().is_some_and(|line| !line.contains("running")),
+        "{walking:?}"
+    );
 }

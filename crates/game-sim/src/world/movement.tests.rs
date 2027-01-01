@@ -130,3 +130,109 @@ fn walking_away_from_a_wall_is_not_slowed_by_it() {
     let found = along_wall(heading(-1.0, 0.0, 0.0), heading(1.0, 0.0, 0.0));
     assert_slides(found, (-1.0, 0.0), 1.0);
 }
+
+/// Spec 0184, 4.1 R4b: the stairs' geometry, as `stepping_down_beside_a_lip_brushes_clear_of_it`
+/// has it: a floor at 0 m west of x 0, an upper step at -0.25 m north of y 1 m, a lower one at
+/// -0.75 m south of it.
+fn stairs() -> Terrain {
+    let mut terrain = Terrain::new(distance(0.25)).expect("test spacing is valid");
+    for (min, max) in [
+        ((-5.0, -5.0, -1.0), (0.0, 5.0, 0.0)),
+        ((0.0, 1.0, -1.0), (5.0, 5.0, -0.25)),
+        ((0.0, -5.0, -1.0), (5.0, 1.0, -0.75)),
+    ] {
+        let region = WorldBounds::new(at(min.0, min.1, min.2), at(max.0, max.1, max.2))
+            .expect("test bounds are ordered");
+        terrain
+            .fill(region, soil())
+            .expect("test fills have volume");
+    }
+    terrain
+}
+
+/// A body that steps 0.6 m: the 0.5 m between the stairs is a step, the lip 0.75 m above the
+/// lower one a wall.
+fn stepping() -> BodyExtent {
+    BodyExtent {
+        step_height: distance(0.6),
+        ..body()
+    }
+}
+
+#[test]
+fn stepping_down_beside_the_lip_brushes_out_by_the_first_eighth_that_clears_it() {
+    // From x 0.2 m its rim reaches 0.05 m over the lip; a step south-west down takes it 0.035 m
+    // further west, so it must go 0.085 m east of where it steps: three eighths of its radius.
+    let from = at(0.2, 1.02, -0.25);
+    let step = 0.05 * std::f64::consts::FRAC_1_SQRT_2;
+
+    let stride = ground_stride(&stairs(), from, stepping(), travel(-step, -step, 0.0));
+
+    let expected = 0.2 - step + 3.0 * 0.25 / 8.0;
+    assert!(
+        (stride.position.x.metres() - expected).abs() < 1e-9,
+        "{:?}",
+        stride.position
+    );
+    assert!(
+        (stride.position.y.metres() - (1.02 - step)).abs() < 1e-9,
+        "on south as it steps"
+    );
+    assert!(
+        (stride.position.z.metres() + 0.75).abs() < 1e-9,
+        "down on the lower step"
+    );
+    assert!(stride.pressed.is_some(), "it brushed the lip");
+}
+
+#[test]
+fn walking_straight_at_the_lip_below_brushes_nowhere() {
+    // Straight west at the lip a step down, there is no way along it to go on: it stays.
+    let from = at(0.3, 0.5, -0.75);
+
+    let stride = ground_stride(&stairs(), from, stepping(), travel(-0.1, 0.0, 0.0));
+
+    assert_eq!(stride.position, from);
+}
+
+#[test]
+fn brushing_out_of_a_lip_to_the_south_steps_north() {
+    // The stairs turned: the floor at 0 m south of y 0, an upper step at -0.25 m west of x 1 m
+    // and a lower one at -0.75 m east of it. Stepping south-east down beside the lip, the body
+    // goes three eighths of its radius north of where it steps.
+    let mut terrain = Terrain::new(distance(0.25)).expect("test spacing is valid");
+    for (min, max) in [
+        ((-5.0, -5.0, -1.0), (5.0, 0.0, 0.0)),
+        ((-5.0, 0.0, -1.0), (1.0, 5.0, -0.25)),
+        ((1.0, 0.0, -1.0), (5.0, 5.0, -0.75)),
+    ] {
+        let region = WorldBounds::new(at(min.0, min.1, min.2), at(max.0, max.1, max.2))
+            .expect("test bounds are ordered");
+        terrain
+            .fill(region, soil())
+            .expect("test fills have volume");
+    }
+    let step = 0.05 * std::f64::consts::FRAC_1_SQRT_2;
+
+    let stride = ground_stride(
+        &terrain,
+        at(0.98, 0.2, -0.25),
+        stepping(),
+        travel(step, -step, 0.0),
+    );
+
+    let expected = 0.2 - step + 3.0 * 0.25 / 8.0;
+    assert!(
+        (stride.position.y.metres() - expected).abs() < 1e-9,
+        "{:?}",
+        stride.position
+    );
+    assert!(
+        (stride.position.x.metres() - (0.98 + step)).abs() < 1e-9,
+        "on east as it steps"
+    );
+    assert!(
+        (stride.position.z.metres() + 0.75).abs() < 1e-9,
+        "down on the lower step"
+    );
+}

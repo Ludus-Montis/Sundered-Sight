@@ -131,3 +131,7 @@ fn heads_into(towards: Direction, into: Direction) -> bool {
 fn climb_ticks() -> u32 {
     u32::try_from(MANTLE_TIME.ticks()).unwrap_or(u32::MAX)
 }
+
+#[cfg(test)]
+#[path = "mantle.tests.rs"]
+mod tests;
