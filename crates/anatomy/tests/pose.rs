@@ -5,9 +5,11 @@
 //! harness in `support::gait`. A body standing still holds still; walking, every foot is
 //! planned and a planted foot stays put; the head follows the look, the body leans from its
 //! acceleration, a held jump crouches and a rising one tucks.
-#![expect(
+#![allow(
     clippy::expect_used,
-    reason = "test helpers fail the test on invalid fixtures"
+    clippy::indexing_slicing,
+    clippy::cast_precision_loss,
+    reason = "test helpers fail the test on invalid fixtures; ticks index short runs"
 )]
 
 mod support;
@@ -56,8 +58,8 @@ fn standing_still_holds_still() {
         ankle(&body, last, Side::Right),
     );
     let pelvis = joint(&body, last, Role::Pelvis);
-    assert_close(pelvis.x.metres(), (left.0 + right.0) / 2.0, 0.01);
-    assert_close(pelvis.y.metres(), (left.1 + right.1) / 2.0, 0.01);
+    assert_close(pelvis.x.metres(), f64::midpoint(left.0, right.0), 0.01);
+    assert_close(pelvis.y.metres(), f64::midpoint(left.1, right.1), 0.01);
     for side in FEET {
         let (pitch, _) = tilt(turn(&body, last, Role::Foot(side)));
         assert_close(pitch, 0.0, 1.0);
