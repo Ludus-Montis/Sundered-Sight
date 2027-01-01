@@ -229,6 +229,14 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    its trial kept (`World::reset_creature`; `WorldError::NoRoom` if its body wouldn't fit).
    THROWAWAY with the development commands. *Risks:* pressed by accident (guard: away from
    WASD and Space); kept as a cheat (guard: the throwaway marker).
+13. **Play starts in the trial the owner chose, and pushes are 200 N·s** (owner, 2027-01-01:
+   "I find myself setting the jump to release cuts and air steering on, set those as the
+   default for now"; "raise the push to 200"). The character's `trial` in `room.json5` (`jump`:
+   `set_before_take_off`, `release_cuts_the_rise` or `fixed`; `air_steering` and `weighted`,
+   on or off) is the trial the session starts it in, through `host::Development::trial`;
+   F5 to F7 still change it. The simulation's own default stays point 2's, for its tests.
+   `push` is 200 N·s, 2.5 m/s for 80 kg; still small against weighted legs, so 4.3's balance
+   wants a harder knock (owner). THROWAWAY with the trial.
 
 ### PRs
 Stacked, each one step reviewable in a sitting, red tests first on each `feature/` branch:
@@ -343,6 +351,9 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
   no creature, it is refused. [`a_reset_puts_a_body_at_rest_where_asked`,
   `a_reset_into_solid_or_of_no_one_is_refused`]
 - `Develop::Reset` returns the character to where the session began.
+- A session developing with a trial starts the character in it, and the dungeon's content
+  starts it in the owner's (point 13). [`a_session_developing_with_a_trial_starts_the_character_in_it`,
+  `the_character_starts_with_its_trial`]
   [`a_development_reset_returns_the_character_to_where_it_began`]
 
 ##### R6: Facing (`game-sim/tests/motion.rs`)

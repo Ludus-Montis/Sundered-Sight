@@ -2,14 +2,16 @@
 //! spec 0184, 4.1).
 
 use form::SenseKind;
-use game_sim::world::{Acuity, Capsule, Physique, SenseAbility, tuning::CLEARANCE_MARGIN};
+use game_sim::world::{
+    Acuity, Capsule, JumpStyle, Physique, SenseAbility, Trial, tuning::CLEARANCE_MARGIN,
+};
 use host::Development;
 use quantities::motion::{Force, Mass, Speed, TurnRate};
 use std::{collections::BTreeMap, num::NonZeroU16};
 
 use crate::{
     file_error::FileError,
-    room_file::{CharacterFile, SenseAbilityFile, distance, invalid},
+    room_file::{CharacterFile, SenseAbilityFile, TrialFile, distance, invalid},
     sense_names::{by_sense, content_name},
 };
 
@@ -27,7 +29,31 @@ pub(crate) fn development(character: &CharacterFile) -> Result<Development, File
             "the character's air steering: {steering} isn't a share from 0 to 1"
         )));
     }
-    Ok(Development { push, steering })
+    Ok(Development {
+        push,
+        steering,
+        trial: trial(&character.trial, steering)?,
+    })
+}
+
+/// The trial `file` gives, steering at `steering` when it steers.
+fn trial(file: &TrialFile, steering: f64) -> Result<Trial, FileError> {
+    let jump = match file.jump.as_str() {
+        "set_before_take_off" => JumpStyle::SetBeforeTakeOff,
+        "release_cuts_the_rise" => JumpStyle::ReleaseCutsRise,
+        "fixed" => JumpStyle::Fixed,
+        other => {
+            return Err(FileError::Invalid(format!(
+                "the character's jump: {other} isn't set_before_take_off, \
+                 release_cuts_the_rise or fixed"
+            )));
+        }
+    };
+    Ok(Trial {
+        jump,
+        air_steering: if file.air_steering { steering } else { 0.0 },
+        weighted: file.weighted,
+    })
 }
 
 /// The character's body as `character` gives it: its capsule, how it walks and turns, and its

@@ -442,8 +442,8 @@ fn invalid_rooms() -> [(&'static str, String, &'static str); 6] {
     ]
 }
 
-/// Spec 0184, 4.1 point 8: the body's mass, strength and turn rate.
-fn invalid_bodies() -> [(&'static str, String, &'static str); 8] {
+/// Spec 0184, 4.1 points 4, 5 and 13: the start and the development settings.
+fn invalid_developments() -> [(&'static str, String, &'static str); 4] {
     [
         (
             "unknown_start",
@@ -466,6 +466,12 @@ fn invalid_bodies() -> [(&'static str, String, &'static str); 8] {
             ROOM_FILE.replace("air_steering: 0.3", "air_steering: 1.5"),
             "air steering",
         ),
+    ]
+}
+
+/// Spec 0184, 4.1 points 8 and 10: the body's mass, strength and turn rate.
+fn invalid_bodies() -> [(&'static str, String, &'static str); 4] {
+    [
         (
             "no_mass",
             ROOM_FILE.replace("mass: 80.0", "mass: 0.0"),
@@ -528,7 +534,8 @@ fn each_invalid_value_is_refused_with_its_file() {
         let dir = folder(&format!("invalid_{name}"), &materials, ROOM_FILE);
         assert_invalid(&refusal(&dir), "materials.json5", what);
     }
-    for (name, room, what) in invalid_rooms().into_iter().chain(invalid_bodies()) {
+    let rooms = invalid_rooms().into_iter().chain(invalid_developments());
+    for (name, room, what) in rooms.chain(invalid_bodies()) {
         let dir = folder(&format!("invalid_{name}"), MATERIALS, &room);
         assert_invalid(&refusal(&dir), "room.json5", what);
     }

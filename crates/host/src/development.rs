@@ -9,22 +9,26 @@ use quantities::{
     spatial::{Direction, WorldPosition},
 };
 
-/// What the development commands use: how hard a push is, and the share of the walking speed
-/// steering in the air gives when it is turned on.
+/// What the development commands use: how hard a push is, the share of the walking speed
+/// steering in the air gives when it is turned on, and the trial the character starts in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Development {
     /// A push's size, in newton-seconds.
     pub push: f64,
     /// Steering in the air, as a share of the walking speed, when turned on.
     pub steering: f64,
+    /// The trial the character starts in (spec 0184, 4.1 point 13).
+    pub trial: Trial,
 }
 
 impl Default for Development {
-    /// A push of 40 N·s, half a metre a second for 80 kg; steering at 0.3 of the walking speed.
+    /// A push of 200 N·s, 2.5 m/s for 80 kg; steering at 0.3 of the walking speed; the
+    /// simulation's own default trial.
     fn default() -> Self {
         Self {
-            push: 40.0,
+            push: 200.0,
             steering: 0.3,
+            trial: Trial::default(),
         }
     }
 }
