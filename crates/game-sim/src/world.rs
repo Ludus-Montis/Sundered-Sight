@@ -45,7 +45,7 @@ use super::{
 };
 use crate::{
     motion::Impulse,
-    spatial::{WorldBounds, WorldPosition},
+    spatial::{Direction, WorldBounds, WorldPosition},
     time::{SimDuration, SimTime},
 };
 use body_extent::BodyExtent;
@@ -265,6 +265,22 @@ impl World {
             .get_mut(&id)
             .ok_or(WorldError::UnknownEntity)?;
         creature.intent = intent;
+        Ok(())
+    }
+
+    /// Tells the creature with `id` to look along `towards`'s horizontal part: it turns to face
+    /// that way, not its move, from the next [`step`](Self::step), and walks any way, slower
+    /// sideways and backwards (spec 0184, 4.1 point 9). A look straight up or down changes
+    /// nothing.
+    ///
+    /// # Errors
+    ///
+    /// - [`WorldError::UnknownEntity`] if no creature has `id`.
+    pub fn look(&mut self, id: EntityId, towards: Direction) -> Result<(), WorldError> {
+        let creature = self.creature_mut(id)?;
+        if let Ok(level) = Direction::from_components(towards.x(), towards.y(), 0.0) {
+            creature.look = Some(level);
+        }
         Ok(())
     }
 

@@ -196,7 +196,11 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    between the views; strafing natural in first person). Facing turns towards the camera's
    look at the turn rate; the body moves any way, slower sideways and backwards; the head
    follows the look within the neck's range (4.2). No free look: a free camera is a debug and
-   cutscene tool (#197). Supersedes point 7's "towards the intended move". Not yet built.
+   cutscene tool (#197). Supersedes point 7's "towards the intended move" for a creature told
+   where to look (`World::look`, `Command::Face`, sent by the client each frame from its
+   camera); one never told, as the simulation's tests and later the NPCs, still faces its move.
+   Speed follows the angle from facing: whole ahead, `SIDEWAYS_SHARE` (0.7) across,
+   `BACKWARD_SHARE` (0.5) back, by the cosine between, in `world::tuning`.
    *Risks:* weight lost as the camera leads (guard: the turn rate, tuned); slow sideways and
    back moves (guard: their speeds, tuned); 4.2's gait must step sideways and back.
 10. **The step height is the knee's, and a jump clears it with a margin** (owner, 2027-01-01:
@@ -271,9 +275,10 @@ Stacked, each one step reviewable in a sitting, red tests first on each `feature
 | `World::spawn_creature` | Now needs only free space at `at` for the capsule; the creature falls from there. `SpawnError::NoRoom` if the capsule overlaps solid; `NoGround` goes |
 | `world::Trial`, `World::set_trial(&mut self, EntityId, Trial)`, `World::trial_of(&self, EntityId) -> Option<Trial>` | **THROWAWAY until the owner chooses (point 3):** `Trial { jump: JumpStyle, air_steering: f64, weighted: bool }`, `JumpStyle::{SetBeforeTakeOff, ReleaseCutsRise, Fixed}`; the default is `SetBeforeTakeOff`, no steering, weighted |
 | `world::GRAVITY` | 9.81 m/s² downward, the one place it is named |
+| `World::look(&mut self, EntityId, Direction) -> Result<(), WorldError>` | Point 9: the creature faces the look's horizontal part from the next step, and walks any way at a share of its speed by the angle; `UnknownEntity` for an unknown id |
 | `World::reset_creature(&mut self, EntityId, WorldPosition) -> Result<(), WorldError>` | **THROWAWAY (point 12):** back at rest at the place, as if freshly spawned, body and trial kept; `UnknownEntity`, or `NoRoom` (new) if its body wouldn't fit |
 | `Physique::jump_clearance(&self) -> WorldDistance` | How high a full jump lifts its feet: the push over the mass, plus the tuck (point 10) |
-| `world::tuning` | The tuning constants, public: `KNEE_SHARE`, `LEG_SHARE`, `TUCK_SHARE`, `CLEARANCE_MARGIN`, `PUSH_SECONDS`, `FULL_HOLD`, `HOP`, `GRACE`, `CUT`, `MANTLE_REACH_SHARE`, `MANTLE_SECONDS` |
+| `world::tuning` | The tuning constants, public: `KNEE_SHARE`, `LEG_SHARE`, `TUCK_SHARE`, `CLEARANCE_MARGIN`, `PUSH_SECONDS`, `FULL_HOLD`, `HOP`, `GRACE`, `CUT`, `MANTLE_REACH_SHARE`, `MANTLE_SECONDS`, `SIDEWAYS_SHARE`, `BACKWARD_SHARE` |
 
 ##### `api` and `host`
 | Item | Shape |
@@ -360,6 +365,17 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - Facing turns towards an intended move at the turn rate, not at once: reversing takes half a
   second at a turn a second. [`facing_turns_towards_the_move_at_its_rate`]
 - Stopping, or a push, leaves facing as it was. [`facing_stays_when_stopped_or_pushed`]
+
+##### R6a: Facing the look (`game-sim/tests/motion.rs`, `host/tests/session.rs`; point 9)
+- A body told where to look turns that way at its rate, not to its move.
+  [`a_body_told_where_to_look_turns_that_way_not_to_its_move`]
+- It walks at its walking speed ahead, `SIDEWAYS_SHARE` of it sideways and `BACKWARD_SHARE`
+  back. [`a_body_walks_slower_sideways_and_backwards_than_ahead`]
+- A body never told where to look walks at full speed any way, facing its move.
+  [`a_body_never_told_where_to_look_walks_at_full_speed_any_way`]
+- An unknown id is refused. [`looking_for_an_unknown_creature_is_refused`]
+- `Command::Face` turns the character to look, and it walks sideways slower.
+  [`face_turns_the_character_to_look_and_walk_sideways_slower`]
 
 ##### R7: The jump (`game-sim/tests/jump.rs`)
 - A full hold from the ground lifts the feet the height push² / (2 g m²) gives plus the tuck,
