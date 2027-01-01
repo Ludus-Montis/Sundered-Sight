@@ -72,7 +72,7 @@ const ROOM_FILE: &str = r#"{
   fills: [{ min: [0.0, 0.0, -1.0], max: [4.0, 4.0, 0.0], material: "rock" }],
   spaces: { entry: [1.0, 1.0, 0.0], far_side: [3.0, 3.0, 0.0] },
   character: {
-    start: "entry", height: 1.8, step_height: 0.6, walking_speed: 1.5,
+    start: "entry", height: 1.8, walking_speed: 1.5,
     radius: 0.25, mass: 80.0, strength: 500.0, turn_rate: 1.0, air_steering: 0.3, push: 40.0,
     senses: { touch: { acuity: 4 }, sight: { acuity: 3 } },
   },
@@ -212,7 +212,6 @@ fn the_entry_is_spec_0006s_room_with_a_door() {
             capsule: Capsule {
                 height: distance(1.8),
                 radius: distance(0.25),
-                step_height: distance(0.6),
                 mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
             },
             walking_speed: Speed::from_metres_per_second(1.5).expect("a speed"),
@@ -443,7 +442,7 @@ fn invalid_rooms() -> [(&'static str, String, &'static str); 6] {
 }
 
 /// Spec 0184, 4.1 point 8: the body's mass, strength and turn rate.
-fn invalid_bodies() -> [(&'static str, String, &'static str); 6] {
+fn invalid_bodies() -> [(&'static str, String, &'static str); 7] {
     [
         (
             "unknown_start",
@@ -468,6 +467,13 @@ fn invalid_bodies() -> [(&'static str, String, &'static str); 6] {
         (
             "negative_strength",
             ROOM_FILE.replace("strength: 500.0", "strength: -1.0"),
+            "strength",
+        ),
+        // Spec 0184, 4.1 point 10: too weak for its full jump to clear its own step height with
+        // the margin (about 395 N for 80 kg at 1.8 m).
+        (
+            "too_weak_to_clear_its_step",
+            ROOM_FILE.replace("strength: 500.0", "strength: 300.0"),
             "strength",
         ),
         (

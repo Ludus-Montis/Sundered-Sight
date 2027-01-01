@@ -5,8 +5,8 @@
 //!
 //! Written before the implementation. A soil floor with its top at 0 m spans x and y from -10 m
 //! to 10 m, on a 0.25 m grid. The body is the character's: 1.8 m tall, 0.25 m round, stepping
-//! 0.5 m, 80 kg, 500 N, walking at 1.5 m/s. Its full push is its strength for half a second,
-//! 250 N·s: 3.125 m/s, about 0.5 m high.
+//! its knee height, 80 kg, 500 N, walking at 1.5 m/s. Its full push is its strength for half a
+//! second, 250 N·s: 3.125 m/s, about 0.5 m high; its legs tuck in the air besides (point 10).
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
@@ -18,7 +18,10 @@ use game_sim::materials::{
 use game_sim::{
     intent::Intent,
     terrain::Terrain,
-    world::{Acuity, Capsule, EntityId, GRAVITY, JumpStyle, Physique, SenseAbility, Trial, World},
+    world::{
+        Acuity, Capsule, EntityId, GRAVITY, JumpStyle, Physique, SenseAbility, Trial, World,
+        tuning::{CLEARANCE_MARGIN, FULL_HOLD, KNEE_SHARE, LEG_SHARE, PUSH_SECONDS, TUCK_SHARE},
+    },
 };
 use quantities::{
     motion::{Force, Mass, Speed, TurnRate},
@@ -29,10 +32,6 @@ use std::num::NonZeroU16;
 
 const MASS: f64 = 80.0;
 const STRENGTH: f64 = 500.0;
-/// The full push lasts half a second of the legs' strength.
-const PUSH_SECONDS: f64 = 0.5;
-/// Ticks of holding that reach the full push: a quarter of a second, rounded up.
-const FULL_HOLD: u32 = 8;
 /// Where the trench begins along x, and how wide it is (spec 0184, 4.1 point 5).
 const EDGE: f64 = 2.0;
 const TRENCH: f64 = 0.75;
@@ -94,7 +93,6 @@ fn body(mass: f64) -> Physique {
         capsule: Capsule {
             height: distance(1.8),
             radius: distance(0.25),
-            step_height: distance(0.5),
             mass: Mass::from_kilograms(mass).expect("test value is a mass"),
         },
         walking_speed: Speed::from_metres_per_second(1.5).expect("test value is a speed"),
@@ -176,15 +174,80 @@ fn peak(world: &mut World, creature: EntityId) -> f64 {
     highest
 }
 
-fn full_height(mass: f64) -> f64 {
+/// How high a full push lifts the body's centre.
+fn full_rise(mass: f64) -> f64 {
     let push = STRENGTH * PUSH_SECONDS;
     push * push / (2.0 * GRAVITY * mass * mass)
+}
+
+/// How far a full jump's legs tuck: a share of the legs, a share of the height.
+fn full_tuck() -> f64 {
+    TUCK_SHARE * LEG_SHARE * 1.8
+}
+
+/// How high a full jump lifts the feet: the centre's rise and the tuck (point 10).
+fn full_height(mass: f64) -> f64 {
+    full_rise(mass) + full_tuck()
+}
+
+// R7a: The step height and the tuck (point 10, owner 2027-01-01).
+
+#[test]
+fn the_step_height_is_the_knee_height() {
+    let capsule = body(MASS).capsule;
+
+    let step = capsule.step_height().metres();
+
+    assert!((step - KNEE_SHARE * 1.8).abs() <= 1e-12, "steps {step} m");
+}
+
+#[test]
+fn the_clearance_is_the_full_rise_and_the_tuck() {
+    let clearance = |mass| body(mass).jump_clearance().metres();
+
+    assert!((clearance(MASS) - full_height(MASS)).abs() <= 1e-9);
+    assert!(
+        clearance(MASS) >= CLEARANCE_MARGIN * body(MASS).capsule.step_height().metres(),
+        "the character clears its step with the margin"
+    );
+    assert!(clearance(2.0 * MASS) < clearance(MASS), "heavier, lower");
+}
+
+/// Jumps at a block as high as the body's step, a little ahead, holding for `hold` ticks
+/// while walking at it, and returns where the body is two seconds after the release.
+fn jump_at_a_step(hold: u32) -> WorldPosition {
+    let mut terrain = floor();
+    let step = KNEE_SHARE * 1.8;
+    fill(&mut terrain, (0.75, -3.0, 0.0), (3.0, 3.0, step));
+    let (mut world, creature) = world_on(terrain, at(0.0, 0.0, 0.0), MASS);
+    world
+        .set_intent(creature, Intent::Move(east()))
+        .expect("the creature exists");
+    jump_held(&mut world, creature, hold);
+    world.position_of(creature).expect("the creature exists")
+}
+
+#[test]
+fn a_full_jump_lands_on_a_step_of_its_step_height() {
+    let landed = jump_at_a_step(FULL_HOLD);
+
+    assert!(
+        (landed.z.metres() - KNEE_SHARE * 1.8).abs() <= 1e-9 && landed.x.metres() > 0.75,
+        "on top of the step: {landed:?}"
+    );
+}
+
+#[test]
+fn a_hop_does_not_reach_a_step_of_its_step_height() {
+    let landed = jump_at_a_step(0);
+
+    assert!(landed.z.metres().abs() <= 1e-9, "at its foot: {landed:?}");
 }
 
 // R7: The jump.
 
 #[test]
-fn a_full_jump_rises_by_its_push_over_its_mass() {
+fn a_full_jump_lifts_the_feet_by_its_rise_and_its_tuck() {
     let (mut world, creature) = standing();
 
     let rose = jump_held(&mut world, creature, FULL_HOLD);
