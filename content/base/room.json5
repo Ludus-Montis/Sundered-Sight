@@ -79,8 +79,9 @@
     exit: [39.0, 5.5, 0.0],
   },
 
-  // The player's character: the space it starts in, and its body. It climbs the 0.5 m steps
-  // with some margin and walks 1.5 m/s. It is 0.25 m round, as it is drawn, and its touch and
+  // The player's character: the space it starts in, and its body. It steps up to its knee
+  // height, 0.28 of its 1.8 m, 0.504 m, so the 0.5 m steps just (spec 0184, 4.1 point 10),
+  // and walks 1.5 m/s. It is 0.25 m round, as it is drawn, and its touch and
   // its sight each tell 4 bands apart, of every property they read. Its background teaches it
   // rock, stone and earth (backgrounds.json5). It weighs 80 kg and its legs push with 500 N,
   // so it reaches its walking speed in about a quarter of a second, and it turns a whole turn
