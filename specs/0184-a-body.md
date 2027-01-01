@@ -670,12 +670,12 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 ##### `form`: a body's shape and pose (Decision 0184-15 point 3)
 | Item | Shape |
 |---|---|
-| `PartId` | `Copy`, `Debug`, `Eq`, `Ord`: a part's place in its body, parents before children |
+| `PartId` | `Copy`, `Debug`, `Eq`, `Ord`: a part's place in its body, parents before children. `new(usize)`, `index` |
 | `Shape` | Plain data: `RoundCone { length, start_radius, end_radius }` (along the part, from its joint), `RoundBox { half_extents: [WorldDistance; 3], rounding }`, `Ellipsoid { radii: [WorldDistance; 3] }` |
 | `Element` | Plain data: `at: WorldDisplacement` and `turn: Rotation` in its part's frame, `shape: Shape` (an ellipsoid) |
 | `BodyPart` | Plain data: `parent: Option<PartId>`, `joint: WorldDisplacement` (where it hangs from its parent, in the parent's frame), `core: Shape`, `elements: Vec<Element>` |
-| `BodyShape` | `Clone`, `Debug`, `PartialEq`. `new(Vec<BodyPart>) -> Result<BodyShape, BodyShapeError>`: one root, first; every parent before its child; any number of parts, so a dragon's tail and wings or an octopus's arms are chains of parts (#186). `parts(&self) -> &[BodyPart]`; `place(&self, &Pose) -> Placements`: where each part is, from its feet, in the body's frame |
-| `Pose` | `Clone`, `Debug`, `PartialEq`: the root's placement and a turn per part but the root, as many as its body has. `new(root: Placement, turns: Vec<Rotation>)`; `root`, `turn(PartId) -> Option<Rotation>`, `towards_into(&self, &Pose, f64, &mut Pose)`, a share of the way, written into a pose kept for it. Made each tick into a pose the solver keeps and reuses, so the simulation allocates nothing for it per tick; an update to the client carries a copy, one small allocation per moving body per frame (Decision 0184-14 point 2) |
+| `BodyShape` | `Clone`, `Debug`, `PartialEq`. `new(Vec<BodyPart>) -> Result<BodyShape, BodyShapeError>` (`Empty`, `RootNotFirst`, `TwoRoots(PartId)`, `ParentNotBefore(PartId)`): one root, first; every parent before its child; any number of parts, so a dragon's tail and wings or an octopus's arms are chains of parts (#186). `parts(&self) -> &[BodyPart]`; `place(&self, &Pose) -> Result<Placements, BodyShapeError>`: where each part is, from its feet, in the body's frame; `PoseDoesNotFit { turns, parts }` for a pose of another body |
+| `Pose` | `Clone`, `Debug`, `PartialEq`: the root's placement and a turn per part but the root, as many as its body has. `new(root: Placement, turns: Vec<Rotation>)`; `root`, `turn(PartId) -> Option<Rotation>`, `towards_into(&self, &Pose, f64, &mut Pose) -> Result<(), PoseError>`, a share of the way, written into a pose kept for it; `PoseError::Mismatch` for poses of different bodies. Made each tick into a pose the solver keeps and reuses, so the simulation allocates nothing for it per tick; an update to the client carries a copy, one small allocation per moving body per frame (Decision 0184-14 point 2) |
 | `Placement` | Plain data: `at: WorldDisplacement`, `turn: Rotation` |
 | `Placements` | Each part's `Placement`, by `PartId`: `get(PartId) -> Option<Placement>`; `iter` |
 
@@ -748,9 +748,10 @@ bodies.
 - A shape with its parents out of order, or two roots, is refused; one of many parts, such as
   a long chain, is not. [`a_body_shape_needs_its_parents_first`, `a_body_shape_has_one_root`, `a_long_chain_is_a_body_shape`]
 - At rest every part hangs where its joint puts it; a turn at one joint moves that part and
-  those below it, nothing else. [`at_rest_parts_hang_from_their_joints`, `a_turn_moves_only_what_hangs_below`]
-- A pose a share of the way to another turns each joint that share.
-  [`a_pose_between_two_turns_each_joint_between`]
+  those below it, nothing else; the root carries the whole body; a pose of another body
+  doesn't fit. [`at_rest_parts_hang_from_their_joints`, `a_turn_moves_only_what_hangs_below`, `the_root_carries_the_whole_body`, `a_pose_must_fit_its_shape`]
+- A pose a share of the way to another turns each joint that share, and poses of different
+  bodies don't mix. [`a_pose_between_two_turns_each_joint_between`, `poses_of_different_bodies_dont_mix`]
 
 ##### R16: A plan and a body (`anatomy/tests/body.rs`)
 - A body's parts' masses sum to its mass. [`the_parts_weigh_what_the_body_does`]
