@@ -628,6 +628,8 @@ the owner.
    its subjects were (guard: the build, muscle and fat sliders); splits that look wrong in
    play (guard: a test that they sum back); lengths misread between joint centres and
    segment ends (guard: a test that the character stands 1.8 m with its hips near 0.93 m).
+   Joint ranges come from the standard clinical tables of normal ranges of motion, noted in
+   content beside de Leva's shares (owner, 2027-01-01: no other source).
 13. **Anatomy in a headless crate of its own** (owner, 2027-01-01, choice A; Decision 0184-15):
    `crates/anatomy` holds the plan, the body, the solver and the values a body gives, on
    `quantities` and `form` alone; the plain shape and pose data sits in `form`, so `view`
@@ -671,8 +673,8 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 | `Shape` | Plain data: `RoundCone { length, start_radius, end_radius }` (along the part, from its joint), `RoundBox { half_extents: [WorldDistance; 3], rounding }`, `Ellipsoid { radii: [WorldDistance; 3] }` |
 | `Element` | Plain data: `at: WorldDisplacement` and `turn: Rotation` in its part's frame, `shape: Shape` (an ellipsoid) |
 | `BodyPart` | Plain data: `parent: Option<PartId>`, `joint: WorldDisplacement` (where it hangs from its parent, in the parent's frame), `core: Shape`, `elements: Vec<Element>` |
-| `BodyShape` | `Clone`, `Debug`, `PartialEq`. `new(Vec<BodyPart>) -> Result<BodyShape, BodyShapeError>`: one root, first; every parent before its child; at most `MAX_PARTS` (32). `parts(&self) -> &[BodyPart]`; `place(&self, &Pose) -> Placements`: where each part is, from its feet, in the body's frame |
-| `Pose` | `Copy`, `Debug`, `PartialEq`, of fixed size (no heap: Decision 0184-14 point 2). `new(root: Placement, turns: &[Rotation]) -> Result<Pose, PoseError>`: a turn per part but the root, at most `MAX_PARTS`. `root`, `turn(PartId) -> Option<Rotation>`, `towards(&self, &Pose, f64) -> Pose` |
+| `BodyShape` | `Clone`, `Debug`, `PartialEq`. `new(Vec<BodyPart>) -> Result<BodyShape, BodyShapeError>`: one root, first; every parent before its child; at most `MAX_PARTS` (64: the biped's 22, with room for #190's soft elements as jointed parts and for hands later). `parts(&self) -> &[BodyPart]`; `place(&self, &Pose) -> Placements`: where each part is, from its feet, in the body's frame |
+| `Pose` | `Copy`, `Debug`, `PartialEq`, of fixed size, a slot for each of up to `MAX_PARTS` parts, so it is copied each tick with no heap (Decision 0184-14 point 2; about 2 KB). `new(root: Placement, turns: &[Rotation]) -> Result<Pose, PoseError>`: a turn per part but the root, at most `MAX_PARTS`. `root`, `turn(PartId) -> Option<Rotation>`, `towards(&self, &Pose, f64) -> Pose` |
 | `Placement` | Plain data: `at: WorldDisplacement`, `turn: Rotation` |
 | `Placements` | Each part's `Placement`, by `PartId`: `get(PartId) -> Option<Placement>`; `iter` |
 
@@ -692,7 +694,7 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 ##### `game_sim`
 | Item | Shape |
 |---|---|
-| `World::spawn_embodied(&mut self, WorldPosition, Body, senses) -> Result<EntityId, SpawnError>` | A creature with a body: its `Physique` from the body (Decision 0184-13), its pose made each step. `spawn_creature(at, Physique)` stays for a creature of capsule alone, as 4.1 built it, for the movement rules' tests |
+| `World::spawn_embodied(&mut self, WorldPosition, Body, senses) -> Result<EntityId, SpawnError>` | A creature with a body: its `Physique` from the body (Decision 0184-13), its pose made each step. `spawn_creature(at, Physique)` stays for a creature of capsule alone, as 4.1 built it, so the movement rules' tests keep testing movement from plain numbers, apart from any plan's |
 | `World::body_of(&self, EntityId) -> Option<&Body>`, `World::pose_of(&self, EntityId) -> Option<Pose>` | The creature's body and its intended pose after the last step; `None` for one of capsule alone. The actual pose equals it until 4.3 (Decision 0157-2 point 3) |
 | `Capsule` | Gains `step_height` back as a field, set from the body; `KNEE_SHARE` goes |
 | `Physique` | Gains `legs`, `tuck` and `mantle_reach` (`WorldDistance`); `LEG_SHARE`, `TUCK_SHARE` and `MANTLE_REACH_SHARE` go. `Physique::of(&Body, senses)` |
@@ -703,7 +705,7 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 |---|---|
 | `SenseKind::Body` | The body sense (Decision 0184-14), in `ALL` |
 | `Noticed::Body { shape: Arc<BodyShape>, pose: Pose, position: PerceivedPosition }` | What the body sense makes out: its observer's own body, exactly |
-| `senses::BodySense` | `BodySense::new(EntityId)`: notices its observer's body each tick, and nobody else's. Sight no longer reports its own observer (spec 0006 3a.2's THROWAWAY ends) |
+| `senses::BodySense` | `BodySense::new(EntityId)`: notices its observer's body each tick, and nobody else's. Sight no longer reports its own observer (spec 0006 3a.2's THROWAWAY ends; owner: revisit if play shows the figure needs sight of itself) |
 | `BeliefContent::Presence` | Gains `own_body: Option<Arc<BodyShape>>`: the character's own body, felt by its body sense; `None` for any other presence |
 | `Update::Pose { id: BeliefId, pose: Pose }` | Sent each frame the pose differs from the last shown; the host's frames between ticks turn each joint a share of the way (`Pose::towards`) |
 
@@ -731,8 +733,8 @@ bodies.
 - An acceleration is the change of velocity over the time. [`acceleration_is_the_change_over_the_time`]
 
 ##### R15: A body's shape and pose (`form/tests/body.rs`)
-- A shape with its parents out of order, two roots, or more than 32 parts is refused.
-  [`a_body_shape_needs_its_parents_first`, `a_body_shape_has_one_root`, `a_body_shape_has_at_most_32_parts`]
+- A shape with its parents out of order, two roots, or more than 64 parts is refused.
+  [`a_body_shape_needs_its_parents_first`, `a_body_shape_has_one_root`, `a_body_shape_has_at_most_64_parts`]
 - At rest every part hangs where its joint puts it; a turn at one joint moves that part and
   those below it, nothing else. [`at_rest_parts_hang_from_their_joints`, `a_turn_moves_only_what_hangs_below`]
 - A pose a share of the way to another turns each joint that share.
