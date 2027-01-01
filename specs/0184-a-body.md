@@ -719,15 +719,20 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 sliders, de Leva's shares with the splits noted, and the two presets (`male`, `female`). The
 character in `room.json5` loses `radius`, `strength`, `turn_rate`, `walking_speed` and
 `running_speed`, and gives `body: { preset, height, mass, sliders }`, its height and mass
-moving in;
+moving in, sliders named in snake case (`leg_muscle`); `ContentParts` gives `body: Body`,
+`senses` and `body_plan: BodyPlan` in place of `physique`;
 each is checked, a slider out of its range refused naming it and the file.
 `each_invalid_value_is_refused_with_its_file` gains them.
 
 ##### `body-file`
 A small crate of the plan's content format (Decision 0109-1: content is read outside the
-simulation): `body_file::plan(&str) -> Result<Plan, BodyFileError>`, from JSON5, used by
-`game` to read `content/base/body.json5`, and `body_file::biped(height, mass, sliders)`, the
-repository's own biped from that file, for the headless crates' tests as a dev-dependency.
+simulation): `body_file::plan(&str) -> Result<BodyPlan, BodyFileError>`, from JSON5, used by
+`game` to read `content/base/body.json5`; a `BodyPlan` holds the `Plan` and its presets by
+name, `BodyPlan::build(&self, preset, WorldDistance, Mass, &[(Slider, f64)]) -> Result<Body,
+BodyFileError>`, the preset's sliders under the ones given. `body_file::biped(WorldDistance,
+Mass, &[(Slider, f64)]) -> Result<Body, BodyFileError>` is the repository's own biped from
+that file, the male preset, for the headless crates' tests as a dev-dependency only
+(`ci/crate_boundaries.py`'s `DEV_ONLY_FOR`).
 Every test body is the real biped from content, not an approximation (owner, 2027-01-01);
 `anatomy`'s rule tests alone build small plans in code, to test one rule apart from the
 human's numbers.
@@ -820,20 +825,24 @@ bodies.
   every pose stays inside the capsule. [`nothing_overlaps_in_any_gait`, `every_pose_stays_in_the_capsule`]
 
 ##### R22: The simulation keeps a body (`game-sim/tests/body.rs`)
-- A creature's capsule and movement values are its body's. [`a_creature_moves_as_its_body_gives`]
+- A creature's capsule and movement values are its body's, and a different body moves
+  differently. [`a_creature_moves_as_its_body_gives`, `a_different_body_moves_differently`]
 - Each step gives it a pose. [`each_step_poses_a_creature`]
 - A push leans nothing in the pose that step. [`a_push_leans_nothing`]
 - A held jump's charge is readable, and shows in the pose. [`a_held_jump_charges`]
+- A reset keeps the body. [`a_reset_keeps_the_body`]
 
 ##### R23: The content (`game/tests/content.rs`)
 - The character stands 1.8 m, its hips near 0.93 m, its capsule about 0.24 m round, and it
   derives 1.5 m/s walking, 3.0 m/s running, about 500 N and about a turn a second, within 5%.
   [`the_character_moves_as_it_did`]
 - Its step is at least the dungeon's 0.5 m, and a full jump clears it by the margin (4.1
-  point 10). [`the_character_still_takes_the_steps`]
-- The plan's splits sum back to de Leva's segments. [`the_splits_sum_back`]
-- Both presets build, and a slider out of range is refused with its file.
+  point 10); a weaker one still loads. [`the_character_still_takes_the_steps`, `the_character_clears_its_step_with_the_margin`, `a_body_too_weak_to_jump_its_step_loads`]
+- The male preset's parts weigh de Leva's segments. [`the_splits_sum_back`]
+- Both presets build, the female's pelvis carrying more of its mass; a slider out of range, an
+  unknown slider or preset, and no mass are refused with the file.
   [`both_presets_build`, `each_invalid_value_is_refused_with_its_file`]
+- `a_run_as_fast_as_the_walk_loads` goes: speeds are no longer authored.
 
 ##### R24: The body sense (`senses/tests/body_sense.rs`)
 - It notices its observer's own body, shape and pose exactly, and nobody else's.
@@ -854,8 +863,13 @@ bodies.
 ##### R27: The dungeon plays as before (`game/tests/walk.rs`, `sundered-sight/tests/launch.rs`)
 - The room's walk, the trench's jump and fall, and the steps pass as in 4.1, with the
   body's values. (4.1's R11 tests, unchanged.)
-- 4.1's R2 to R10 tests pass on the biped from content, a heavier or weaker body made by its
-  build (mass, `MuscleQuality`) rather than authored values. (4.1's tests, their bodies moved.)
+- 4.1's R2 to R10 tests pass on the biped from content, a heavier body as strong by its
+  `MuscleQuality`, their expectations read from its physique rather than authored numbers.
+  Slice 2's and 3b's rules (`world.rs`, `touch.rs`) walk unweighted, at once, as they were
+  written (THROWAWAY with the trial), and their gap tests take the body's own width, a
+  broad-shouldered biped's to block. (4.1's tests, their bodies moved.)
+- `senses`' and `host`'s tests spawn the biped too; their rules are unchanged, so they move
+  with PR 6's green phase.
 
 ### Done when
 The headless crates' and the client's tests pass, clippy is clean, and in
