@@ -511,5 +511,6 @@ feels.
   shown on the legs, as a crouch (owner, 2027-01-01).
 - **4.3:** the engine's dependency; balance and its states; contacts and touch by part (#141);
   hands put out before walking into a wall, by sight or first contact (owner, 2026-12-31;
-  #140, #141).
+  #140, #141); a low catch of a ledge as a stumble that regathers footing by the legs, not a
+  mantle, which is the arms' (owner, 2027-01-01; #201).
 - **4.4:** objects, the grip, the swing, and what hardness decides.
