@@ -389,12 +389,12 @@ fn a_hop_held_towards_the_far_side_catches_its_edge_and_climbs_out() {
     );
 }
 
-/// The floor with a block across the way east from x 0.75 m, its top at `top`; the body
+/// The floor with a block across the way east from x 0.75 m to 9 m, its top at `top`; the body
 /// starts 0.75 m short of its face, walks at it holding a full jump for `FULL_HOLD` ticks, and
 /// means `then` as it lets go. Every tick's motion for three seconds after.
 fn jump_at_a_block(top: f64, then: Intent) -> Vec<Motion> {
     let mut terrain = floor();
-    fill(&mut terrain, (0.75, -3.0, 0.0), (3.0, 3.0, top));
+    fill(&mut terrain, (0.75, -3.0, 0.0), (9.0, 3.0, top));
     let (mut world, creature) = world_on(terrain, at(-0.25, 0.0, 0.0), MASS);
     world
         .set_intent(creature, Intent::Move(east()))
@@ -430,6 +430,11 @@ fn a_jump_at_a_ledge_too_high_to_clear_catches_it_and_climbs_on() {
         "standing on the ledge: {end:?}"
     );
     assert!(!end.mantling, "done climbing");
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a climb of under a second is a few dozen ticks"
+    )]
     let expected = (MANTLE_SECONDS * 30.0).round() as usize;
     assert!(
         climbing.abs_diff(expected) <= 1,

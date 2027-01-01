@@ -159,7 +159,8 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
 5. **The dungeon is a linear chain of box-filled rooms, a bespoke test area** (owner,
    2026-12-31, choice A; its design is for later). Entry (today's room, its chalk stretch
    kept), trench (0.75 m wide, 1.25 m deep, across the room, steps out at one end; 0.9 m at
-   first, narrowed when its test showed a full walking jump clears 0.9 m by only 6 cm), store (two
+   first, narrowed when its test showed a full walking jump clears 0.9 m by only 6 cm; 1 m
+   since point 11, as a hop held on now climbs out), store (two
    plinths for 4.4's weapons), guard room (open floor for slice 5), exit (blocked by a chalk
    wall, #105), joined by corridors 2 m wide and 2.5 m high: about 50 m by 10 m. Each space
    names a starting point in content, and `--start <space>` starts the character there, so
@@ -211,6 +212,17 @@ dungeon's spaces roughed out in fills (Decision 0157-1). It owns the capsule's m
    are in `game_sim::world::tuning`, with the jump's. *Risks:* shares wrong for other bodies
    (guard: throwaway until 4.2); a wanted body refused (guard: mantling, #201, not a looser
    margin); jumps too easy (guard: the tuck grows with the charge, the trench test).
+11. **A stub mantle, until 4.4's grip** (owner, 2027-01-01: "stub a mantling entrypoint with
+   more fixed values"; the dungeon being easy is fine, it is terrain to practise on). A body in
+   the air that meets a ledge it is moving towards, the ledge's top above its feet and within
+   `MANTLE_REACH_SHARE` (0.6) of its height above them, catches it where there is room to stand
+   on top, and climbs on over `MANTLE_SECONDS` (0.8 s): up, then over, with no control
+   meanwhile. Walking into a ledge, or meaning no move, catches nothing. `Motion::mantling`
+   says it is climbing. The one entry point is `mantle::catch`, marked THROWAWAY until 4.4 (the
+   real mantle, #201). The trench widens to 1 m, so a full jump still clears it in flight while
+   a short hop held on catches the far edge. *Risks:* everything under reach climbable (fine
+   for a practice area; the reach is a constant); lost control in a mistimed catch (guard: only
+   while moving towards the ledge); 4.4 fitted around the stub (guard: one entry point).
 
 ### PRs
 Stacked, each one step reviewable in a sitting, red tests first on each `feature/` branch:
@@ -238,7 +250,7 @@ Stacked, each one step reviewable in a sitting, red tests first on each `feature
 |---|---|
 | `world::Capsule` | `Copy`, `Debug`, `PartialEq`; public fields `height`, `radius`, `mass: Mass` (Decision 0184-1). Its size moves here from `Physique`. `step_height(&self) -> WorldDistance`: its knee height, a share of its height (point 10) |
 | `Physique` | Public fields `capsule: Capsule`, `walking_speed: Speed`, `strength: Force` (the legs' push), `turn_rate: TurnRate`, `senses` |
-| `world::Motion` | `Copy`, `Debug`, `PartialEq`; public fields `position: WorldPosition`, `velocity: Velocity`, `on_ground: bool`, `facing: Direction` (horizontal) |
+| `world::Motion` | `Copy`, `Debug`, `PartialEq`; public fields `position: WorldPosition`, `velocity: Velocity`, `on_ground: bool`, `facing: Direction` (horizontal), `mantling: bool` (point 11) |
 | `World::motion_of(&self, EntityId) -> Option<Motion>` | Where the creature's capsule is and how it moves; `None` for an unknown id. `position_of` stays, as `motion_of`'s position |
 | `World::push(&mut self, EntityId, Impulse) -> Result<(), WorldError>` | A push on the creature: its velocity changes by the impulse over its mass at once; `UnknownEntity` for an unknown id |
 | `World::begin_jump(&mut self, EntityId)`, `World::jump(&mut self, EntityId)` | Each `-> Result<(), WorldError>`: the press and the release of a jump (point 2). A release with no press, or off the ground past the grace ticks, does nothing |
@@ -246,7 +258,7 @@ Stacked, each one step reviewable in a sitting, red tests first on each `feature
 | `world::Trial`, `World::set_trial(&mut self, EntityId, Trial)`, `World::trial_of(&self, EntityId) -> Option<Trial>` | **THROWAWAY until the owner chooses (point 3):** `Trial { jump: JumpStyle, air_steering: f64, weighted: bool }`, `JumpStyle::{SetBeforeTakeOff, ReleaseCutsRise, Fixed}`; the default is `SetBeforeTakeOff`, no steering, weighted |
 | `world::GRAVITY` | 9.81 m/s² downward, the one place it is named |
 | `Physique::jump_clearance(&self) -> WorldDistance` | How high a full jump lifts its feet: the push over the mass, plus the tuck (point 10) |
-| `world::tuning` | The tuning constants, public: `KNEE_SHARE`, `LEG_SHARE`, `TUCK_SHARE`, `CLEARANCE_MARGIN`, `PUSH_SECONDS`, `FULL_HOLD`, `HOP`, `GRACE`, `CUT` |
+| `world::tuning` | The tuning constants, public: `KNEE_SHARE`, `LEG_SHARE`, `TUCK_SHARE`, `CLEARANCE_MARGIN`, `PUSH_SECONDS`, `FULL_HOLD`, `HOP`, `GRACE`, `CUT`, `MANTLE_REACH_SHARE`, `MANTLE_SECONDS` |
 
 ##### `api` and `host`
 | Item | Shape |
@@ -330,8 +342,8 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - A tap rises less; a longer hold, up to the full time, more.
   [`a_longer_hold_jumps_higher_up_to_the_full_push`]
 - A heavier body jumps lower with the same strength. [`a_heavier_body_jumps_lower`]
-- A walking jump carries its horizontal speed and clears the 0.75 m trench; the weakest hop
-  doesn't.
+- A walking jump carries its horizontal speed and clears the 1 m trench; the weakest hop,
+  let go at the release, doesn't.
   [`a_walking_jump_clears_the_trench_and_a_hop_does_not`]
 - In the air, a jump does nothing; released just past an edge, within two ticks, it still
   counts.
@@ -348,6 +360,16 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
   doesn't reach it. [`a_full_jump_lands_on_a_ledge_above_its_step_height`,
   `a_hop_does_not_reach_a_ledge_above_its_step_height`]
 - Content refuses a body too weak to clear its step (`each_invalid_value_is_refused_with_its_file`).
+
+##### R7b: The mantle stub (`game-sim/tests/jump.rs`; point 11, THROWAWAY until 4.4)
+- A jump at a ledge too high to clear, within reach, catches it and stands on it after
+  `MANTLE_SECONDS`. [`a_jump_at_a_ledge_too_high_to_clear_catches_it_and_climbs_on`]
+- While climbing it only rises, taking no control. [`a_mantle_takes_no_control`]
+- A ledge out of reach isn't caught; nor is one met meaning no move, or walked into.
+  [`a_ledge_out_of_reach_is_not_caught`, `a_ledge_is_caught_only_while_moving_towards_it`,
+  `walking_into_a_ledge_does_not_mantle`]
+- A hop held towards the trench's far side catches its edge and climbs out; a full jump clears
+  it in flight. [`a_hop_held_towards_the_far_side_catches_its_edge_and_climbs_out`]
 
 ##### R8: Spawning and touch keep working (`game-sim/tests/touch.rs`, `world.rs`)
 - 3b's touch tests pass with spawning into free space.
@@ -375,8 +397,8 @@ Test names in brackets. Unless a test says otherwise, the body is the character'
 - `--start <space>` is read from the command line, at most once, and not passed on.
   [`a_starting_space_is_read_from_the_command_line`,
   `a_missing_or_repeated_starting_space_is_an_error`]
-- In the dungeon, a full walking jump clears the trench and the weakest hop falls in, and the
-  steps lead out. [`the_trench_is_cleared_by_a_full_jump`, `the_trench_steps_lead_out`]
+- In the dungeon, a full walking jump clears the trench and the weakest hop, let go at the
+  release, falls in, and the steps lead out. [`the_trench_is_cleared_by_a_full_jump`, `the_trench_steps_lead_out`]
 - New content values are checked. (`each_invalid_value_is_refused_with_its_file`)
 
 ##### R12: The keys (`bevy-client/src/keys.tests.rs`)

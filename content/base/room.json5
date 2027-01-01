@@ -26,17 +26,18 @@
     // The soft stretch of the north wall, straight ahead of the start (spec 0130).
     { min: [2.0, 7.0, 0.0], max: [4.0, 8.0, 2.0], material: "chalk" },
 
-    // The trench room, 8 m by 6 m inside. A trench 0.75 m wide and 1.25 m deep runs across
-    // it from x 13.5 m: a full walking jump clears it, a hop falls in (spec 0184, 4.1 R11).
-    // Its floor is 1.75 m thick, so the trench's sides are solid. Two rock steps at its north
-    // end, each 0.5 m up, lead out of it.
+    // The trench room, 8 m by 6 m inside. A trench 1 m wide and 1.25 m deep runs across it
+    // from x 13.5 m: a full walking jump clears it; a hop held on towards the far side catches
+    // its edge and climbs out, one let go falls in (spec 0184, 4.1 R11, point 11). Its floor is
+    // 1.75 m thick, so the trench's sides are solid. Two rock steps at its north end, each
+    // 0.5 m up, lead out of it.
     { min: [10.0, 0.0, -1.75], max: [13.5, 8.0, 0.0], material: "soil" }, // floor, west of the trench
-    { min: [13.5, 0.0, -1.75], max: [14.25, 1.0, 0.0], material: "soil" }, // under the south wall
-    { min: [13.5, 7.0, -1.75], max: [14.25, 8.0, 0.0], material: "soil" }, // under the north wall
-    { min: [13.5, 1.0, -1.75], max: [14.25, 7.0, -1.25], material: "soil" }, // the trench's floor
-    { min: [14.25, 0.0, -1.75], max: [19.0, 8.0, 0.0], material: "soil" }, // floor, east of the trench
-    { min: [13.5, 5.0, -1.25], max: [14.25, 7.0, -0.75], material: "rock" }, // the lower step out
-    { min: [13.5, 6.0, -0.75], max: [14.25, 7.0, -0.25], material: "rock" }, // the upper step out
+    { min: [13.5, 0.0, -1.75], max: [14.5, 1.0, 0.0], material: "soil" }, // under the south wall
+    { min: [13.5, 7.0, -1.75], max: [14.5, 8.0, 0.0], material: "soil" }, // under the north wall
+    { min: [13.5, 1.0, -1.75], max: [14.5, 7.0, -1.25], material: "soil" }, // the trench's floor
+    { min: [14.5, 0.0, -1.75], max: [19.0, 8.0, 0.0], material: "soil" }, // floor, east of the trench
+    { min: [13.5, 5.0, -1.25], max: [14.5, 7.0, -0.75], material: "rock" }, // the lower step out
+    { min: [13.5, 6.0, -0.75], max: [14.5, 7.0, -0.25], material: "rock" }, // the upper step out
     { min: [10.0, 0.0, 0.0], max: [19.0, 1.0, 2.0], material: "rock" }, // south wall
     { min: [10.0, 7.0, 0.0], max: [19.0, 8.0, 2.0], material: "rock" }, // north wall
     { min: [18.0, 1.0, 0.0], max: [19.0, 4.5, 2.0], material: "rock" }, // east wall, south of the door
