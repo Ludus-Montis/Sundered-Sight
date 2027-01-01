@@ -689,7 +689,7 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 | `SliderUse`, `Dimension`, `SliderRange` | Plain data: a slider scaling one `Dimension` of a part or element (`Length`, `Width`, `Depth`, `Spread`, the joint's sideways offset, `Size`, `Muscle`, `Fat`) by `weight`; a slider's `low` and `high` |
 | `Slider` | The sliders, one enum (Decisions 0184-10, 0184-12, 0184-13): `ShoulderWidth`, `HipWidth`, `WaistWidth`, `WaistHeight`, `LegLength`, `KneeHeight`, `ArmLength`, `ChestDepth`, `ChestSize`, `ChestSpread`, `ChestHeight`, `ChestProjection`, `BellySize`, `BellyHeight`, `SeatSize`, `SeatWidth`, `SeatProjection`, `UpperBack`, `ArmMuscle`, `ArmFat`, `LegMuscle`, `LegFat`, `MuscleQuality` |
 | `Build` | `Build::new(WorldDistance, Mass)`, every slider at 1; `with(self, Slider, f64) -> Build` |
-| `Body` | `Plan::build(&self, &Build) -> Result<Body, BuildError>`; `BuildError::OutOfRange { slider, value, low, high }`, a slider without a range held at 1. `shape(&self) -> &Arc<BodyShape>`; `part(Role) -> Option<PartId>`; `mass`, `mass_of(PartId) -> Option<Mass>` (its elements' included, summing to the body's); `range_of(PartId) -> Option<JointRange>` (`flex`, `side`, `twist`, each a pair of `Angle`s, narrowed where flesh meets); `rest(&self) -> Pose`, standing with the soles at 0; `flexed(&self, &Pose, PartId, Angle) -> Pose`, one joint bent about its axis; `extent(&self, &Pose) -> Result<Extent, BodyShapeError>` (`lowest`, `highest`, `radius` from the upright through the feet); `overlaps(&self, &Pose) -> Result<Vec<(Piece, Piece)>, BodyShapeError>`, the shapes that overlap, neighbours' cores excepted (`Piece { part, element: Option<ElementKind> }`) |
+| `Body` | `Plan::build(&self, &Build) -> Result<Body, BuildError>`; `BuildError::OutOfRange { slider, value, low, high }`, a slider without a range held at 1. `shape(&self) -> &Arc<BodyShape>`; `part(Role) -> Option<PartId>`; `mass`, `mass_of(PartId) -> Option<Mass>` (its elements' included, summing to the body's); `range_of(PartId) -> Option<JointRange>` (`flex`, `side`, `twist`, each a pair of `Angle`s, narrowed where flesh meets); `rest(&self) -> Pose`, standing with the soles at 0; `flexed(&self, &Pose, PartId, Angle) -> Pose`, one joint bent about its axis; `extent(&self, &Pose) -> Result<Extent, BodyShapeError>` (`lowest`, `highest`, `radius` from the upright through the feet); `overlaps(&self, &Pose) -> Result<Vec<(Piece, Piece)>, BodyShapeError>`, the shapes that overlap, neighbours' cores excepted (`Piece { part, element: Option<ElementKind> }`); from PR 5, `out_of_range(&self, &Pose) -> Result<Vec<PartId>, BodyShapeError>`, the joints turned past their range, and `centre_of_mass(&self, &Pose) -> Result<WorldDisplacement, BodyShapeError>`, from the feet |
 | The values a body gives (Decision 0184-13) | On `Body`: `height`, `capsule_radius`, `step_height` (the knee's height), `leg_length` (the hip's), `tuck` (how far the tuck pose lifts the feet), `mantle_reach` (the upper chest's height), `strength: Force`, `walking_speed`, `running_speed: Speed`, `turn_rate: TurnRate`. The constants behind them in `anatomy::tuning` |
 | `Moving` | Plain data, the solver's input, filled by `game-sim` (Decision 0184-15 point 2): `at: WorldPosition`, where the capsule's feet are; `velocity`; `acceleration` (from the legs only, never a push); `facing`; `look: Option<Direction>`; `on_ground`; `running`; `charge: Option<f64>` (the jump's, 0 to 1); `rising: Option<f64>` (the tuck's share in the air) |
 | `Ground` | A trait `game-sim` implements from its terrain: `ground_under(&self, WorldPosition) -> Option<WorldCoordinate>`, the ground's top under a planned foot |
@@ -807,13 +807,13 @@ bodies.
   [`steps_plant_each_foot_on_its_ground`]
 
 ##### R20: The refinement (`anatomy/tests/refine.rs`; Decision 0184-11)
-- Turned off, the pose is the exact start's. [`without_the_refinement_the_pose_is_the_start`]
-- Turned on, planted feet stay exactly where the start put them, and every joint within its
-  range. [`the_refinement_keeps_planted_feet`, `the_refinement_keeps_every_joint_in_range`]
-- Speeding up, the refined pose's centre of mass is nearer its balance point than the start's.
-  [`the_refinement_balances_better`]
-- The same input gives the same pose, and a pose depends on this tick's input and the
-  planted feet only. [`the_same_input_gives_the_same_pose`]
+- It is on by default, can be turned off, and leaves a body balanced at rest as the start
+  made it. [`the_refinement_is_on_by_default`, `the_refinement_can_be_turned_off`, `standing_still_needs_no_refining`]
+- Planted feet stay exactly where the start put them, the gait's plan unchanged, and every
+  joint within its range. [`the_refinement_keeps_planted_feet`, `the_refinement_keeps_every_joint_in_range`]
+- Speeding up, the refined pose's balance point lies nearer the planted feet than the
+  start's. [`the_refinement_balances_better`]
+- The same input gives the same pose. [`the_same_input_gives_the_same_pose`]
 
 ##### R21: Nothing passes through (`anatomy/tests/overlap.rs`; want 8)
 - Through a walk, a run, a strafe each way, the crouch and the tuck, nothing overlaps, and
