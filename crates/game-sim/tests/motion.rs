@@ -21,6 +21,7 @@ use game_sim::{
     world::{
         Acuity, Capsule, EntityId, GRAVITY, Motion, Physique, SenseAbility, SpawnError, Trial,
         World, WorldError,
+        tuning::{BACKWARD_SHARE, SIDEWAYS_SHARE},
     },
 };
 use quantities::{
@@ -594,4 +595,89 @@ fn facing_stays_when_stopped_or_pushed() {
 
     assert!(near(turned.0, 1.0, 1e-9), "it faced east");
     assert_eq!(facing(&world, creature), turned);
+}
+
+// R6a: A body told where to look faces that way, and moves any way (point 9, owner
+// 2027-01-01): slower sideways and backwards.
+
+fn look(world: &mut World, creature: EntityId, x: f64, y: f64) {
+    world
+        .look(creature, direction(x, y, 0.0))
+        .expect("the creature exists");
+}
+
+#[test]
+fn a_body_told_where_to_look_turns_that_way_not_to_its_move() {
+    let (mut world, creature) = standing(floor(1.0));
+    look(&mut world, creature, 1.0, 0.0);
+    intend(
+        &mut world,
+        creature,
+        Intent::Move(direction(0.0, -1.0, 0.0)),
+    );
+
+    run(&mut world, 3);
+    let partway = facing(&world, creature);
+    run(&mut world, 12);
+
+    assert!(
+        partway.0 < 1.0 - 1e-6,
+        "not yet turned after 3 ticks: {partway:?}"
+    );
+    let (x, y) = facing(&world, creature);
+    assert!(
+        near(x, 1.0, 1e-9) && near(y, 0.0, 1e-9),
+        "facing east, its look: ({x}, {y})"
+    );
+}
+
+/// The speed a body looking north settles to, walking along `x`, `y`.
+fn settled_speed_looking_north(x: f64, y: f64) -> f64 {
+    let (mut world, creature) = standing(floor(1.0));
+    look(&mut world, creature, 0.0, 1.0);
+    intend(&mut world, creature, Intent::Move(direction(x, y, 0.0)));
+    run(&mut world, 30);
+    speed(&world, creature)
+}
+
+#[test]
+fn a_body_walks_slower_sideways_and_backwards_than_ahead() {
+    let ahead = settled_speed_looking_north(0.0, 1.0);
+    let sideways = settled_speed_looking_north(1.0, 0.0);
+    let back = settled_speed_looking_north(0.0, -1.0);
+
+    assert!(near(ahead, WALK, 1e-9), "ahead at walking speed: {ahead}");
+    assert!(
+        near(sideways, WALK * SIDEWAYS_SHARE, 1e-9),
+        "sideways: {sideways}"
+    );
+    assert!(near(back, WALK * BACKWARD_SHARE, 1e-9), "backwards: {back}");
+}
+
+#[test]
+fn a_body_never_told_where_to_look_walks_at_full_speed_any_way() {
+    let (mut world, creature) = standing(floor(1.0));
+    intend(
+        &mut world,
+        creature,
+        Intent::Move(direction(0.0, -1.0, 0.0)),
+    );
+
+    run(&mut world, 30);
+
+    assert!(
+        near(speed(&world, creature), WALK, 1e-9),
+        "facing its move, as before"
+    );
+}
+
+#[test]
+fn looking_for_an_unknown_creature_is_refused() {
+    let (_, creature) = standing(floor(1.0));
+    let mut other = World::new(floor(1.0), materials());
+
+    assert_eq!(
+        other.look(creature, direction(1.0, 0.0, 0.0)),
+        Err(WorldError::UnknownEntity)
+    );
 }

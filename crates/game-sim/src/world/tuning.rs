@@ -35,3 +35,8 @@ pub const CUT: f64 = 0.4;
 pub const MANTLE_REACH_SHARE: f64 = 0.6;
 /// How long a mantle takes, from the catch to standing on the ledge, in seconds.
 pub const MANTLE_SECONDS: f64 = 0.8;
+
+/// A body told where to look walks sideways at this share of its walking speed (point 9).
+pub const SIDEWAYS_SHARE: f64 = 0.7;
+/// And backwards at this share; between, the share follows the angle from its facing.
+pub const BACKWARD_SHARE: f64 = 0.5;

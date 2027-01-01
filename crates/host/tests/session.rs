@@ -719,3 +719,28 @@ fn a_session_developing_with_a_trial_starts_the_character_in_it() {
         "{line:?}"
     );
 }
+
+// Spec 0184, 4.1 point 9: the character faces where the camera looks.
+
+/// How far east a real session's character walks in a second, told to look along `x`, `y`.
+fn walked_east_looking(x: f64, y: f64) -> f64 {
+    let mut session = real_session();
+    let before = shown(&mut session);
+    session.command(Command::Face(
+        Direction::from_components(x, y, 0.0).expect("test value is a direction"),
+    ));
+    session.command(east());
+    play(&mut session, SECOND);
+    shown(&mut session).0 - before.0
+}
+
+#[test]
+fn face_turns_the_character_to_look_and_walk_sideways_slower() {
+    let ahead = walked_east_looking(1.0, 0.0);
+    let sideways = walked_east_looking(0.0, 1.0);
+
+    assert!(
+        sideways < ahead - 0.2,
+        "looking north it walks east slower: {sideways} m against {ahead} m"
+    );
+}

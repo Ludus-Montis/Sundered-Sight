@@ -87,6 +87,7 @@ impl Session for PlaySession {
         let _ = match command {
             Command::Move(direction) => self.character.intend(world, Intent::Move(direction)),
             Command::Stop => self.character.intend(world, Intent::Stop),
+            Command::Face(towards) => world.look(body, towards),
             Command::BeginJump => world.begin_jump(body),
             Command::Jump => world.jump(body),
             Command::Develop(command) => {

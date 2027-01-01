@@ -20,6 +20,9 @@ pub(super) struct Creature {
     pub(super) trial: Trial,
     /// The climb onto a ledge it caught, while it lasts (THROWAWAY until 4.4, point 11).
     pub(super) mantle: Option<Mantle>,
+    /// Where it was told to look, horizontal, if ever: it faces that way rather than its move
+    /// (spec 0184, 4.1 point 9).
+    pub(super) look: Option<Direction>,
 }
 
 impl Creature {
@@ -52,6 +55,7 @@ impl Creature {
             jump: Jump::default(),
             trial,
             mantle: None,
+            look: None,
         })
     }
 }
