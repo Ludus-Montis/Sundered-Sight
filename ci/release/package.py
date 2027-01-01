@@ -5,6 +5,7 @@ holds this checkout's `content/`, from the same commit as the binary.
 
 Usage: package.py <binary> <version> <platform> <commit> <out-dir>
   e.g. package.py target/release/sundered-sight.exe 0.2.0 windows-x86_64 abc1234 dist
+The branch built, for BUILD.txt, is $GITHUB_HEAD_REF on a pull request, else $GITHUB_REF_NAME.
 Prints the zip's path, and writes `archive=<path>` to $GITHUB_OUTPUT when set.
 The same script runs on the Windows and Linux runners, so both zips have one layout.
 """
@@ -48,9 +49,10 @@ def add_file(contents, name, data, mode):
     contents.writestr(info, data)
 
 
-def package(binary, version, platform, commit, out_dir, content=CONTENT):
+def package(binary, version, platform, commit, out_dir, content=CONTENT, branch=""):
     """Write `sundered-sight-<version>-<platform>.zip` into `out_dir`, with the files under
-    `content` in its `content/` folder; return its path."""
+    `content` in its `content/` folder and a BUILD.txt naming the version and `branch` for the
+    game's development line (spec 0184, 4.1 R13); return its path."""
     binary = Path(binary)
     name = f"sundered-sight-{version}-{platform}"
     out_dir = Path(out_dir)
@@ -67,6 +69,8 @@ def package(binary, version, platform, commit, out_dir, content=CONTENT):
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as contents:
         add_file(contents, f"{name}/{binary.name}", binary.read_bytes(), 0o100755)
         add_file(contents, f"{name}/README.txt", readme, 0o100644)
+        build = f"{version} {branch}".strip() + "\n"
+        add_file(contents, f"{name}/BUILD.txt", build, 0o100644)
         for path in sorted(p for p in Path(content).rglob("*") if p.is_file()):
             relative = path.relative_to(content).as_posix()
             add_file(contents, f"{name}/content/{relative}", path.read_bytes(), 0o100644)
@@ -77,7 +81,8 @@ def main(argv):
     if len(argv) != 6:
         print(__doc__, file=sys.stderr)
         return 2
-    archive = package(*argv[1:])
+    branch = os.environ.get("GITHUB_HEAD_REF") or os.environ.get("GITHUB_REF_NAME") or ""
+    archive = package(*argv[1:], branch=branch)
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as file:
