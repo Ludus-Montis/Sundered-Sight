@@ -117,8 +117,9 @@ fn feel(sense: &mut BodySense, world: &World) -> Vec<Observation> {
 
 /// The body sense's one observation, checked against the truth of `id`'s body.
 fn assert_felt_exactly(world: &World, id: EntityId, felt: &[Observation]) {
-    assert_eq!(felt.len(), 1, "one body is felt: its own");
-    let observation = &felt[0];
+    let [observation] = felt else {
+        panic!("one body is felt, its own: {} observations", felt.len());
+    };
     assert_eq!(observation.sense, SenseKind::Body);
     assert_eq!(observation.observer, observer_of(id));
     assert_eq!(observation.when, world.now());
@@ -133,9 +134,7 @@ fn assert_felt_exactly(world: &World, id: EntityId, felt: &[Observation]) {
     let body = world.body_of(id).expect("the creature has a body");
     assert_eq!(shape, body.shape(), "its shape, exactly");
     assert_eq!(Some(pose), world.pose_of(id), "its pose, exactly");
-    let PerceivedPosition::At { at, precision } = *position else {
-        panic!("the body sense places its body");
-    };
+    let PerceivedPosition::At { at, precision } = *position;
     assert_eq!(at, world.position_of(id).expect("it exists"));
     assert_eq!(precision, distance(0.0));
 }

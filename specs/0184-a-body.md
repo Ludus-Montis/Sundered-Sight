@@ -734,8 +734,8 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 | `SenseKind::Body` | The body sense (Decision 0184-14), last in `ALL`; every creature feels its own body, needing no ability of its own |
 | `Noticed::Body { shape: Arc<BodyShape>, pose: Pose, position: PerceivedPosition }` | What the body sense makes out: its observer's own body, exactly |
 | `senses::BodySense` | `BodySense::new(EntityId)`: notices its observer's body each tick, and nobody else's. Sight no longer reports its own observer (spec 0006 3a.2's THROWAWAY ends; owner: revisit if play shows the figure needs sight of itself) |
-| `BeliefContent::Presence` | Gains `own_body: Option<Arc<BodyShape>>`: the character's own body, felt by its body sense; `None` for any other presence |
-| `Update::Pose { id: BeliefId, pose: Pose }` | Sent each frame the pose differs from the last shown; the host's frames between ticks turn each joint a share of the way (`Pose::towards`) |
+| `BeliefContent::Presence` | Gains `own_body: Option<Arc<BodyShape>>`: the character's own body, felt by its body sense; `None` for any other presence. From PR 7, `Perception::own_pose(&self) -> Option<(BeliefId, &Pose)>`, the latest pose felt, beside the belief, never in it; the body sense runs first of the character's senses, so its own body is its first belief |
+| `Update::Pose { id: BeliefId, pose: Pose }` | Sent each frame the pose differs from the last shown, the first with the character's first updates; the host's frames between ticks turn each joint a share of the way (`Pose::towards_into`, into a pose it keeps: a frame allocates only the update's copy). `api` depends on `form` for it (Decision 0184-15). The Bevy client ignores it until PR 8, its capsule marker standing in; content names the sense `body`, the client's words "feels itself" and "felt itself" |
 
 ##### `game` and the content
 `content/base/body.json5` holds the biped's plan: its parts, joints, limits, elements and

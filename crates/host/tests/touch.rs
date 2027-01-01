@@ -150,7 +150,10 @@ fn patches_added(updates: &[Update]) -> Vec<(Vec<Feature>, bool)> {
                 | BeliefContent::Place(_)
                 | BeliefContent::Look { .. } => None,
             },
-            Update::Change(_) | Update::Remove(_) | Update::Development(_) => None,
+            Update::Change(_)
+            | Update::Remove(_)
+            | Update::Development(_)
+            | Update::Pose { .. } => None,
         })
         .collect()
 }
@@ -242,7 +245,11 @@ fn sent(updates: &[Update], adds: bool, chosen: fn(&Belief) -> bool) -> Vec<&Bel
         .filter_map(|update| match update {
             Update::Add(belief) if adds => Some(belief),
             Update::Change(belief) if !adds => Some(belief),
-            Update::Add(_) | Update::Change(_) | Update::Remove(_) | Update::Development(_) => None,
+            Update::Add(_)
+            | Update::Change(_)
+            | Update::Remove(_)
+            | Update::Development(_)
+            | Update::Pose { .. } => None,
         })
         .filter(|belief| chosen(belief))
         .collect()

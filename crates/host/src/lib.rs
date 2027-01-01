@@ -11,6 +11,7 @@ mod keyframe_pair;
 mod keyframes;
 mod match_by_id;
 mod play_session;
+mod posed;
 mod shown;
 
 use std::time::Duration;
@@ -23,6 +24,7 @@ use clock::Clock;
 use interpolator::Interpolator;
 use keyframe_pair::KeyframePair;
 use keyframes::Keyframes;
+use posed::Posed;
 use shown::Shown;
 
 /// The most real time one `advance` adds; the rest is dropped, so after a freeze the world

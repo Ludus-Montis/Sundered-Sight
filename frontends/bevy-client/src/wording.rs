@@ -146,6 +146,7 @@ impl SenseWords for SenseKind {
             SenseKind::Sight => "looks",
             SenseKind::Touch => "feels",
             SenseKind::Echolocation => "echoes",
+            SenseKind::Body => "feels itself",
         }
     }
 
@@ -154,6 +155,7 @@ impl SenseWords for SenseKind {
             SenseKind::Sight => "looked",
             SenseKind::Touch => "felt",
             SenseKind::Echolocation => "echoed",
+            SenseKind::Body => "felt itself",
         }
     }
 }

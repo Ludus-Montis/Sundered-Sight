@@ -385,6 +385,7 @@ fn what_is_known_follows_updates() {
                 precision: WorldDistance::ZERO,
             },
             features: Vec::new(),
+            own_body: None,
         },
     };
     let mut known = holding(&[

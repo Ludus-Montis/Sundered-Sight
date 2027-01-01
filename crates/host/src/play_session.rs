@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use super::{
-    Actor, Clock, Development, Interpolator, Shown, development,
+    Actor, Clock, Development, Interpolator, Posed, Shown, development,
     development_line::{self, Reported, Told},
 };
 use api::{Command, Session, Update};
@@ -20,6 +20,8 @@ pub struct PlaySession {
     character: Actor,
     clock: Clock,
     interpolator: Interpolator,
+    /// The character's own body's pose between ticks (Decision 0184-14).
+    posed: Posed,
     shown: Shown,
     /// What the development commands use (THROWAWAY, spec 0184, 4.1 points 3 and 4).
     development: Development,
@@ -53,6 +55,7 @@ impl PlaySession {
             character: Actor::new(character, knowledge),
             clock: Clock::default(),
             interpolator: Interpolator::default(),
+            posed: Posed::default(),
             shown: Shown::default(),
             development: Development::default(),
             reported: None,
@@ -88,11 +91,12 @@ impl PlaySession {
         }
     }
 
-    /// One tick's sensing: the character senses the world, and the interpolator records
-    /// where it now believes things are.
+    /// One tick's sensing: the character senses the world, the interpolator records where it
+    /// now believes things are, and its own body's pose is kept to blend.
     fn sense(&mut self) -> Result<(), WorldError> {
         self.character.sense(&self.world)?;
         self.interpolator.record(self.character.beliefs());
+        self.posed.record(self.character.own_pose());
         Ok(())
     }
 }
@@ -143,9 +147,9 @@ impl Session for PlaySession {
     }
 
     fn updates(&mut self) -> Vec<Update> {
-        let mut updates = self
-            .shown
-            .instruct(self.interpolator.between(self.clock.progress()));
+        let progress = self.clock.progress();
+        let mut updates = self.shown.instruct(self.interpolator.between(progress));
+        updates.extend(self.posed.update(progress));
         let body = self.character.body();
         let build = self.build.as_deref();
         let about = (body, build, self.told);
