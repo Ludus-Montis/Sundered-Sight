@@ -591,6 +591,18 @@ Being settled one question at a time, from the open list below.
    side-step (guard: its key poses, the hips' rise and sway); feet crossing (guard: a
    hip-width apart, the no-overlap test); a hitch as direction changes (guard: Decision
    0184-7 point 3, the next placement replaced).
+10. **The body leans from its acceleration, the whole body following** (owner, 2027-01-01,
+   choice A: "much like the (eyes)=>head=>upper spine turn would result in the full body
+   following"). The lean is the angle balance asks for, the arctangent of the acceleration
+   the legs produce over gravity, times a share from content (0.3 to start: about 10° at the
+   character's strongest start), smoothed over a few ticks. As the look passes from the neck
+   to the spine, the lean passes through the chain, the ankles, hips and spine each taking a
+   share within their limits, the neck keeping the head on the look, the arms swinging with
+   the trunk. A running key pose adds a running body's steady lean forward. The pose's
+   balance goal (Decision 0184-11) counts the acceleration, so it keeps the lean. A push
+   leans nothing: it is 4.3's balance to answer. *Risks:* a lurch at every start and stop
+   (guard: the share and smoothing, tuned in play); a lean carrying parts out of the capsule
+   (guard: point 5's test).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
