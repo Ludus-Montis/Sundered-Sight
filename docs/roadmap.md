@@ -81,7 +81,7 @@ The spaces, proposed and to settle in the specs:
 | Space | What the player does | What it shows |
 |---|---|---|
 | **Entry** | Walks, and touches the walls | Some "stone" is soft |
-| **Trench** | Jumps it, or falls in and takes the steps out | Movement with consequences |
+| **Trench** | Jumps it, or falls in and takes the steps out | Movement with consequences; to settle in 5.2 (owner, 2027-01-01, playing 4.1): wide enough that a mantle can't save a short jump, its steps leading back to the side you came from, and the run and mantle met after it or hampered before it, so it teaches the jump |
 | **Store** | Picks up, inspects and equips one of two weapons | They look alike; handling tells them apart |
 | **Guard room** | Fights a creature that looks stony | Its hard parts turn a blade; the soft one is learned by hitting or touching |
 | **Blocked exit** | Breaks the soft wall, or takes a key from the guard | What the entry taught opens the way out |
