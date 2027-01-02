@@ -977,6 +977,17 @@ Settled one question at a time, from the open list below.
    trait bending to stay object-safe (warning sign: `where Self: Sized`; then plain-data types
    in its place); code reaching through the box for Rapier's state (warning sign: a downcast or
    `as_any`; guard: debug views as facts through the trait).
+3. **The core, then the extras last** (owner, 2027-01-02, choice A). The core is the roadmap's
+   sentence: the parts physical on powered joints (the actual pose), the terrain as collision
+   shapes, balance with the ankle, hip and step rungs (Decision 0184-6 point 8), ragdolling
+   past the body's stability and getting up, and jumping with its own legs; with it, contacts
+   and touch by part (#141) and the carried body shrinking to the trunk, which the core needs
+   to press its parts on walls. The extras, last: hands put out before a wall (#140) and a low
+   catch of a ledge as a stumble (#201). They can move to a later step without blocking the
+   core. *Risks:* the physical phase taking far longer than planned, as Decision 0184-5's mocks
+   warned (guard: wants 1 to 3 first); the extras never cut (guard: the PR list names where
+   they move out); the hands clashing with 4.4's grip (guard: they use the intended pose's
+   reach, which 4.4 builds on).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
