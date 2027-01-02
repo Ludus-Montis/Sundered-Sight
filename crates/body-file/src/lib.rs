@@ -4,6 +4,7 @@
 
 mod body_file_error;
 mod body_plan;
+mod built;
 mod format;
 mod names;
 mod reading;
@@ -50,7 +51,8 @@ pub fn plan(text: &str) -> Result<BodyPlan, BodyFileError> {
 }
 
 /// The repository's own biped, its male preset, `height` tall and `mass` heavy with `sliders`
-/// set: every test body is the real one from content (spec 0184, 4.2).
+/// set: every test body is the real one from content (spec 0184, 4.2). Each distinct biped is
+/// built once a process and cloned after, so a test may ask for it as often as it likes.
 ///
 /// # Errors
 /// - Any of [`plan`]'s, were the repository's file wrong.
@@ -60,7 +62,13 @@ pub fn biped(
     mass: Mass,
     sliders: &[(Slider, f64)],
 ) -> Result<Body, BodyFileError> {
-    plan(REPOSITORY_PLAN)?.build("male", height, mass, sliders)
+    let key = built::key(height.metres(), mass.kilograms(), sliders);
+    if let Some(body) = built::find(&key) {
+        return Ok(body);
+    }
+    let body = plan(REPOSITORY_PLAN)?.build("male", height, mass, sliders)?;
+    built::keep(key, &body);
+    Ok(body)
 }
 
 /// The repository's own plan, for tests that want its parts.
