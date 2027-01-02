@@ -1,0 +1,18 @@
+{
+  "title": "Jumping the trench (spec 0184)",
+  "start": "trench",
+  "stills": [
+    { "name": "at-the-trench", "after_frames": 30 },
+    { "name": "crouched", "after_frames": 61 },
+    { "name": "over-the-trench", "after_frames": 75 },
+    { "name": "across", "after_frames": 110 }
+  ],
+  "inputs": [
+    { "hold": [], "frames": 30 },
+    { "hold": ["d", "shift"], "frames": 25 },
+    { "hold": ["d", "shift", "space"], "frames": 8 },
+    { "hold": ["d", "shift"], "frames": 20 },
+    { "hold": [], "frames": 37 }
+  ],
+  "clip": { "from_frame": 1, "frames": 120 }
+}

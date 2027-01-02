@@ -243,3 +243,31 @@ Met on 2026-12-22: PR #79's comment links the clip and its CI is green; after it
 `main`'s capture put the clip on `showcase-main` and the site rebuilt. The agent's session
 couldn't reach the live site, so it rebuilt the page from the same release data with
 `tools/site/build.py` and played the clip in Chromium (20 s, 1280×720).
+
+## Later: jumping, running and a start (2027-01-02)
+Once the character could run, jump and cross the trench (spec 0184, 4.1 and 4.2), the
+showcase couldn't show it: a scenario held only the walking keys, and every one started in
+the entry. Asked for by the owner after 4.2 merged.
+
+- **Keys:** `shift` runs and `space` jumps, as a player's do (`keys.rs`): a jump begins when
+  `space` goes down and launches when it's let go, so a held jump is a segment holding it
+  followed by one that doesn't. The client maps them to `ShiftLeft` and `Space`.
+- **`start`:** an optional space to start in, by its name in the content's `spaces`
+  (snake_case, such as `guard_room`). It becomes the game's `--start <space>`, ahead of
+  every other argument; without it the game starts where its content says.
+- **`scenarios/the-trench.json`:** from the trench's start, a 25-frame run east (a strafe,
+  as the camera starts looking north), a full 8-frame hold, and the jump across, with stills
+  standing, crouched, in the air and across. Rehearsed headlessly on the world (4.2's
+  content): take-off 0.4 m before the trench, landing 0.35 m past its far side; a 6-frame
+  hold falls in.
+
+### R4: A scenario jumps, runs and chooses its start (`test_scenario.py`, `capture.tests.rs`)
+- `shift` and `space` can be held. [`test_the_jump_and_run_keys_can_be_held`, both files]
+- A `start` is read and becomes `--start <space>`; one that isn't a snake_case name is
+  refused; a scenario without one starts as before.
+  [`test_a_start_is_read_and_becomes_a_start_argument`, `test_a_bad_start_is_refused`,
+  `test_a_scenario_without_inputs_or_clip_is_read_as_before`]
+- The repository's scenarios, the trench's among them, are valid.
+  [`test_the_repositorys_scenarios_are_valid`]
+
+Done when a PR's showcase comment shows the trench's stills and clip with the figure across.

@@ -138,7 +138,8 @@ fn clip_from(value: &str) -> Result<Clip, CaptureArgsError> {
     })
 }
 
-/// The key a scenario names: those the player's keys map to a command (`keys.rs`).
+/// The key a scenario names: those the player's keys map to a command (`keys.rs`), Shift to
+/// run and Space to jump among them.
 pub fn key_named(name: &str) -> Option<KeyCode> {
     Some(match name {
         "w" => KeyCode::KeyW,
@@ -149,6 +150,8 @@ pub fn key_named(name: &str) -> Option<KeyCode> {
         "down" => KeyCode::ArrowDown,
         "left" => KeyCode::ArrowLeft,
         "right" => KeyCode::ArrowRight,
+        "shift" => KeyCode::ShiftLeft,
+        "space" => KeyCode::Space,
         _ => return None,
     })
 }
