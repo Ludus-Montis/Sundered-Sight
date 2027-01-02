@@ -1,0 +1,32 @@
+//! A body (Decision 0184-15): its plan (Decision 0184-10), a body built from its height, mass
+//! and sliders, with its parts, surface elements, masses and flesh limits (Decisions 0184-9,
+//! 0184-12), the values it gives movement (Decision 0184-13), and its intended pose (Decision
+//! 0184-11).
+//!
+//! Depends on `quantities` and `form` alone, never `game-sim`: the simulation fills the
+//! solver's plain input and reads what a body gives.
+
+mod assemble;
+mod balls;
+mod body;
+mod build;
+mod flesh;
+mod pieces;
+mod plan;
+mod plan_error;
+mod plan_part;
+mod posing;
+mod roles;
+mod sizing;
+mod sliders;
+pub mod tuning;
+mod values;
+
+pub use body::{Body, JointRange};
+pub use build::{Build, BuildError};
+pub use pieces::{Extent, Piece};
+pub use plan::Plan;
+pub use plan_error::PlanError;
+pub use plan_part::{CoreKind, JointLimits, Limited, PlanElement, PlanPart};
+pub use roles::{ElementKind, Role, Side};
+pub use sliders::{Dimension, Slider, SliderRange, SliderUse};

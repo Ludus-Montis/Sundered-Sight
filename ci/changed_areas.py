@@ -27,6 +27,7 @@ AREAS = {
     "quantities": "crates/quantities",
     "sense-kind": "crates/sense-kind",
     "form": "crates/form",
+    "anatomy": "crates/anatomy",
     "cases": "crates/mesh-cases",
     "surface": "crates/surface",
     "observation": "crates/observation",

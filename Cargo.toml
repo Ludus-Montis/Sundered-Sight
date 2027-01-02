@@ -1,6 +1,7 @@
 [workspace]
 members = [
   "crates/game-sim",
+  "crates/anatomy",
   "crates/observation",
   "crates/quantities",
   "crates/sense-kind",
