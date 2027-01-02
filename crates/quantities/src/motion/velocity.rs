@@ -1,5 +1,6 @@
 use super::{Speed, VelocityError};
 use crate::{
+    numeric::finite,
     spatial::WorldDisplacement,
     time::{SimDuration, TICKS_PER_SECOND},
 };
@@ -35,17 +36,10 @@ impl Velocity {
     /// A velocity from parts that may have overflowed: each kept within the finite range, a
     /// NaN taken as zero. For sums and quotients of finite values in this crate.
     pub(crate) fn clamped(x: f64, y: f64, z: f64) -> Velocity {
-        let keep = |v: f64| {
-            if v.is_nan() {
-                0.0
-            } else {
-                v.clamp(-f64::MAX, f64::MAX)
-            }
-        };
         Self {
-            x: keep(x),
-            y: keep(y),
-            z: keep(z),
+            x: finite(x),
+            y: finite(y),
+            z: finite(z),
         }
     }
 
@@ -88,7 +82,7 @@ impl Velocity {
     )]
     pub fn displacement_in(self, duration: SimDuration) -> WorldDisplacement {
         let seconds = duration.ticks() as f64 / TICKS_PER_SECOND as f64;
-        let part = |v: f64| (v * seconds).clamp(-f64::MAX, f64::MAX);
+        let part = |v: f64| finite(v * seconds);
         // Each part is clamped finite above, so the displacement needs no check.
         WorldDisplacement::new(part(self.x), part(self.y), part(self.z))
     }

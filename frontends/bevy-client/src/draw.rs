@@ -3,12 +3,11 @@
 //! character's own body its figure, posed as the session says (spec 0184, 4.2), and any other
 //! presence a 3D marker, lit by one directional light.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use api::Update;
 use bevy::{prelude::*, render::storage::ShaderBuffer};
 use form::{BodyShape, PlaceForm, Pose};
-use std::sync::Arc;
 use view::{Belief, BeliefContent, BeliefId, BeliefLocation};
 
 use crate::{
@@ -306,13 +305,7 @@ fn spawn_figure(
     (id, shape): (BeliefId, &Arc<BodyShape>),
     feet: Vec3,
 ) -> Entity {
-    let rest = Pose::new(
-        form::Placement {
-            at: quantities::spatial::WorldDisplacement::ZERO,
-            turn: quantities::spatial::Rotation::IDENTITY,
-        },
-        vec![quantities::spatial::Rotation::IDENTITY; shape.parts().len().saturating_sub(1)],
-    );
+    let rest = Pose::unturned(shape);
     let mut pieces = Vec::new();
     let root = commands
         .spawn((
@@ -365,7 +358,9 @@ pub(crate) fn pose_figures(
         else {
             continue;
         };
+        // A pose for a presence drawn without a figure, a marker, has nothing to place.
         let Ok((figure, mut eyes)) = figures.get_mut(root) else {
+            posed.0.remove(&id);
             continue;
         };
         let Some(pose) = posed.0.remove(&id) else {

@@ -203,3 +203,73 @@ fn acceleration_needs_time() {
         Err(AccelerationError::NoTime)
     );
 }
+
+// R14, over turns about a slanted axis, where every part of the quaternion counts (the
+// mutants of #228: turns about one world axis leave most of its parts at zero).
+
+/// The axis through (1, 1, 1): a third of a turn about it takes east to north, north to up and
+/// up to east.
+fn corner() -> Direction {
+    axis(1.0, 1.0, 1.0)
+}
+
+#[test]
+fn a_turn_about_a_slanted_axis_turns_every_part() {
+    let third = Rotation::about(corner(), degrees(120.0));
+    assert_near(parts(third.apply(offset(1.0, 0.0, 0.0))), (0.0, 1.0, 0.0));
+    assert_near(parts(third.apply(offset(0.0, 1.0, 0.0))), (0.0, 0.0, 1.0));
+    assert_near(parts(third.apply(offset(0.0, 0.0, 1.0))), (1.0, 0.0, 0.0));
+}
+
+#[test]
+fn turns_about_a_slanted_axis_compose() {
+    let sixth = Rotation::about(corner(), degrees(60.0));
+    let third = sixth.then(sixth);
+    assert_near(parts(third.apply(offset(1.0, 0.0, 0.0))), (0.0, 1.0, 0.0));
+    let two_thirds = third.then(third);
+    assert_near(
+        parts(two_thirds.apply(offset(1.0, 0.0, 0.0))),
+        (0.0, 0.0, 1.0),
+    );
+}
+
+#[test]
+fn angle_to_measures_a_slanted_turn() {
+    let turn = Rotation::about(axis(1.0, 1.0, 0.0), degrees(60.0));
+    assert_angle_near(Rotation::IDENTITY.angle_to(turn), 60.0);
+    assert_angle_near(turn.angle_to(Rotation::IDENTITY), 60.0);
+}
+
+#[test]
+fn a_share_of_a_slanted_turn_lies_along_it() {
+    let (from, to) = (
+        Rotation::about(corner(), degrees(20.0)),
+        Rotation::about(corner(), degrees(140.0)),
+    );
+    let expected = Rotation::about(corner(), degrees(50.0));
+    assert_angle_near(from.towards(to, 0.25).angle_to(expected), 0.0);
+}
+
+#[test]
+fn a_share_of_the_way_goes_the_short_way_round() {
+    // 340° about the axis is -20°: a quaternion with its w below zero, the long way round.
+    let slant = axis(1.0, 2.0, 3.0);
+    let (from, to) = (
+        Rotation::about(slant, degrees(10.0)),
+        Rotation::about(slant, degrees(340.0)),
+    );
+    let expected = Rotation::about(slant, degrees(-5.0));
+    assert_angle_near(from.towards(to, 0.5).angle_to(expected), 0.0);
+}
+
+#[test]
+fn acceleration_is_the_change_from_any_velocity() {
+    let half_second = SimDuration::from_ticks(15);
+    let change = Acceleration::between(
+        velocity(1.0, 2.0, 0.5),
+        velocity(2.0, 5.0, 0.5),
+        half_second,
+    )
+    .expect("half a second is time");
+    assert_near((change.x(), change.y(), change.z()), (2.0, 6.0, 0.0));
+}

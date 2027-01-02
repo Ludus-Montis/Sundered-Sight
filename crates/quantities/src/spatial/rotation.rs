@@ -1,4 +1,5 @@
 use super::{Angle, Direction, WorldDisplacement};
+use crate::numeric::finite;
 
 /// A turn in space (spec 0184, 4.2): a unit quaternion, kept unit by every constructor, so
 /// turning keeps lengths however often turns are composed. Its trigonometry goes through
@@ -55,7 +56,7 @@ impl Rotation {
         let q = [self.x, self.y, self.z];
         let t = cross(q, v).map(|part| 2.0 * part);
         let ([vx, vy, vz], [tx, ty, tz], [ux, uy, uz]) = (v, t, cross(q, t));
-        let part = |v: f64, t: f64, u: f64| (v + self.w * t + u).clamp(-f64::MAX, f64::MAX);
+        let part = |v: f64, t: f64, u: f64| finite(v + self.w * t + u);
         // Each part is clamped finite, so the displacement needs no check.
         WorldDisplacement::new(part(vx, tx, ux), part(vy, ty, uy), part(vz, tz, uz))
     }
@@ -82,6 +83,8 @@ impl Rotation {
             between = Self::normalised(-between.w, -between.x, -between.y, -between.z);
         }
         let sideways = between.sideways();
+        // A turn between them of 2e-16 or less is no turn: dividing by its sine below would
+        // lose all precision, and dropping it moves nothing measurably.
         if sideways <= f64::EPSILON {
             return self;
         }

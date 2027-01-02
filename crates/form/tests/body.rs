@@ -168,6 +168,17 @@ fn at_rest_parts_hang_from_their_joints() {
 }
 
 #[test]
+fn placements_list_every_part_in_order() {
+    let placed = legs().place(&rest()).expect("the rest pose fits");
+    let listed: Vec<_> = placed.iter().collect();
+    assert_eq!(listed.len(), legs().parts().len(), "every part is listed");
+    for (index, (part, placement)) in listed.into_iter().enumerate() {
+        assert_eq!(part, part_id(index), "in order");
+        assert_eq!(Some(placement), placed.get(part), "each where it is");
+    }
+}
+
+#[test]
 fn a_turn_moves_only_what_hangs_below() {
     // The first thigh raised a quarter turn forward, about east: its shin swings up in front.
     let raised = standing(
@@ -236,6 +247,36 @@ fn a_pose_between_two_turns_each_joint_between() {
     );
     // The root has no turn of its own at a joint.
     assert_eq!(between.turn(part_id(0)), None);
+}
+
+#[test]
+fn an_unturned_pose_fits_its_shape_with_no_turn() {
+    let shape = legs();
+    let pose = Pose::unturned(&shape);
+    let placed = shape.place(&pose).expect("an unturned pose fits its shape");
+    assert_near(at(&placed, 0), (0.0, 0.0, 0.0));
+    assert_near(at(&placed, 3), (0.1, 0.0, -0.45));
+    for index in 1..shape.parts().len() {
+        assert_eq!(pose.turn(part_id(index)), Some(Rotation::IDENTITY));
+    }
+}
+
+#[test]
+fn a_share_outside_the_way_is_held_to_its_ends() {
+    let from = rest();
+    let to = Pose::new(
+        Placement {
+            at: offset(0.0, 0.2, 1.0),
+            turn: Rotation::IDENTITY,
+        },
+        vec![about_east(90.0), Rotation::IDENTITY, Rotation::IDENTITY],
+    );
+    let mut between = rest();
+    for (share, end) in [(-0.5, &from), (f64::NAN, &from), (1.5, &to)] {
+        from.towards_into(&to, share, &mut between)
+            .expect("the poses fit each other");
+        assert_eq!(&between, end, "a share of {share} is held at its end");
+    }
 }
 
 #[test]

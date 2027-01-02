@@ -41,6 +41,8 @@ impl Posed {
     pub(crate) fn update(&mut self, progress: Progress) -> Option<Update> {
         let (id, previous, latest) = self.held.as_ref()?;
         let blended = self.blended.get_or_insert_with(|| latest.clone());
+        // Poses of one belief with different parts, a body changed between ticks, don't
+        // blend: the latest is shown as it is.
         if previous
             .towards_into(latest, progress.value(), blended)
             .is_err()
@@ -57,3 +59,7 @@ impl Posed {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "posed.tests.rs"]
+mod tests;

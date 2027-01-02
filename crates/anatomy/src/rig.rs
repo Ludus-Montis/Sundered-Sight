@@ -7,10 +7,10 @@ use quantities::spatial::Rotation;
 use crate::{
     JointRange, Role, Side,
     balance::{Points, centre, positions},
-    balls::core_length,
+    balls::core_tip,
     joints::Axes,
     tuning::LOOK_SPINE_SHARE,
-    vector::{Vector, about, add, length, less, of, scaled, turned},
+    vector::{Vector, about, add, length, less, of, turned},
 };
 
 /// A leg: its three parts, its joints, its knee's range and where its ankle stands at rest.
@@ -226,8 +226,7 @@ fn leg(body: &Parts, side: Side) -> Option<Leg> {
     let [east, north, _] = less(ankle, root);
     let [_, _, ankle_height] = ankle;
     let part = body.shape.parts().get(foot.index())?;
-    let along = [part.along.x(), part.along.y(), part.along.z()];
-    let [toe_east, toe_north, _] = turned(turn, scaled(along, core_length(part)));
+    let [toe_east, toe_north, _] = turned(turn, core_tip(part));
     Some(Leg {
         thigh,
         shin,

@@ -12,6 +12,10 @@ type Key = (u64, u64, Vec<(Slider, u64)>);
 /// The bodies built so far, by what they were built from: a handful a test process.
 static BUILT: Mutex<Vec<(Key, Body)>> = Mutex::new(Vec::new());
 
+/// The most bodies kept: past it a biped is built afresh each time, so a caller asking for many
+/// different ones, as no test does, keeps no more than this.
+const MOST_KEPT: usize = 32;
+
 pub(crate) fn key(height: f64, mass: f64, sliders: &[(Slider, f64)]) -> Key {
     (
         height.to_bits(),
@@ -32,9 +36,12 @@ pub(crate) fn find(key: &Key) -> Option<Body> {
         .map(|(_, body)| body.clone())
 }
 
-/// Keeps `body`, built from `key`, for the next test that asks for it.
+/// Keeps `body`, built from `key`, for the next test that asks for it, unless `MOST_KEPT` are
+/// kept already.
 pub(crate) fn keep(key: Key, body: &Body) {
-    if let Ok(mut built) = BUILT.lock() {
+    if let Ok(mut built) = BUILT.lock()
+        && built.len() < MOST_KEPT
+    {
         built.push((key, body.clone()));
     }
 }

@@ -1,7 +1,9 @@
 //! Plain three-vectors in metres or as directions, for the poser's arithmetic, and the turns
 //! it builds from them. East, north, up, as the world's axes.
 
-use quantities::spatial::{Angle, Direction, Rotation, WorldDisplacement};
+use quantities::spatial::{
+    Angle, Direction, Rotation, WorldCoordinate, WorldDisplacement, WorldPosition,
+};
 
 /// East, north, up.
 pub(crate) type Vector = [f64; 3];
@@ -49,6 +51,21 @@ pub(crate) fn of(displacement: WorldDisplacement) -> Vector {
 
 pub(crate) fn displacement([x, y, z]: Vector) -> WorldDisplacement {
     WorldDisplacement::from_metres(x, y, z).unwrap_or(WorldDisplacement::ZERO)
+}
+
+/// A place in the world, for the arithmetic.
+pub(crate) fn point(at: WorldPosition) -> Vector {
+    [at.x.metres(), at.y.metres(), at.z.metres()]
+}
+
+/// The place `[x, y, z]` is, if it lies within the world.
+pub(crate) fn position([x, y, z]: Vector) -> Option<WorldPosition> {
+    let coordinate = |metres| WorldCoordinate::from_metres(metres).ok();
+    Some(WorldPosition::new(
+        coordinate(x)?,
+        coordinate(y)?,
+        coordinate(z)?,
+    ))
 }
 
 /// `v` turned by `turn`.
