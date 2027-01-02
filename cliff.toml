@@ -32,21 +32,38 @@ trim = true
 [git]
 conventional_commits = true
 filter_unconventional = true
-split_commits = false
+# Each line of a message becomes a commit of its own, so a squash of a stack merged
+# top-down lists each of its PRs (Decision 0236). The preprocessors below leave only the
+# header and the stack's PR lines; the last parser skips every other line.
+split_commits = true
 protect_breaking_commits = true
 filter_commits = false
 sort_commits = "oldest"
 tag_pattern = "v[0-9].*"
+# They run on the whole message, then again on each line.
 commit_preprocessors = [
-  # Drop the optional PR number suffix from squash-merge titles.
-  { pattern = '\s*\(#[0-9]+\)$', replace = "" },
+  # A `BREAKING CHANGE:` footer becomes `type!:` on the header, which splitting would
+  # otherwise leave unmarked, and the footer line goes.
+  { pattern = '(?s)\A([a-z]+(?:\([^()\s]+\))?):(.*\nBREAKING[ -]CHANGE: )', replace = "${1}!:${2}" },
+  { pattern = '(?m)^BREAKING[ -]CHANGE: .*$', replace = "" },
+  # A stacked PR's line in a squash body, `* type(scope): subject (#N)`, loses its bullet.
+  { pattern = '(?m)^\* ([a-z]+(?:\([^()\s]+\))?!?: .+ \(#[0-9]+\))$', replace = "$1" },
+  # Every other bulleted line is an inner commit of some PR: dropped.
+  { pattern = '(?m)^\* .*$', replace = "" },
+  # Drop the PR number suffix from every line.
+  { pattern = '(?m)[ \t]*\(#[0-9]+\)$', replace = "" },
 ]
 # The <!-- n --> prefixes order the sections; striptags removes them in the body.
+# Each type is matched whole, up to its scope, `!` or colon: a split line that isn't a
+# Conventional Commit keeps its commit's parse, so prose such as "features of …" would
+# otherwise repeat the header under `^feat`.
 commit_parsers = [
-  { message = "^feat", group = "<!-- 0 -->Added" },
-  { message = "^fix", group = "<!-- 3 -->Fixed" },
-  { message = "^perf", group = "<!-- 1 -->Changed" },
-  { message = "^refactor", group = "<!-- 1 -->Changed" },
-  { message = "^revert", group = "<!-- 2 -->Removed" },
-  { message = "^(docs|chore|ci|build|test|style)", skip = true },
+  { message = '^feat[(!:]', group = "<!-- 0 -->Added" },
+  { message = '^fix[(!:]', group = "<!-- 3 -->Fixed" },
+  { message = '^perf[(!:]', group = "<!-- 1 -->Changed" },
+  { message = '^refactor[(!:]', group = "<!-- 1 -->Changed" },
+  { message = '^revert[(!:]', group = "<!-- 2 -->Removed" },
+  { message = '^(docs|chore|ci|build|test|style)[(!:]', skip = true },
+  # Trailers and other body lines: without this a split line keeps its commit's group.
+  { message = ".*", skip = true },
 ]
