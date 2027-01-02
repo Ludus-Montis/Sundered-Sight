@@ -855,13 +855,12 @@ the camera follows; every presence is `Standing`, which a change moves.
   further for balance, R20), and not at all at a steady speed. [`speeding_up_leans_forward`, `a_turn_leans_in`, `a_steady_walk_doesnt_lean`]
 - A held jump's crouch deepens with the charge, to the flesh-limited depth at full, and in
   the air the feet lift by the tuck. [`the_crouch_deepens_with_the_charge`, `the_tuck_lifts_the_feet`]
-- Over a step (`anatomy/tests/steps.rs`, the owner's playtest of the figure): a swinging
-  foot's ankle stays above the ground under it, up a step and down; a planted foot stands on
-  the highest ground under it, heel to toe, never with its toes in a riser; and 0.3 s after
-  the last foot leaves the lower ground of a step up, the pelvis stands back within 1 cm of
-  its height walking on the level. [`a_swinging_foot_clears_the_ground_under_it`,
-  `a_planted_foot_stands_on_the_highest_ground_under_it`,
-  `after_a_step_up_the_pelvis_is_soon_back_at_its_height`]
+- Over a step (`anatomy/tests/steps.rs`, the owner's playtest of the figure): a planted foot
+  stands on the highest ground under it, heel to toe, never with its toes in a riser; a step
+  up and down the dungeon's 0.5 m steps plants it so. How a swinging foot clears a step, and
+  the pelvis after one, are R22's: this small biped's knee, held to 60° by its flesh, can't
+  fold enough to lift a foot onto a step at all.
+  [`a_planted_foot_stands_on_the_highest_ground_under_it`]
 
 ##### R20: The refinement (`anatomy/tests/refine.rs`; Decision 0184-11)
 - It is on by default, can be turned off, and leaves a body balanced at rest as the start
@@ -891,6 +890,12 @@ the camera follows; every presence is `Standing`, which a change moves.
   a foot stands on lies within a step of the capsule's feet, above or below; a foot with
   none keeps to the capsule's height until 4.3's balance can tip the body over the edge.
   [`a_foot_over_a_drop_keeps_to_the_ledge`]
+- Over the dungeon's 0.5 m step, up and down, on the biped from content (the owner's
+  playtest: a foot cut through the step's edge, and the body sank into the step for a second
+  after stepping up): every ankle stays above the ground under it by its height, less 2 cm
+  where the back foot's reach still holds the hip down until 4.3's push-off; and 0.3 s after
+  the capsule climbs the step, the pelvis stands no lower above its feet than walking on the
+  level, less 1 cm. [`a_foot_clears_the_step`, `after_a_step_up_the_pelvis_is_soon_back`]
 
 ##### R23: The content (`game/tests/content.rs`)
 - The character stands 1.8 m, its hips near 0.93 m, its capsule about 0.28 m round (the trunk leaned, point 5), and it

@@ -11,7 +11,7 @@
 
 use std::{collections::BTreeMap, num::NonZeroU16};
 
-use anatomy::{Body, Role, Slider};
+use anatomy::{Body, Role, Side, Slider};
 use game_sim::{
     intent::Intent,
     materials::{
@@ -320,6 +320,115 @@ fn a_foot_over_a_drop_keeps_to_the_ledge() {
             (edge - clear).abs() <= 0.01,
             "walking the edge, its pelvis stands {edge:.3} m above its feet, against {clear:.3} \
              m clear of it: a foot over the drop doesn't pull it down (tick {tick})"
+        );
+    }
+}
+
+// R22: over the dungeon's 0.5 m step, up and down (the owner's playtest: a foot cut through
+// the step's edge, and the body sank into the step for a second after stepping up).
+
+/// The floor, its ground `rise` higher from 1 m north on: a step up, or down if negative.
+fn step(rise: f64) -> World {
+    let mut terrain = Terrain::new(distance(0.25)).expect("test spacing is valid");
+    for (from, to) in [
+        (at(-10.0, -10.0, -1.0), at(10.0, 1.0, 0.0)),
+        (at(-10.0, 1.0, -1.0), at(10.0, 10.0, rise)),
+    ] {
+        let bounds = WorldBounds::new(from, to).expect("test bounds are ordered");
+        terrain.fill(bounds, soil()).expect("the fill has volume");
+    }
+    World::new(terrain, materials())
+}
+
+/// Where a part's joint is in the world, north and up.
+fn joint_at(world: &World, creature: EntityId, role: Role) -> (f64, f64) {
+    let body = world.body_of(creature).expect("the creature has a body");
+    let pose = world.pose_of(creature).expect("the creature has a pose");
+    let part = body.part(role).expect("a biped has the part");
+    let placed = body.shape().place(pose).expect("the pose fits");
+    let joint = placed.get(part).expect("placed").at;
+    let feet = world
+        .motion_of(creature)
+        .expect("the creature moves")
+        .position;
+    (
+        feet.y.metres() + joint.y_metres(),
+        feet.z.metres() + joint.z_metres(),
+    )
+}
+
+/// One tick of a walk: the capsule's feet's height, the pelvis's above them, each ankle.
+struct Walked {
+    feet: f64,
+    pelvis: f64,
+    ankles: [(f64, f64); 2],
+}
+
+/// Three seconds' walk north from 2 m south of the step, `rise` high.
+fn walk_over(rise: f64) -> Vec<Walked> {
+    let mut world = step(rise);
+    let creature = world
+        .spawn_creature(at(0.0, -2.0, 0.0), body(), senses())
+        .expect("the floor is free");
+    let north = Direction::from_components(0.0, 1.0, 0.0).expect("north is a direction");
+    world
+        .set_intent(creature, Intent::Move(north))
+        .expect("the creature takes intents");
+    (0..90)
+        .map(|_| {
+            world.step();
+            let feet = world
+                .motion_of(creature)
+                .expect("the creature moves")
+                .position
+                .z
+                .metres();
+            Walked {
+                feet,
+                pelvis: pelvis_height(&world, creature),
+                ankles: [Side::Left, Side::Right]
+                    .map(|side| joint_at(&world, creature, Role::Foot(side))),
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn a_foot_clears_the_step() {
+    let (mut world, creature) = standing();
+    run(&mut world, 1);
+    let lifted = joint_at(&world, creature, Role::Foot(Side::Left)).1;
+    for rise in [0.5, -0.5] {
+        for (tick, walked) in walk_over(rise).iter().enumerate() {
+            for (north, up) in walked.ankles {
+                let under = if north >= 1.0 { rise } else { 0.0 };
+                assert!(
+                    up >= under + lifted - 0.02,
+                    "an ankle at {up:.3} m stays above the ground under it, {under} m, with \
+                     the ankle's height less 2 cm, a {rise} m step (tick {tick})"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn after_a_step_up_the_pelvis_is_soon_back() {
+    let level = walk_over(0.0)[30..]
+        .iter()
+        .map(|walked| walked.pelvis)
+        .fold(f64::MAX, f64::min);
+    let walked = walk_over(0.5);
+    let climbed = walked
+        .iter()
+        .position(|walked| walked.feet > 0.25)
+        .expect("it climbed the step");
+    for (tick, walked) in walked.iter().enumerate().skip(climbed + 9) {
+        assert!(
+            walked.pelvis >= level - 0.01,
+            "0.3 s after climbing the step, the pelvis stands {:.3} m above the feet, against \
+             {level:.3} m at its lowest walking on the level (tick {tick})",
+            walked.pelvis
         );
     }
 }

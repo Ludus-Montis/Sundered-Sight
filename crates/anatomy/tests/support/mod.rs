@@ -23,7 +23,7 @@ pub const HEIGHT: f64 = 1.8;
 pub const MASS: f64 = 80.0;
 /// How far the knee bends by its bone alone, in degrees.
 pub const KNEE_LIMIT: f64 = 160.0;
-/// How far each foot runs forward of its ankle, in metres.
+/// How far each foot runs forward of its ankle, as a share of the height.
 pub const FOOT_LENGTH: f64 = 0.15;
 
 pub fn uses(pairs: &[(Slider, Dimension)]) -> Vec<SliderUse> {
