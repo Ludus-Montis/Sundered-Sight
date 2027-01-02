@@ -8,7 +8,8 @@ use super::{Creature, Terrain, jumping, legs};
 use crate::spatial::{WorldCoordinate, WorldPosition};
 
 /// The terrain under a planned foot: the highest surface a foot stepping from `at`'s height can
-/// stand on, no more than a step above it.
+/// stand on, no more than a step above it. A drop deeper than a step is no footing: the foot
+/// doesn't reach down for the ground below a ledge (spec 0184, R22).
 struct Underfoot<'t> {
     terrain: &'t Terrain,
     step: f64,
@@ -17,12 +18,13 @@ struct Underfoot<'t> {
 impl Ground for Underfoot<'_> {
     /// Cost: one column read, O(h log h) for `h` stored heights there, and its surfaces listed.
     fn ground_under(&self, at: WorldPosition) -> Option<WorldCoordinate> {
-        let highest = at.z.metres() + self.step;
+        let (lowest, highest) = (at.z.metres() - self.step, at.z.metres() + self.step);
         self.terrain
             .surfaces_at(at.x, at.y)
             .into_iter()
             .map(|surface| surface.elevation)
             .find(|elevation| elevation.metres() <= highest)
+            .filter(|elevation| elevation.metres() >= lowest)
     }
 }
 

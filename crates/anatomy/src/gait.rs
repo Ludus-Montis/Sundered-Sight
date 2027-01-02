@@ -169,7 +169,11 @@ impl Gait {
                 } => {
                     let swing = time.min(most);
                     let to = stepping.target(side, leg, (1.0 - progress).max(0.0) * swing, swing);
-                    out.at = swung(from, to, progress, STEP_LIFT * stepping.leg());
+                    let [x, y, z] = swung(from, to, progress, STEP_LIFT * stepping.leg());
+                    let clear = stepping
+                        .under(leg, [x, y])
+                        .map(|ground| ground + leg.ankle_height);
+                    out.at = [x, y, clear.map_or(z, |clear| z.max(clear))];
                 }
                 Foot::Free => {}
             }
@@ -178,15 +182,23 @@ impl Gait {
     }
 }
 
-/// A swinging foot `progress` of the way from `from` to `to`, lifted in an arc `lift` high.
+/// A swinging foot `progress` of the way from `from` to `to`, lifted in an arc `lift` high: it
+/// rises early onto higher ground and drops late onto lower, so it clears a step's edge
+/// between them without lifting higher than it must.
 fn swung(from: Vector, to: Vector, progress: f64, lift: f64) -> Vector {
     let share = progress.clamp(0.0, 1.0);
     let eased = share * share * (3.0 - 2.0 * share);
     let [x, y, z] = from;
     let [tx, ty, tz] = to;
+    let quarter = std::f64::consts::FRAC_PI_2 * share;
+    let climbed = if tz > z {
+        libm::sin(quarter)
+    } else {
+        1.0 - libm::cos(quarter)
+    };
     [
         x + (tx - x) * eased,
         y + (ty - y) * eased,
-        z + (tz - z) * eased + libm::sin(std::f64::consts::PI * share) * lift,
+        z + (tz - z) * climbed + libm::sin(std::f64::consts::PI * share) * lift,
     ]
 }

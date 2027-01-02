@@ -35,12 +35,7 @@ pub(crate) fn core_balls(part: &BodyPart, placement: Placement) -> Vec<Ball> {
             rounding: _,
         } => {
             let half = half_extents.map(quantities::spatial::WorldDistance::metres);
-            let reach = along
-                .iter()
-                .zip(half)
-                .map(|(a, h)| a.abs() * h)
-                .sum::<f64>();
-            let centre = along.map(|a| a * reach);
+            let centre = along.map(|a| a * core_length(part) / 2.0);
             filled(placement, centre, half)
         }
         Shape::Ellipsoid { radii } => ellipsoid(
@@ -48,6 +43,21 @@ pub(crate) fn core_balls(part: &BodyPart, placement: Placement) -> Vec<Ball> {
             [0.0; 3],
             radii.map(quantities::spatial::WorldDistance::metres),
         ),
+    }
+}
+
+/// How far `part`'s core runs from its joint along the part: a cone's length, a box's size
+/// along the way it runs; an ellipsoid sits about the joint.
+pub(crate) fn core_length(part: &BodyPart) -> f64 {
+    let along = [part.along.x(), part.along.y(), part.along.z()];
+    match part.core {
+        Shape::RoundCone { length, .. } => length.metres(),
+        Shape::RoundBox { half_extents, .. } => along
+            .iter()
+            .zip(half_extents)
+            .map(|(a, h)| 2.0 * a.abs() * h.metres())
+            .sum(),
+        Shape::Ellipsoid { .. } => 0.0,
     }
 }
 

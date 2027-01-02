@@ -20,6 +20,7 @@ fn leg() -> Leg {
         hip_bend: (-0.3, 1.5),
         stance: [0.1, 0.0],
         ankle_height: 0.05,
+        toe: [0.0, 0.15],
     }
 }
 

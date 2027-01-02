@@ -87,12 +87,31 @@ impl Stepping<'_> {
     }
 
     /// Where foot `side` (0 left, 1 right) lands if it lands `remaining` seconds from now, on
-    /// the ground there. Asks the ground once.
+    /// the highest ground under it, heel to toe, so its toes never stand in a riser; with no
+    /// ground under it, at the capsule's height. Asks the ground twice.
     pub(crate) fn target(&self, side: usize, leg: &Leg, remaining: f64, time: f64) -> Vector {
         let [east, north] = self.spot(side, leg, remaining, time);
         let [_, _, z] = self.at;
-        let ground = ground_at(self.ground, [east, north, z]).unwrap_or(z);
+        let ground = self.under(leg, [east, north]).unwrap_or(z);
         [east, north, ground + leg.ankle_height]
+    }
+
+    /// The highest ground under `leg`'s foot, heel to toe, its ankle at `east`, `north`, if
+    /// there is ground there. Asks the ground twice.
+    pub(crate) fn under(&self, leg: &Leg, [east, north]: [f64; 2]) -> Option<f64> {
+        let [_, _, z] = self.at;
+        let [toe_east, toe_north] = self.toe(leg);
+        [[east, north], [east + toe_east, north + toe_north]]
+            .into_iter()
+            .filter_map(|[x, y]| ground_at(self.ground, [x, y, z]))
+            .reduce(f64::max)
+    }
+
+    /// Where `leg`'s toes are from its ankle, east and north, turned to the hips' heading.
+    fn toe(&self, leg: &Leg) -> [f64; 2] {
+        let ([fx, fy], [rx, ry]) = self.axes();
+        let [east, north] = leg.toe;
+        [rx * east + fx * north, ry * east + fy * north]
     }
 
     /// Where across the ground foot `side` lands if it lands `remaining` seconds from now,
