@@ -84,6 +84,8 @@ fn elements(
 ) -> Result<Vec<PlanElement>, BodyFileError> {
     let mut elements = Vec::new();
     for file in files {
+        // An element of a mirrored part is made once, on the part's own side, as the part is
+        // made once a side; only an element of an unmirrored part is mirrored by itself.
         let own: &[Option<Side>] = if part_side.is_some() {
             &[None]
         } else {

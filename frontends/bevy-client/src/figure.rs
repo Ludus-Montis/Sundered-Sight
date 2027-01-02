@@ -54,32 +54,30 @@ pub(crate) struct FigurePiece;
 #[derive(Component, Default)]
 pub(crate) struct Eyes(pub(crate) Option<Vec3>);
 
+/// The world's (east, north, up), as Bevy's single-precision axes.
+fn in_bevy(east: f64, north: f64, up: f64) -> Vec3 {
+    let single = |value: f64| value as f32;
+    Vec3::from(bevy_axes([single(east), single(north), single(up)]))
+}
+
 fn vector(displacement: WorldDisplacement) -> Vec3 {
-    let metres = |value: f64| value as f32;
-    Vec3::from(bevy_axes([
-        metres(displacement.x_metres()),
-        metres(displacement.y_metres()),
-        metres(displacement.z_metres()),
-    ]))
+    in_bevy(
+        displacement.x_metres(),
+        displacement.y_metres(),
+        displacement.z_metres(),
+    )
 }
 
 fn way(direction: Direction) -> Vec3 {
-    let component = |value: f64| value as f32;
-    Vec3::from(bevy_axes([
-        component(direction.x()),
-        component(direction.y()),
-        component(direction.z()),
-    ]))
+    in_bevy(direction.x(), direction.y(), direction.z())
 }
 
 fn place(feet: WorldPosition, from_feet: WorldDisplacement) -> Vec3 {
-    let metres = |value: f64| value as f32;
-    let [x, y, z] = bevy_axes([
-        metres(feet.x.metres() + from_feet.x_metres()),
-        metres(feet.y.metres() + from_feet.y_metres()),
-        metres(feet.z.metres() + from_feet.z_metres()),
-    ]);
-    Vec3::new(x, y, z)
+    in_bevy(
+        feet.x.metres() + from_feet.x_metres(),
+        feet.y.metres() + from_feet.y_metres(),
+        feet.z.metres() + from_feet.z_metres(),
+    )
 }
 
 /// `turn` in Bevy's axes: the world's turn seen through the change of axes.

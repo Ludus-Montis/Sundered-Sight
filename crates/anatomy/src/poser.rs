@@ -15,7 +15,7 @@ use crate::{
     rig::Rig,
     stance::{Footing, Limbs, footing},
     trunk::Trunk,
-    tuning::{HIP_TURN, MOVING, PELVIS_CATCH_UP, PELVIS_RISE, REFINING_ROUNDS},
+    tuning::{BALANCED, HIP_TURN, MOVING, PELVIS_CATCH_UP, PELVIS_RISE, REFINING_ROUNDS},
     turns::{pelvis, resolve, want_trunk},
     vector::{Vector, bearing, displacement},
 };
@@ -161,7 +161,7 @@ impl Poser {
         for _ in 0..REFINING_ROUNDS {
             let places = (self.world.as_slice(), &mut self.places);
             let [east, north] = imbalance(&self.rig, places, height, &balancing);
-            if east.hypot(north) < 1e-9 {
+            if east.hypot(north) < BALANCED {
                 break;
             }
             lean = rebalanced(lean, [east, north]);

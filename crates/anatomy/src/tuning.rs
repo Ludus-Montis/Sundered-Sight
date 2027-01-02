@@ -91,3 +91,6 @@ pub const BALANCE_GAIN: f64 = 2.0;
 /// How far, in metres, the balance point may stray before the refinement answers it: the
 /// legs' own swing moves the centre of mass about this much.
 pub const BALANCE_SLACK: f64 = 0.03;
+/// How near balance, in metres, the refinement stops early: an imbalance this small leaves
+/// nothing to lean for.
+pub const BALANCED: f64 = 1e-9;

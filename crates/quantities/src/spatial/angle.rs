@@ -1,4 +1,5 @@
 use super::AngleError;
+use crate::numeric::finite;
 
 /// An angle, signed, in radians: how far something turns (spec 0184, 4.2). Always finite.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
@@ -32,9 +33,8 @@ impl Angle {
 
     /// An angle from a value this crate has shown finite, held within the finite range.
     pub(crate) fn clamped(radians: f64) -> Angle {
-        let radians = if radians.is_nan() { 0.0 } else { radians };
         Self {
-            radians: radians.clamp(-f64::MAX, f64::MAX),
+            radians: finite(radians),
         }
     }
 

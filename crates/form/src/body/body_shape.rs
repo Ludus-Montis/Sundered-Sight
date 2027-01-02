@@ -72,6 +72,8 @@ impl BodyShape {
     /// # Errors
     /// - [`BodyShapeError::PoseDoesNotFit`] if the pose hasn't one turn for each part after
     ///   the root.
+    /// - [`BodyShapeError::ParentNotBefore`] never, as `new` checks; it stands for a broken
+    ///   shape rather than a part placed wrongly.
     pub fn place(&self, pose: &Pose) -> Result<Placements, BodyShapeError> {
         let turns = pose.turns();
         if turns.len() + 1 != self.parts.len() {
@@ -82,12 +84,13 @@ impl BodyShape {
         }
         let mut placed = Vec::with_capacity(self.parts.len());
         placed.push(pose.root());
-        for (part, &turn) in self.parts.iter().skip(1).zip(turns) {
-            // Every part after the root has a parent before it (`new`), so it is always placed.
+        for (index, (part, &turn)) in self.parts.iter().skip(1).zip(turns).enumerate() {
+            // `new` gives every part after the root a parent before it, so this never fails; if
+            // it did, a broken shape would be an error, not a part placed at the root.
             let parent = part
                 .parent
                 .and_then(|parent| placed.get(parent.index()).copied())
-                .unwrap_or(pose.root());
+                .ok_or(BodyShapeError::ParentNotBefore(PartId::new(index + 1)))?;
             placed.push(Placement {
                 at: sum(parent.at, parent.turn.apply(part.joint)),
                 turn: turn.then(parent.turn),

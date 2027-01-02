@@ -127,6 +127,8 @@ impl Perception {
     ///
     /// Cost: a copy of the pose, one small allocation, when it is newer.
     fn feel_pose(&mut self, pose: &Pose, when: SimTime) {
+        // The body's belief is formed from the same observation before its pose is felt
+        // (`believe`), so it is always there; with none, there is no body to pose.
         let Some(&id) = self.beliefs_by_evidence.get(&Evidence::OwnBody) else {
             return;
         };

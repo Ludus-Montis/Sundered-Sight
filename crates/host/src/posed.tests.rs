@@ -1,5 +1,3 @@
-#![expect(clippy::expect_used, reason = "tests fail on invalid fixtures")]
-
 use form::{Placement, Pose};
 use quantities::{
     progress::Progress,
@@ -56,4 +54,13 @@ fn no_pose_sends_nothing() {
     posed.record(Some((BeliefId::new(1), &standing(1.0))));
     posed.record(None);
     assert_eq!(sent(&mut posed, 0.5), None);
+}
+
+#[test]
+fn a_body_changed_between_ticks_shows_its_latest_pose() {
+    let mut posed = Posed::default();
+    let one_joint = Pose::new(standing(0.8).root(), vec![Rotation::IDENTITY]);
+    posed.record(Some((BeliefId::new(1), &one_joint)));
+    posed.record(Some((BeliefId::new(1), &standing(1.0))));
+    assert_eq!(sent(&mut posed, 0.5), Some(1.0));
 }

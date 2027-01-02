@@ -250,6 +250,36 @@ fn a_pose_between_two_turns_each_joint_between() {
 }
 
 #[test]
+fn an_unturned_pose_fits_its_shape_with_no_turn() {
+    let shape = legs();
+    let pose = Pose::unturned(&shape);
+    let placed = shape.place(&pose).expect("an unturned pose fits its shape");
+    assert_near(at(&placed, 0), (0.0, 0.0, 0.0));
+    assert_near(at(&placed, 3), (0.1, 0.0, -0.45));
+    for index in 1..shape.parts().len() {
+        assert_eq!(pose.turn(part_id(index)), Some(Rotation::IDENTITY));
+    }
+}
+
+#[test]
+fn a_share_outside_the_way_is_held_to_its_ends() {
+    let from = rest();
+    let to = Pose::new(
+        Placement {
+            at: offset(0.0, 0.2, 1.0),
+            turn: Rotation::IDENTITY,
+        },
+        vec![about_east(90.0), Rotation::IDENTITY, Rotation::IDENTITY],
+    );
+    let mut between = rest();
+    for (share, end) in [(-0.5, &from), (f64::NAN, &from), (1.5, &to)] {
+        from.towards_into(&to, share, &mut between)
+            .expect("the poses fit each other");
+        assert_eq!(&between, end, "a share of {share} is held at its end");
+    }
+}
+
+#[test]
 fn poses_of_different_bodies_dont_mix() {
     let mut out = rest();
     let other = standing(1.0, vec![Rotation::IDENTITY; 5]);

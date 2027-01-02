@@ -16,7 +16,9 @@ struct Underfoot<'t> {
 }
 
 impl Ground for Underfoot<'_> {
-    /// Cost: one column read, O(h log h) for `h` stored heights there, and its surfaces listed.
+    /// Cost: one column read, O(h log h) in time for `h` stored heights there, and two small
+    /// allocations, its heights and its surfaces listed. The gait asks up to four a tick for
+    /// each creature, heel and toe of a landing foot and of a swinging one.
     fn ground_under(&self, at: WorldPosition) -> Option<WorldCoordinate> {
         let (lowest, highest) = (at.z.metres() - self.step, at.z.metres() + self.step);
         self.terrain

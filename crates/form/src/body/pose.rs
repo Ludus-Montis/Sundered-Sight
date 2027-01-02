@@ -1,4 +1,4 @@
-use super::{PartId, Placement, PoseError};
+use super::{BodyShape, PartId, Placement, PoseError};
 use quantities::spatial::{Rotation, WorldDisplacement};
 
 /// A body's pose (spec 0184, 4.2): where its root is, from its feet, and how each other part is
@@ -15,6 +15,18 @@ impl Pose {
         Pose { root, turns }
     }
 
+    /// A pose of `shape` with no joint turned, its root at the feet, unturned: the pose a figure
+    /// is drawn in before its first pose comes.
+    pub fn unturned(shape: &BodyShape) -> Pose {
+        Pose {
+            root: Placement {
+                at: WorldDisplacement::ZERO,
+                turn: Rotation::IDENTITY,
+            },
+            turns: vec![Rotation::IDENTITY; shape.parts().len().saturating_sub(1)],
+        }
+    }
+
     /// Where the root is and how it is turned.
     pub fn root(&self) -> Placement {
         self.root
@@ -27,7 +39,7 @@ impl Pose {
         self.turns.get(index).copied()
     }
 
-    /// How many turns it holds: one for each part after the root.
+    /// Its turns: one for each part after the root, in order.
     pub(super) fn turns(&self) -> &[Rotation] {
         &self.turns
     }
@@ -48,6 +60,7 @@ impl Pose {
 
     /// The pose `share` of the way from this one to `other`, written into `into`, which must be
     /// of the same body: each joint turned that share of the way, the root moved and turned so.
+    /// The share is held to 0 to 1, a NaN taken as 0, so the blend never leaves the two poses.
     /// Writes into a pose kept for it, so blending allocates nothing.
     ///
     /// # Errors

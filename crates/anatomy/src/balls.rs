@@ -35,7 +35,7 @@ pub(crate) fn core_balls(part: &BodyPart, placement: Placement) -> Vec<Ball> {
             rounding: _,
         } => {
             let half = half_extents.map(quantities::spatial::WorldDistance::metres);
-            let centre = along.map(|a| a * core_length(part) / 2.0);
+            let centre = core_tip(part).map(|tip| tip / 2.0);
             filled(placement, centre, half)
         }
         Shape::Ellipsoid { radii } => ellipsoid(
@@ -44,6 +44,13 @@ pub(crate) fn core_balls(part: &BodyPart, placement: Placement) -> Vec<Ball> {
             radii.map(quantities::spatial::WorldDistance::metres),
         ),
     }
+}
+
+/// Where `part`'s core ends, from its joint in its own frame: as far along the part as its
+/// core runs.
+pub(crate) fn core_tip(part: &BodyPart) -> [f64; 3] {
+    let along = [part.along.x(), part.along.y(), part.along.z()];
+    along.map(|a| a * core_length(part))
 }
 
 /// How far `part`'s core runs from its joint along the part: a cone's length, a box's size
@@ -61,7 +68,9 @@ pub(crate) fn core_length(part: &BodyPart) -> f64 {
     }
 }
 
-/// The balls of `element`, on a part placed at `placement`.
+/// The balls of `element`, on a part placed at `placement`. Every element a plan builds is an
+/// ellipsoid (`assemble`), the only shape a body's surface elements take; any other shape would
+/// have no balls, so it would neither overlap nor reach, and none is ever built.
 pub(crate) fn element_balls(element: &Element, placement: Placement) -> Vec<Ball> {
     let at = [
         element.at.x_metres(),

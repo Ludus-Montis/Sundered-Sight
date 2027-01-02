@@ -1,5 +1,8 @@
 use super::{AccelerationError, Velocity};
-use crate::time::{SimDuration, TICKS_PER_SECOND};
+use crate::{
+    numeric::finite,
+    time::{SimDuration, TICKS_PER_SECOND},
+};
 
 /// How fast a velocity changes: a vector in metres per second per second, every part finite
 /// (spec 0184, 4.2: what a body leans by).
@@ -35,7 +38,7 @@ impl Acceleration {
             return Err(AccelerationError::NoTime);
         }
         let seconds = over.ticks() as f64 / TICKS_PER_SECOND as f64;
-        let part = |a: f64, b: f64| ((b - a) / seconds).clamp(-f64::MAX, f64::MAX);
+        let part = |a: f64, b: f64| finite((b - a) / seconds);
         Ok(Self {
             x: part(from.x(), to.x()),
             y: part(from.y(), to.y()),
