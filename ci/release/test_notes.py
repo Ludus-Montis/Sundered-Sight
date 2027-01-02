@@ -85,6 +85,11 @@ Co-authored-by: Someone <someone@example.invalid>
 
 * refactor(sim): keep the tuck as a typed quantity (#217)
 
+* feat: add a lip check
+
+A body's prose can start with a type's letters:
+features of the lip, fixed in place, perform the check.
+
 * docs: mark 4.1 built in the roadmap (#212)
 
 * test: answer the mutation reports (#218)
@@ -140,6 +145,9 @@ class StackedSquashNotes(unittest.TestCase):
         self.assertEqual(len(self.entries()), 5, self.notes)
         self.assertNotIn("Someone", self.notes)
         self.assertNotIn("red tests", self.notes)
+
+    def test_prose_that_starts_like_a_type_adds_no_line(self):
+        self.assertEqual(self.notes.count("Add a reset key"), 1, self.notes)
 
     def test_docs_and_test_prs_in_the_stack_stay_out(self):
         self.assertNotIn("roadmap", self.notes)
