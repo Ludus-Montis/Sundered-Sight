@@ -1,4 +1,6 @@
-use form::PlaceForm;
+use std::sync::Arc;
+
+use form::{BodyShape, PlaceForm, Pose};
 
 use super::{ContactPart, Feature, PerceivedPosition, PresenceNumber};
 
@@ -26,5 +28,15 @@ pub enum Noticed {
         position: PerceivedPosition,
         /// The cues the sense made out there: one per property it reaches.
         features: Vec<Feature>,
+    },
+    /// The observer's own body, as its body sense feels it (Decision 0184-14): the shape of its
+    /// parts and elements, shared rather than copied, its pose, and where its feet are.
+    Body {
+        /// Its parts and elements on their joint tree.
+        shape: Arc<BodyShape>,
+        /// How it is posed, in the world's axes from its feet.
+        pose: Pose,
+        /// Where its feet are.
+        position: PerceivedPosition,
     },
 }

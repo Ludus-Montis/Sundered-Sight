@@ -1,5 +1,5 @@
 // THROWAWAY until the owner chooses the jump (spec 0184, 4.1 point 3; R13): the trial's toggles
-// go then, and the charge is shown on the body's legs (4.2).
+// go then.
 //! The development line: the session's word on the build, the character and its trial,
 //! shown as it comes, top left; and the keys held, bottom left (spec 0184, 4.1 R13).
 

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use form::{PlaceForm, SampledVolume};
 use observation::{Noticed, Observation, PerceivedPosition};
 use quantities::time::SimTime;
@@ -64,8 +66,8 @@ impl BeliefRecord {
         }
     }
 
-    /// What a sense noticed of a presence or a place, as a belief's content: in 3a, exactly
-    /// what the sense reported. `None` for a contact.
+    /// What a sense noticed of a presence, a place or the character's own body, as a belief's
+    /// content: in 3a, exactly what the sense reported. `None` for a contact.
     fn content_of(noticed: &Noticed) -> Option<BeliefContent> {
         match noticed {
             Noticed::Presence {
@@ -73,6 +75,14 @@ impl BeliefRecord {
             } => Some(BeliefContent::Presence {
                 location: Self::location_of(*position),
                 features: features.clone(),
+                own_body: None,
+            }),
+            Noticed::Body {
+                shape, position, ..
+            } => Some(BeliefContent::Presence {
+                location: Self::location_of(*position),
+                features: Vec::new(),
+                own_body: Some(Arc::clone(shape)),
             }),
             Noticed::Place(form) => Some(BeliefContent::Place(form.clone())),
             Noticed::Contact { .. } => None,

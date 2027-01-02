@@ -77,7 +77,7 @@ impl Known {
         let (id, now) = match update {
             Update::Add(belief) | Update::Change(belief) => (belief.id, Held::of(&belief.content)),
             Update::Remove(id) => (*id, None),
-            Update::Development(_) => return,
+            Update::Development(_) | Update::Pose { .. } => return,
         };
         let was = self.held.remove(&id);
         if let Some(was) = &was {
@@ -154,7 +154,7 @@ impl Known {
             Update::Remove(id) => {
                 self.presences.remove(id);
             }
-            Update::Development(_) => {}
+            Update::Development(_) | Update::Pose { .. } => {}
         }
     }
 

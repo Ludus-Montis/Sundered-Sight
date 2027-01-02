@@ -10,10 +10,11 @@ fn every_sense_is_listed_once() {
         SenseKind::Sight => 0,
         SenseKind::Touch => 1,
         SenseKind::Echolocation => 2,
+        SenseKind::Body => 3,
     };
     for (at, &sense) in SenseKind::ALL.iter().enumerate() {
         assert_eq!(place(sense), at, "{sense:?} out of place in ALL");
     }
     let listed = SenseKind::ALL.map(place);
-    assert_eq!(listed, [0, 1, 2], "each sense once");
+    assert_eq!(listed, [0, 1, 2, 3], "each sense once");
 }

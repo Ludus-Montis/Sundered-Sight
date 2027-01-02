@@ -13,6 +13,7 @@ pub(crate) fn content_name(sense: SenseKind) -> &'static str {
         SenseKind::Sight => "sight",
         SenseKind::Touch => "touch",
         SenseKind::Echolocation => "echolocation",
+        SenseKind::Body => "body",
     }
 }
 

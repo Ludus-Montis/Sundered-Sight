@@ -6,6 +6,7 @@
 
 mod appearance_features;
 mod banding;
+mod body_sense;
 mod observer;
 mod region_watch;
 mod sense;
@@ -13,6 +14,7 @@ mod sight;
 mod touch;
 mod tracker;
 
+pub use body_sense::BodySense;
 pub use observer::observer_of;
 use region_watch::RegionWatch;
 pub use sense::Sense;
