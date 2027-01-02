@@ -54,13 +54,16 @@ commit_preprocessors = [
   { pattern = '(?m)[ \t]*\(#[0-9]+\)$', replace = "" },
 ]
 # The <!-- n --> prefixes order the sections; striptags removes them in the body.
+# Each type is matched whole, up to its scope, `!` or colon: a split line that isn't a
+# Conventional Commit keeps its commit's parse, so prose such as "features of …" would
+# otherwise repeat the header under `^feat`.
 commit_parsers = [
-  { message = "^feat", group = "<!-- 0 -->Added" },
-  { message = "^fix", group = "<!-- 3 -->Fixed" },
-  { message = "^perf", group = "<!-- 1 -->Changed" },
-  { message = "^refactor", group = "<!-- 1 -->Changed" },
-  { message = "^revert", group = "<!-- 2 -->Removed" },
-  { message = "^(docs|chore|ci|build|test|style)", skip = true },
+  { message = '^feat[(!:]', group = "<!-- 0 -->Added" },
+  { message = '^fix[(!:]', group = "<!-- 3 -->Fixed" },
+  { message = '^perf[(!:]', group = "<!-- 1 -->Changed" },
+  { message = '^refactor[(!:]', group = "<!-- 1 -->Changed" },
+  { message = '^revert[(!:]', group = "<!-- 2 -->Removed" },
+  { message = '^(docs|chore|ci|build|test|style)[(!:]', skip = true },
   # Trailers and other body lines: without this a split line keeps its commit's group.
   { message = ".*", skip = true },
 ]
