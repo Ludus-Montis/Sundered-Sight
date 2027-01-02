@@ -273,3 +273,44 @@ fn a_reset_keeps_the_body() {
         .expect("the place is free");
     assert_eq!(world.body_of(creature), Some(&body()));
 }
+
+// R22: a foot over a drop deeper than a step doesn't reach down for the ground below; the body
+// stays on the ledge it stands on (the owner's playtest: the legs "freak out" at an edge).
+
+/// The floor, with a ledge 2 m high north of the origin: its edge runs east and west.
+fn ledge() -> World {
+    let mut terrain = Terrain::new(distance(0.25)).expect("test spacing is valid");
+    for (from, to) in [
+        (at(-10.0, -10.0, -1.0), at(10.0, 10.0, 0.0)),
+        (at(-10.0, 0.0, 0.0), at(10.0, 10.0, 2.0)),
+    ] {
+        let bounds = WorldBounds::new(from, to).expect("test bounds are ordered");
+        terrain.fill(bounds, soil()).expect("the fill has volume");
+    }
+    World::new(terrain, materials())
+}
+
+#[test]
+fn a_foot_over_a_drop_keeps_to_the_ledge() {
+    let mut world = ledge();
+    let creature = world
+        .spawn_creature(at(5.0, 0.05, 2.0), body(), senses())
+        .expect("the ledge is free");
+    run(&mut world, 1);
+    let standing = pelvis_height(&world, creature);
+    let west = Direction::from_components(-1.0, 0.0, 0.0).expect("west is a direction");
+    world
+        .set_intent(creature, Intent::Move(west))
+        .expect("the creature takes intents");
+    for tick in 0..60 {
+        world.step();
+        let motion = world.motion_of(creature).expect("the creature moves");
+        assert!(motion.on_ground, "it walks along the ledge (tick {tick})");
+        let height = pelvis_height(&world, creature);
+        assert!(
+            height >= 0.9 * standing,
+            "its pelvis stands {height:.3} m above its feet, against {standing:.3} m standing: \
+             a foot over the drop doesn't pull it down (tick {tick})"
+        );
+    }
+}

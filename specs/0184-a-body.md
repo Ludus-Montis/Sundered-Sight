@@ -855,8 +855,13 @@ the camera follows; every presence is `Standing`, which a change moves.
   further for balance, R20), and not at all at a steady speed. [`speeding_up_leans_forward`, `a_turn_leans_in`, `a_steady_walk_doesnt_lean`]
 - A held jump's crouch deepens with the charge, to the flesh-limited depth at full, and in
   the air the feet lift by the tuck. [`the_crouch_deepens_with_the_charge`, `the_tuck_lifts_the_feet`]
-- A step up and down the dungeon's 0.5 m steps plants each foot on the ground under it.
-  [`steps_plant_each_foot_on_its_ground`]
+- Over a step (`anatomy/tests/steps.rs`, the owner's playtest of the figure): a swinging
+  foot's ankle stays above the ground under it, up a step and down; a planted foot stands on
+  the highest ground under it, heel to toe, never with its toes in a riser; and 0.3 s after
+  the last foot leaves the lower ground of a step up, the pelvis stands back within 1 cm of
+  its height walking on the level. [`a_swinging_foot_clears_the_ground_under_it`,
+  `a_planted_foot_stands_on_the_highest_ground_under_it`,
+  `after_a_step_up_the_pelvis_is_soon_back_at_its_height`]
 
 ##### R20: The refinement (`anatomy/tests/refine.rs`; Decision 0184-11)
 - It is on by default, can be turned off, and leaves a body balanced at rest as the start
@@ -879,6 +884,12 @@ the camera follows; every presence is `Standing`, which a change moves.
 - A push leans nothing in the pose that step. [`a_push_leans_nothing`]
 - A held jump's charge is readable, and shows in the pose. [`a_held_jump_charges`]
 - A reset keeps the body. [`a_reset_keeps_the_body`]
+- A foot over a drop deeper than a step doesn't reach down for the ground below: walking
+  along a 2 m ledge's edge, the pelvis stays within 90% of its standing height above the
+  feet (the owner's playtest: the legs snapped between the ledge and the floor). The ground
+  a foot stands on lies within a step of the capsule's feet, above or below; a foot with
+  none keeps to the capsule's height until 4.3's balance can tip the body over the edge.
+  [`a_foot_over_a_drop_keeps_to_the_ledge`]
 
 ##### R23: The content (`game/tests/content.rs`)
 - The character stands 1.8 m, its hips near 0.93 m, its capsule about 0.28 m round (the trunk leaned, point 5), and it

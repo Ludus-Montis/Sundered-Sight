@@ -17,7 +17,7 @@ mod support;
 use anatomy::{Role, Side, tuning};
 use support::{
     assert_close, body,
-    gait::{Flat, Input, Step, Tick, joint, run, run_with, side_index, tilt, turn, yaw},
+    gait::{Flat, Input, Tick, joint, run, run_with, side_index, tilt, turn, yaw},
 };
 
 const FEET: [Side; 2] = [Side::Left, Side::Right];
@@ -353,33 +353,4 @@ fn the_tuck_lifts_the_feet() {
         let lifted = ankle(&body, last, side).2 - ankle(&body, &standing[0], side).2;
         assert_close(lifted, body.tuck().metres(), 0.01);
     }
-}
-
-// R19: stepping up plants each foot on the ground under it.
-
-#[test]
-fn steps_plant_each_foot_on_its_ground() {
-    let body = body();
-    let (rise, standing) = (0.4, run(&body, &Flat, 1, |_| Input::default()));
-    let ankle_height = ankle(&body, &standing[0], Side::Left).2;
-    let walking = body.walking_speed().metres_per_second();
-    let ticks = run(
-        &body,
-        &Step { from_y: 1.0, rise },
-        120,
-        walking_north(walking),
-    );
-    let mut up = 0;
-    for tick in &ticks {
-        for side in FEET {
-            if let Some(spot) = tick.planted[side_index(side)] {
-                let ground = if spot.y.metres() >= 1.0 { rise } else { 0.0 };
-                assert_close(spot.z.metres() - ground, ankle_height, 1e-6);
-                if ground > 0.0 {
-                    up += 1;
-                }
-            }
-        }
-    }
-    assert!(up > 0, "it walked up onto the step");
 }
