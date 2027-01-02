@@ -573,8 +573,12 @@ the owner.
    short enough to stay inside (a shuffle) were set aside. And **it holds the lean** (choice
    A): its radius is worked out with the body leaned its most (10°, point 10) each way as
    well as with the arms swung, about 7 cm wider than round the upright figure. Capping the
-   sideways lean, or leaning about the chest with the hips thrown out, were set aside.
-   *Risks:* a lean or reach leaving the circle (guard: R21's test); toes seen in walls, and
+   sideways lean, or leaning about the chest with the hips thrown out, were set aside. One
+   settled in PR 6, on the real biped (owner, 2027-01-01): **the arms may reach out of it
+   too**: it holds the trunk, head and collarbones, leaned, about 0.28 m round for the
+   character, where holding the 0.79 m arms swung 30° and leaned took 0.6 m (hanging arms
+   0.41 m, swung 15° 0.47 m, both set aside). *Risks:* a lean or reach leaving the circle
+   (guard: R21's test); toes, hands and elbows seen in walls, and
    the character stopping short of walls (warning signs in play; 4.3 answers both); the
    radius jumping with the sliders (guard: tested against the dungeon's 2 m doors across
    their ranges).
@@ -709,17 +713,17 @@ Stacked on this spec's PR, each one step reviewable in a sitting, red tests firs
 | `Slider` | The sliders, one enum (Decisions 0184-10, 0184-12, 0184-13): `ShoulderWidth`, `HipWidth`, `WaistWidth`, `WaistHeight`, `LegLength`, `KneeHeight`, `ArmLength`, `ChestDepth`, `ChestSize`, `ChestSpread`, `ChestHeight`, `ChestProjection`, `BellySize`, `BellyHeight`, `SeatSize`, `SeatWidth`, `SeatProjection`, `UpperBack`, `ArmMuscle`, `ArmFat`, `LegMuscle`, `LegFat`, `MuscleQuality` |
 | `Build` | `Build::new(WorldDistance, Mass)`, every slider at 1; `with(self, Slider, f64) -> Build` |
 | `Body` | `Plan::build(&self, &Build) -> Result<Body, BuildError>`; `BuildError::OutOfRange { slider, value, low, high }`, a slider without a range held at 1; `BuildError::Unworkable`, for a build whose rest pose can't be placed or measured. `shape(&self) -> &Arc<BodyShape>`; `part(Role) -> Option<PartId>`; `mass`, `mass_of(PartId) -> Option<Mass>` (its elements' included, summing to the body's); `range_of(PartId) -> Option<JointRange>` (`flex`, `side`, `twist`, each a pair of `Angle`s, narrowed where flesh meets); `rest(&self) -> Pose`, standing with the soles at 0; `flexed(&self, &Pose, PartId, Angle) -> Pose`, one joint bent about its axis; `extent(&self, &Pose) -> Result<Extent, BodyShapeError>` (`lowest`, `highest`, `radius` from the upright through the feet); `overlaps(&self, &Pose) -> Result<Vec<(Piece, Piece)>, BodyShapeError>`, the shapes that overlap, neighbours' cores excepted (`Piece { part, element: Option<ElementKind> }`); from PR 4, `extent_of(&self, &Pose, &[PartId]) -> Result<Extent, BodyShapeError>`, how far those parts reach (the trunk and arms, which stay in the capsule while the legs stride out, point 5); from PR 5, `out_of_range(&self, &Pose) -> Result<Vec<PartId>, BodyShapeError>`, the joints turned past their range, and `centre_of_mass(&self, &Pose) -> Result<WorldDisplacement, BodyShapeError>`, from the feet |
-| The values a body gives (Decision 0184-13) | On `Body`: `height`, `capsule_radius` (round the standing figure leaned its most each way or upright, its arms hanging or swung, point 5), `step_height` (the knee's height), `leg_length` (the hip's), `tuck` (how far the tuck pose lifts the feet: knees bent to their range's most, thighs raised by half as much, so a knee that bends further lifts the feet further), `mantle_reach` (the upper chest's height), `strength: Force`, `walking_speed`, `running_speed: Speed`, `turn_rate: TurnRate`. The constants behind them in `anatomy::tuning` |
+| The values a body gives (Decision 0184-13) | On `Body`: `height`, `capsule_radius` (round the trunk, head and collarbones standing, leaned its most each way or upright, point 5), `step_height` (the knee's height), `leg_length` (the hip's), `tuck` (how far the tuck pose lifts the feet: knees bent to their range's most, thighs raised by half as much, so a knee that bends further lifts the feet further), `mantle_reach` (the upper chest's height), `strength: Force`, `walking_speed`, `running_speed: Speed`, `turn_rate: TurnRate`. The constants behind them in `anatomy::tuning` |
 | `Moving` | Plain data, the solver's input, filled by `game-sim` (Decision 0184-15 point 2): `at: WorldPosition`, where the capsule's feet are; `velocity`; `acceleration` (from the legs only, never a push); `facing`; `look: Option<Direction>`; `on_ground`; `running`; `charge: Option<f64>` (the jump's, 0 to 1); `rising: Option<f64>` (the tuck's share in the air) |
-| `Ground` | A trait `game-sim` implements from its terrain: `ground_under(&self, WorldPosition) -> Option<WorldCoordinate>`, the ground's top under a planned foot |
-| `Poser` | One creature's pose over time: `Poser::new(&Body)`; `next(&mut self, &Body, &Moving, &impl Ground, SimDuration) -> &Pose`, the intended pose this tick, in the world's axes from the capsule's feet, written into a pose it keeps (no allocation per tick); carried from tick to tick: its gait's feet, the smoothed lean, the head's turn towards the look and the pelvis's height (which rises at a rate), each tick's pose made afresh from them. `planted(&self) -> [Option<WorldPosition>; 2]`: where each foot's ankle is planted, left then right. From PR 5: `refining(bool)`, the whole-body rounds on or off (Decision 0184-11 point 4), on by default |
-| `tuning` | The constants behind the values and the pose, public: among them `HEAD_TURN_RATE: TurnRate` (the head's own rate, point 8), `LEAN_SHARE` (0.3, point 10), `LEAN_MOST` (10°), the gait's cadence, stride and step lift, and the refinement's `REFINING_ROUNDS` (4), `BALANCE_GAIN` and `BALANCE_SLACK` |
+| `Ground` | A trait `game-sim` implements from its terrain: `ground_under(&self, WorldPosition) -> Option<WorldCoordinate>`, the ground's top under a planned foot, asked from the capsule's height so a foot finds the ground a step up or down (in `game-sim`, the highest surface no more than a step above it) |
+| `Poser` | One creature's pose over time: `Poser::new(&Body)`; from PR 6, `pose(&self) -> &Pose`, the last tick's, or the rest pose before the first; `next(&mut self, &Body, &Moving, &impl Ground, SimDuration) -> &Pose`, the intended pose this tick, in the world's axes from the capsule's feet, written into a pose it keeps (no allocation per tick); carried from tick to tick: its gait's feet, the smoothed lean, the head's turn towards the look and the pelvis's height (which rises at a rate), each tick's pose made afresh from them. `planted(&self) -> [Option<WorldPosition>; 2]`: where each foot's ankle is planted, left then right. From PR 5: `refining(bool)`, the whole-body rounds on or off (Decision 0184-11 point 4), on by default |
+| `tuning` | The constants behind the values and the pose, public: among them `HEAD_TURN_RATE: TurnRate` (the head's own rate, point 8), `LEAN_SHARE` (0.3, point 10), `LEAN_MOST` (10°), the gait's cadence, stride and step lift, and the refinement's `REFINING_ROUNDS` (4), `BALANCE_GAIN` and `BALANCE_SLACK`; `TURN` set, in PR 6, so the character turns about once a second. `Role::is_trunk`, what the capsule holds |
 
 ##### `game_sim`
 | Item | Shape |
 |---|---|
 | `World::spawn_creature(&mut self, WorldPosition, Body, senses) -> Result<EntityId, SpawnError>` | Every creature has a body (owner, 2027-01-01: each form its own body): its `Physique` made from it (Decision 0184-13), never authored, and its pose made each step. `SpawnError::NoRoom` as before |
-| `World::body_of(&self, EntityId) -> Option<&Body>`, `World::pose_of(&self, EntityId) -> Option<&Pose>` | The creature's body and its intended pose after the last step; `None` for an unknown id. The actual pose equals it until 4.3 (Decision 0157-2 point 3) |
+| `World::body_of(&self, EntityId) -> Option<&Body>`, `World::pose_of(&self, EntityId) -> Option<&Pose>` | The creature's body and its intended pose after the last step; `None` for an unknown id. The actual pose equals it until 4.3 (Decision 0157-2 point 3). The pose leans from the velocity the legs alone would have given it, never pushed, carried beside the capsule's own (a push leans nothing). Posing costs about a quarter more a step in an unoptimised build (0.12 ms) |
 | `Capsule` | Made from the body: `height`, `radius`, `mass`, and `step_height` back as a field; `KNEE_SHARE` goes |
 | `Physique` | Made only from a body, `Physique::of(&Body, senses)`, read by `World::physique_of(EntityId)`; gains `legs`, `tuck` and `mantle_reach`. `LEG_SHARE`, `TUCK_SHARE` and `MANTLE_REACH_SHARE` go |
 | `World::charge_of(&self, EntityId) -> Option<f64>` | How far a held jump is charged, 0 to 1, for the pose |
@@ -751,7 +755,17 @@ name, `BodyPlan::build(&self, preset, WorldDistance, Mass, &[(Slider, f64)]) -> 
 BodyFileError>`, the preset's sliders under the ones given. `body_file::biped(WorldDistance,
 Mass, &[(Slider, f64)]) -> Result<Body, BodyFileError>` is the repository's own biped from
 that file, the male preset, for the headless crates' tests as a dev-dependency only
-(`ci/crate_boundaries.py`'s `DEV_ONLY_FOR`).
+(`ci/crate_boundaries.py`'s `DEV_ONLY_FOR`), and `repository_plan()` the file's plan; a
+`BodyPlan` gives `plan()` and `has_preset(&str)`; `slider_named(&str) -> Option<Slider>` names
+sliders as content does. As built in PR 6, the file gives `parts` in order, parents first, each
+with its `role`, `parent`, `core` (`cone` or `box`), `joint`, `along`, `bends_about`, `length`,
+`width`, `depth`, `mass`, `muscle`, `fat`, `limits` (`flex`, `side`, `twist` in degrees),
+`limited_by_flesh`, `sliders` (`{ slider: dimension }` or `[dimension, weight]`) and
+`elements`; a part or element marked `mirrored` is written for the right side and made for
+both, the left reflected (places across the middle, axes as turns, side and twist limits the
+other way). `sliders` gives each range, `presets` each preset's sliders. The sliders no
+dimension yet moves (`chest_spread`, `chest_height`, `chest_projection`, `belly_height`,
+`seat_width`, `seat_projection`: elements have no place to slide) have no range, so stay at 1.
 Every test body is the real biped from content, not an approximation (owner, 2027-01-01);
 `anatomy`'s rule tests alone build small plans in code, to test one rule apart from the
 human's numbers.
@@ -816,7 +830,8 @@ compile the client, so its red is seen in CI.
   [`strength_follows_muscle_and_its_quality`]
 - The turn rate falls as the body's resistance to turning grows. [`a_body_harder_to_turn_turns_slower`]
 - A fleshier leg tucks less. [`a_fleshier_leg_tucks_less`]
-- The capsule's radius holds the standing figure, wider for broader shoulders.
+- The capsule's radius holds the standing trunk, head and collarbones (point 5), wider for
+  broader shoulders.
   [`the_capsule_holds_the_standing_figure`]
 
 ##### R19: The exact start (`anatomy/tests/pose.rs`)
@@ -847,9 +862,9 @@ compile the client, so its red is seen in CI.
 - The same input gives the same pose. [`the_same_input_gives_the_same_pose`]
 
 ##### R21: Nothing passes through (`anatomy/tests/overlap.rs`; want 8)
-- Through a walk, a run, a strafe each way, the crouch and the tuck, nothing overlaps;
-  everything above the legs stays inside the capsule in every gait, and the whole body
-  standing, crouched and tucked (point 5). [`nothing_overlaps_in_any_gait`, `every_pose_stays_in_the_capsule`]
+- Through a walk, a run, a strafe each way, the crouch and the tuck, nothing overlaps; the
+  trunk, head and collarbones stay inside the capsule in every pose, the arms and legs
+  reaching past it until 4.3 (point 5). [`nothing_overlaps_in_any_gait`, `every_pose_stays_in_the_capsule`]
 
 ##### R22: The simulation keeps a body (`game-sim/tests/body.rs`)
 - A creature's capsule and movement values are its body's, and a different body moves
@@ -860,7 +875,7 @@ compile the client, so its red is seen in CI.
 - A reset keeps the body. [`a_reset_keeps_the_body`]
 
 ##### R23: The content (`game/tests/content.rs`)
-- The character stands 1.8 m, its hips near 0.93 m, its capsule about 0.24 m round, and it
+- The character stands 1.8 m, its hips near 0.93 m, its capsule about 0.28 m round (the trunk leaned, point 5), and it
   derives 1.5 m/s walking, 3.0 m/s running, about 500 N and about a turn a second, within 5%.
   [`the_character_moves_as_it_did`]
 - Its step is at least the dungeon's 0.5 m, and a full jump clears it by the margin (4.1

@@ -22,15 +22,16 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use anatomy::{Role, Side, Slider};
 use form::SenseKind;
 use game::{Content, ContentError, ContentParts, GameError, content_dir, session_starting};
 use game_sim::{
     materials::{Hardness, MaterialId, Materials, Substance},
     terrain::{Terrain, TerrainSample},
-    world::{Acuity, Capsule, Physique, SenseAbility},
+    world::{Acuity, Physique, SenseAbility, tuning::CLEARANCE_MARGIN},
 };
 use quantities::{
-    motion::{Force, Mass, Speed, TurnRate},
+    motion::Mass,
     spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 
@@ -72,8 +73,8 @@ const ROOM_FILE: &str = r#"{
   fills: [{ min: [0.0, 0.0, -1.0], max: [4.0, 4.0, 0.0], material: "rock" }],
   spaces: { entry: [1.0, 1.0, 0.0], far_side: [3.0, 3.0, 0.0] },
   character: {
-    start: "entry", height: 1.8, walking_speed: 1.5, running_speed: 3.0,
-    radius: 0.25, mass: 80.0, strength: 500.0, turn_rate: 1.0, air_steering: 0.3, push: 40.0,
+    start: "entry", body: { preset: "male", height: 1.8, mass: 80.0, sliders: { leg_muscle: 1.0 } },
+    air_steering: 0.3, push: 40.0,
     trial: { jump: "fixed", air_steering: true, weighted: false },
     senses: { touch: { acuity: 4 }, sight: { acuity: 3 } },
   },
@@ -149,14 +150,29 @@ fn pack(content: &Path, folder: &str, name: &str, files: &[(&str, &str)]) -> Pat
     for (file, text) in files {
         fs::write(dir.join(file), text).expect("written");
     }
+    // The body plan sits beside the room (spec 0184, 4.2): a pack with a room carries the
+    // repository's.
+    if files.iter().any(|(file, _)| *file == "room.json5") {
+        fs::write(dir.join("body.json5"), body_plan()).expect("written");
+    }
     dir
 }
 
+/// The repository's body plan (spec 0184, 4.2), which every test pack carries.
+fn body_plan() -> String {
+    fs::read_to_string(repository_content().join("base/body.json5")).expect("the plan is read")
+}
+
 /// A content folder of its own for `test`: one pack, `test_pack`, in `base/`, holding
-/// `materials.json5` and `room.json5`.
+/// `materials.json5`, `room.json5` and the repository's `body.json5`.
 fn folder(test: &str, materials: &str, room: &str) -> PathBuf {
     let content = fresh(test);
-    let files = [("materials.json5", materials), ("room.json5", room)];
+    let plan = body_plan();
+    let files = [
+        ("materials.json5", materials),
+        ("room.json5", room),
+        ("body.json5", plan.as_str()),
+    ];
     pack(&content, "base", "test_pack", &files);
     content
 }
@@ -192,7 +208,7 @@ fn the_entry_is_spec_0006s_room_with_a_door() {
     let ContentParts {
         world,
         spaces,
-        physique,
+        senses,
         ..
     } = parts();
     let terrain = world.terrain();
@@ -208,22 +224,11 @@ fn the_entry_is_spec_0006s_room_with_a_door() {
     );
     assert_eq!(spaces.get("entry"), Some(&at([2.5, 2.5, 0.0])));
     assert_eq!(
-        physique,
-        Physique {
-            capsule: Capsule {
-                height: distance(1.8),
-                radius: distance(0.25),
-                mass: Mass::from_kilograms(80.0).expect("test value is a mass"),
-            },
-            walking_speed: Speed::from_metres_per_second(1.5).expect("a speed"),
-            running_speed: Speed::from_metres_per_second(3.0).expect("a speed"),
-            strength: Force::from_newtons(500.0).expect("test value is a force"),
-            turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
-            senses: [SenseKind::Touch, SenseKind::Sight]
-                .into_iter()
-                .map(|sense| (sense, of_acuity(4)))
-                .collect(),
-        }
+        senses,
+        [SenseKind::Touch, SenseKind::Sight]
+            .into_iter()
+            .map(|sense| (sense, of_acuity(4)))
+            .collect()
     );
 }
 
@@ -421,9 +426,9 @@ fn invalid_rooms() -> [(&'static str, String, &'static str); 6] {
             "fill",
         ),
         (
-            "radius_below_zero",
-            ROOM_FILE.replace("radius: 0.25", "radius: -0.25"),
-            "radius",
+            "height_below_zero",
+            ROOM_FILE.replace("height: 1.8", "height: -1.8"),
+            "height",
         ),
         (
             "touch_acuity_of_no_bands",
@@ -473,26 +478,26 @@ fn invalid_developments() -> [(&'static str, String, &'static str); 4] {
 /// Spec 0184, 4.1 points 8 and 10: the body's mass, strength and turn rate.
 fn invalid_bodies() -> [(&'static str, String, &'static str); 4] {
     [
-        // Spec 0184, 4.1 point 14: a run no faster than the walk.
+        // Spec 0184, 4.2 point 2: a slider outside its range, by name.
         (
-            "running_slower_than_walking",
-            ROOM_FILE.replace("running_speed: 3.0", "running_speed: 1.0"),
-            "running speed",
+            "slider_out_of_range",
+            ROOM_FILE.replace("leg_muscle: 1.0", "leg_muscle: 9.0"),
+            "leg_muscle",
+        ),
+        (
+            "unknown_slider",
+            ROOM_FILE.replace("leg_muscle: 1.0", "tail_length: 1.0"),
+            "tail_length",
+        ),
+        (
+            "unknown_preset",
+            ROOM_FILE.replace("preset: \"male\"", "preset: \"centaur\""),
+            "centaur",
         ),
         (
             "no_mass",
             ROOM_FILE.replace("mass: 80.0", "mass: 0.0"),
             "mass",
-        ),
-        (
-            "negative_strength",
-            ROOM_FILE.replace("strength: 500.0", "strength: -1.0"),
-            "strength",
-        ),
-        (
-            "no_turn_rate",
-            ROOM_FILE.replace("turn_rate: 1.0", "turn_rate: 0.0"),
-            "turn rate",
         ),
     ]
 }
@@ -595,9 +600,9 @@ fn a_character_may_lack_a_sense() {
     let room = ROOM_FILE.replace(", sight: { acuity: 3 }", "");
     let dir = folder("a_character_may_lack_a_sense", MATERIALS, &room);
 
-    let physique = Content::load(&dir).expect("loads").into_parts().physique;
+    let senses = Content::load(&dir).expect("loads").into_parts().senses;
     assert_eq!(
-        physique.senses,
+        senses,
         [(SenseKind::Touch, of_acuity(4))].into_iter().collect(),
         "touch, and no sight"
     );
@@ -611,11 +616,8 @@ fn a_character_may_have_any_sense_there_is() {
     );
     let dir = folder("a_character_may_have_any_sense", MATERIALS, &room);
 
-    let physique = Content::load(&dir).expect("loads").into_parts().physique;
-    assert_eq!(
-        physique.senses.get(&SenseKind::Echolocation),
-        Some(&of_acuity(2))
-    );
+    let senses = Content::load(&dir).expect("loads").into_parts().senses;
+    assert_eq!(senses.get(&SenseKind::Echolocation), Some(&of_acuity(2)));
 }
 
 #[test]
@@ -1327,13 +1329,14 @@ fn jump_the_trench(hold: u32) -> (WorldPosition, (f64, f64)) {
     let ContentParts {
         mut world,
         spaces,
-        physique,
+        body,
+        senses,
         ..
     } = parts();
     let start = *spaces.get("trench").expect("the dungeon has a trench");
     let edges = trench_edges(world.terrain(), start);
     let id = world
-        .spawn_creature(start, physique)
+        .spawn_creature(start, body, senses)
         .expect("the space is free");
     let east = quantities::spatial::Direction::from_components(1.0, 0.0, 0.0).expect("a way");
     world
@@ -1382,13 +1385,14 @@ fn the_trench_steps_lead_out() {
     let ContentParts {
         mut world,
         spaces,
-        physique,
+        body,
+        senses,
         ..
     } = parts();
     let start = *spaces.get("trench").expect("the dungeon has a trench");
     let (near, _) = trench_edges(world.terrain(), start);
     let id = world
-        .spawn_creature(start, physique)
+        .spawn_creature(start, body, senses)
         .expect("the space is free");
     let way = |x, y| {
         game_sim::intent::Intent::Move(
@@ -1423,13 +1427,14 @@ fn the_trench_steps_lead_out() {
 fn a_jump_at_the_top_of_the_trench_stairs_stays_out_of_the_north_wall() {
     let ContentParts {
         mut world,
-        physique,
+        body,
+        senses,
         development,
         ..
     } = parts();
     let at = WorldPosition::new(coordinate(12.8), coordinate(5.96), coordinate(0.0));
     let id = world
-        .spawn_creature(at, physique)
+        .spawn_creature(at, body, senses)
         .expect("the floor is free");
     world.set_trial(id, development.trial).expect("it exists");
     let north_east = quantities::spatial::Direction::from_components(1.0, 1.0, 0.0).expect("a way");
@@ -1481,13 +1486,14 @@ fn the_build_is_read_from_beside_the_content() {
 fn walking_down_the_trench_stairs_beside_its_side_goes_on_down() {
     let ContentParts {
         mut world,
-        physique,
+        body,
+        senses,
         development,
         ..
     } = parts();
     let at = WorldPosition::new(coordinate(14.29), coordinate(6.59), coordinate(-0.25));
     let id = world
-        .spawn_creature(at, physique)
+        .spawn_creature(at, body, senses)
         .expect("the step is free");
     world.set_trial(id, development.trial).expect("it exists");
     let (x, y) = (226.0_f64.to_radians().sin(), 226.0_f64.to_radians().cos());
@@ -1509,10 +1515,11 @@ fn walking_down_the_trench_stairs_beside_its_side_goes_on_down() {
 /// every body's. The repository's character clears its step height with it...
 #[test]
 fn the_character_clears_its_step_with_the_margin() {
-    let physique = parts().physique;
+    let ContentParts { body, senses, .. } = parts();
+    let physique = Physique::of(&body, senses);
 
     let clears = physique.jump_clearance().metres();
-    let needs = game_sim::world::tuning::CLEARANCE_MARGIN * physique.capsule.step_height().metres();
+    let needs = CLEARANCE_MARGIN * physique.capsule.step_height.metres();
 
     assert!(
         clears >= needs,
@@ -1540,25 +1547,143 @@ fn a_body_too_weak_to_jump_its_step_loads() {
     let room = std::fs::read_to_string(pack.join("room.json5")).expect("the room");
     std::fs::write(
         pack.join("room.json5"),
-        room.replace("strength: 500.0", "strength: 300.0"),
+        room.replace("sliders: {", "sliders: { muscle_quality: 0.3, "),
     )
     .expect("written");
 
     let loaded = Content::load(&folder);
     std::fs::remove_dir_all(&folder).expect("tidied");
 
-    let physique = loaded.expect("a weak body loads").into_parts().physique;
-    assert!(physique.jump_clearance().metres() < physique.capsule.step_height().metres() * 1.25);
+    let ContentParts { body, senses, .. } = loaded.expect("a weak body loads").into_parts();
+    let physique = Physique::of(&body, senses);
+    assert!(physique.jump_clearance().metres() < physique.capsule.step_height.metres() * 1.25);
 }
 
-/// Spec 0184, 4.1 point 14 (answers #211's mutant): a run no faster than the walk still loads;
-/// only a slower one is refused.
+// Spec 0184 R23: the character's body from content (4.2 points 2, 6 and 12; Decisions 0184-10,
+// 0184-13): de Leva's plan, its presets, and the character's sliders in place of its values.
+
+fn within(actual: f64, expected: f64, share: f64) -> bool {
+    (actual - expected).abs() <= share * expected
+}
+
 #[test]
-fn a_run_as_fast_as_the_walk_loads() {
-    let room = ROOM_FILE.replace("running_speed: 3.0", "running_speed: 1.5");
-    let dir = folder("run_as_fast_as_the_walk", MATERIALS, &room);
+fn the_character_moves_as_it_did() {
+    let body = parts().body;
+    assert!((body.height().metres() - 1.8).abs() <= 1e-9, "stands 1.8 m");
+    assert!(
+        within(body.leg_length().metres(), 0.93, 0.05),
+        "hips near 0.93 m"
+    );
+    assert!(
+        within(body.capsule_radius().metres(), 0.28, 0.1),
+        "about 0.28 m round: the trunk, leaned (point 5)"
+    );
+    let walking = body.walking_speed().metres_per_second();
+    let running = body.running_speed().metres_per_second();
+    assert!(within(walking, 1.5, 0.05), "walks about 1.5 m/s: {walking}");
+    assert!(within(running, 3.0, 0.05), "runs about 3 m/s: {running}");
+    assert!(
+        within(body.strength().newtons(), 500.0, 0.05),
+        "pushes about 500 N"
+    );
+    assert!(
+        within(body.turn_rate().turns_per_second(), 1.0, 0.05),
+        "turns about once a second"
+    );
+}
 
-    let loaded = Content::load(&dir);
+#[test]
+fn the_character_still_takes_the_steps() {
+    let ContentParts { body, senses, .. } = parts();
+    let physique = Physique::of(&body, senses);
+    let step = physique.capsule.step_height.metres();
+    assert!(step >= 0.5, "it steps the dungeon's 0.5 m steps: {step}");
+    assert!(physique.jump_clearance().metres() >= CLEARANCE_MARGIN * step);
+}
 
-    assert!(loaded.is_ok(), "{:?}", loaded.err());
+/// de Leva (1996)'s male segment masses, as shares of the body's, each the sum of the parts the
+/// plan splits it into (spec 0184, 4.2 point 12).
+const DE_LEVA_MALE: [(&str, f64); 10] = [
+    ("head and neck", 0.0694),
+    ("upper trunk", 0.1596),
+    ("middle trunk", 0.1633),
+    ("lower trunk", 0.1117),
+    ("upper arm", 0.0271),
+    ("forearm", 0.0162),
+    ("hand", 0.0061),
+    ("thigh", 0.1416),
+    ("shank", 0.0433),
+    ("foot", 0.0137),
+];
+
+fn segment(name: &str) -> Vec<Role> {
+    let left = Side::Left;
+    match name {
+        "head and neck" => vec![Role::Head, Role::Neck],
+        "upper trunk" => vec![
+            Role::UpperChest,
+            Role::LowerChest,
+            Role::Collarbone(Side::Left),
+            Role::Collarbone(Side::Right),
+        ],
+        "middle trunk" => vec![Role::Abdomen],
+        "lower trunk" => vec![Role::Pelvis],
+        "upper arm" => vec![Role::UpperArm(left)],
+        "forearm" => vec![Role::Forearm(left)],
+        "hand" => vec![Role::Hand(left)],
+        "thigh" => vec![Role::Thigh(left)],
+        "shank" => vec![Role::Shin(left)],
+        "foot" => vec![Role::Foot(left), Role::Toes(left)],
+        other => panic!("{other} is no segment"),
+    }
+}
+
+#[test]
+fn the_splits_sum_back() {
+    let plan = parts().body_plan;
+    let mass = Mass::from_kilograms(80.0).expect("a mass");
+    let male = plan
+        .build("male", distance(1.8), mass, &[])
+        .expect("the male preset builds");
+    for (name, share) in DE_LEVA_MALE {
+        let weighed: f64 = segment(name)
+            .into_iter()
+            .map(|role| {
+                let part = male.part(role).expect("the biped has the part");
+                male.mass_of(part).expect("weighed").kilograms()
+            })
+            .sum();
+        assert!(
+            (weighed - share * 80.0).abs() <= 1e-6,
+            "{name}: its parts weigh {weighed} kg, de Leva's share {} kg",
+            share * 80.0
+        );
+    }
+}
+
+#[test]
+fn both_presets_build() {
+    let plan = parts().body_plan;
+    let mass = Mass::from_kilograms(70.0).expect("a mass");
+    let (male, female) = (
+        plan.build("male", distance(1.7), mass, &[])
+            .expect("male builds"),
+        plan.build("female", distance(1.7), mass, &[])
+            .expect("female builds"),
+    );
+    let share = |body: &anatomy::Body, role| {
+        body.mass_of(body.part(role).expect("a part"))
+            .expect("weighed")
+            .kilograms()
+            / 70.0
+    };
+    assert!(
+        share(&female, Role::Pelvis) > share(&male, Role::Pelvis),
+        "the female preset's pelvis carries more of its mass"
+    );
+    assert!(
+        plan.build("male", distance(1.7), mass, &[(Slider::LegMuscle, 9.0)])
+            .is_err(),
+        "a slider out of its range is refused"
+    );
 }

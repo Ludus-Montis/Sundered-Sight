@@ -26,6 +26,7 @@ CRATES = (
     "crates/senses",
     "crates/form",
     "crates/anatomy",
+    "crates/body-file",
     "crates/mesh-cases",
     "crates/surface",
     "crates/view",

@@ -13,6 +13,10 @@ game-sim = { path = "../game-sim" }
 observation = { path = "../observation" }
 quantities = { path = "../quantities" }
 
+# Spec 0184, 4.2: tests spawn the repository's own biped from content.
+[dev-dependencies]
+body-file = { path = "../body-file" }
+
 # A headless crate: game-sim's rules (Decision 0080). No panics, deterministic.
 # Tests are exempt from the panic lints through clippy.toml.
 [lints.rust]

@@ -71,6 +71,11 @@ impl Poser {
         }
     }
 
+    /// The pose the last tick made, or the rest pose before the first.
+    pub fn pose(&self) -> &Pose {
+        &self.pose
+    }
+
     /// Turns the whole-body refinement on or off, leaving the exact start; on by default.
     pub fn refining(&mut self, on: bool) {
         self.refining = on;

@@ -3,15 +3,16 @@
 //! towards the move at a rate.
 //!
 //! Written before the implementation. Every terrain here has a soil floor with its top at 0 m,
-//! spanning x and y from -10 m to 10 m, a grid spacing of 0.25 m. The body is the character's:
-//! 1.8 m tall, 0.25 m round, stepping 0.5 m, 80 kg, pushing with 500 N, walking at 1.5 m/s and
-//! turning a whole turn a second. Values that pass through a division or a square root are
-//! compared within `TOLERANCE`.
+//! spanning x and y from -10 m to 10 m, a grid spacing of 0.25 m. The body is the repository's
+//! biped from content, 1.8 m tall and 80 kg, its size, strength, speeds and turn rate its body's
+//! (spec 0184, 4.2; moved here from authored values, whose rules these tests keep). Values that
+//! pass through a division or a square root are compared within `TOLERANCE`.
 #![expect(
     clippy::expect_used,
     reason = "test helpers fail the test on invalid fixtures"
 )]
 
+use anatomy::{Body, Slider};
 use game_sim::materials::{
     Appearance, Fraction, Hardness, MaterialEntry, MaterialId, Materials, SrgbColour, Substance,
 };
@@ -19,25 +20,22 @@ use game_sim::{
     intent::Intent,
     terrain::Terrain,
     world::{
-        Acuity, Capsule, EntityId, GRAVITY, Motion, Physique, SenseAbility, SpawnError, Trial,
-        World, WorldError,
+        Acuity, EntityId, GRAVITY, Motion, Physique, SenseAbility, SpawnError, Trial, World,
+        WorldError,
         tuning::{BACKWARD_SHARE, SIDEWAYS_SHARE},
     },
 };
 use quantities::{
-    motion::{Force, Impulse, Mass, Speed, TurnRate},
+    motion::{Impulse, Mass},
     spatial::{Direction, WorldBounds, WorldCoordinate, WorldDistance, WorldPosition},
 };
 use sense_kind::SenseKind;
-use std::num::NonZeroU16;
+use std::{collections::BTreeMap, num::NonZeroU16};
 
 const TOLERANCE: f64 = 1e-9;
 const TICK: f64 = 1.0 / 30.0;
 const SPACING: f64 = 0.25;
 const MASS: f64 = 80.0;
-const STRENGTH: f64 = 500.0;
-const WALK: f64 = 1.5;
-const RUN: f64 = 3.0;
 
 fn materials() -> Materials {
     let substance = |hardness| Substance {
@@ -92,22 +90,39 @@ fn east() -> Direction {
     direction(1.0, 0.0, 0.0)
 }
 
-fn body(mass: f64) -> Physique {
+/// The repository's biped from content at `mass`, as strong at any mass: the muscle a heavier
+/// one gains is offset by its quality, so handling compares mass alone (spec 0184, 4.1 R3).
+fn body(mass: f64) -> Body {
+    body_file::biped(
+        distance(1.8),
+        Mass::from_kilograms(mass).expect("test value is a mass"),
+        &[(Slider::MuscleQuality, MASS / mass)],
+    )
+    .expect("the repository's biped builds")
+}
+
+fn senses() -> BTreeMap<SenseKind, SenseAbility> {
     let acuity = SenseAbility {
         acuity: Acuity::new(NonZeroU16::new(4).expect("4 is not zero")),
     };
-    Physique {
-        capsule: Capsule {
-            height: distance(1.8),
-            radius: distance(0.25),
-            mass: Mass::from_kilograms(mass).expect("test value is a mass"),
-        },
-        walking_speed: Speed::from_metres_per_second(WALK).expect("test value is a speed"),
-        running_speed: Speed::from_metres_per_second(3.0).expect("test value is a speed"),
-        strength: Force::from_newtons(STRENGTH).expect("test value is a force"),
-        turn_rate: TurnRate::from_turns_per_second(1.0).expect("test value is a turn rate"),
-        senses: [(SenseKind::Touch, acuity)].into_iter().collect(),
-    }
+    [(SenseKind::Touch, acuity)].into_iter().collect()
+}
+
+/// What the biped moves by, at the tests' mass (spec 0184, 4.2: from its body, never authored).
+fn physique() -> Physique {
+    Physique::of(&body(MASS), senses())
+}
+
+fn walk_speed() -> f64 {
+    physique().walking_speed.metres_per_second()
+}
+
+fn run_speed() -> f64 {
+    physique().running_speed.metres_per_second()
+}
+
+fn strength() -> f64 {
+    physique().strength.newtons()
 }
 
 fn fill(terrain: &mut Terrain, min: (f64, f64, f64), max: (f64, f64, f64)) {
@@ -128,7 +143,7 @@ fn floor(depth: f64) -> Terrain {
 fn spawned(terrain: Terrain, at_: WorldPosition, mass: f64) -> (World, EntityId) {
     let mut world = World::new(terrain, materials());
     let creature = world
-        .spawn_creature(at_, body(mass))
+        .spawn_creature(at_, body(mass), senses())
         .expect("the test spawns in free space");
     (world, creature)
 }
@@ -196,8 +211,8 @@ fn spawning_inside_solid_is_refused() {
     fill(&mut terrain, (2.0, -1.0, 0.0), (3.0, 1.0, 2.0));
     let mut world = World::new(terrain, materials());
 
-    let in_the_floor = world.spawn_creature(at(0.0, 0.0, -0.5), body(MASS));
-    let in_a_wall = world.spawn_creature(at(2.5, 0.0, 0.0), body(MASS));
+    let in_the_floor = world.spawn_creature(at(0.0, 0.0, -0.5), body(MASS), senses());
+    let in_a_wall = world.spawn_creature(at(2.5, 0.0, 0.0), body(MASS), senses());
 
     assert_eq!(in_the_floor, Err(SpawnError::NoRoom));
     assert_eq!(in_a_wall, Err(SpawnError::NoRoom));
@@ -216,7 +231,7 @@ fn a_body_spawned_on_the_floor_stands_at_once() {
 fn walking_speeds_up_by_its_strength_over_its_mass() {
     let (mut world, creature) = standing(floor(1.0));
     intend(&mut world, creature, Intent::Move(east()));
-    let each_tick = STRENGTH / MASS * TICK;
+    let each_tick = strength() / MASS * TICK;
 
     run(&mut world, 1);
     let after_one = speed(&world, creature);
@@ -225,9 +240,9 @@ fn walking_speeds_up_by_its_strength_over_its_mass() {
     run(&mut world, 1);
 
     assert!(near(after_one, each_tick, TOLERANCE), "{after_one} m/s");
-    assert!(after_seven < WALK, "not yet at speed after 7 ticks");
+    assert!(after_seven < walk_speed(), "not yet at speed after 7 ticks");
     assert!(
-        near(speed(&world, creature), WALK, TOLERANCE),
+        near(speed(&world, creature), walk_speed(), TOLERANCE),
         "at speed after 8"
     );
 }
@@ -243,7 +258,11 @@ fn stopping_slows_by_the_same_push() {
     let after_one = speed(&world, creature);
     run(&mut world, 7);
 
-    assert!(near(after_one, WALK - STRENGTH / MASS * TICK, TOLERANCE));
+    assert!(near(
+        after_one,
+        walk_speed() - strength() / MASS * TICK,
+        TOLERANCE
+    ));
     assert!(near(speed(&world, creature), 0.0, TOLERANCE));
 }
 
@@ -256,7 +275,7 @@ fn a_heavier_body_is_slower_to_start() {
 
     assert!(near(
         speed(&world, creature),
-        STRENGTH / (2.0 * MASS) * TICK,
+        strength() / (2.0 * MASS) * TICK,
         TOLERANCE
     ));
 }
@@ -355,7 +374,7 @@ fn a_landed_body_feels_the_ground_underfoot() {
 /// Whether a body standing at `x` with the character's radius is clear of a face at `face`,
 /// approached from below x.
 fn short_of(face: f64, x: f64) -> bool {
-    x <= face - 0.25 + TOLERANCE
+    x <= face - physique().capsule.radius.metres() + TOLERANCE
 }
 
 #[test]
@@ -758,12 +777,18 @@ fn a_body_walks_slower_sideways_and_backwards_than_ahead() {
     let sideways = settled_speed_looking_north(1.0, 0.0);
     let back = settled_speed_looking_north(0.0, -1.0);
 
-    assert!(near(ahead, WALK, 1e-9), "ahead at walking speed: {ahead}");
     assert!(
-        near(sideways, WALK * SIDEWAYS_SHARE, 1e-9),
+        near(ahead, walk_speed(), 1e-9),
+        "ahead at walking speed: {ahead}"
+    );
+    assert!(
+        near(sideways, walk_speed() * SIDEWAYS_SHARE, 1e-9),
         "sideways: {sideways}"
     );
-    assert!(near(back, WALK * BACKWARD_SHARE, 1e-9), "backwards: {back}");
+    assert!(
+        near(back, walk_speed() * BACKWARD_SHARE, 1e-9),
+        "backwards: {back}"
+    );
 }
 
 #[test]
@@ -778,7 +803,7 @@ fn a_body_never_told_where_to_look_walks_at_full_speed_any_way() {
     run(&mut world, 30);
 
     assert!(
-        near(speed(&world, creature), WALK, 1e-9),
+        near(speed(&world, creature), walk_speed(), 1e-9),
         "facing its move, as before"
     );
 }
@@ -811,11 +836,11 @@ fn running_reaches_its_running_speed_by_the_same_strength() {
     run(&mut world, 40);
 
     assert!(
-        near(early, STRENGTH / MASS * 5.0 * TICK, 1e-9),
+        near(early, strength() / MASS * 5.0 * TICK, 1e-9),
         "speeding up by strength over mass: {early}"
     );
     assert!(
-        near(speed(&world, creature), RUN, 1e-9),
+        near(speed(&world, creature), run_speed(), 1e-9),
         "at its running speed"
     );
 }
@@ -829,7 +854,11 @@ fn running_sideways_is_slower_by_the_walks_share() {
 
     run(&mut world, 60);
 
-    assert!(near(speed(&world, creature), RUN * SIDEWAYS_SHARE, 1e-9));
+    assert!(near(
+        speed(&world, creature),
+        run_speed() * SIDEWAYS_SHARE,
+        1e-9
+    ));
 }
 
 #[test]
@@ -842,7 +871,7 @@ fn letting_go_of_the_run_walks_again() {
 
     run(&mut world, 45);
 
-    assert!(near(speed(&world, creature), WALK, 1e-9));
+    assert!(near(speed(&world, creature), walk_speed(), 1e-9));
 }
 
 #[test]
@@ -877,7 +906,7 @@ fn spawning_with_a_side_in_a_wall_is_refused() {
     fill(&mut terrain, (2.0, -3.0, 0.0), (3.0, 3.0, 3.0));
     let mut world = World::new(terrain, materials());
 
-    let spawned = world.spawn_creature(at(1.85, 0.0, 0.0), body(MASS));
+    let spawned = world.spawn_creature(at(1.85, 0.0, 0.0), body(MASS), senses());
 
     assert_eq!(
         spawned,

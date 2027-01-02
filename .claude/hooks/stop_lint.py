@@ -30,7 +30,7 @@ OTHER_WORKSPACES = ("engines/fyrox-spike/",)
 # the rest.
 SESSION_CRATES = {
     "api", "form", "game", "game-sim", "mesh-cases", "observation", "perception", "host", "quantities",
-    "sense-kind", "anatomy", "senses", "surface", "view",
+    "sense-kind", "anatomy", "body-file", "senses", "surface", "view",
 }  # the headless crates (Decision 0080)
 
 

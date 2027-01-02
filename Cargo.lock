@@ -2114,6 +2114,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "body-file"
+version = "0.1.0"
+dependencies = [
+ "anatomy",
+ "json5",
+ "quantities",
+ "serde",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2969,7 +2979,9 @@ dependencies = [
 name = "game"
 version = "0.1.0"
 dependencies = [
+ "anatomy",
  "api",
+ "body-file",
  "form",
  "game-sim",
  "host",
@@ -2985,6 +2997,9 @@ dependencies = [
 name = "game-sim"
 version = "0.1.0"
 dependencies = [
+ "anatomy",
+ "body-file",
+ "form",
  "libm",
  "quantities",
  "sense-kind",
@@ -3256,7 +3271,9 @@ dependencies = [
 name = "host"
 version = "0.1.0"
 dependencies = [
+ "anatomy",
  "api",
+ "body-file",
  "form",
  "game-sim",
  "libm",
@@ -5173,6 +5190,7 @@ version = "0.1.0"
 name = "senses"
 version = "0.1.0"
 dependencies = [
+ "body-file",
  "form",
  "game-sim",
  "observation",

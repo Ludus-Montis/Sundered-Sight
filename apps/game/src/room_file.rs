@@ -1,10 +1,11 @@
 //! `room.json5`: the terrain's spacing and fills, and the character's place and body
 //! (Decision 0109-1).
 
+use form::SenseKind;
 use game_sim::{
     materials::Materials,
     terrain::{Terrain, TerrainError},
-    world::Physique,
+    world::SenseAbility,
 };
 use host::Development;
 use quantities::spatial::{WorldBounds, WorldCoordinate, WorldDistance, WorldPosition};
@@ -12,8 +13,8 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 
 use crate::{
-    body_file,
     categories::{self, Count, category},
+    character_file,
     file_error::FileError,
     labelled,
     naming::reference,
@@ -43,17 +44,9 @@ struct FillFile {
 pub(crate) struct CharacterFile {
     /// The space it starts in, by name.
     pub(crate) start: String,
-    pub(crate) height: f64,
-    pub(crate) walking_speed: f64,
-    /// How fast it runs, in metres a second, no slower than its walk (spec 0184, 4.1 point 14).
-    pub(crate) running_speed: f64,
-    pub(crate) radius: f64,
-    /// Its mass in kilograms, above zero (spec 0184, 4.1 point 8).
-    pub(crate) mass: f64,
-    /// How hard its legs push, in newtons, not negative.
-    pub(crate) strength: f64,
-    /// How fast it turns, in turns a second, above zero (spec 0184, 4.1 point 7).
-    pub(crate) turn_rate: f64,
+    /// Its body: a preset of the pack's body plan, its height, mass and sliders (spec 0184,
+    /// 4.2); everything it moves by comes from it.
+    pub(crate) body: BodyFile,
     // THROWAWAY until 4.3's hits and the owner's choice of jump (spec 0184, 4.1 points 3, 4).
     /// Steering in the air when the trial turns it on, a share of the walking speed, 0 to 1.
     pub(crate) air_steering: f64,
@@ -67,6 +60,18 @@ pub(crate) struct CharacterFile {
     /// Its background by category: none knows no kind (spec 0130, 3b.3b settled point 3).
     #[serde(default, deserialize_with = "labelled::entries")]
     background: Vec<(String, GivenFile)>,
+}
+
+/// A character's body as content gives it: a preset of the plan, built at a height in metres and
+/// a mass in kilograms, with sliders by their snake-case names over the preset's.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct BodyFile {
+    pub(crate) preset: String,
+    pub(crate) height: f64,
+    pub(crate) mass: f64,
+    #[serde(default)]
+    pub(crate) sliders: BTreeMap<String, f64>,
 }
 
 /// What a character's background gives for one category: one element's label for a core
@@ -106,7 +111,9 @@ pub(crate) struct Room {
     pub(crate) start: String,
     /// What the development commands use (THROWAWAY, spec 0184, 4.1 points 3 and 4).
     pub(crate) development: Development,
-    pub(crate) physique: Physique,
+    /// The character's body, to build from the pack's plan, and its senses.
+    pub(crate) body: BodyFile,
+    pub(crate) senses: BTreeMap<SenseKind, SenseAbility>,
     /// The character's background: each element's category and full label.
     pub(crate) background: Vec<(&'static str, String)>,
 }
@@ -129,8 +136,9 @@ pub(crate) fn read(text: &str, pack: &str, materials: &Materials) -> Result<Room
         background: background(pack, &character.background)?,
         spaces: spaces(&file.spaces, &character.start)?,
         start: character.start.clone(),
-        development: body_file::development(character)?,
-        physique: body_file::physique(character)?,
+        development: character_file::development(character)?,
+        body: character.body.clone(),
+        senses: character_file::senses(character)?,
     })
 }
 

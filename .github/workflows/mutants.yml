@@ -20,6 +20,7 @@ on:
       - crates/senses/src/**
       - crates/form/src/**
       - crates/anatomy/src/**
+      - crates/body-file/src/**
       - crates/surface/src/**
       - crates/view/src/**
       - crates/perception/src/**
@@ -82,7 +83,7 @@ jobs:
           if [ -f diff.txt ]; then in_diff=(--in-diff diff.txt); fi
           # Exit 2 (missed) and 3 (timed out) are advisory; the report reads every code.
           set +e
-          cargo mutants --package game-sim --package quantities --package sense-kind --package anatomy --package observation \
+          cargo mutants --package game-sim --package quantities --package sense-kind --package anatomy --package body-file --package observation \
             --package senses --package form --package surface --package view --package perception --package api --package host --package game \
             --no-shuffle "${in_diff[@]}"
           echo "code=$?" >> "$GITHUB_OUTPUT"
