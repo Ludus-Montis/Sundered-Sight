@@ -988,6 +988,27 @@ Settled one question at a time, from the open list below.
    warned (guard: wants 1 to 3 first); the extras never cut (guard: the PR list names where
    they move out); the hands clashing with 4.4's grip (guard: they use the intended pose's
    reach, which 4.4 builds on).
+4. **Brought in from the open issues** (owner, 2027-01-02, all five):
+   - **Tumbling off an edge** (#238): a foot stepping into air tips the body over, limp until it
+     regains control of the fall; the step rung failing, in the core. It ends 4.2's keeping a
+     foot to the ledge.
+   - **The scramble** (#238, #201): onto a step at the top of the step height, a knee or a leg
+     onto the ledge and the arms pushing down; an extra, after the low ledge catch. The arms
+     push and bear weight; they don't hold on, which is the grip's.
+   - **A jump from mid-stride carries on from the stride** (#238): the push-off and the tuck
+     start from where the legs are; in the core's jump.
+   - **Foot friction from the surface's `slipperiness`** (#213, the grip alone): no wetness,
+     footwear or skill, which wait for #213 proper.
+   - **#239 fixed,** red test first, as the capsule's collision changes.
+
+   Closed by 4.3: #51, #53; #57 closed or trimmed to what 4.2 left. Left out: bracing and wall
+   jumps (#214, the brace rung after 4.3), the rest of #238 (the alive pass, after 4.3), the
+   ground felt underfoot (#60, asked within touch by part), the posing tool (#227, raised if
+   get-up poses are tuned by relaunching). *Risks:* the scramble growing into half a mantle
+   (warning sign: the arms having to hold on; guard: an extra, past the cut); friction muddling
+   the balance tuning (warning sign: wants 1 red on one material; then friction clamped to a
+   range until #213); tumbling on ordinary step-downs (guard: the step rung's one rule, tested
+   on the trench's steps).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
