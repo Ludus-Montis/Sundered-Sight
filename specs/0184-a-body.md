@@ -967,6 +967,16 @@ Settled one question at a time, from the open list below.
    any Rapier code, and a scripted engine implements it for `game-sim`'s tests. *Risks:* in
    Decision 0184-17's premortem (chiefly the trait coming out Rapier-shaped; guarded by writing
    it first).
+2. **The world holds the engine, as a `Box<dyn Physics>`** (owner, 2027-01-02, choice A):
+   `World` is built with an engine (the scripted one in `game-sim`'s tests, `physics-rapier`
+   where the session is built) and steps it inside its own step, so all truth stays in one
+   object for determinism and reseeding (#158). One indirect call per trait method per tick,
+   unmeasurable beside the step; nothing allocated after setup. The trait stays object-safe.
+   Rejected: `World<P: Physics>` (the parameter spreads to everything holding a world) and the
+   host holding it (truth split across two objects that must travel together). *Risks:* the
+   trait bending to stay object-safe (warning sign: `where Self: Sized`; then plain-data types
+   in its place); code reaching through the box for Rapier's state (warning sign: a downcast or
+   `as_any`; guard: debug views as facts through the trait).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
