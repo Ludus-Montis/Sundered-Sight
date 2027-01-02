@@ -290,27 +290,36 @@ fn ledge() -> World {
     World::new(terrain, materials())
 }
 
-#[test]
-fn a_foot_over_a_drop_keeps_to_the_ledge() {
+/// The pelvis's height above the feet each tick of a second's walk west along the ledge,
+/// `north` of its edge.
+fn walking_the_ledge(north: f64) -> Vec<f64> {
     let mut world = ledge();
     let creature = world
-        .spawn_creature(at(5.0, 0.05, 2.0), body(), senses())
+        .spawn_creature(at(5.0, north, 2.0), body(), senses())
         .expect("the ledge is free");
-    run(&mut world, 1);
-    let standing = pelvis_height(&world, creature);
     let west = Direction::from_components(-1.0, 0.0, 0.0).expect("west is a direction");
     world
         .set_intent(creature, Intent::Move(west))
         .expect("the creature takes intents");
-    for tick in 0..60 {
-        world.step();
-        let motion = world.motion_of(creature).expect("the creature moves");
-        assert!(motion.on_ground, "it walks along the ledge (tick {tick})");
-        let height = pelvis_height(&world, creature);
+    (0..30)
+        .map(|tick| {
+            world.step();
+            let motion = world.motion_of(creature).expect("the creature moves");
+            assert!(motion.on_ground, "it walks along the ledge (tick {tick})");
+            pelvis_height(&world, creature)
+        })
+        .collect()
+}
+
+#[test]
+fn a_foot_over_a_drop_keeps_to_the_ledge() {
+    let clear = walking_the_ledge(3.0);
+    let edge = walking_the_ledge(0.05);
+    for (tick, (edge, clear)) in edge.iter().zip(&clear).enumerate() {
         assert!(
-            height >= 0.9 * standing,
-            "its pelvis stands {height:.3} m above its feet, against {standing:.3} m standing: \
-             a foot over the drop doesn't pull it down (tick {tick})"
+            (edge - clear).abs() <= 0.01,
+            "walking the edge, its pelvis stands {edge:.3} m above its feet, against {clear:.3} \
+             m clear of it: a foot over the drop doesn't pull it down (tick {tick})"
         );
     }
 }

@@ -885,8 +885,9 @@ the camera follows; every presence is `Standing`, which a change moves.
 - A held jump's charge is readable, and shows in the pose. [`a_held_jump_charges`]
 - A reset keeps the body. [`a_reset_keeps_the_body`]
 - A foot over a drop deeper than a step doesn't reach down for the ground below: walking
-  along a 2 m ledge's edge, the pelvis stays within 90% of its standing height above the
-  feet (the owner's playtest: the legs snapped between the ledge and the floor). The ground
+  along a 2 m ledge's edge, the pelvis stands within 1 cm of where the same walk clear of the
+  edge puts it, tick by tick (the owner's playtest: the legs snapped between the ledge and the
+  floor). The ground
   a foot stands on lies within a step of the capsule's feet, above or below; a foot with
   none keeps to the capsule's height until 4.3's balance can tip the body over the edge.
   [`a_foot_over_a_drop_keeps_to_the_ledge`]
