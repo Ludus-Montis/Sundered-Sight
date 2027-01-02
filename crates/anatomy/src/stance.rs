@@ -2,7 +2,10 @@
 //! at a height every foot can reach, each leg solved to its foot, the arms swinging against
 //! the legs; in the air, the tuck by its share.
 
-use quantities::spatial::Rotation;
+use quantities::{
+    spatial::{Angle, Rotation},
+    time::TimeSpan,
+};
 
 use crate::{
     Ground, Moving,
@@ -12,7 +15,7 @@ use crate::{
     stepping::Stepping,
     tuning::{ARM_GAIT, ARM_SWING, MOST_REACH, MOVING},
     turns::{relative, want, want_arm},
-    vector::{Vector, about, add, dot, heading, less, turned},
+    vector::{Vector, about, add, dot, heading, less, point, turned},
 };
 
 /// How the feet stand this tick, from the gait's step.
@@ -31,14 +34,14 @@ pub(crate) enum Footing {
     },
 }
 
-/// This tick's step of the gait, `seconds` long, the hips facing `hips`: taken once a tick,
+/// This tick's step of the gait, `tick` long, the hips facing `hips`: taken once a tick,
 /// however often the legs are then posed.
 pub(crate) fn footing(
     rig: &Rig,
     gait: &mut Gait,
     moving: &Moving,
     ground: &impl Ground,
-    (hips, seconds): (f64, f64),
+    (hips, tick): (f64, TimeSpan),
 ) -> Footing {
     let Some(legs) = rig.legs.as_ref() else {
         return Footing::Legless;
@@ -49,22 +52,17 @@ pub(crate) fn footing(
             rising: moving.rising.unwrap_or(0.0).clamp(0.0, 1.0),
         };
     }
-    let at = [
-        moving.at.x.metres(),
-        moving.at.y.metres(),
-        moving.at.z.metres(),
-    ];
-    let velocity = [moving.velocity.x(), moving.velocity.y()];
     let stepping = Stepping {
         legs,
-        at,
-        velocity,
-        heading: hips,
+        at: moving.at,
+        velocity: moving.velocity,
+        heading: Angle::from_radians(hips).unwrap_or(Angle::ZERO),
         ground,
     };
-    let feet = gait.step(&stepping, seconds);
-    let [east, north] = velocity;
-    let share = if east.hypot(north) > MOVING || feet.iter().any(|foot| !foot.planted) {
+    let feet = gait.step(&stepping, tick);
+    let at = point(moving.at);
+    let moves = stepping.speed().metres_per_second() > MOVING;
+    let share = if moves || feet.iter().any(|foot| !foot.planted) {
         MOST_REACH
     } else {
         1.0
@@ -117,11 +115,11 @@ impl Limbs<'_> {
     ) {
         for ((side, leg), foot) in legs.iter().enumerate().zip(feet.iter().copied()) {
             let hip = add([0.0, 0.0, height], turned(pelvis, leg.hip));
-            let ankle = less(foot.at, at);
+            let ankle = less(point(foot.at), at);
             let (thigh, bend) = reach(leg, hip, ankle, (forward(hips), leg.longest() * share));
             want(self.wanted, leg.thigh, thigh);
             relative(self.turns, leg.shin, about(leg.axis, bend));
-            want(self.wanted, leg.foot, heading(foot.heading));
+            want(self.wanted, leg.foot, heading(foot.heading.radians()));
             let [_, _, drop] = less(hip, ankle);
             let ahead = dot(less(ankle, hip), forward(hips));
             let swing = -ARM_GAIT * libm::atan2(ahead, drop) - crouch * ARM_SWING.to_radians();
@@ -165,7 +163,7 @@ fn held(
 ) -> f64 {
     let bounds = |leg: &Leg, foot: &Placed| {
         let hip = turned(pelvis, leg.hip);
-        let ankle = less(foot.at, at);
+        let ankle = less(point(foot.at), at);
         let [x, y, z] = less(ankle, hip);
         let (low, high) = heights(x.hypot(y), leg.shortest(), leg.longest() * share);
         (z + low, z + high)

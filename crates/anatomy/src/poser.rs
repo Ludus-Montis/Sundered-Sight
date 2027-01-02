@@ -4,8 +4,8 @@
 
 use form::{Placement, Pose};
 use quantities::{
-    spatial::{Rotation, WorldCoordinate, WorldPosition},
-    time::SimDuration,
+    spatial::{Rotation, WorldPosition},
+    time::{SimDuration, TimeSpan},
 };
 
 use crate::{
@@ -83,15 +83,7 @@ impl Poser {
 
     /// Where each foot's ankle is planted, left then right; `None` for a foot off the ground.
     pub fn planted(&self) -> [Option<WorldPosition>; 2] {
-        self.gait.planted().map(|at| {
-            let [x, y, z] = at?;
-            let coordinate = |metres| WorldCoordinate::from_metres(metres).ok();
-            Some(WorldPosition::new(
-                coordinate(x)?,
-                coordinate(y)?,
-                coordinate(z)?,
-            ))
-        })
+        self.gait.planted()
     }
 
     /// The intended pose this tick, `tick` long, for `body` moving as `moving` says over
@@ -130,7 +122,7 @@ impl Poser {
             &mut self.gait,
             moving,
             ground,
-            (frame.hips, seconds),
+            (frame.hips, TimeSpan::of(tick)),
         );
         let mut height = self.shape(&footing, &frame, lean, false);
         if self.refining {
