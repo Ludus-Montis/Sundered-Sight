@@ -10,6 +10,8 @@
 )]
 #![allow(dead_code, reason = "each test file uses some of the support")]
 
+pub mod gait;
+
 use anatomy::{
     Body, Build, CoreKind, Dimension, ElementKind, JointLimits, Limited, Plan, PlanElement,
     PlanPart, Role, Side, Slider, SliderRange, SliderUse,
@@ -126,7 +128,7 @@ fn side_parts(side: Side) -> Vec<PlanPart> {
     let mut thigh = hanging(
         Role::Thigh(side),
         Role::Pelvis,
-        [0.06 * x, 0.0, 0.0],
+        [0.065 * x, 0.0, 0.0],
         0.245,
         0.045,
         0.10,
