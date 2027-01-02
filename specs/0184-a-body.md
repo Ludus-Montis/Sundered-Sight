@@ -1031,6 +1031,13 @@ Settled one question at a time, from the open list below.
    the tick a contact changed, and only then the balance rule at the physics rate); limbs
    jerking at 30 Hz (guard: target velocities); the inner rate leaking into the trait (warning
    sign: a `substeps` field; guard: each engine owns it).
+7. **`physics-rapier` runs Rapier's f64 build** (owner, 2027-01-02, choice A; Decision 0184-3
+   point 3): `rapier3d-f64`, the width of `quantities`, so the boundary is a plain copy with no
+   local frame. 10 to 15% over f32 in Decision 0184-4's spike (0.060 against 0.054 ms a tick
+   for two figures). Rejected: f32 in a local frame around the active area (conversion and
+   frame shifts, a second place for determinism to slip). *Risks:* too slow with many bodies
+   in contact, or mesh rebuilds hitching (warning sign: the dungeon measurement; then f32 with
+   a local frame, in `physics-rapier` alone).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
