@@ -81,12 +81,13 @@ pub(crate) fn want_arm(
 }
 
 /// Every part's turn from its parent into `turns`, and in the world into `world`: a wanted
-/// world turn made relative, or its own turn carried down from its parent. Linear in the parts.
+/// world turn made relative, or its own turn carried down from its parent; `within`, each
+/// joint the rig limits held to its range. Linear in the parts.
 pub(crate) fn resolve(
     rig: &Rig,
     wanted: &[Option<Rotation>],
     (turns, world): (&mut [Rotation], &mut [Rotation]),
-    root: Rotation,
+    (root, within): (Rotation, bool),
 ) {
     if let Some(first) = world.first_mut() {
         *first = root;
@@ -103,12 +104,12 @@ pub(crate) fn resolve(
         let (Some(turn), Some(world)) = (turns.get_mut(index - 1), world.get_mut(index)) else {
             continue;
         };
-        if let Some(wanted) = wanted {
-            *turn = wanted.then(parent.inverse());
-            *world = wanted;
-        } else {
-            *world = turn.then(parent);
+        let mut relative = wanted.map_or(*turn, |wanted| wanted.then(parent.inverse()));
+        if within && let Some(Some((axes, range))) = rig.limits.get(index) {
+            relative = axes.within(relative, range);
         }
+        *turn = relative;
+        *world = relative.then(parent);
     }
 }
 
@@ -127,7 +128,7 @@ pub(crate) fn leaned(rig: &Rig, lean: [f64; 2], swing: f64) -> Pose {
         want(&mut wanted, leg.thigh, Rotation::IDENTITY);
         want(&mut wanted, leg.foot, Rotation::IDENTITY);
     }
-    resolve(rig, &wanted, (&mut turns, &mut world), root);
+    resolve(rig, &wanted, (&mut turns, &mut world), (root, false));
     let at = Placement {
         at: displacement([0.0, 0.0, rig.standing]),
         turn: root,
