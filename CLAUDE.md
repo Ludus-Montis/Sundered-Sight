@@ -38,6 +38,10 @@ code. Each step, the owner says who writes the tests and who writes the implemen
 - **Size:** in the headless crates, at most 40 lines per function and 300 per source file
   (test files exempt); `clippy.toml` and `ci/size_check.py` check them (Decisions 0006,
   0080).
+- **One public type per file** (Decision 0242): in the headless crates, a source file
+  declares at most one `pub` struct, enum or trait, error enums included, and is named after
+  it in snake case. `pub(crate)` and private types may sit beside the code they serve; test
+  files are exempt.
 - **DRY and SOLID.** Each rule lives in one place; each function, type and module does one
   thing its name says. A Claude review in CI judges them when a PR is ready for review
   (Decision 0007): one comment and an advisory `ai-review:` label.
