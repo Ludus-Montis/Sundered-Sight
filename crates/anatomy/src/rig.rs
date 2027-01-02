@@ -7,9 +7,10 @@ use quantities::spatial::Rotation;
 use crate::{
     JointRange, Role, Side,
     balance::{Points, centre, positions},
+    balls::core_length,
     joints::Axes,
     tuning::LOOK_SPINE_SHARE,
-    vector::{Vector, about, add, length, less, of, turned},
+    vector::{Vector, about, add, length, less, of, scaled, turned},
 };
 
 /// A leg: its three parts, its joints, its knee's range and where its ankle stands at rest.
@@ -33,6 +34,8 @@ pub(crate) struct Leg {
     /// The ankle at rest, east and north of the pelvis, and its height.
     pub(crate) stance: [f64; 2],
     pub(crate) ankle_height: f64,
+    /// The foot's far end at rest, east and north of its ankle: where its toes are.
+    pub(crate) toe: [f64; 2],
 }
 
 impl Leg {
@@ -219,9 +222,12 @@ fn leg(body: &Parts, side: Side) -> Option<Leg> {
     };
     let placed = body.shape.place(body.rest).ok()?;
     let root = of(body.rest.root().at);
-    let ankle = of(placed.get(foot)?.at);
+    let (ankle, turn) = (of(placed.get(foot)?.at), placed.get(foot)?.turn);
     let [east, north, _] = less(ankle, root);
     let [_, _, ankle_height] = ankle;
+    let part = body.shape.parts().get(foot.index())?;
+    let along = [part.along.x(), part.along.y(), part.along.z()];
+    let [toe_east, toe_north, _] = turned(turn, scaled(along, core_length(part)));
     Some(Leg {
         thigh,
         shin,
@@ -235,5 +241,6 @@ fn leg(body: &Parts, side: Side) -> Option<Leg> {
         hip_bend: flex(body.range_of(thigh)),
         stance: [east, north],
         ankle_height,
+        toe: [toe_east, toe_north],
     })
 }

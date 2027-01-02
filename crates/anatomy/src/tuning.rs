@@ -78,6 +78,10 @@ pub const MOVING: f64 = 0.05;
 pub const SETTLED: f64 = 0.02;
 /// How fast the pelvis rises back to its height, in m/s; it lowers at once.
 pub const PELVIS_RISE: f64 = 0.5;
+/// How long the pelvis takes to rise back by most of the way to its height, in seconds: it
+/// closes the gap at its share a second, never slower than `PELVIS_RISE`, so it follows a step
+/// up rather than sinking into it.
+pub const PELVIS_CATCH_UP: f64 = 0.1;
 /// How many rounds the whole-body refinement runs towards balance each tick (Decision
 /// 0184-11 point 5).
 pub const REFINING_ROUNDS: usize = 4;

@@ -15,7 +15,7 @@ use crate::{
     rig::Rig,
     stance::{Footing, Limbs, footing},
     trunk::Trunk,
-    tuning::{HIP_TURN, MOVING, PELVIS_RISE, REFINING_ROUNDS},
+    tuning::{HIP_TURN, MOVING, PELVIS_CATCH_UP, PELVIS_RISE, REFINING_ROUNDS},
     turns::{pelvis, resolve, want_trunk},
     vector::{Vector, bearing, displacement},
 };
@@ -120,9 +120,10 @@ impl Poser {
             hips: facing + self.hip_turn(moving, facing),
             look: self.trunk.look(&self.rig, moving, seconds),
             crouch,
-            ceiling: self
-                .height
-                .map_or(f64::MAX, |height| height + PELVIS_RISE * seconds),
+            ceiling: self.height.map_or(f64::MAX, |height| {
+                let rate = PELVIS_RISE.max((self.rig.standing - height) / PELVIS_CATCH_UP);
+                height + rate * seconds
+            }),
         };
         let footing = footing(
             &self.rig,
