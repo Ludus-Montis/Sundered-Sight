@@ -168,6 +168,17 @@ fn at_rest_parts_hang_from_their_joints() {
 }
 
 #[test]
+fn placements_list_every_part_in_order() {
+    let placed = legs().place(&rest()).expect("the rest pose fits");
+    let listed: Vec<_> = placed.iter().collect();
+    assert_eq!(listed.len(), legs().parts().len(), "every part is listed");
+    for (index, (part, placement)) in listed.into_iter().enumerate() {
+        assert_eq!(part, part_id(index), "in order");
+        assert_eq!(Some(placement), placed.get(part), "each where it is");
+    }
+}
+
+#[test]
 fn a_turn_moves_only_what_hangs_below() {
     // The first thigh raised a quarter turn forward, about east: its shin swings up in front.
     let raised = standing(

@@ -10,7 +10,7 @@ fn finest(finest: f64) -> Conditions {
 
 #[test]
 fn each_sense_takes_finer_as_better_and_a_tie_as_not() {
-    for sense in [SenseKind::Sight, SenseKind::Touch, SenseKind::Echolocation] {
+    for sense in SenseKind::ALL {
         let (fine, coarse) = (finest(0.125), finest(0.25));
         assert!(sense.better(fine, coarse), "{sense:?}: finer beats coarser");
         assert!(!sense.better(coarse, fine), "{sense:?}: coarser doesn't");

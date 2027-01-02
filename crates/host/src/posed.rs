@@ -57,3 +57,7 @@ impl Posed {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "posed.tests.rs"]
+mod tests;
