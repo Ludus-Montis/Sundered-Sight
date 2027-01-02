@@ -1017,6 +1017,20 @@ Settled one question at a time, from the open list below.
    proper (#201) with it. *Risks:* hands hovering off or into the ledge (guard: aimed at its
    edge, stopped by contact); the stub lasting (guard: its THROWAWAY marker, named in 4.4's
    spec).
+6. **Physics steps at least twice per tick, inside one call** (owner, 2027-01-02: "at least
+   double, so if the sim is 30Hz we need physics at at least 60Hz"). Each tick `game-sim`
+   gives the hips, the joints' targets (each with a target velocity, so the motors move
+   smoothly between ticks) and any impulses, calls the engine's step once for the tick's span,
+   and reads the pose and contacts; the rules (balance, the rung, the targets) run once a tick
+   (Decision 0016-1). Each engine steps at least twice per tick (60 Hz or finer) inside that
+   call, at a rate it owns and no trait type names. `physics-rapier` starts at four (120 Hz),
+   since Decision 0184-5's mocks saw a stiff ankle oscillate at 60 Hz, tuned against wants 1 to
+   3 and never below two. About 0.24 ms a tick for two figures and 2.4 ms for twenty at four
+   (Decision 0184-4's spike, times four). *Risks:* balance at 30 Hz too slow to catch a stumble
+   (warning sign: a foot placed late in want 3's tests; then the balance view carries when in
+   the tick a contact changed, and only then the balance rule at the physics rate); limbs
+   jerking at 30 Hz (guard: target velocities); the inner rate leaking into the trait (warning
+   sign: a `substeps` field; guard: each engine owns it).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
