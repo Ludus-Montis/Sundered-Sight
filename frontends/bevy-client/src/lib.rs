@@ -10,6 +10,7 @@ mod cue;
 mod development_line;
 mod draw;
 mod face_colours;
+mod figure;
 pub mod keys;
 mod known;
 mod looks;
@@ -74,6 +75,9 @@ impl Frontend for BevyClient {
                     camera::steer,
                     play::play,
                     draw::draw,
+                    // After `draw`, once what it spawned exists: a figure first drawn this frame
+                    // is placed by the pose that came with it (spec 0184, 4.2).
+                    draw::pose_figures,
                     // In the same frame as `draw`, after it (the tuple is chained), so a look
                     // drawn for the first time has its values before it is rendered.
                     draw::upload_looks,

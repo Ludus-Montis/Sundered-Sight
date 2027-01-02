@@ -11,7 +11,7 @@ use bevy::{
 };
 use quantities::spatial::Direction;
 
-use crate::draw::Character;
+use crate::{draw::Character, figure::Eyes};
 
 /// How far a pixel of drag turns the camera.
 pub(crate) const DRAG_RADIANS_PER_PIXEL: f32 = 0.008;
@@ -24,7 +24,8 @@ const MAX_PITCH: f32 = 1.4;
 /// Where it starts: steep enough to see over the room's 2 m south wall, 8 m away.
 const START_PITCH: f32 = 0.95;
 const START_DISTANCE: f32 = 8.0;
-/// Its eyes in first person, and the point it aims at in third, above the feet (metres).
+/// Its eyes in first person when the figure gives none, and the point it aims at in third,
+/// above the feet (metres).
 const EYE_HEIGHT: f32 = 1.7;
 const AIM_HEIGHT: f32 = 1.0;
 /// How much a line of scroll zooms, as a fraction of the distance.
@@ -99,13 +100,14 @@ impl OrbitCamera {
     }
 
     /// Where it is and the point it looks at, in Bevy's axes, for a character whose feet are
-    /// at `feet`.
-    pub(crate) fn eye_and_aim(&self, feet: Vec3) -> (Vec3, Vec3) {
+    /// at `feet` and whose eyes, if its figure gives them, are `eyes` from its feet: first
+    /// person sits there (spec 0184, 4.2 R26).
+    pub(crate) fn eye_and_aim(&self, feet: Vec3, eyes: Option<Vec3>) -> (Vec3, Vec3) {
         // Facing (cos yaw, sin yaw) across the world's ground is (cos yaw, 0, -sin yaw) in
         // Bevy's axes (Y up, world y along -z).
         let forward = Vec3::new(self.yaw.cos(), 0.0, -self.yaw.sin());
         if self.first_person {
-            let eye = feet + Vec3::Y * EYE_HEIGHT;
+            let eye = feet + eyes.unwrap_or(Vec3::Y * EYE_HEIGHT);
             let ahead = forward * self.look.cos() + Vec3::Y * self.look.sin();
             (eye, eye + ahead)
         } else {
@@ -140,22 +142,27 @@ pub(crate) fn steer(
     }
 }
 
-/// The character's marker, where it stands and whether it shows, never the camera.
+/// The character's figure, where it stands, whether it shows and where its eyes are, never the
+/// camera.
 type Marker<'w, 's> = Query<
     'w,
     's,
-    (&'static Transform, &'static mut Visibility),
+    (
+        &'static Transform,
+        &'static mut Visibility,
+        Option<&'static Eyes>,
+    ),
     (With<Character>, Without<Camera3d>),
 >;
 
-/// Every frame, after drawing: places the camera for the character's marker, and hides the
-/// marker in first person.
+/// Every frame, after drawing: places the camera for the character's figure, at its eyes in
+/// first person, and hides the figure then.
 pub(crate) fn follow(
     camera: Res<OrbitCamera>,
     mut characters: Marker,
     mut eyes: Query<&mut Transform, With<Camera3d>>,
 ) {
-    let Some((feet, mut visibility)) = characters.iter_mut().next() else {
+    let Some((feet, mut visibility, seeing)) = characters.iter_mut().next() else {
         return;
     };
     *visibility = if camera.is_first_person() {
@@ -163,7 +170,7 @@ pub(crate) fn follow(
     } else {
         Visibility::Inherited
     };
-    let (eye, aim) = camera.eye_and_aim(feet.translation);
+    let (eye, aim) = camera.eye_and_aim(feet.translation, seeing.and_then(|seeing| seeing.0));
     for mut transform in &mut eyes {
         *transform = Transform::from_translation(eye).looking_at(aim, Vec3::Y);
     }
