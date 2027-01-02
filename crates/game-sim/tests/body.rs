@@ -432,3 +432,72 @@ fn after_a_step_up_the_pelvis_is_soon_back() {
         );
     }
 }
+
+// R22: the pose reads the legs' own motion and the jump's rise (the mutants of #233: nothing
+// checked that starting to walk leans, or that the tuck follows the rise).
+
+#[test]
+fn starting_to_walk_leans_forward() {
+    let (mut world, creature) = standing();
+    run(&mut world, 30);
+    let still = chest_lean(&world, creature);
+    let north = Direction::from_components(0.0, 1.0, 0.0).expect("north is a direction");
+    world
+        .set_intent(creature, Intent::Move(north))
+        .expect("the creature takes intents");
+    let most = (0..10)
+        .map(|_| {
+            world.step();
+            chest_lean(&world, creature)
+        })
+        .fold(0.0, f64::max);
+    assert!(
+        most > still + 1.0,
+        "speeding up leans the chest, {most:.2}° against {still:.2}° standing"
+    );
+}
+
+/// How high the left ankle stands above the capsule's feet.
+fn ankle_lift(world: &World, creature: EntityId) -> f64 {
+    let feet = world
+        .motion_of(creature)
+        .expect("the creature moves")
+        .position
+        .z
+        .metres();
+    joint_at(world, creature, Role::Foot(Side::Left)).1 - feet
+}
+
+#[test]
+fn a_rising_jump_tucks_by_its_rise() {
+    let (mut world, creature) = standing();
+    run(&mut world, 30);
+    let rest = ankle_lift(&world, creature);
+    let tuck = body().tuck().metres();
+    world.begin_jump(creature).expect("the creature exists");
+    run(&mut world, 8);
+    world.jump(creature).expect("the creature exists");
+    let mut lifts = Vec::new();
+    for _ in 0..30 {
+        world.step();
+        if !world
+            .motion_of(creature)
+            .expect("the creature moves")
+            .on_ground
+        {
+            lifts.push(ankle_lift(&world, creature) - rest);
+        }
+    }
+    let (first, most) = (
+        lifts.first().copied().expect("it left the ground"),
+        lifts.iter().copied().fold(f64::MIN, f64::max),
+    );
+    assert!(
+        first < 0.9 * tuck,
+        "the tuck starts with the rise: {first:.3} m of {tuck:.3} m"
+    );
+    assert!(
+        (most - tuck).abs() <= 0.02,
+        "at its fullest the tuck lifts the feet by the body's tuck: {most:.3} m of {tuck:.3} m"
+    );
+}
