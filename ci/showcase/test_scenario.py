@@ -109,6 +109,23 @@ class ScenarioTest(unittest.TestCase):
         self.refused(inputs({"hold": ["d"], "frames": 3, "speed": 2}), "speed")
         self.refused({**VALID, "inputs": {"hold": ["d"], "frames": 3}}, "inputs")
 
+    def test_the_jump_and_run_keys_can_be_held(self):
+        data = {**VALID, "inputs": [{"hold": ["d", "shift", "space"], "frames": 8}]}
+        read = scenario.load(write(self.folder, "jump", data))
+        self.assertEqual(read.inputs[0].hold, ("d", "shift", "space"))
+
+    def test_a_start_is_read_and_becomes_a_start_argument(self):
+        data = {**VALID, "start": "guard_room"}
+        read = scenario.load(write(self.folder, "guard", data))
+        self.assertEqual(read.start, "guard_room")
+        self.assertEqual(scenario.game_arguments(read, Path("shots"), "p-")[:2],
+                         ["--start", "guard_room"])
+
+    def test_a_bad_start_is_refused(self):
+        self.refused({**VALID, "start": ""}, "start")
+        self.refused({**VALID, "start": "Guard Room"}, "start")
+        self.refused({**VALID, "start": 3}, "start")
+
     def test_a_clip_is_read(self):
         data = {**VALID, "clip": {"from_frame": 1, "frames": 300}}
         read = scenario.load(write(self.folder, "walk", data))
@@ -131,6 +148,7 @@ class ScenarioTest(unittest.TestCase):
         read = scenario.load(write(self.folder, "room", VALID))
         self.assertEqual(read.inputs, ())
         self.assertIsNone(read.clip)
+        self.assertIsNone(read.start)
         self.assertEqual(scenario.game_arguments(read, Path("shots"), "p-"),
                          ["--still", f"30:{Path('shots') / 'p-room-room.png'}"])
 

@@ -218,6 +218,19 @@ fn holds_are_read_from_the_arguments() {
 }
 
 #[test]
+fn the_jump_and_run_keys_can_be_held() {
+    let read = capture_args(args(&["--hold", "1:8:d,shift,space"]));
+    assert_eq!(
+        read.map(|read| read.holds),
+        Ok(vec![hold(
+            1,
+            8,
+            &[KeyCode::KeyD, KeyCode::ShiftLeft, KeyCode::Space]
+        )])
+    );
+}
+
+#[test]
 fn a_malformed_hold_is_an_error() {
     each_is_refused(&[
         (&["--hold"][..], "--hold"),
