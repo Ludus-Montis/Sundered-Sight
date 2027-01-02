@@ -949,6 +949,25 @@ The headless crates' and the client's tests pass, clippy is clean, and in
 `cargo run -p sundered-sight` a jointed figure stands still without trembling, walks, runs,
 strafes and backs up with planted feet, leans into starts and turns, looks round with its
 head, crouches as a jump charges and tucks in the air, in place of the capsule.
+
+## 4.3 Powered limbs
+It jumps with its own legs; a hit to the leg makes it stumble and catch itself, a harder one
+ragdolls it, and it gets up. The limbs become physical bodies on powered joints that track the
+intended pose (Decisions 0157-2, 0184-5), balance chooses how the body recovers (Decision
+0184-6), and the parts touch the terrain and each other.
+
+### Settled at its start (owner, 2027-01-02)
+Settled one question at a time, from the open list below.
+
+1. **Physics is a trait written from the simulation's side, each engine in a crate of its
+   own** (owner, 2027-01-02, choice B2; Decision 0184-17): `physics` holds the trait and its
+   plain data and no engine; `physics-rapier` implements it (Decision 0184-3), and an engine of
+   our own (#187) would be another crate beside it. `game-sim` depends on `physics` alone; the
+   engine is chosen where the session is built. The trait is written in this section before
+   any Rapier code, and a scripted engine implements it for `game-sim`'s tests. *Risks:* in
+   Decision 0184-17's premortem (chiefly the trait coming out Rapier-shaped; guarded by writing
+   it first).
+
 ## Open, settled at the start of each step
 - **4.1:** settled above.
 - **4.2:** settled above.

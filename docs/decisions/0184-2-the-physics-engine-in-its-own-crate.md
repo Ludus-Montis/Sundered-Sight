@@ -4,6 +4,8 @@
 - **Date:** 2026-12-31
 - **Supersedes:** none (takes up #51 in part; which engine is a Decision of its own)
 
+> Superseded in part by Decision 0184-17: point 1, `physics` holds a trait and no engine; each engine is a crate of its own.
+
 ## Decision
 1. **A new headless crate, `physics`, adapts the physics engine** (owner, 2026-12-31, choice
    A). `game-sim` depends on it; no type of the engine's leaves it. It arrives with 4.3, as

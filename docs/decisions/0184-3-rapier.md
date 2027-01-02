@@ -4,6 +4,8 @@
 - **Date:** 2026-12-31
 - **Supersedes:** none (takes up #51 and #28's "own integrator or Rapier")
 
+> Superseded in part by Decision 0184-17: point 1, Rapier is adapted in `physics-rapier`, behind `physics`'s trait.
+
 ## Decision
 1. **`physics` adapts Rapier** (owner, 2026-12-31, choice A), from 4.3 (Decisions 0157-2,
    0184-2). It can be swapped later behind the same crate (owner).
