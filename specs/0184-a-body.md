@@ -1009,6 +1009,14 @@ Settled one question at a time, from the open list below.
    the balance tuning (warning sign: wants 1 red on one material; then friction clamped to a
    range until #213); tumbling on ordinary step-downs (guard: the step rung's one rule, tested
    on the trench's steps).
+5. **The ledge grab and the mantle stay 4.4's, and the stub reaches** (owner, 2027-01-02,
+   choice A): `mantle::catch` keeps deciding the catch and carrying the hips up (4.1's point
+   11, THROWAWAY until 4.4); in 4.3 its intended pose puts the hands on the ledge's edge and
+   the legs scrabbling, and the physical arms follow, stopped at the ledge's surface by
+   contacts by part. 4.4 builds one grip for hands on ledges and on hilts, and the mantle
+   proper (#201) with it. *Risks:* hands hovering off or into the ledge (guard: aimed at its
+   edge, stopped by contact); the stub lasting (guard: its THROWAWAY marker, named in 4.4's
+   spec).
 
 ## Open, settled at the start of each step
 - **4.1:** settled above.
